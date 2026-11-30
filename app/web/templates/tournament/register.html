@@ -616,7 +616,10 @@ function updateForm() {
                     <div style="display: flex; flex-direction: column; gap: 0.85rem;">
                         <div class="form-group" style="margin: 0;">
                             <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Full Name *</label>
-                            <input type="text" name="${nameInputName}" class="form-input" required minlength="2" maxlength="100" value="${nameVal}" placeholder="Partner full name" style="width: 100%;">
+                            <input type="text" name="${nameInputName}" class="form-input partner-name-input" required minlength="2" maxlength="100" value="${nameVal}" placeholder="Partner full name (e.g. Rohit Sharma)" oninput="validateLivePartnerName(this)" style="width: 100%;">
+                            <div class="partner-name-hint" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem;">
+                                Doubles partner name is mandatory. Placeholders like 'TBD' or 'N/A' are not allowed.
+                            </div>
                         </div>
 
                         <div class="form-row">
@@ -713,6 +716,30 @@ function copyShareLink(url, btn) {
         console.error('Failed to copy: ', err);
         alert("Failed to copy link: " + url);
     });
+}
+
+function validateLivePartnerName(input) {
+    if (!input) return;
+    const val = (input.value || '').trim().toLowerCase();
+    const hint = input.parentNode ? input.parentNode.querySelector('.partner-name-hint') : null;
+    if (!hint) return;
+
+    const placeholders = [
+        'tbd', 'tba', 'tbc', 'na', 'n/a', 'none', 'no partner', 'later', 'will confirm',
+        'self', 'myself', 'test', 'dummy', 'looking for partner', 'pending', 'any', 'anyone'
+    ];
+    const stripped = val.replace(/[^a-z]/g, '');
+    const isPlaceholder = placeholders.some(p => val === p || (stripped && stripped === p.replace(/[^a-z]/g, '')));
+
+    if (isPlaceholder) {
+        input.style.borderColor = 'var(--accent-danger, #ef4444)';
+        hint.style.color = 'var(--accent-danger, #ef4444)';
+        hint.innerHTML = '⚠️ Placeholders like "TBD" or "N/A" are not allowed. Please enter your partner\'s actual name.';
+    } else {
+        input.style.borderColor = '';
+        hint.style.color = 'var(--text-muted)';
+        hint.innerHTML = 'Doubles partner name is mandatory. Placeholders like \'TBD\' or \'N/A\' are not allowed.';
+    }
 }
 
 document.addEventListener('DOMContentLoaded', updateForm);

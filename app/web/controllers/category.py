@@ -28,6 +28,7 @@ from app.services.tennis_logic import validate_and_format_score
 from datetime import datetime
 from app.services.utils.validation import (
     validate_name,
+    validate_partner_name,
     validate_mobile,
     validate_email,
     validate_age,
@@ -1104,8 +1105,31 @@ def manage_category(slug, category_id):
                             url_for("category.manage_category", slug=slug, category_id=category_id)
                         )
 
-                if partner_name:
-                    ok, clean_pname = validate_name(partner_name, field_name="Partner Name")
+                is_doubles = category and (
+                    getattr(category, "is_doubles", False)
+                    or "doubles" in (category.name or "").lower()
+                    or (category.format and "doubles" in category.format.lower())
+                )
+
+                if is_doubles:
+                    ok, clean_pname = validate_partner_name(
+                        partner_name,
+                        primary_player_name=participant_name,
+                        category_name=category.name,
+                        required=True,
+                    )
+                    if not ok:
+                        flash(clean_pname, "error")
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+                    partner_name = clean_pname
+                elif partner_name:
+                    ok, clean_pname = validate_partner_name(
+                        partner_name,
+                        primary_player_name=participant_name,
+                        required=False,
+                    )
                     if not ok:
                         flash(clean_pname, "error")
                         return redirect(

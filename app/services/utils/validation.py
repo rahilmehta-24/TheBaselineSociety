@@ -31,6 +31,206 @@ def validate_name(
     return True, cleaned
 
 
+DOUBLES_PARTNER_PLACEHOLDERS = {
+    "tbd",
+    "tba",
+    "tbc",
+    "to be decided",
+    "to be announced",
+    "to be confirmed",
+    "to be determined",
+    "na",
+    "n/a",
+    "none",
+    "no partner",
+    "nil",
+    "null",
+    "no one",
+    "nobody",
+    "not yet",
+    "not decided",
+    "dont know",
+    "don't know",
+    "dont have",
+    "don't have",
+    "no",
+    "nah",
+    "later",
+    "will confirm",
+    "will update",
+    "will tell later",
+    "will inform",
+    "pending",
+    "afterwards",
+    "soon",
+    "self",
+    "myself",
+    "same",
+    "me",
+    "alone",
+    "solo",
+    "single",
+    "myself only",
+    "own",
+    "any",
+    "anyone",
+    "anybody",
+    "random",
+    "looking for partner",
+    "need partner",
+    "find partner",
+    "partner required",
+    "open",
+    "free",
+    "player 2",
+    "player2",
+    "partner",
+    "partner name",
+    "dummy",
+    "test",
+    "testing",
+    "asdf",
+    "qwerty",
+    "xyz",
+    "anonymous",
+    "unknown",
+}
+
+RE_BRACKETED_NOTE = re.compile(r"[\(\[\{].*?[\)\]\}]")
+RE_NOISE_PREFIX = re.compile(
+    r"^(?:tbd|tba|tbc|partner\s*name|partner\s*:|partner\s*-)\s*[-:]*\s*", re.IGNORECASE
+)
+RE_NOISE_SUFFIX = re.compile(
+    r"\s*[-:/|]+\s*(?:tbd|tba|tbc|partner|partner\s*required|pending)\s*$", re.IGNORECASE
+)
+RE_DELIMITER_SPLIT = re.compile(r"\s*(?:/|&|\+|\band\b|,)\s*", re.IGNORECASE)
+
+
+def normalize_text_for_comparison(text: Optional[str]) -> str:
+    """Lowercases, strips apostrophes, removes punctuation, and normalizes whitespace."""
+    if not text:
+        return ""
+    # Remove apostrophes so "don't" -> "dont"
+    cleaned = text.lower().replace("'", "").replace("’", "")
+    subbed = re.sub(r"[^\w\s]", " ", cleaned)
+    return " ".join(subbed.split())
+
+
+def validate_partner_name(
+    partner_name: Optional[str],
+    primary_player_name: Optional[str] = None,
+    category_name: Optional[str] = None,
+    required: bool = True,
+) -> Tuple[bool, Union[str, None]]:
+    """Smartly validates and analyzes a doubles partner name.
+
+    1. Enforces mandatory partner presence for doubles when required=True.
+    2. Smartly extracts real partner name from mixed text (e.g. 'Rohan Mehta (TBD)' -> 'Rohan Mehta').
+    3. Handles compound entries (e.g. 'Player1 & Player2' or 'Player1, Player2'), isolating the real partner from the primary registering player.
+    4. Detects and rejects evasive placeholders (e.g. 'TBD', 'N/A', 'None', 'Looking for partner').
+    5. Blocks self-partnering (primary player entering their own name as partner).
+    """
+    cat_label = f" for {category_name}" if category_name else ""
+
+    if not partner_name or not partner_name.strip():
+        if required:
+            return (
+                False,
+                f"Doubles partner full name is required{cat_label}. Entry cannot be submitted without a partner.",
+            )
+        return True, None
+
+    raw_input = partner_name.strip()
+    raw_norm = normalize_text_for_comparison(raw_input)
+    raw_compact = re.sub(r"[^\w]", "", raw_input.lower())
+    if raw_norm in DOUBLES_PARTNER_PLACEHOLDERS or raw_compact in DOUBLES_PARTNER_PLACEHOLDERS:
+        return (
+            False,
+            f"Please enter a valid doubles partner name{cat_label}. Placeholders such as 'TBD', 'N/A', or 'Will confirm' are not accepted.",
+        )
+
+    candidate = raw_input
+
+    # Step 1: Handle compound separators ('&', '/', '+', 'and', ',')
+    parts = [p.strip() for p in RE_DELIMITER_SPLIT.split(candidate) if p.strip()]
+    if len(parts) > 1:
+        norm_primary = (
+            normalize_text_for_comparison(primary_player_name) if primary_player_name else ""
+        )
+        viable_parts = []
+        for p in parts:
+            norm_p = normalize_text_for_comparison(p)
+            # If part matches the primary player, discard it
+            if norm_primary and norm_p == norm_primary:
+                continue
+            # If part is a known placeholder, discard it
+            if norm_p in DOUBLES_PARTNER_PLACEHOLDERS:
+                continue
+            if len(norm_p) >= 2 and any(c.isalpha() for c in p):
+                viable_parts.append(p)
+
+        if viable_parts:
+            # Take the first viable partner part
+            candidate = viable_parts[0]
+
+    # Step 2: Strip bracketed notes e.g. "Rohan Mehta (TBD)" or "Rohan Mehta [Looking for partner]"
+    without_brackets = RE_BRACKETED_NOTE.sub("", candidate).strip()
+    if without_brackets and any(c.isalpha() for c in without_brackets):
+        # Keep stripped version only if it leaves actual letters
+        candidate = without_brackets
+
+    # Step 3: Strip noise prefixes and suffixes
+    candidate = RE_NOISE_PREFIX.sub("", candidate).strip()
+    candidate = RE_NOISE_SUFFIX.sub("", candidate).strip()
+    candidate = " ".join(candidate.split())
+
+    # Step 4: Check if normalized candidate is in placeholder denylist
+    norm_candidate = normalize_text_for_comparison(candidate)
+    compact_candidate = re.sub(r"[^\w]", "", candidate.lower())
+    if (
+        not norm_candidate
+        or norm_candidate in DOUBLES_PARTNER_PLACEHOLDERS
+        or compact_candidate in DOUBLES_PARTNER_PLACEHOLDERS
+    ):
+        return (
+            False,
+            f"Please enter a valid doubles partner name{cat_label}. Placeholders such as 'TBD', 'N/A', or 'Will confirm' are not accepted.",
+        )
+
+    # Check for pure punctuation, symbols, or single-character gibberish
+    alpha_chars = [c for c in candidate if c.isalpha()]
+    if len(alpha_chars) < 2:
+        return (
+            False,
+            f"Please enter a valid doubles partner name{cat_label} (minimum 2 letters).",
+        )
+
+    # Check for repeated identical characters (e.g. 'aaaa', 'xxx')
+    if len(set(alpha_chars)) == 1 and len(alpha_chars) >= 3:
+        return (
+            False,
+            f"Please enter a valid doubles partner name{cat_label}.",
+        )
+
+    # Step 5: Check self-partnering
+    if primary_player_name:
+        norm_primary = normalize_text_for_comparison(primary_player_name)
+        if norm_candidate == norm_primary:
+            return (
+                False,
+                f"Doubles partner cannot be the same as the primary registering player ({primary_player_name}). Please enter your partner's name.",
+            )
+
+    # Step 6: Final name syntax validation
+    ok, validated = validate_name(
+        candidate, min_len=2, max_len=80, field_name=f"Partner Name{cat_label}"
+    )
+    if not ok:
+        return False, validated
+
+    return True, validated
+
+
 def validate_mobile(
     mobile: Optional[str], required: bool = True, field_name: str = "Mobile Number"
 ) -> Tuple[bool, Union[str, None]]:

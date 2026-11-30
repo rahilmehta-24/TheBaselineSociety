@@ -3,6 +3,7 @@ from flask import request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
 from . import api_bp
+from app.services.utils.validation import validate_partner_name
 from app.domain.models import (
     db,
     Tournament,
@@ -155,6 +156,32 @@ def register_for_tournament(slug):
     partner_name = data.get("partner_name", "").strip() or None
     partner_mobile = data.get("partner_mobile", "").strip() or None
     player2_id = data.get("player2_id")
+
+    is_doubles = (
+        getattr(category, "is_doubles", False)
+        or "doubles" in (category.name or "").lower()
+        or (category.format and "doubles" in category.format.lower())
+    )
+    if is_doubles:
+        ok, clean_pname = validate_partner_name(
+            partner_name,
+            primary_player_name=player.name,
+            category_name=category.name,
+            required=True,
+        )
+        if not ok:
+            return jsonify({"success": False, "message": clean_pname}), 400
+        partner_name = clean_pname
+    elif partner_name:
+        ok, clean_pname = validate_partner_name(
+            partner_name,
+            primary_player_name=player.name,
+            category_name=category.name,
+            required=False,
+        )
+        if not ok:
+            return jsonify({"success": False, "message": clean_pname}), 400
+        partner_name = clean_pname
 
     payment_status = "pending"
     if payment_method == "free":

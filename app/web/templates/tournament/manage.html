@@ -522,14 +522,32 @@
                                                 {% if reg.category and reg.category.format %}
                                                 <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 400; margin-left: 0.25rem;">({{ reg.category.format|replace('_', ' ')|title }})</span>
                                                 {% endif %}
+                                                {% set is_reg_doubles = (reg.category and reg.category.is_doubles) or (reg.category and 'doubles' in (reg.category.name or '')|lower) %}
                                                 {% if reg.partner_name or (reg.player2 and reg.player2.name) %}
                                                 <span style="font-size: 0.75rem; background: rgba(15, 61, 46, 0.08); border: 1px solid rgba(15, 61, 46, 0.2); color: var(--accent-primary); padding: 1px 7px; border-radius: 4px; font-weight: 600; margin-left: 0.35rem; display: inline-flex; align-items: center; gap: 0.25rem;">
                                                     <svg class="icon icon-xs" style="width: 12px; height: 12px;"><use href="#icon-users"></use></svg> Partner: {{ reg.partner_name or reg.player2.name }}
+                                                    <button type="button" class="open-edit-partner-btn"
+                                                        data-registration-id="{{ reg.id }}"
+                                                        data-player-name="{{ group.player.name if group.player else 'Player' }}"
+                                                        data-partner-name="{{ reg.partner_name or (reg.player2.name if reg.player2 else '') }}"
+                                                        data-partner-mobile="{{ reg.partner_mobile or (reg.player2.contact_number if reg.player2 else '') }}"
+                                                        data-category-name="{{ reg.category.name if reg.category else 'General' }}"
+                                                        style="background: transparent; border: none; color: var(--accent-primary); font-size: 0.72rem; cursor: pointer; text-decoration: underline; padding: 0 0 0 2px;"
+                                                        title="Edit doubles partner">
+                                                        [Edit]
+                                                    </button>
                                                 </span>
-                                                {% elif (reg.category and reg.category.is_doubles) or (reg.category and 'doubles' in (reg.category.name or '')|lower) %}
-                                                <span style="font-size: 0.72rem; background: rgba(180, 83, 9, 0.1); border: 1px solid rgba(180, 83, 9, 0.25); color: var(--accent-warning); padding: 1px 6px; border-radius: 4px; font-weight: 600; margin-left: 0.35rem; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                                    <svg class="icon icon-xs" style="width: 12px; height: 12px;"><use href="#icon-users"></use></svg> Doubles (Partner TBD)
-                                                </span>
+                                                {% elif is_reg_doubles %}
+                                                <button type="button" class="open-edit-partner-btn"
+                                                    data-registration-id="{{ reg.id }}"
+                                                    data-player-name="{{ group.player.name if group.player else 'Player' }}"
+                                                    data-partner-name=""
+                                                    data-partner-mobile=""
+                                                    data-category-name="{{ reg.category.name if reg.category else 'General' }}"
+                                                    style="font-size: 0.72rem; background: rgba(180, 83, 9, 0.12); border: 1px solid rgba(180, 83, 9, 0.3); color: var(--accent-warning); padding: 1px 7px; border-radius: 4px; font-weight: 700; cursor: pointer; margin-left: 0.35rem; display: inline-flex; align-items: center; gap: 0.25rem;"
+                                                    title="Assign a doubles partner before approval">
+                                                    <svg class="icon icon-xs" style="width: 11px; height: 11px;"><use href="#icon-users"></use></svg> + Add Partner
+                                                </button>
                                                 {% endif %}
                                             </div>
                                             <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.25rem; display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
@@ -539,10 +557,10 @@
                                                 <span style="color: var(--text-secondary); font-weight: 500;">
                                                     Team: <strong>{{ group.player.name if group.player else 'Player' }} &amp; {{ reg.partner_name or reg.player2.name }}</strong>
                                                 </span>
-                                                {% elif (reg.category and reg.category.is_doubles) or (reg.category and 'doubles' in (reg.category.name or '')|lower) %}
+                                                {% elif is_reg_doubles %}
                                                 <span>&bull;</span>
                                                 <span style="color: var(--accent-warning); font-weight: 500;">
-                                                    Doubles Event
+                                                    Doubles (Partner Required)
                                                 </span>
                                                 {% endif %}
                                             </div>
@@ -1734,6 +1752,24 @@ function openApproveModal(regData) {
         toggleApprovalMethod('online');
     }
 
+    // Doubles partner inputs in approval modal
+    const partnerSection = document.getElementById('modalDoublesPartnerSection');
+    const partnerNameInput = document.getElementById('modalPartnerNameInput');
+    const partnerMobileInput = document.getElementById('modalPartnerMobileInput');
+    const isDoublesEvent = (regData.categoryName && regData.categoryName.toLowerCase().includes('double')) || regData.isDoubles || regData.partnerName;
+
+    if (partnerSection) {
+        if (isDoublesEvent) {
+            partnerSection.style.display = 'block';
+            if (partnerNameInput) partnerNameInput.value = regData.partnerName || '';
+            if (partnerMobileInput) partnerMobileInput.value = regData.partnerMobile || '';
+        } else {
+            partnerSection.style.display = 'none';
+            if (partnerNameInput) partnerNameInput.value = '';
+            if (partnerMobileInput) partnerMobileInput.value = '';
+        }
+    }
+
     modal.style.display = 'flex';
 }
 
@@ -1798,6 +1834,9 @@ function openEditPartnerModal(data) {
     
     const idInput = document.getElementById('editPartnerParticipantId');
     if (idInput) idInput.value = data.participantId || '';
+
+    const regIdInput = document.getElementById('editPartnerRegistrationId');
+    if (regIdInput) regIdInput.value = data.registrationId || '';
     
     const playerDisp = document.getElementById('editPartnerPlayerDisplay');
     if (playerDisp) playerDisp.textContent = data.playerName || 'Player';
@@ -1851,6 +1890,7 @@ document.addEventListener('click', function(e) {
         e.preventDefault();
         openEditPartnerModal({
             participantId: partnerBtn.getAttribute('data-participant-id'),
+            registrationId: partnerBtn.getAttribute('data-registration-id'),
             playerName: partnerBtn.getAttribute('data-player-name'),
             partnerName: partnerBtn.getAttribute('data-partner-name'),
             partnerMobile: partnerBtn.getAttribute('data-partner-mobile'),
@@ -2091,6 +2131,28 @@ document.addEventListener('keydown', function(e) {
                 <input type="text" name="cash_notes" id="modalCashNotesInput" class="form-input" placeholder="e.g. Desk Receipt #104 / Collected by Admin" style="width: 100%; font-size: 0.88rem;">
             </div>
 
+            <!-- Optional Doubles Partner Assignment (Shown for doubles entries) -->
+            <div id="modalDoublesPartnerSection" style="display: none; background: rgba(180, 83, 9, 0.06); border: 1px solid rgba(180, 83, 9, 0.25); border-radius: var(--radius-md); padding: 0.85rem;">
+                <div style="font-size: 0.82rem; color: #92400E; font-weight: 700; margin-bottom: 0.45rem; display: flex; align-items: center; gap: 0.35rem;">
+                    <svg class="icon icon-xs" style="color: #92400E; width: 13px; height: 13px;"><use href="#icon-users"></use></svg>
+                    <span>Doubles Partner Assignment</span>
+                </div>
+                <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                    <div>
+                        <label for="modalPartnerNameInput" style="display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">
+                            Partner Full Name
+                        </label>
+                        <input type="text" name="partner_name" id="modalPartnerNameInput" class="form-input" placeholder="e.g. Rohit Sharma" style="width: 100%; font-size: 0.88rem;">
+                    </div>
+                    <div>
+                        <label for="modalPartnerMobileInput" style="display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">
+                            Partner Mobile Number (Optional)
+                        </label>
+                        <input type="tel" name="partner_mobile" id="modalPartnerMobileInput" class="form-input" placeholder="10-digit mobile number" style="width: 100%; font-size: 0.88rem;">
+                    </div>
+                </div>
+            </div>
+
             <!-- Modal Action Buttons -->
             <div style="display: flex; justify-content: flex-end; gap: 0.65rem; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color);">
                 <button type="button" onclick="closeApproveModal()" class="btn btn-secondary" style="padding: 0.45rem 1rem; font-size: 0.85rem;">
@@ -2133,6 +2195,7 @@ document.addEventListener('keydown', function(e) {
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="update_participant_partner">
             <input type="hidden" name="participant_id" id="editPartnerParticipantId" value="">
+            <input type="hidden" name="registration_id" id="editPartnerRegistrationId" value="">
 
             <div>
                 <label for="editPartnerNameInput" style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">

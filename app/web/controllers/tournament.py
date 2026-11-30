@@ -40,6 +40,7 @@ from app.web.controllers.auth import (
 from app.services.tennis_logic import validate_and_format_score
 from app.services.utils.validation import (
     validate_name,
+    validate_partner_name,
     validate_mobile,
     validate_email,
     validate_age,
@@ -571,6 +572,12 @@ def register_for_tournament(slug):
             payment_method = "free"
             transaction_id = None
 
+        participant_name = (
+            request.form.get("guest_name") or request.form.get("participant_name") or ""
+        ).strip()
+        if player:
+            participant_name = participant_name or player.name
+
         partners_data = {}
         for cat in selected_categories:
             if (
@@ -592,7 +599,12 @@ def register_for_tournament(slug):
                     else:
                         p_gender = "Male"
 
-                ok, clean_p_name = validate_name(p_name, field_name=f"Partner Name for {cat.name}")
+                ok, clean_p_name = validate_partner_name(
+                    p_name,
+                    primary_player_name=participant_name,
+                    category_name=cat.name,
+                    required=True,
+                )
                 if not ok:
                     flash(clean_p_name, "error")
                     return redirect(url_for("tournament.register_for_tournament", slug=slug))
@@ -1016,6 +1028,8 @@ def manage_tournament(slug):
 
                 custom_tx_id = request.form.get("transaction_id", "").strip()
                 cash_notes = request.form.get("cash_notes", "").strip()
+                modal_partner_name = request.form.get("partner_name", "").strip()
+                modal_partner_mobile = request.form.get("partner_mobile", "").strip()
 
                 approved_count = 0
                 player_display_name = ""
@@ -1024,6 +1038,39 @@ def manage_tournament(slug):
                     reg = db.session.get(Registration, rid)
                     if not reg or reg.status != "pending":
                         continue
+
+                    # If partner name provided in approval modal, update registration
+                    if modal_partner_name:
+                        ok_p, clean_pname = validate_partner_name(
+                            modal_partner_name,
+                            primary_player_name=reg.player.name if reg.player else None,
+                            category_name=reg.category.name if reg.category else None,
+                            required=False,
+                        )
+                        if ok_p:
+                            reg.partner_name = clean_pname
+                            if modal_partner_mobile:
+                                ok_mob, clean_pmob = validate_mobile(
+                                    modal_partner_mobile, required=False
+                                )
+                                if ok_mob:
+                                    reg.partner_mobile = clean_pmob
+                            p2 = None
+                            if reg.partner_mobile:
+                                p2 = Player.query.filter(
+                                    Player.contact_number == reg.partner_mobile
+                                ).first()
+                            if not p2:
+                                p2 = Player.query.filter_by(name=reg.partner_name).first()
+                            if not p2:
+                                p2 = Player(
+                                    name=reg.partner_name,
+                                    contact_number=reg.partner_mobile,
+                                    gender=reg.player.gender if reg.player else "Male",
+                                )
+                                db.session.add(p2)
+                                db.session.flush()
+                            reg.player2_id = p2.id
 
                     reg.status = "approved"
                     reg.payment_status = "paid"
@@ -1169,8 +1216,30 @@ def manage_tournament(slug):
                         flash(clean_age, "error")
                         return redirect(url_for("tournament.manage_tournament", slug=slug))
 
-                if partner_name:
-                    ok, clean_pname = validate_name(partner_name, field_name="Partner Name")
+                target_cat = db.session.get(Category, category_id) if category_id else None
+                is_cat_doubles = target_cat and (
+                    getattr(target_cat, "is_doubles", False)
+                    or "doubles" in (target_cat.name or "").lower()
+                    or (target_cat.format and "doubles" in target_cat.format.lower())
+                )
+
+                if is_cat_doubles:
+                    ok, clean_pname = validate_partner_name(
+                        partner_name,
+                        primary_player_name=participant_name,
+                        category_name=target_cat.name if target_cat else None,
+                        required=True,
+                    )
+                    if not ok:
+                        flash(clean_pname, "error")
+                        return redirect(url_for("tournament.manage_tournament", slug=slug))
+                    partner_name = clean_pname
+                elif partner_name:
+                    ok, clean_pname = validate_partner_name(
+                        partner_name,
+                        primary_player_name=participant_name,
+                        required=False,
+                    )
                     if not ok:
                         flash(clean_pname, "error")
                         return redirect(url_for("tournament.manage_tournament", slug=slug))
@@ -1348,10 +1417,82 @@ def manage_tournament(slug):
                     flash(f"Removed participant: {participant.name}", "info")
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
 
-            elif action == "update_participant_partner":
+            elif action in ["update_participant_partner", "update_registration_partner"]:
                 participant_id = request.form.get("participant_id", type=int)
+                registration_id = request.form.get("registration_id", type=int)
                 partner_name = request.form.get("partner_name", "").strip()
                 partner_mobile = request.form.get("partner_mobile", "").strip()
+
+                if registration_id and not participant_id:
+                    reg = db.session.get(Registration, registration_id)
+                    if not reg or reg.tournament_id != tournament.id:
+                        flash("Registration not found.", "error")
+                        return redirect(url_for("tournament.manage_tournament", slug=slug))
+
+                    p1_name = reg.player.name if reg.player else "Player"
+                    target_cat = reg.category
+                    is_doubles = target_cat and (
+                        getattr(target_cat, "is_doubles", False)
+                        or "doubles" in (target_cat.name or "").lower()
+                        or (target_cat.format and "doubles" in target_cat.format.lower())
+                    )
+
+                    if partner_name:
+                        ok, clean_pname = validate_partner_name(
+                            partner_name,
+                            primary_player_name=p1_name,
+                            category_name=target_cat.name if target_cat else None,
+                            required=is_doubles,
+                        )
+                        if not ok:
+                            flash(clean_pname, "error")
+                            return redirect(url_for("tournament.manage_tournament", slug=slug))
+                        partner_name = clean_pname
+                    elif is_doubles:
+                        flash(
+                            f"Doubles partner full name is required for {target_cat.name if target_cat else 'Doubles'}.",
+                            "error",
+                        )
+                        return redirect(url_for("tournament.manage_tournament", slug=slug))
+
+                    if partner_mobile:
+                        ok, clean_pmob = validate_mobile(
+                            partner_mobile, required=False, field_name="Partner Mobile"
+                        )
+                        if not ok:
+                            flash(clean_pmob, "error")
+                            return redirect(url_for("tournament.manage_tournament", slug=slug))
+                        partner_mobile = clean_pmob
+
+                    p2_player = None
+                    if partner_name:
+                        if partner_mobile:
+                            p2_player = Player.query.filter(
+                                Player.contact_number == partner_mobile
+                            ).first()
+                        if not p2_player:
+                            p2_player = Player.query.filter_by(name=partner_name).first()
+                        if not p2_player:
+                            p2_player = Player(
+                                name=partner_name,
+                                contact_number=partner_mobile or None,
+                                gender=reg.player.gender if reg.player else "Male",
+                            )
+                            db.session.add(p2_player)
+                            db.session.flush()
+
+                    reg.partner_name = partner_name or None
+                    reg.partner_mobile = partner_mobile or None
+                    reg.player2_id = p2_player.id if p2_player else None
+                    db.session.commit()
+                    if partner_name:
+                        flash(
+                            f"Updated doubles partner for {p1_name} to {partner_name}.",
+                            "success",
+                        )
+                    else:
+                        flash(f"Removed doubles partner for {p1_name}.", "info")
+                    return redirect(url_for("tournament.manage_tournament", slug=slug))
 
                 participant = db.session.get(Participant, participant_id)
                 if not participant or participant.tournament_id != tournament.id:
@@ -1367,7 +1508,12 @@ def manage_tournament(slug):
                     p1_name = participant.name or "Player"
 
                 if partner_name:
-                    ok, clean_pname = validate_name(partner_name, field_name="Partner Name")
+                    ok, clean_pname = validate_partner_name(
+                        partner_name,
+                        primary_player_name=p1_name,
+                        category_name=participant.category.name if participant.category else None,
+                        required=False,
+                    )
                     if not ok:
                         flash(clean_pname, "error")
                         return redirect(
