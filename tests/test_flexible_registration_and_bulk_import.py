@@ -933,3 +933,89 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         self.assertEqual(resp_other.status_code, 403)
         db.session.refresh(tourn)
         self.assertEqual(tourn.description, "Original Description")
+
+    # -------------------------------------------------------------------------
+    # 27. Mandatory Date of Birth Derives Age and Validates Registration
+    # -------------------------------------------------------------------------
+    def test_27_mandatory_dob_derives_age_and_validates(self):
+        tourn, cat_singles, _ = self._create_sample_tournament(reg_status="OPEN")
+        tourn.status = "registration"
+        db.session.commit()
+
+        self.client.get("/logout", follow_redirects=True)
+        resp_reg = self.client.get(f"/tournaments/{tourn.url_slug}/register")
+        self.assertEqual(resp_reg.status_code, 200)
+
+        # Confirm Date of Birth is mandatory and derived age box is present
+        self.assertIn(b"guest_dob", resp_reg.data)
+        self.assertIn(b"Date of Birth *", resp_reg.data)
+        self.assertIn(b"derived_age_box", resp_reg.data)
+        # Confirm manual Age input option was removed from visible inputs
+        self.assertNotIn(b'name="guest_age" class="form-input"', resp_reg.data)
+        self.assertIn(b'name="guest_age" id="guest_age" value=""', resp_reg.data)
+
+        # 1. Register with valid Date of Birth (2000-05-15)
+        from datetime import date
+
+        dob_str = "2000-05-15"
+        expected_dob = date(2000, 5, 15)
+        today = date.today()
+        expected_age = today.year - 2000 - ((today.month, today.day) < (5, 15))
+
+        post_data = {
+            "category_id": [cat_singles.id],
+            "guest_name": "Dob Verified Player",
+            "guest_dob": dob_str,
+            "guest_mobile": "9876500001",
+            "guest_gender": "Male",
+            "guest_email": "dob_player@example.com",
+            "payment_method": "cash",
+            "tz_offset": "0",
+        }
+        resp_post = self.client.post(
+            f"/tournaments/{tourn.url_slug}/register",
+            data=post_data,
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_post.status_code, 200)
+        self.assertIn(b"Registration Submitted as Guest!", resp_post.data)
+
+        p = Player.query.filter_by(contact_number="9876500001").first()
+        self.assertIsNotNone(p)
+        self.assertEqual(p.dob, expected_dob)
+        self.assertEqual(p.age, expected_age)
+
+        # 2. Submitting without Date of Birth fails
+        post_missing_dob = {
+            "category_id": [cat_singles.id],
+            "guest_name": "No Dob Player",
+            "guest_mobile": "9876500002",
+            "guest_gender": "Male",
+            "guest_email": "nodob@example.com",
+            "payment_method": "cash",
+            "tz_offset": "0",
+        }
+        resp_missing = self.client.post(
+            f"/tournaments/{tourn.url_slug}/register",
+            data=post_missing_dob,
+            follow_redirects=True,
+        )
+        self.assertIn(b"Date of Birth is required.", resp_missing.data)
+
+        # 3. Submitting future Date of Birth fails
+        post_future_dob = {
+            "category_id": [cat_singles.id],
+            "guest_name": "Future Player",
+            "guest_dob": f"{today.year + 1}-01-01",
+            "guest_mobile": "9876500003",
+            "guest_gender": "Male",
+            "guest_email": "future@example.com",
+            "payment_method": "cash",
+            "tz_offset": "0",
+        }
+        resp_future = self.client.post(
+            f"/tournaments/{tourn.url_slug}/register",
+            data=post_future_dob,
+            follow_redirects=True,
+        )
+        self.assertIn(b"cannot be today or in the future", resp_future.data)

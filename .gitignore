@@ -96,3 +96,6 @@ mobile/.expo/
 mobile/dist/
 mobile/android/
 mobile/ios/
+
+#video engine
+video_engine/*

@@ -57,8 +57,10 @@
 
                 <div class="form-group">
                     <label class="form-label">Date of Birth (Determines Age Category) *</label>
-                    <input type="date" name="dob" class="form-input" required value="{{ player.dob.isoformat() if player and player.dob else '' }}">
+                    <input type="date" name="dob" id="dob" class="form-input" required value="{{ player.dob.isoformat() if player and player.dob else '' }}" min="1920-01-01" onchange="updateProfileDerivedAge(this.value)" oninput="updateProfileDerivedAge(this.value)">
                     <small style="color: var(--text-muted); font-size: 0.8rem; display: block; margin-top: 0.25rem;">Age category cutoff: As of Dec 31st of tournament year.</small>
+                    <div id="profile_derived_age_box" style="display: none; margin-top: 0.45rem; padding: 0.45rem 0.75rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--accent-primary); align-items: center; gap: 0.5rem;">
+                    </div>
                 </div>
 
                 <div class="form-group">
@@ -166,4 +168,69 @@
         </form>
     </div>
 </div>
+
+<script>
+function updateProfileDerivedAge(dobStr) {
+    const ageBox = document.getElementById('profile_derived_age_box');
+    if (!ageBox) return;
+
+    if (!dobStr) {
+        ageBox.style.display = 'none';
+        return;
+    }
+    const dob = new Date(dobStr);
+    if (isNaN(dob.getTime())) {
+        ageBox.style.display = 'none';
+        return;
+    }
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    dob.setHours(0, 0, 0, 0);
+
+    if (dob >= today) {
+        ageBox.style.display = 'flex';
+        ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
+        ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+        ageBox.style.color = '#ef4444';
+        ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Date of birth cannot be today or in the future.</span>';
+        return;
+    }
+
+    let age = today.getFullYear() - dob.getFullYear();
+    const m = today.getMonth() - dob.getMonth();
+    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+        age--;
+    }
+
+    if (!isNaN(age) && age >= 0) {
+        ageBox.style.display = 'flex';
+        if (age < 4) {
+            ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
+            ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+            ageBox.style.color = '#ef4444';
+            ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Minimum age for player registration is 4 years old.</span>';
+        } else if (age > 100) {
+            ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
+            ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+            ageBox.style.color = '#ef4444';
+            ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Maximum age limit is 100 years.</span>';
+        } else {
+            ageBox.style.background = 'rgba(16, 185, 129, 0.08)';
+            ageBox.style.borderColor = 'rgba(16, 185, 129, 0.28)';
+            ageBox.style.color = 'var(--accent-primary)';
+            ageBox.innerHTML = `<svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary); flex-shrink: 0;"><use href="#icon-calendar"></use></svg>
+                <span>Derived Age: <strong style="font-size: 0.95rem; color: var(--text-primary);">${age} years old</strong></span>`;
+        }
+    } else {
+        ageBox.style.display = 'none';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const dobInput = document.getElementById('dob');
+    if (dobInput && dobInput.value) {
+        updateProfileDerivedAge(dobInput.value);
+    }
+});
+</script>
 {% endblock %}

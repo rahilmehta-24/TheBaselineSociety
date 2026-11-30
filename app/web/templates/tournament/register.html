@@ -323,33 +323,34 @@
 
                 <div class="form-row">
                     <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Age *</label>
-                        <input type="number" name="guest_age" id="guest_age" class="form-input" required min="4" max="100" placeholder="e.g. 21" style="width: 100%;">
-                    </div>
-                    <div class="form-group" style="margin: 0;">
                         <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Mobile Number *</label>
                         <input type="tel" name="guest_mobile" class="form-input" required pattern="[0-9+ -]{10,15}" placeholder="+91 98765 43210" style="width: 100%;">
                     </div>
-                </div>
-
-                <div class="form-row">
                     <div class="form-group" style="margin: 0;">
                         <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Email Address *</label>
                         <input type="email" name="guest_email" class="form-input" required placeholder="alex@example.com" value="{{ current_user.email if current_user else '' }}" style="width: 100%;">
                     </div>
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Gender *</label>
-                        <select name="guest_gender" class="form-input" required style="width: 100%;">
-                            <option value="">Select Gender</option>
-                            <option value="Male">Male</option>
-                            <option value="Female">Female</option>
-                        </select>
-                    </div>
                 </div>
 
                 <div class="form-group" style="margin: 0;">
-                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Date of Birth (Optional)</label>
-                    <input type="date" name="guest_dob" id="guest_dob" class="form-input" style="width: 100%;" onchange="autoCalcAgeFromDob(this.value)">
+                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Gender *</label>
+                    <select name="guest_gender" class="form-input" required style="width: 100%;">
+                        <option value="">Select Gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </select>
+                </div>
+
+                <div class="form-group" style="margin: 0;">
+                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Date of Birth *</label>
+                    <input type="date" name="guest_dob" id="guest_dob" class="form-input" required min="1920-01-01" style="width: 100%;" onchange="autoCalcAgeFromDob(this.value)" oninput="autoCalcAgeFromDob(this.value)">
+                    <input type="hidden" name="guest_age" id="guest_age" value="">
+                    
+                    <!-- Derived Age Display directly below Date of Birth -->
+                    <div id="derived_age_box" style="display: none; margin-top: 0.5rem; padding: 0.55rem 0.85rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--accent-primary); align-items: center; gap: 0.5rem;">
+                        <svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary); flex-shrink: 0;"><use href="#icon-calendar"></use></svg>
+                        <span>Derived Age: <strong id="derived_age_value" style="font-size: 0.95rem; color: var(--text-primary);">-</strong> years old</span>
+                    </div>
                 </div>
             </div>
             {% endif %}
@@ -545,19 +546,65 @@ function setRegPaymentMethod(method) {
     }
 }
 
-function autoCalcAgeFromDob(dobStr) {
-    if (!dobStr) return;
+function autoCalcAgeFromDob(dobStr, targetBoxId = 'derived_age_box') {
+    const ageInput = document.getElementById('guest_age');
+    const ageBox = document.getElementById(targetBoxId);
+    if (!ageBox) return;
+
+    if (!dobStr) {
+        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
+        ageBox.style.display = 'none';
+        return;
+    }
     const dob = new Date(dobStr);
-    if (isNaN(dob.getTime())) return;
+    if (isNaN(dob.getTime())) {
+        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
+        ageBox.style.display = 'none';
+        return;
+    }
     const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    dob.setHours(0, 0, 0, 0);
+
+    if (dob >= today) {
+        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
+        ageBox.style.display = 'flex';
+        ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
+        ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+        ageBox.style.color = '#ef4444';
+        ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Date of birth cannot be today or in the future.</span>';
+        return;
+    }
+
     let age = today.getFullYear() - dob.getFullYear();
     const m = today.getMonth() - dob.getMonth();
     if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
         age--;
     }
-    const ageInput = document.getElementById('guest_age');
-    if (ageInput && !isNaN(age) && age >= 0) {
-        ageInput.value = age;
+
+    if (!isNaN(age) && age >= 0) {
+        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = age;
+        ageBox.style.display = 'flex';
+        if (age < 4) {
+            ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
+            ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+            ageBox.style.color = '#ef4444';
+            ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Minimum age for tournament registration is 4 years old.</span>';
+        } else if (age > 100) {
+            ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
+            ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+            ageBox.style.color = '#ef4444';
+            ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Maximum age limit is 100 years.</span>';
+        } else {
+            ageBox.style.background = 'rgba(16, 185, 129, 0.08)';
+            ageBox.style.borderColor = 'rgba(16, 185, 129, 0.28)';
+            ageBox.style.color = 'var(--accent-primary)';
+            ageBox.innerHTML = `<svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary); flex-shrink: 0;"><use href="#icon-calendar"></use></svg>
+                <span>Derived Age: <strong style="font-size: 0.95rem; color: var(--text-primary);">${age} years old</strong></span>`;
+        }
+    } else {
+        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
+        ageBox.style.display = 'none';
     }
 }
 
@@ -742,7 +789,20 @@ function validateLivePartnerName(input) {
     }
 }
 
-document.addEventListener('DOMContentLoaded', updateForm);
-document.addEventListener('turbo:load', updateForm);
+function initDobDerivedAge() {
+    const dobInput = document.getElementById('guest_dob');
+    if (dobInput && dobInput.value) {
+        autoCalcAgeFromDob(dobInput.value, 'derived_age_box');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    updateForm();
+    initDobDerivedAge();
+});
+document.addEventListener('turbo:load', function() {
+    updateForm();
+    initDobDerivedAge();
+});
 </script>
 {% endblock %}

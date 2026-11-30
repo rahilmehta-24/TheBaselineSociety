@@ -742,7 +742,7 @@ def register_for_tournament(slug):
                 participant_age = clean_age
                 participant_dob = estimate_dob_from_age(participant_age)
             else:
-                flash("Age or Date of Birth is required.", "error")
+                flash("Date of Birth is required.", "error")
                 return redirect(url_for("tournament.register_for_tournament", slug=slug))
 
         # 1. VERIFIED USER IDENTITY: Ensure authenticated user owns the registration or assign anonymous proxy user
