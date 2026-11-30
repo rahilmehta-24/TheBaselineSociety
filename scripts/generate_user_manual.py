@@ -3,15 +3,23 @@ import os
 import subprocess
 import shutil
 
+
 def get_base64_images():
     img_dir = os.path.abspath("docs/images")
     encoded = {}
-    for fname in ["tournament_staff_management.png", "court_pin_login.png", "category_draw_publish_toggle.png", "tournament_desk_roster.png", "public_tournaments_list.png"]:
+    for fname in [
+        "tournament_staff_management.png",
+        "court_pin_login.png",
+        "category_draw_publish_toggle.png",
+        "tournament_desk_roster.png",
+        "public_tournaments_list.png",
+    ]:
         p = os.path.join(img_dir, fname)
         if os.path.exists(p):
             with open(p, "rb") as f:
                 encoded[fname] = base64.b64encode(f.read()).decode("utf-8")
     return encoded
+
 
 def create_markdown_manual():
     md_content = """# 🏆 TourneyPro User Manual
@@ -212,6 +220,7 @@ In team championships, captains nominate which squad players will play in each i
     with open("docs/USER_MANUAL.md", "w") as f:
         f.write(md_content)
     print("Created docs/USER_MANUAL.md with relative image paths successfully!")
+
 
 def create_html_and_pdf_manual(images):
     html_content = f"""<!DOCTYPE html>
@@ -529,7 +538,7 @@ def create_html_and_pdf_manual(images):
     </div>
 
     <div class="screenshot-card">
-        <img src="data:image/png;base64,{images.get('tournament_staff_management.png', '')}" alt="Tournament Staff Management" />
+        <img src="data:image/png;base64,{images.get("tournament_staff_management.png", "")}" alt="Tournament Staff Management" />
         <div class="caption">Figure 1: Staff &amp; Umpires Tab — Appointing Staff Members and Generating 6-Digit Court PINs</div>
     </div>
 
@@ -548,7 +557,7 @@ def create_html_and_pdf_manual(images):
     <p>When generating brackets, TourneyPro keeps draws in <strong>Draft</strong> mode to prevent premature public access while seeds and byes are finalized.</p>
 
     <div class="screenshot-card">
-        <img src="data:image/png;base64,{images.get('category_draw_publish_toggle.png', '')}" alt="Category Draw Publish Toggle" />
+        <img src="data:image/png;base64,{images.get("category_draw_publish_toggle.png", "")}" alt="Category Draw Publish Toggle" />
         <div class="caption">Figure 2: Category Bracket Header — "📢 Publish Draw" toggle and "🔒 Draft Draw" badge</div>
     </div>
 
@@ -571,7 +580,7 @@ def create_html_and_pdf_manual(images):
     <p>For physical tournament registration desks, the director can export a confidential master roster with contact info and payment records.</p>
 
     <div class="screenshot-card">
-        <img src="data:image/png;base64,{images.get('tournament_desk_roster.png', '')}" alt="Tournament Hub Desk Roster" />
+        <img src="data:image/png;base64,{images.get("tournament_desk_roster.png", "")}" alt="Tournament Hub Desk Roster" />
         <div class="caption">Figure 3: Tournament Navigation Bar — "🖨️ Desk Roster PDF" visible exclusively to Directors</div>
     </div>
 
@@ -596,7 +605,7 @@ def create_html_and_pdf_manual(images):
     <p>Umpires do not need a username or password. Simply use the 6-digit court PIN provided by the tournament director.</p>
 
     <div class="screenshot-card">
-        <img src="data:image/png;base64,{images.get('court_pin_login.png', '')}" alt="Court Scoring Mode Login" />
+        <img src="data:image/png;base64,{images.get("court_pin_login.png", "")}" alt="Court Scoring Mode Login" />
         <div class="caption">Figure 4: Tablet-Optimized Court Scoring Mode Login at /t/&lt;slug&gt;/score-login</div>
     </div>
 
@@ -640,7 +649,7 @@ def create_html_and_pdf_manual(images):
 
     <h2>5. For Players, Parents &amp; Spectators</h2>
     <div class="screenshot-card">
-        <img src="data:image/png;base64,{images.get('public_tournaments_list.png', '')}" alt="Public Tournaments Directory" />
+        <img src="data:image/png;base64,{images.get("public_tournaments_list.png", "")}" alt="Public Tournaments Directory" />
         <div class="caption">Figure 5: Public Tournaments Directory — Browse events and follow live brackets</div>
     </div>
 
@@ -677,7 +686,7 @@ def create_html_and_pdf_manual(images):
         "--headless=new",
         f"--print-to-pdf={pdf_path}",
         "--no-pdf-header-footer",
-        f"file://{os.path.abspath(html_path)}"
+        f"file://{os.path.abspath(html_path)}",
     ]
     print("Running Chrome print-to-pdf...")
     res = subprocess.run(cmd, capture_output=True, text=True)
@@ -688,6 +697,7 @@ def create_html_and_pdf_manual(images):
         print("Copied to docs/USER_MANUAL.pdf")
     else:
         print("Chrome PDF output:", res.stderr)
+
 
 if __name__ == "__main__":
     create_markdown_manual()

@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from app.domain.models import Tournament, Match
 from app.services.utils.scheduler import get_order_of_play
+from app.services.utils.time_utils import IST
 
 
 class OrderOfPlayExportAdapter:
@@ -244,5 +245,5 @@ class OrderOfPlayExportAdapter:
             "total_matches": total_matches_in_pdf,
             "total_day_matches": total_day_matches,
             "total_evening_matches": total_eve_matches,
-            "generated_at": datetime.now().strftime("%d %b %Y, %H:%M"),
+            "generated_at": datetime.now(IST).strftime("%d %b %Y, %H:%M"),
         }

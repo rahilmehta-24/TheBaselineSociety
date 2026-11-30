@@ -9,6 +9,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Set
 
 from app.domain.models import db, Tournament, Category, Participant, Registration
+from app.services.utils.time_utils import IST
 
 
 class ParticipantsExportAdapter:
@@ -371,5 +372,5 @@ class ParticipantsExportAdapter:
             "metric_boxes": metric_boxes,
             "total_categories": len(processed_categories),
             "total_unique_participants": len(unique_player_keys),
-            "generated_at": datetime.now().strftime("%d %b %Y, %H:%M"),
+            "generated_at": datetime.now(IST).strftime("%d %b %Y, %H:%M"),
         }

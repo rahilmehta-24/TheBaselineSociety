@@ -8,8 +8,15 @@ import tempfile
 import unittest
 from app import create_app, db
 from app.domain.models import (
-    User, Player, Tournament, Category, Match, Participant,
-    TournamentStaff, Academy, AcademyMember
+    User,
+    Player,
+    Tournament,
+    Category,
+    Match,
+    Participant,
+    TournamentStaff,
+    Academy,
+    AcademyMember,
 )
 from app.domain.constants import (
     PERM_PLATFORM_ACADEMIES_VERIFY,
@@ -26,7 +33,9 @@ from app.domain.constants import (
     PERM_TOURNAMENT_SCORE_SUBMIT,
 )
 from app.services.rbac_service import (
-    has_permission, check_scoring_conflict_of_interest, check_scoring_authorization
+    has_permission,
+    check_scoring_conflict_of_interest,
+    check_scoring_authorization,
 )
 
 
@@ -68,13 +77,18 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
         db.drop_all()
 
     def _login(self, username, password="password123"):
-        return self.client.post("/login", data={
-            "username": username,
-            "password": password
-        }, follow_redirects=False)
+        return self.client.post(
+            "/login", data={"username": username, "password": password}, follow_redirects=False
+        )
 
     def _create_user(self, username, email, role="user", password="password123"):
-        u = User(username=username, email=email, role=role, profile_completed=True, completion_percentage=100)
+        u = User(
+            username=username,
+            email=email,
+            role=role,
+            profile_completed=True,
+            completion_percentage=100,
+        )
         u.set_password(password)
         db.session.add(u)
         db.session.flush()
@@ -94,7 +108,9 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
 
     def test_02_platform_support_strict_boundary_enforcement(self):
         """Platform Support can view users/academies but CANNOT verify academies or score matches."""
-        support_user = self._create_user("support_agent_1", "support1@baseline.test", role="support")
+        support_user = self._create_user(
+            "support_agent_1", "support1@baseline.test", role="support"
+        )
         db.session.commit()
 
         # Permitted support capabilities
@@ -114,7 +130,10 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
         self.assertEqual(res_view.status_code, 200)
 
         # Web Route Verification: Support CANNOT create, modify role, or delete users (403)
-        res_create = self.client.post("/admin/users/create", data={"username": "hacker", "email": "hacker@test.com", "password": "pass"})
+        res_create = self.client.post(
+            "/admin/users/create",
+            data={"username": "hacker", "email": "hacker@test.com", "password": "pass"},
+        )
         self.assertEqual(res_create.status_code, 403)
 
         target_user = self._create_user("target_u", "target@baseline.test", role="user")
@@ -134,17 +153,38 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
         member_a = self._create_user("member_a", "member_a@test.com", role="user")
         owner_b = self._create_user("owner_b", "owner_b@test.com", role="admin")
 
-        academy_a = Academy(name="Apex Academy", url_slug="apex-academy", owner_id=owner_a.id, status="ACTIVE")
-        academy_b = Academy(name="Beacon Academy", url_slug="beacon-academy", owner_id=owner_b.id, status="ACTIVE")
+        academy_a = Academy(
+            name="Apex Academy", url_slug="apex-academy", owner_id=owner_a.id, status="ACTIVE"
+        )
+        academy_b = Academy(
+            name="Beacon Academy", url_slug="beacon-academy", owner_id=owner_b.id, status="ACTIVE"
+        )
         db.session.add_all([academy_a, academy_b])
         db.session.flush()
 
         # Memberships
-        db.session.add_all([
-            AcademyMember(academy_id=academy_a.id, user_id=admin_a.id, role="admin", membership_status="ACTIVE"),
-            AcademyMember(academy_id=academy_a.id, user_id=coach_a.id, role="coach", membership_status="ACTIVE"),
-            AcademyMember(academy_id=academy_a.id, user_id=member_a.id, role="member", membership_status="ACTIVE"),
-        ])
+        db.session.add_all(
+            [
+                AcademyMember(
+                    academy_id=academy_a.id,
+                    user_id=admin_a.id,
+                    role="admin",
+                    membership_status="ACTIVE",
+                ),
+                AcademyMember(
+                    academy_id=academy_a.id,
+                    user_id=coach_a.id,
+                    role="coach",
+                    membership_status="ACTIVE",
+                ),
+                AcademyMember(
+                    academy_id=academy_a.id,
+                    user_id=member_a.id,
+                    role="member",
+                    membership_status="ACTIVE",
+                ),
+            ]
+        )
         db.session.commit()
 
         scope_a = {"academy_id": academy_a.id, "academy": academy_a}
@@ -177,15 +217,21 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
         scorer = self._create_user("t_scorer", "tscorer@test.com", role="user")
         viewer = self._create_user("t_viewer", "tviewer@test.com", role="user")
 
-        tournament = Tournament(name="City Open", url_slug="city-open", user_id=owner.id, status="in_progress")
+        tournament = Tournament(
+            name="City Open", url_slug="city-open", user_id=owner.id, status="in_progress"
+        )
         db.session.add(tournament)
         db.session.flush()
 
-        db.session.add_all([
-            TournamentStaff(tournament_id=tournament.id, user_id=director.id, role="director"),
-            TournamentStaff(tournament_id=tournament.id, user_id=draw_admin.id, role="draw_admin"),
-            TournamentStaff(tournament_id=tournament.id, user_id=scorer.id, role="scorer"),
-        ])
+        db.session.add_all(
+            [
+                TournamentStaff(tournament_id=tournament.id, user_id=director.id, role="director"),
+                TournamentStaff(
+                    tournament_id=tournament.id, user_id=draw_admin.id, role="draw_admin"
+                ),
+                TournamentStaff(tournament_id=tournament.id, user_id=scorer.id, role="scorer"),
+            ]
+        )
         db.session.commit()
 
         scope = {"tournament_id": tournament.id, "tournament": tournament}
@@ -220,21 +266,54 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
         opponent_u = self._create_user("opp_player", "opp@test.com", role="user")
         neutral_scorer = self._create_user("neutral_ref", "ref@test.com", role="user")
 
-        p_host = Player(user_id=host.id, name="Host Player", email="hostp@test.com", gender="Male", age_category="Open")
-        p_opp = Player(user_id=opponent_u.id, name="Opponent Player", email="opp@test.com", gender="Male", age_category="Open")
+        p_host = Player(
+            user_id=host.id,
+            name="Host Player",
+            email="hostp@test.com",
+            gender="Male",
+            age_category="Open",
+        )
+        p_opp = Player(
+            user_id=opponent_u.id,
+            name="Opponent Player",
+            email="opp@test.com",
+            gender="Male",
+            age_category="Open",
+        )
         db.session.add_all([p_host, p_opp])
         db.session.flush()
 
-        tournament = Tournament(name="Host Club Trophy", url_slug="host-club-trophy", user_id=host.id, status="in_progress")
+        tournament = Tournament(
+            name="Host Club Trophy",
+            url_slug="host-club-trophy",
+            user_id=host.id,
+            status="in_progress",
+        )
         db.session.add(tournament)
         db.session.flush()
 
-        category = Category(tournament_id=tournament.id, name="Men's Singles", gender="Male", age_category="Open", format="knockout")
+        category = Category(
+            tournament_id=tournament.id,
+            name="Men's Singles",
+            gender="Male",
+            age_category="Open",
+            format="knockout",
+        )
         db.session.add(category)
         db.session.flush()
 
-        part1 = Participant(tournament_id=tournament.id, category_id=category.id, player_id=p_host.id, name="Host Player")
-        part2 = Participant(tournament_id=tournament.id, category_id=category.id, player_id=p_opp.id, name="Opponent Player")
+        part1 = Participant(
+            tournament_id=tournament.id,
+            category_id=category.id,
+            player_id=p_host.id,
+            name="Host Player",
+        )
+        part2 = Participant(
+            tournament_id=tournament.id,
+            category_id=category.id,
+            player_id=p_opp.id,
+            name="Opponent Player",
+        )
         db.session.add_all([part1, part2])
         db.session.flush()
 
@@ -245,12 +324,14 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
             match_number=1,
             participant1_id=part1.id,
             participant2_id=part2.id,
-            status="pending"
+            status="pending",
         )
         db.session.add(match)
 
         # Neutral scorer staff appointment
-        db.session.add(TournamentStaff(tournament_id=tournament.id, user_id=neutral_scorer.id, role="official"))
+        db.session.add(
+            TournamentStaff(tournament_id=tournament.id, user_id=neutral_scorer.id, role="official")
+        )
         db.session.commit()
 
         # 1. Host has permission to score tournament generally
@@ -271,7 +352,13 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
 
         # 4. Same check holds for Doubles: Partner cannot score match either
         partner_u = self._create_user("partner_u", "partner@test.com", role="user")
-        p_partner = Player(user_id=partner_u.id, name="Partner Player", email="partner@test.com", gender="Male", age_category="Open")
+        p_partner = Player(
+            user_id=partner_u.id,
+            name="Partner Player",
+            email="partner@test.com",
+            gender="Male",
+            age_category="Open",
+        )
         db.session.add(p_partner)
         db.session.flush()
 
@@ -282,5 +369,5 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
             check_scoring_conflict_of_interest(match, partner_u)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

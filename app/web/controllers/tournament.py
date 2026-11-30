@@ -1,6 +1,16 @@
 import random
 from app.services.utils.audit import log_audit
-from flask import Blueprint, render_template, request, redirect, url_for, flash, jsonify, session, current_app
+from flask import (
+    Blueprint,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    flash,
+    jsonify,
+    session,
+    current_app,
+)
 from app.domain.models import (
     db,
     Tournament,
@@ -497,7 +507,9 @@ def register_for_tournament(slug):
                 session[session_view_key] = True
             except Exception as e:
                 db.session.rollback()
-                current_app.logger.warning("Could not increment tournament registration views: %s", e)
+                current_app.logger.warning(
+                    "Could not increment tournament registration views: %s", e
+                )
 
     player = None
     if current_u:
@@ -528,7 +540,14 @@ def register_for_tournament(slug):
                 return redirect(url_for("tournament.register_for_tournament", slug=slug))
 
         # Calculate total fee (entry fee is per person; doubles teams pay per-person fee * 2)
-        total_due = sum(getattr(cat, "team_entry_fee", (cat.entry_fee or 0.0) * (2 if getattr(cat, "is_doubles", False) else 1)) for cat in selected_categories)
+        total_due = sum(
+            getattr(
+                cat,
+                "team_entry_fee",
+                (cat.entry_fee or 0.0) * (2 if getattr(cat, "is_doubles", False) else 1),
+            )
+            for cat in selected_categories
+        )
 
         # Payment method handling: 'online' or 'cash'
         payment_method = request.form.get("payment_method", "online").strip().lower()
@@ -554,7 +573,11 @@ def register_for_tournament(slug):
 
         partners_data = {}
         for cat in selected_categories:
-            if "Doubles" in cat.name or (cat.format and "doubles" in cat.format):
+            if (
+                getattr(cat, "is_doubles", False)
+                or "doubles" in (cat.name or "").lower()
+                or (cat.format and "doubles" in cat.format.lower())
+            ):
                 p_name = request.form.get(f"partner_name_{cat.id}", "").strip()
                 p_age_str = request.form.get(f"partner_age_{cat.id}", "").strip()
                 p_mobile = request.form.get(f"partner_mobile_{cat.id}", "").strip()
@@ -809,8 +832,10 @@ def register_for_tournament(slug):
                 p2_obj.contact_number if p2_obj else partners_data.get(cat.id, {}).get("mobile")
             )
 
-            is_cat_doubles = "Doubles" in cat.name or (
-                cat.format and "doubles" in cat.format.lower()
+            is_cat_doubles = (
+                getattr(cat, "is_doubles", False)
+                or "doubles" in (cat.name or "").lower()
+                or (cat.format and "doubles" in cat.format.lower())
             )
             if is_cat_doubles:
                 if p2_id and p2_id == new_player.id:
@@ -834,7 +859,11 @@ def register_for_tournament(slug):
                         )
                         return redirect(url_for("tournament.register_tournament", slug=slug))
 
-            cat_fee = getattr(cat, "team_entry_fee", (cat.entry_fee or 0.0) * (2 if getattr(cat, "is_doubles", False) else 1))
+            cat_fee = getattr(
+                cat,
+                "team_entry_fee",
+                (cat.entry_fee or 0.0) * (2 if getattr(cat, "is_doubles", False) else 1),
+            )
             amount_due = cat_fee
 
             reg_status = "pending" if amount_due > 0 else "approved"
@@ -902,7 +931,6 @@ def register_for_tournament(slug):
         except Exception as e:
             current_app.logger.error("Failed to dispatch registration email notifications: %s", e)
 
-
         is_guest = not current_u
         if total_due > 0:
             if payment_method == "cash":
@@ -934,9 +962,7 @@ def register_for_tournament(slug):
             tournament_id=tournament.id, status="approved"
         ).count()
         conversion_rate = (
-            round((total_registrations / total_views) * 100, 1)
-            if total_views > 0
-            else 0.0
+            round((total_registrations / total_views) * 100, 1) if total_views > 0 else 0.0
         )
         admin_telemetry = {
             "total_views": total_views,
@@ -973,7 +999,17 @@ def manage_tournament(slug):
 
         try:
             if action == "approve_registration":
+                reg_ids_str = request.form.get("registration_ids", "").strip()
                 reg_id = request.form.get("registration_id", type=int)
+
+                reg_ids = []
+                if reg_ids_str:
+                    reg_ids = [
+                        int(x.strip()) for x in reg_ids_str.split(",") if x.strip().isdigit()
+                    ]
+                elif reg_id:
+                    reg_ids = [reg_id]
+
                 payment_method = request.form.get("payment_method", "online").strip().lower()
                 if payment_method not in ["online", "cash"]:
                     payment_method = "online"
@@ -981,8 +1017,14 @@ def manage_tournament(slug):
                 custom_tx_id = request.form.get("transaction_id", "").strip()
                 cash_notes = request.form.get("cash_notes", "").strip()
 
-                reg = db.session.get(Registration, reg_id)
-                if reg:
+                approved_count = 0
+                player_display_name = ""
+
+                for rid in reg_ids:
+                    reg = db.session.get(Registration, rid)
+                    if not reg or reg.status != "pending":
+                        continue
+
                     reg.status = "approved"
                     reg.payment_status = "paid"
                     reg.payment_method = payment_method
@@ -999,10 +1041,16 @@ def manage_tournament(slug):
                             reg.transaction_id = "CASH"
 
                     # Create Participant
+                    participant_name = (
+                        f"{reg.player.name}{' / ' + reg.partner_name if reg.partner_name else ''}"
+                    )
+                    if not player_display_name:
+                        player_display_name = reg.player.name if reg.player else participant_name
+
                     participant = Participant(
                         tournament_id=tournament.id,
                         category_id=reg.category_id,
-                        name=f"{reg.player.name}{' / ' + reg.partner_name if reg.partner_name else ''}",
+                        name=participant_name,
                         player_id=reg.player_id,
                         player2_id=reg.player2_id,
                         partner_name=reg.partner_name,
@@ -1015,34 +1063,67 @@ def manage_tournament(slug):
                         payment_method=payment_method,
                     )
                     db.session.add(participant)
+                    approved_count += 1
                     try:
                         from app.services.notification_service import notify_registration_status
 
                         notify_registration_status(reg, "approved")
                     except Exception:
                         pass
+
+                if approved_count > 0:
                     db.session.commit()
                     method_name = "Online" if payment_method == "online" else "Cash"
-                    flash(
-                        f"Registration for {participant.name} approved ({method_name} payment verified).",
-                        "success",
-                    )
+                    if approved_count == 1:
+                        flash(
+                            f"Registration for {player_display_name} approved ({method_name} payment verified).",
+                            "success",
+                        )
+                    else:
+                        flash(
+                            f"Approved {approved_count} categories for {player_display_name} ({method_name} payment verified).",
+                            "success",
+                        )
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
 
             elif action == "reject_registration":
+                reg_ids_str = request.form.get("registration_ids", "").strip()
                 reg_id = request.form.get("registration_id", type=int)
-                reg = db.session.get(Registration, reg_id)
-                if reg:
-                    player_name = reg.player.name if reg.player else "player"
-                    reg.status = "rejected"
-                    try:
-                        from app.services.notification_service import notify_registration_status
 
-                        notify_registration_status(reg, "rejected")
-                    except Exception:
-                        pass
+                reg_ids = []
+                if reg_ids_str:
+                    reg_ids = [
+                        int(x.strip()) for x in reg_ids_str.split(",") if x.strip().isdigit()
+                    ]
+                elif reg_id:
+                    reg_ids = [reg_id]
+
+                rejected_count = 0
+                player_name = ""
+
+                for rid in reg_ids:
+                    reg = db.session.get(Registration, rid)
+                    if reg and reg.status == "pending":
+                        if not player_name and reg.player:
+                            player_name = reg.player.name
+                        reg.status = "rejected"
+                        rejected_count += 1
+                        try:
+                            from app.services.notification_service import notify_registration_status
+
+                            notify_registration_status(reg, "rejected")
+                        except Exception:
+                            pass
+
+                if rejected_count > 0:
                     db.session.commit()
-                    flash(f"Registration for {player_name} rejected.", "warning")
+                    if rejected_count == 1:
+                        flash(f"Registration for {player_name or 'player'} rejected.", "warning")
+                    else:
+                        flash(
+                            f"Rejected {rejected_count} registrations for {player_name or 'player'}.",
+                            "warning",
+                        )
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
 
             elif action == "add_participant":
@@ -1265,6 +1346,88 @@ def manage_tournament(slug):
                     db.session.delete(participant)
                     db.session.commit()
                     flash(f"Removed participant: {participant.name}", "info")
+                return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
+
+            elif action == "update_participant_partner":
+                participant_id = request.form.get("participant_id", type=int)
+                partner_name = request.form.get("partner_name", "").strip()
+                partner_mobile = request.form.get("partner_mobile", "").strip()
+
+                participant = db.session.get(Participant, participant_id)
+                if not participant or participant.tournament_id != tournament.id:
+                    flash("Participant not found.", "error")
+                    return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
+
+                # Determine primary player's name
+                if participant.player and participant.player.name:
+                    p1_name = participant.player.name
+                elif "/" in (participant.name or ""):
+                    p1_name = participant.name.split("/")[0].strip()
+                else:
+                    p1_name = participant.name or "Player"
+
+                if partner_name:
+                    ok, clean_pname = validate_name(partner_name, field_name="Partner Name")
+                    if not ok:
+                        flash(clean_pname, "error")
+                        return redirect(
+                            url_for("tournament.manage_tournament", slug=slug) + "#players"
+                        )
+                    partner_name = clean_pname
+
+                if partner_mobile:
+                    ok, clean_pmob = validate_mobile(
+                        partner_mobile, required=False, field_name="Partner Mobile"
+                    )
+                    if not ok:
+                        flash(clean_pmob, "error")
+                        return redirect(
+                            url_for("tournament.manage_tournament", slug=slug) + "#players"
+                        )
+                    partner_mobile = clean_pmob
+
+                p2_player = None
+                if partner_name:
+                    if partner_mobile:
+                        p2_player = Player.query.filter(
+                            Player.contact_number == partner_mobile
+                        ).first()
+                    if not p2_player:
+                        p2_player = Player.query.filter_by(name=partner_name).first()
+                    if not p2_player:
+                        p2_player = Player(
+                            name=partner_name,
+                            contact_number=partner_mobile or None,
+                            gender=participant.gender or "Male",
+                        )
+                        db.session.add(p2_player)
+                        db.session.flush()
+
+                participant.player2_id = p2_player.id if p2_player else None
+                participant.partner_name = partner_name or None
+                participant.partner_mobile = partner_mobile or None
+                participant.name = f"{p1_name} / {partner_name}" if partner_name else p1_name
+
+                # Sync corresponding registration if one exists
+                if participant.player_id and participant.category_id:
+                    reg = Registration.query.filter_by(
+                        tournament_id=tournament.id,
+                        category_id=participant.category_id,
+                        player_id=participant.player_id,
+                    ).first()
+                    if reg:
+                        reg.partner_name = partner_name or None
+                        reg.partner_mobile = partner_mobile or None
+                        reg.player2_id = p2_player.id if p2_player else None
+
+                db.session.commit()
+                if partner_name:
+                    flash(
+                        f"Updated doubles partner for {p1_name} to {partner_name}.",
+                        "success",
+                    )
+                else:
+                    flash(f"Removed doubles partner for {p1_name}.", "info")
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
 
             elif action == "open_registration":
@@ -1642,9 +1805,47 @@ def manage_tournament(slug):
         except Exception:
             parsed_daily_hours = {}
 
-    pending_registrations = Registration.query.filter_by(
-        tournament_id=tournament.id, status="pending"
-    ).all()
+    pending_registrations = (
+        Registration.query.filter_by(tournament_id=tournament.id, status="pending")
+        .order_by(Registration.created_at.asc())
+        .all()
+    )
+
+    grouped_pending = []
+    seen_groups = {}
+    for reg in pending_registrations:
+        group_key = (
+            reg.player_id,
+            reg.transaction_id.strip() if reg.transaction_id else (reg.payment_method or "pending"),
+        )
+        p_name = reg.partner_name or (reg.player2.name if reg.player2 else None)
+        if group_key not in seen_groups:
+            group_item = {
+                "player": reg.player,
+                "player_id": reg.player_id,
+                "partner_name": p_name,
+                "transaction_id": reg.transaction_id,
+                "payment_method": reg.payment_method or "online",
+                "contact_number": reg.player.contact_number if reg.player else "",
+                "created_at": reg.created_at,
+                "registrations": [reg],
+                "total_amount_due": float(reg.amount_due or 0.0),
+                "reg_ids": [reg.id],
+            }
+            seen_groups[group_key] = group_item
+            grouped_pending.append(group_item)
+        else:
+            seen_groups[group_key]["registrations"].append(reg)
+            seen_groups[group_key]["total_amount_due"] += float(reg.amount_due or 0.0)
+            seen_groups[group_key]["reg_ids"].append(reg.id)
+            if not seen_groups[group_key]["partner_name"] and p_name:
+                seen_groups[group_key]["partner_name"] = p_name
+
+    for g in grouped_pending:
+        g["reg_ids_csv"] = ",".join(str(i) for i in g["reg_ids"])
+        g["categories_display"] = " & ".join(
+            r.category.name for r in g["registrations"] if r.category
+        )
     staff_members = TournamentStaff.query.filter_by(tournament_id=tournament.id).all()
     import_batches = (
         ParticipantImportBatch.query.filter_by(tournament_id=tournament.id)
@@ -1665,6 +1866,7 @@ def manage_tournament(slug):
     return render_template(
         "tournament/manage.html",
         pending_registrations=pending_registrations,
+        grouped_pending_registrations=grouped_pending,
         tournament=tournament,
         participants=participants,
         total_players=total_players,
@@ -2057,17 +2259,28 @@ def schedule_match(match_id):
     scheduled_time_str = data.get("scheduled_time")
 
     if scheduled_time_str:
-        try:
-            # First try parsing the custom format they type in
-            match.scheduled_time = datetime.strptime(scheduled_time_str, "%d/%m/%Y %H:%M %p")
-        except ValueError:
+        parsed_dt = None
+        for fmt in (
+            "%d/%m/%Y %H:%M",
+            "%d/%m/%Y %H:%M %p",
+            "%Y-%m-%dT%H:%M",
+            "%Y-%m-%d %H:%M:%S",
+            "%Y-%m-%d %H:%M",
+        ):
             try:
-                # Fall back to standard ISO string from datetime-local
-                match.scheduled_time = datetime.fromisoformat(scheduled_time_str)
+                parsed_dt = datetime.strptime(scheduled_time_str.strip(), fmt)
+                break
+            except (ValueError, TypeError):
+                pass
+        if not parsed_dt:
+            try:
+                parsed_dt = datetime.fromisoformat(scheduled_time_str)
             except Exception as e:
-                return jsonify(
-                    {"success": False, "message": f"Invalid datetime format: {str(e)}"}
-                ), 400
+                return (
+                    jsonify({"success": False, "message": f"Invalid datetime format: {str(e)}"}),
+                    400,
+                )
+        match.scheduled_time = parsed_dt
     else:
         match.scheduled_time = None
 

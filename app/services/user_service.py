@@ -8,9 +8,14 @@ from datetime import date, timedelta
 from typing import Optional, Dict, Any
 from app import db
 from app.domain.models import (
-    User, Player, Tournament, Registration,
-    TournamentStaff, Academy, AcademyMember,
-    UserNotificationPreferences
+    User,
+    Player,
+    Tournament,
+    Registration,
+    TournamentStaff,
+    Academy,
+    AcademyMember,
+    UserNotificationPreferences,
 )
 
 # Standard Notification Messages (Exact String Specifications)
@@ -28,15 +33,9 @@ MSG_VERIFICATION_FAILED = (
 )
 
 # Standard User Registration Messages
-MSG_REGISTRATION_CLEAN_WORKSPACE = (
-    "Registration successful! Your Baseline Society account and personal workspace have been created."
-)
-MSG_REGISTRATION_EXISTING_DATA = (
-    "Your account has been successfully registered. Previously saved data associated with your account has been retained."
-)
-MSG_REGISTRATION_INIT_FAILED = (
-    "Your account was created, but profile initialization could not be completed. Please contact the administrator."
-)
+MSG_REGISTRATION_CLEAN_WORKSPACE = "Registration successful! Your Baseline Society account and personal workspace have been created."
+MSG_REGISTRATION_EXISTING_DATA = "Your account has been successfully registered. Previously saved data associated with your account has been retained."
+MSG_REGISTRATION_INIT_FAILED = "Your account was created, but profile initialization could not be completed. Please contact the administrator."
 
 
 class UserCreationResult:
@@ -163,8 +162,7 @@ def admin_create_user(
         # Check if an unassigned player profile previously existed for this email
         # that should be preserved and linked to this newly created user ID
         unassigned_player = Player.query.filter(
-            Player.user_id.is_(None),
-            Player.email.ilike(email)
+            Player.user_id.is_(None), Player.email.ilike(email)
         ).first()
 
         if unassigned_player:
@@ -216,12 +214,18 @@ def admin_create_user(
             # Verify User persists in database by user_id
             reloaded_user = db.session.get(User, actual_user_id)
             if not reloaded_user:
-                raise ValueError("User record not found in database during post-creation verification")
+                raise ValueError(
+                    "User record not found in database during post-creation verification"
+                )
 
             # Verify notification preferences exist and are strictly bound to user_id
-            reloaded_prefs = UserNotificationPreferences.query.filter_by(user_id=actual_user_id).first()
+            reloaded_prefs = UserNotificationPreferences.query.filter_by(
+                user_id=actual_user_id
+            ).first()
             if not reloaded_prefs or reloaded_prefs.user_id != actual_user_id:
-                raise ValueError("Notification preferences missing or not strictly associated with user_id")
+                raise ValueError(
+                    "Notification preferences missing or not strictly associated with user_id"
+                )
 
             if not has_existing_data:
                 # Verify strict isolation for clean workspace:
@@ -231,7 +235,9 @@ def admin_create_user(
                 s_count = TournamentStaff.query.filter_by(user_id=actual_user_id).count()
 
                 if t_count != 0 or r_count != 0 or s_count != 0:
-                    raise ValueError("Unintended foreign data detected in freshly initialized workspace")
+                    raise ValueError(
+                        "Unintended foreign data detected in freshly initialized workspace"
+                    )
 
                 if role in ("user", "player"):
                     reloaded_player = Player.query.filter_by(user_id=actual_user_id).first()
@@ -301,8 +307,7 @@ def ensure_user_profile(user_id: int) -> Optional[Player]:
 
     # Check if an unassigned player profile exists with user's email
     unassigned = Player.query.filter(
-        Player.user_id.is_(None),
-        Player.email.ilike(user.email)
+        Player.user_id.is_(None), Player.email.ilike(user.email)
     ).first()
     if unassigned:
         unassigned.user_id = user.id
@@ -324,7 +329,7 @@ def ensure_user_profile(user_id: int) -> Optional[Player]:
         total_points=0.0,
         matches_played=0,
         matches_won=0,
-        matches_lost=0
+        matches_lost=0,
     )
     db.session.add(new_player)
     db.session.commit()
@@ -372,9 +377,7 @@ def register_user(
         calculate_canonical_age_category,
         calculate_profile_completion_percentage,
     )
-    from app.services.utils.validation import (
-        validate_username, validate_email, validate_password
-    )
+    from app.services.utils.validation import validate_username, validate_email, validate_password
 
     username = (username or "").strip()
     email = (email or "").strip().lower()
@@ -464,8 +467,7 @@ def register_user(
 
         # Check for unassigned records with this email or existing data
         unassigned_player = Player.query.filter(
-            Player.user_id.is_(None),
-            Player.email.ilike(email)
+            Player.user_id.is_(None), Player.email.ilike(email)
         ).first()
 
         existing_record_count = check_user_existing_data(actual_user_id)
@@ -503,7 +505,9 @@ def register_user(
                 )
                 user.completion_percentage = pct_calc["percentage"]
                 user.profile_completed = pct_calc["is_complete"]
-                existing_player.profile_status = "complete" if pct_calc["is_complete"] else "incomplete"
+                existing_player.profile_status = (
+                    "complete" if pct_calc["is_complete"] else "incomplete"
+                )
         else:
             display_name = full_name.strip() if full_name else username
             current_date = date.today()
@@ -528,7 +532,7 @@ def register_user(
             new_player = Player(
                 user_id=actual_user_id,
                 name=display_name,
-                gender=gender if gender in ('Male', 'Female', 'Other') else None,
+                gender=gender if gender in ("Male", "Female", "Other") else None,
                 dob=dob,
                 email=email,
                 contact_number=contact_number.strip() if contact_number else None,
@@ -553,7 +557,7 @@ def register_user(
                 total_points=0.0,
                 matches_played=0,
                 matches_won=0,
-                matches_lost=0
+                matches_lost=0,
             )
             db.session.add(new_player)
             user.completion_percentage = pct_calc["percentage"]
@@ -748,12 +752,17 @@ def complete_player_profile(
 def verify_user_email(token: str) -> Dict[str, Any]:
     """Verifies a user's email via the verification token."""
     from datetime import datetime
+
     if not token or not str(token).strip():
         return {"success": False, "message": "Invalid verification token.", "status_code": 400}
 
     user = User.query.filter_by(email_verification_token=token.strip()).first()
     if not user:
-        return {"success": False, "message": "Verification token expired or invalid.", "status_code": 404}
+        return {
+            "success": False,
+            "message": "Verification token expired or invalid.",
+            "status_code": 404,
+        }
 
     user.is_email_verified = True
     user.email_verified_at = datetime.utcnow()
@@ -775,7 +784,7 @@ def request_password_reset(email: str) -> Dict[str, Any]:
         return {
             "success": True,
             "message": "If an account exists with that email, a password reset link has been dispatched.",
-            "token": None
+            "token": None,
         }
 
     token = secrets.token_urlsafe(32)
@@ -787,14 +796,12 @@ def request_password_reset(email: str) -> Dict[str, Any]:
         "success": True,
         "message": "Password reset token generated.",
         "token": token,
-        "user": user
+        "user": user,
     }
 
 
 def reset_password_with_token(
-    token: str,
-    new_password: str,
-    password_confirm: Optional[str] = None
+    token: str, new_password: str, password_confirm: Optional[str] = None
 ) -> Dict[str, Any]:
     """Resets user password with token validation and expiration checking."""
     from datetime import datetime
@@ -808,18 +815,31 @@ def reset_password_with_token(
 
     ok, msg = validate_password(new_password, min_length=8)
     if not ok:
-        return {"success": False, "message": msg or "Password does not meet complexity requirements.", "status_code": 400}
+        return {
+            "success": False,
+            "message": msg or "Password does not meet complexity requirements.",
+            "status_code": 400,
+        }
 
     user = User.query.filter_by(password_reset_token=token.strip()).first()
-    if not user or not user.password_reset_expires_at or user.password_reset_expires_at < datetime.utcnow():
-        return {"success": False, "message": "Password reset token has expired or is invalid.", "status_code": 400}
+    if (
+        not user
+        or not user.password_reset_expires_at
+        or user.password_reset_expires_at < datetime.utcnow()
+    ):
+        return {
+            "success": False,
+            "message": "Password reset token has expired or is invalid.",
+            "status_code": 400,
+        }
 
     user.set_password(new_password)
     user.password_reset_token = None
     user.password_reset_expires_at = None
     db.session.commit()
 
-    return {"success": True, "message": "Password has been reset successfully. Please log in.", "user": user}
-
-
-
+    return {
+        "success": True,
+        "message": "Password has been reset successfully. Please log in.",
+        "user": user,
+    }

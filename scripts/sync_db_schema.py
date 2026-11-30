@@ -66,7 +66,9 @@ def sync_schema():
 
             for col in table.columns:
                 if col.name not in existing_cols:
-                    print(f"[Sync] Missing column detected: {table_name}.{col.name} ({col.type}). Adding...")
+                    print(
+                        f"[Sync] Missing column detected: {table_name}.{col.name} ({col.type}). Adding..."
+                    )
                     try:
                         col_type_sql = col.type.compile(engine.dialect)
 
@@ -76,7 +78,11 @@ def sync_schema():
                             arg = col.server_default.arg
                             default_text = arg.text if hasattr(arg, "text") else str(arg)
                             default_sql = f" DEFAULT {default_text}"
-                        elif col.default is not None and hasattr(col.default, "arg") and not callable(col.default.arg):
+                        elif (
+                            col.default is not None
+                            and hasattr(col.default, "arg")
+                            and not callable(col.default.arg)
+                        ):
                             val = col.default.arg
                             if isinstance(val, bool):
                                 default_sql = f" DEFAULT {'TRUE' if val else 'FALSE'}"
@@ -97,25 +103,33 @@ def sync_schema():
                         added_columns.append(f"{table_name}.{col.name}")
                         print(f"[Sync] Successfully added column: {table_name}.{col.name}")
                     except Exception as e:
-                        print(f"[Error] Failed to add column {table_name}.{col.name}: {e}", file=sys.stderr)
+                        print(
+                            f"[Error] Failed to add column {table_name}.{col.name}: {e}",
+                            file=sys.stderr,
+                        )
                         return 1
 
         # 3. Bootstrap superadmin if database has no users
         try:
             from app.web.controllers.auth import bootstrap_superadmin
+
             bootstrap_superadmin()
         except Exception as e:
             print(f"[Notice] Superadmin bootstrap check: {e}")
 
         print("-" * 60)
         if added_tables or added_columns:
-            print(f"[Success] Schema sync complete: Added {len(added_tables)} tables, {len(added_columns)} columns.")
+            print(
+                f"[Success] Schema sync complete: Added {len(added_tables)} tables, {len(added_columns)} columns."
+            )
             if added_tables:
                 print(f"  - New Tables: {', '.join(added_tables)}")
             if added_columns:
                 print(f"  - New Columns: {', '.join(added_columns)}")
         else:
-            print("[Success] All tables and columns are 100% in sync with models. No additions required.")
+            print(
+                "[Success] All tables and columns are 100% in sync with models. No additions required."
+            )
         print("=" * 60)
         return 0
 

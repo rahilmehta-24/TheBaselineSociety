@@ -15,9 +15,7 @@ _attempts = defaultdict(list)
 
 
 def check_rate_limit(
-    key: str,
-    max_requests: int = 10,
-    window_seconds: int = 60
+    key: str, max_requests: int = 10, window_seconds: int = 60
 ) -> Tuple[bool, int]:
     """
     Checks if a given key has exceeded the maximum number of requests
@@ -54,4 +52,3 @@ def reset_rate_limit(key: str) -> None:
     """Clears rate limit records for a given key upon successful action."""
     with _lock:
         _attempts.pop(key, None)
-

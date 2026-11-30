@@ -8,7 +8,16 @@ import tempfile
 import unittest
 from datetime import datetime
 from app import create_app, db
-from app.domain.models import User, Player, Tournament, Category, Registration, Academy, AcademyMember, AuditLog
+from app.domain.models import (
+    User,
+    Player,
+    Tournament,
+    Category,
+    Registration,
+    Academy,
+    AcademyMember,
+    AuditLog,
+)
 from app.services.academy_service import (
     add_academy_member,
     transfer_user_academy_membership,
@@ -61,10 +70,18 @@ class Phase4AcademyMembershipTestCase(unittest.TestCase):
         return u
 
     def _create_active_academy(self, name, slug, owner):
-        acad = Academy(name=name, url_slug=slug, owner_id=owner.id, status="ACTIVE", created_at=datetime.utcnow())
+        acad = Academy(
+            name=name,
+            url_slug=slug,
+            owner_id=owner.id,
+            status="ACTIVE",
+            created_at=datetime.utcnow(),
+        )
         db.session.add(acad)
         db.session.flush()
-        owner_mem = AcademyMember(academy_id=acad.id, user_id=owner.id, role="owner", membership_status="ACTIVE")
+        owner_mem = AcademyMember(
+            academy_id=acad.id, user_id=owner.id, role="owner", membership_status="ACTIVE"
+        )
         db.session.add(owner_mem)
         db.session.flush()
         return acad
@@ -111,24 +128,30 @@ class Phase4AcademyMembershipTestCase(unittest.TestCase):
             user_id=player_user.id,
             target_academy_id=acad_b.id,
             acting_user=player_user,
-            reason="Relocated to south campus"
+            reason="Relocated to south campus",
         )
 
         self.assertEqual(new_mem.academy_id, acad_b.id)
         self.assertEqual(new_mem.membership_status, "ACTIVE")
 
         # Previous membership in North must now be TRANSFERRED
-        old_mem = AcademyMember.query.filter_by(academy_id=acad_a.id, user_id=player_user.id).first()
+        old_mem = AcademyMember.query.filter_by(
+            academy_id=acad_a.id, user_id=player_user.id
+        ).first()
         self.assertEqual(old_mem.membership_status, "TRANSFERRED")
         self.assertIsNotNone(old_mem.left_at)
 
         # Confirm only ONE active membership exists across the platform
-        active_mems = AcademyMember.query.filter_by(user_id=player_user.id, membership_status="ACTIVE").all()
+        active_mems = AcademyMember.query.filter_by(
+            user_id=player_user.id, membership_status="ACTIVE"
+        ).all()
         self.assertEqual(len(active_mems), 1)
         self.assertEqual(active_mems[0].academy_id, acad_b.id)
 
         # Verify audit log
-        audit = AuditLog.query.filter_by(action_type="ACADEMY_MEMBERSHIP_TRANSFERRED", target_id=acad_b.id).first()
+        audit = AuditLog.query.filter_by(
+            action_type="ACADEMY_MEMBERSHIP_TRANSFERRED", target_id=acad_b.id
+        ).first()
         self.assertIsNotNone(audit)
         self.assertEqual(audit.user_id, player_user.id)
 
@@ -155,7 +178,13 @@ class Phase4AcademyMembershipTestCase(unittest.TestCase):
         owner2 = self._create_user("owner_snap2", "snap2@test.com", role="admin")
         player_user = self._create_user("player_mia", "mia@test.com", role="user")
 
-        p = Player(user_id=player_user.id, name="Mia Hamm", email="mia@test.com", gender="Female", age_category="Open")
+        p = Player(
+            user_id=player_user.id,
+            name="Mia Hamm",
+            email="mia@test.com",
+            gender="Female",
+            age_category="Open",
+        )
         db.session.add(p)
         db.session.flush()
 
@@ -166,11 +195,23 @@ class Phase4AcademyMembershipTestCase(unittest.TestCase):
         add_academy_member(acad_a.id, player_user.id)
 
         # Tournament hosted by Club Alpha
-        tourney = Tournament(name="Alpha Cup", url_slug="alpha-cup", user_id=owner1.id, academy_id=acad_a.id, status="in_progress")
+        tourney = Tournament(
+            name="Alpha Cup",
+            url_slug="alpha-cup",
+            user_id=owner1.id,
+            academy_id=acad_a.id,
+            status="in_progress",
+        )
         db.session.add(tourney)
         db.session.flush()
 
-        cat = Category(tournament_id=tourney.id, name="Women's Singles", gender="Female", age_category="Open", format="knockout")
+        cat = Category(
+            tournament_id=tourney.id,
+            name="Women's Singles",
+            gender="Female",
+            age_category="Open",
+            format="knockout",
+        )
         db.session.add(cat)
         db.session.flush()
 
@@ -182,7 +223,7 @@ class Phase4AcademyMembershipTestCase(unittest.TestCase):
             player_id=p.id,
             status="approved",
             payment_status="paid",
-            academy_id_snapshot=acad_a.id
+            academy_id_snapshot=acad_a.id,
         )
         db.session.add(reg)
         db.session.commit()
@@ -246,5 +287,5 @@ class Phase4AcademyMembershipTestCase(unittest.TestCase):
         self.assertNotIn("Join Academy", html_member)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

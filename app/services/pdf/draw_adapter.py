@@ -117,7 +117,7 @@ class DrawExportAdapter:
 
         time_str = ""
         if match.scheduled_time:
-            time_str = match.scheduled_time.strftime("%d/%m %I:%M %p")
+            time_str = match.scheduled_time.strftime("%d/%m %H:%M")
 
         return {
             "id": match.id,
@@ -349,7 +349,9 @@ class DrawExportAdapter:
                 if p and p.name and p.name not in ("TBD", "Bye", ""):
                     for sep in (" / ", "/", " & "):
                         if sep in p.name:
-                            all_candidate_names.update(part.strip() for part in p.name.split(sep, 1))
+                            all_candidate_names.update(
+                                part.strip() for part in p.name.split(sep, 1)
+                            )
                             break
                     else:
                         all_candidate_names.add(p.name.strip())

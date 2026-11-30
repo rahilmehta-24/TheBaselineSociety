@@ -4,15 +4,21 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
 from . import api_bp
 from app.domain.models import (
-    db, Tournament, Category, Player, Participant, Registration,
-    TournamentStaff, User
+    db,
+    Tournament,
+    Category,
+    Player,
+    Participant,
+    Registration,
+    TournamentStaff,
+    User,
 )
 from app.domain.schemas import registration_schema, registrations_schema
 
 logger = logging.getLogger(__name__)
 
 
-@api_bp.route('/tournaments/<slug>/register', methods=['POST'])
+@api_bp.route("/tournaments/<slug>/register", methods=["POST"])
 @jwt_required()
 def register_for_tournament(slug):
     """Register a player for a tournament category via mobile app."""
@@ -23,20 +29,26 @@ def register_for_tournament(slug):
         return jsonify({"success": False, "message": "Tournament is not published"}), 400
 
     reg_status = getattr(tournament, "registration_status", None)
-    is_open = (reg_status == "OPEN" or tournament.status in ['registration', 'setup', 'in_progress']) and reg_status != "CLOSED"
+    is_open = (
+        reg_status == "OPEN" or tournament.status in ["registration", "setup", "in_progress"]
+    ) and reg_status != "CLOSED"
     if not is_open:
         return jsonify({"success": False, "message": "Tournament registration is closed"}), 400
 
     now = datetime.utcnow()
     if tournament.registration_opens_at and tournament.registration_opens_at > now:
-        return jsonify({"success": False, "message": "Tournament registration has not opened yet"}), 400
+        return jsonify(
+            {"success": False, "message": "Tournament registration has not opened yet"}
+        ), 400
 
     if tournament.registration_closes_at and tournament.registration_closes_at < now:
-        return jsonify({"success": False, "message": "Tournament registration deadline has passed"}), 400
+        return jsonify(
+            {"success": False, "message": "Tournament registration deadline has passed"}
+        ), 400
 
     data = request.get_json() or {}
-    category_id = data.get('category_id')
-    player_id = data.get('player_id')
+    category_id = data.get("category_id")
+    player_id = data.get("player_id")
 
     if not category_id or not player_id:
         return jsonify({"success": False, "message": "category_id and player_id are required"}), 400
@@ -45,49 +57,86 @@ def register_for_tournament(slug):
     if not category:
         return jsonify({"success": False, "message": "Invalid category for this tournament"}), 400
 
-    if not getattr(category, "is_registration_open", True) or getattr(category, "registration_status", "OPEN") != "OPEN":
-        return jsonify({"success": False, "message": f"Registration for category '{category.name}' is closed"}), 400
+    if (
+        not getattr(category, "is_registration_open", True)
+        or getattr(category, "registration_status", "OPEN") != "OPEN"
+    ):
+        return jsonify(
+            {"success": False, "message": f"Registration for category '{category.name}' is closed"}
+        ), 400
 
     if category.max_participants and len(category.participants) >= category.max_participants:
-        return jsonify({"success": False, "message": f"Category '{category.name}' has reached maximum participant capacity"}), 400
+        return jsonify(
+            {
+                "success": False,
+                "message": f"Category '{category.name}' has reached maximum participant capacity",
+            }
+        ), 400
 
     player = db.session.get(Player, player_id)
     if not player:
         return jsonify({"success": False, "message": "Player profile not found"}), 404
 
     caller = db.session.get(User, current_user_id)
-    is_authorized = (
-        player.user_id == current_user_id or
-        (caller and (caller.role == 'superadmin' or tournament.user_id == caller.id))
+    is_authorized = player.user_id == current_user_id or (
+        caller and (caller.role == "superadmin" or tournament.user_id == caller.id)
     )
     if not is_authorized:
-        return jsonify({"success": False, "message": "Forbidden: You may only register player profiles associated with your account"}), 403
+        return jsonify(
+            {
+                "success": False,
+                "message": "Forbidden: You may only register player profiles associated with your account",
+            }
+        ), 403
 
     # Duplicate check
     existing = Registration.query.filter_by(
-        tournament_id=tournament.id,
-        category_id=category_id,
-        player_id=player_id
+        tournament_id=tournament.id, category_id=category_id, player_id=player_id
     ).first()
     if existing:
-        return jsonify({"success": False, "message": "Player is already registered for this category"}), 409
+        return jsonify(
+            {"success": False, "message": "Player is already registered for this category"}
+        ), 409
 
-    expected_fee = float(getattr(category, "team_entry_fee", (category.entry_fee or 0.0) * (2 if getattr(category, "is_doubles", False) else 1)))
+    expected_fee = float(
+        getattr(
+            category,
+            "team_entry_fee",
+            (category.entry_fee or 0.0) * (2 if getattr(category, "is_doubles", False) else 1),
+        )
+    )
 
-    payment_method = data.get('payment_method', 'online').strip().lower()
-    if payment_method not in ['online', 'cash', 'free']:
-        payment_method = 'online'
+    payment_method = data.get("payment_method", "online").strip().lower()
+    if payment_method not in ["online", "cash", "free"]:
+        payment_method = "online"
 
-    if expected_fee > 0 and payment_method == 'free':
-        return jsonify({"success": False, "message": "This category requires an entry fee. Free registration is not permitted."}), 400
+    if expected_fee > 0 and payment_method == "free":
+        return jsonify(
+            {
+                "success": False,
+                "message": "This category requires an entry fee. Free registration is not permitted.",
+            }
+        ), 400
 
     amount_due = expected_fee
 
     # Require email and mobile number for notifications
-    req_email = (data.get('email') or (player.email if player else None) or (caller.email if caller else '') or '').strip()
-    req_mobile = (data.get('mobile') or data.get('contact_number') or (player.contact_number if player else None) or (getattr(caller, 'phone_number', None) if caller else '') or '').strip()
+    req_email = (
+        data.get("email")
+        or (player.email if player else None)
+        or (caller.email if caller else "")
+        or ""
+    ).strip()
+    req_mobile = (
+        data.get("mobile")
+        or data.get("contact_number")
+        or (player.contact_number if player else None)
+        or (getattr(caller, "phone_number", None) if caller else "")
+        or ""
+    ).strip()
 
     from app.services.utils.validation import validate_email, validate_mobile
+
     ok, clean_email = validate_email(req_email, required=True, field_name="Email Address")
     if not ok:
         return jsonify({"success": False, "message": clean_email}), 400
@@ -102,17 +151,20 @@ def register_for_tournament(slug):
         if not player.contact_number:
             player.contact_number = clean_mobile
 
-    transaction_id = data.get('transaction_id', '').strip()
-    partner_name = data.get('partner_name', '').strip() or None
-    partner_mobile = data.get('partner_mobile', '').strip() or None
-    player2_id = data.get('player2_id')
+    transaction_id = data.get("transaction_id", "").strip()
+    partner_name = data.get("partner_name", "").strip() or None
+    partner_mobile = data.get("partner_mobile", "").strip() or None
+    player2_id = data.get("player2_id")
 
-    payment_status = 'pending'
-    if payment_method == 'free':
-        payment_status = 'paid'
+    payment_status = "pending"
+    if payment_method == "free":
+        payment_status = "paid"
 
     from app.domain.models import AcademyMember
-    active_mem = AcademyMember.query.filter_by(user_id=current_user_id, membership_status='ACTIVE').first()
+
+    active_mem = AcademyMember.query.filter_by(
+        user_id=current_user_id, membership_status="ACTIVE"
+    ).first()
     academy_snapshot_id = active_mem.academy_id if active_mem else None
 
     registration = Registration(
@@ -123,12 +175,12 @@ def register_for_tournament(slug):
         player2_id=player2_id,
         partner_name=partner_name,
         partner_mobile=partner_mobile,
-        status='pending',
+        status="pending",
         payment_status=payment_status,
         amount_due=amount_due,
         transaction_id=transaction_id,
         payment_method=payment_method,
-        academy_id_snapshot=academy_snapshot_id
+        academy_id_snapshot=academy_snapshot_id,
     )
     db.session.add(registration)
     db.session.commit()
@@ -136,18 +188,21 @@ def register_for_tournament(slug):
     # Dispatch email notifications to Player, Organizer, and Superadmin
     try:
         from app.services.email_service import notify_registration_created
+
         notify_registration_created(registration.id)
     except Exception as e:
         logger.error("[API] Failed to dispatch registration email notification: %s", e)
 
-    return jsonify({
-        "success": True,
-        "message": "Registration submitted successfully",
-        "registration": registration_schema.dump(registration)
-    }), 201
+    return jsonify(
+        {
+            "success": True,
+            "message": "Registration submitted successfully",
+            "registration": registration_schema.dump(registration),
+        }
+    ), 201
 
 
-@api_bp.route('/registrations/<int:registration_id>/review', methods=['POST'])
+@api_bp.route("/registrations/<int:registration_id>/review", methods=["POST"])
 @jwt_required()
 def review_registration(registration_id):
     """Tournament organizer/admin reviews and approves or rejects a registration."""
@@ -162,32 +217,39 @@ def review_registration(registration_id):
     # Verify authorization
     is_staff = False
     staff = TournamentStaff.query.filter_by(tournament_id=tournament.id, user_id=user.id).first()
-    if staff and staff.role in ('manager', 'official'):
+    if staff and staff.role in ("manager", "official"):
         is_staff = True
 
-    if user.role != 'superadmin' and tournament.user_id != user.id and not is_staff:
-        return jsonify({"success": False, "message": "Forbidden: Only tournament organizers can review entries"}), 403
+    if user.role != "superadmin" and tournament.user_id != user.id and not is_staff:
+        return jsonify(
+            {
+                "success": False,
+                "message": "Forbidden: Only tournament organizers can review entries",
+            }
+        ), 403
 
     data = request.get_json() or {}
-    status = data.get('status', '').strip().lower()
-    if status not in ['approved', 'rejected']:
-        return jsonify({"success": False, "message": "Status must be 'approved' or 'rejected'"}), 400
+    status = data.get("status", "").strip().lower()
+    if status not in ["approved", "rejected"]:
+        return jsonify(
+            {"success": False, "message": "Status must be 'approved' or 'rejected'"}
+        ), 400
 
-    payment_status = data.get('payment_status', reg.payment_status).strip().lower()
-    payment_method = data.get('payment_method', reg.payment_method or 'online').strip().lower()
+    payment_status = data.get("payment_status", reg.payment_status).strip().lower()
+    payment_method = data.get("payment_method", reg.payment_method or "online").strip().lower()
 
     reg.status = status
     reg.payment_status = payment_status
     if payment_method:
         reg.payment_method = payment_method
 
-    if status == 'approved':
+    if status == "approved":
         # Add participant to category if not already exists
-        participant_name = f"{reg.player.name}{' / ' + reg.partner_name if reg.partner_name else ''}"
+        participant_name = (
+            f"{reg.player.name}{' / ' + reg.partner_name if reg.partner_name else ''}"
+        )
         existing_part = Participant.query.filter_by(
-            tournament_id=tournament.id,
-            category_id=reg.category_id,
-            player_id=reg.player_id
+            tournament_id=tournament.id, category_id=reg.category_id, player_id=reg.player_id
         ).first()
 
         if not existing_part:
@@ -204,53 +266,62 @@ def review_registration(registration_id):
                 gender=reg.player.gender or "",
                 dob=reg.player.dob,
                 payment_status=payment_status,
-                payment_method=payment_method
+                payment_method=payment_method,
             )
             db.session.add(participant)
 
         # Notify player via notification service
         try:
             from app.services.notification_service import notify_registration_status
+
             notify_registration_status(reg, "approved")
         except Exception:
             pass
 
-    elif status == 'rejected':
-        reason = data.get('reason', 'Entry could not be accepted')
+    elif status == "rejected":
+        reason = data.get("reason", "Entry could not be accepted")
         try:
             from app.services.notification_service import notify_registration_status
+
             notify_registration_status(reg, "rejected", reason=reason)
         except Exception:
             pass
 
     db.session.commit()
-    return jsonify({
-        "success": True,
-        "message": f"Registration {status}",
-        "registration": registration_schema.dump(reg)
-    }), 200
+    return jsonify(
+        {
+            "success": True,
+            "message": f"Registration {status}",
+            "registration": registration_schema.dump(reg),
+        }
+    ), 200
 
 
-@api_bp.route('/users/my-registrations', methods=['GET'])
+@api_bp.route("/users/my-registrations", methods=["GET"])
 @jwt_required()
 def get_my_registrations():
     """Return all tournament registrations for the currently authenticated user."""
     current_user_id = int(get_jwt_identity())
     user = db.session.get(User, current_user_id)
-    if not user or user.username == 'anonymous_registrations' or user.email in ('anonymous@tourneypro.com', 'anonymous@thebaselinesociety.com'):
+    if (
+        not user
+        or user.username == "anonymous_registrations"
+        or user.email in ("anonymous@tourneypro.com", "anonymous@thebaselinesociety.com")
+    ):
         return jsonify({"success": False, "message": "Forbidden"}), 403
 
-    registrations = Registration.query.filter_by(
-        user_id=current_user_id
-    ).order_by(Registration.created_at.desc()).all()
+    registrations = (
+        Registration.query.filter_by(user_id=current_user_id)
+        .order_by(Registration.created_at.desc())
+        .all()
+    )
 
-    return jsonify({
-        "success": True,
-        "registrations": registrations_schema.dump(registrations)
-    }), 200
+    return jsonify(
+        {"success": True, "registrations": registrations_schema.dump(registrations)}
+    ), 200
 
 
-@api_bp.route('/tournaments/<slug>/registrations', methods=['GET'])
+@api_bp.route("/tournaments/<slug>/registrations", methods=["GET"])
 @jwt_required()
 def get_tournament_registrations(slug):
     """Organizer view: return all registrations for this tournament."""
@@ -260,21 +331,21 @@ def get_tournament_registrations(slug):
 
     is_staff = False
     if user:
-        staff = TournamentStaff.query.filter_by(tournament_id=tournament.id, user_id=user.id).first()
-        if staff and staff.role in ('manager', 'official'):
+        staff = TournamentStaff.query.filter_by(
+            tournament_id=tournament.id, user_id=user.id
+        ).first()
+        if staff and staff.role in ("manager", "official"):
             is_staff = True
 
-    if user.role != 'superadmin' and tournament.user_id != user.id and not is_staff:
+    if user.role != "superadmin" and tournament.user_id != user.id and not is_staff:
         return jsonify({"success": False, "message": "Forbidden"}), 403
 
-    status_filter = request.args.get('status')
+    status_filter = request.args.get("status")
     query = Registration.query.filter_by(tournament_id=tournament.id)
     if status_filter:
         query = query.filter_by(status=status_filter)
 
     registrations = query.order_by(Registration.created_at.desc()).all()
-    return jsonify({
-        "success": True,
-        "registrations": registrations_schema.dump(registrations)
-    }), 200
-
+    return jsonify(
+        {"success": True, "registrations": registrations_schema.dump(registrations)}
+    ), 200

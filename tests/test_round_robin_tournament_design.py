@@ -108,12 +108,84 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         # P2 beat P3: 21-18
         # P2 beat P4: 21-16
         # P3 beat P4: 25-23 (cap reached)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, round=1, match_number=1, participant1_id=p1.id, participant2_id=p2.id, winner_id=p1.id, score1="21-17", status="completed", match_type="round_robin", scoring_format="points")
-        m2 = Match(tournament_id=t.id, category_id=cat.id, round=1, match_number=2, participant1_id=p1.id, participant2_id=p3.id, winner_id=p1.id, score1="21-14", status="completed", match_type="round_robin", scoring_format="points")
-        m3 = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=3, participant1_id=p1.id, participant2_id=p4.id, winner_id=p1.id, score1="21-19", status="completed", match_type="round_robin", scoring_format="points")
-        m4 = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=4, participant1_id=p2.id, participant2_id=p3.id, winner_id=p2.id, score1="21-18", status="completed", match_type="round_robin", scoring_format="points")
-        m5 = Match(tournament_id=t.id, category_id=cat.id, round=3, match_number=5, participant1_id=p2.id, participant2_id=p4.id, winner_id=p2.id, score1="21-16", status="completed", match_type="round_robin", scoring_format="points")
-        m6 = Match(tournament_id=t.id, category_id=cat.id, round=3, match_number=6, participant1_id=p3.id, participant2_id=p4.id, winner_id=p3.id, score1="25-23", status="completed", match_type="round_robin", scoring_format="points")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=1,
+            match_number=1,
+            participant1_id=p1.id,
+            participant2_id=p2.id,
+            winner_id=p1.id,
+            score1="21-17",
+            status="completed",
+            match_type="round_robin",
+            scoring_format="points",
+        )
+        m2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=1,
+            match_number=2,
+            participant1_id=p1.id,
+            participant2_id=p3.id,
+            winner_id=p1.id,
+            score1="21-14",
+            status="completed",
+            match_type="round_robin",
+            scoring_format="points",
+        )
+        m3 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=2,
+            match_number=3,
+            participant1_id=p1.id,
+            participant2_id=p4.id,
+            winner_id=p1.id,
+            score1="21-19",
+            status="completed",
+            match_type="round_robin",
+            scoring_format="points",
+        )
+        m4 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=2,
+            match_number=4,
+            participant1_id=p2.id,
+            participant2_id=p3.id,
+            winner_id=p2.id,
+            score1="21-18",
+            status="completed",
+            match_type="round_robin",
+            scoring_format="points",
+        )
+        m5 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=3,
+            match_number=5,
+            participant1_id=p2.id,
+            participant2_id=p4.id,
+            winner_id=p2.id,
+            score1="21-16",
+            status="completed",
+            match_type="round_robin",
+            scoring_format="points",
+        )
+        m6 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=3,
+            match_number=6,
+            participant1_id=p3.id,
+            participant2_id=p4.id,
+            winner_id=p3.id,
+            score1="25-23",
+            status="completed",
+            match_type="round_robin",
+            scoring_format="points",
+        )
         db.session.add_all([m1, m2, m3, m4, m5, m6])
         db.session.commit()
 
@@ -174,7 +246,9 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             match_type="round_robin",
             scoring_format="points",
         )
-        sw, sl, gw, gl, pw, pl, is_wo = RoundRobinFormat.parse_match_score(m_wo, p1.id, category=cat)
+        sw, sl, gw, gl, pw, pl, is_wo = RoundRobinFormat.parse_match_score(
+            m_wo, p1.id, category=cat
+        )
         self.assertTrue(is_wo)
         self.assertEqual(pw, 21)
         self.assertEqual(pl, 0)
@@ -193,7 +267,9 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             match_type="round_robin",
             scoring_format="points",
         )
-        sw, sl, gw, gl, pw, pl, is_ret = RoundRobinFormat.parse_match_score(m_ret, p1.id, category=cat)
+        sw, sl, gw, gl, pw, pl, is_ret = RoundRobinFormat.parse_match_score(
+            m_ret, p1.id, category=cat
+        )
         self.assertTrue(is_ret)
         self.assertEqual(pw, 21)  # Winner credited to target
         self.assertEqual(pl, 8)
@@ -239,14 +315,86 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         db.session.commit()
 
         # Simulate Group A matches: a1 wins 2, a2 wins 1
-        m_a1 = Match(tournament_id=t.id, category_id=cat.id, group_id=gA.id, round=1, match_number=1, participant1_id=a1.id, participant2_id=a2.id, winner_id=a1.id, score1="21-15", status="completed", match_type="group_stage")
-        m_a2 = Match(tournament_id=t.id, category_id=cat.id, group_id=gA.id, round=2, match_number=2, participant1_id=a1.id, participant2_id=a3.id, winner_id=a1.id, score1="21-10", status="completed", match_type="group_stage")
-        m_a3 = Match(tournament_id=t.id, category_id=cat.id, group_id=gA.id, round=3, match_number=3, participant1_id=a2.id, participant2_id=a3.id, winner_id=a2.id, score1="21-12", status="completed", match_type="group_stage")
+        m_a1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=gA.id,
+            round=1,
+            match_number=1,
+            participant1_id=a1.id,
+            participant2_id=a2.id,
+            winner_id=a1.id,
+            score1="21-15",
+            status="completed",
+            match_type="group_stage",
+        )
+        m_a2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=gA.id,
+            round=2,
+            match_number=2,
+            participant1_id=a1.id,
+            participant2_id=a3.id,
+            winner_id=a1.id,
+            score1="21-10",
+            status="completed",
+            match_type="group_stage",
+        )
+        m_a3 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=gA.id,
+            round=3,
+            match_number=3,
+            participant1_id=a2.id,
+            participant2_id=a3.id,
+            winner_id=a2.id,
+            score1="21-12",
+            status="completed",
+            match_type="group_stage",
+        )
 
         # Simulate Group B matches: b1 wins 2, b2 wins 1
-        m_b1 = Match(tournament_id=t.id, category_id=cat.id, group_id=gB.id, round=1, match_number=4, participant1_id=b1.id, participant2_id=b2.id, winner_id=b1.id, score1="21-18", status="completed", match_type="group_stage")
-        m_b2 = Match(tournament_id=t.id, category_id=cat.id, group_id=gB.id, round=2, match_number=5, participant1_id=b1.id, participant2_id=b3.id, winner_id=b1.id, score1="21-11", status="completed", match_type="group_stage")
-        m_b3 = Match(tournament_id=t.id, category_id=cat.id, group_id=gB.id, round=3, match_number=6, participant1_id=b2.id, participant2_id=b3.id, winner_id=b2.id, score1="21-14", status="completed", match_type="group_stage")
+        m_b1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=gB.id,
+            round=1,
+            match_number=4,
+            participant1_id=b1.id,
+            participant2_id=b2.id,
+            winner_id=b1.id,
+            score1="21-18",
+            status="completed",
+            match_type="group_stage",
+        )
+        m_b2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=gB.id,
+            round=2,
+            match_number=5,
+            participant1_id=b1.id,
+            participant2_id=b3.id,
+            winner_id=b1.id,
+            score1="21-11",
+            status="completed",
+            match_type="group_stage",
+        )
+        m_b3 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=gB.id,
+            round=3,
+            match_number=6,
+            participant1_id=b2.id,
+            participant2_id=b3.id,
+            winner_id=b2.id,
+            score1="21-14",
+            status="completed",
+            match_type="group_stage",
+        )
         db.session.add_all([m_a1, m_a2, m_a3, m_b1, m_b2, m_b3])
         db.session.commit()
 
@@ -307,7 +455,12 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         db.session.add(grp)
         db.session.flush()
 
-        p = [Participant(tournament_id=t.id, category_id=cat.id, group_id=grp.id, name=f"Player {i + 1}") for i in range(4)]
+        p = [
+            Participant(
+                tournament_id=t.id, category_id=cat.id, group_id=grp.id, name=f"Player {i + 1}"
+            )
+            for i in range(4)
+        ]
         db.session.add_all(p)
         db.session.commit()
 
@@ -327,7 +480,9 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         final_round_matches = [m for m in created_matches if m.round == 3]
         self.assertEqual(len(final_round_matches), 2)
         # Verify both final round matches share the exact same start time on different courts!
-        self.assertEqual(final_round_matches[0].scheduled_time, final_round_matches[1].scheduled_time)
+        self.assertEqual(
+            final_round_matches[0].scheduled_time, final_round_matches[1].scheduled_time
+        )
         self.assertNotEqual(final_round_matches[0].court_name, final_round_matches[1].court_name)
 
     def test_06_matrix_score_entry_and_rendering(self):
@@ -546,7 +701,9 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         for m in created_ko:
             db.session.refresh(m)
             self.assertIsNotNone(m.court_name, f"Match {m.id} should have court assigned")
-            self.assertIsNotNone(m.scheduled_time, f"Match {m.id} should have scheduled_time assigned")
+            self.assertIsNotNone(
+                m.scheduled_time, f"Match {m.id} should have scheduled_time assigned"
+            )
             # Must be strictly after group match end (10:00 AM) + rest buffer (>= 10:45 AM)
             self.assertGreaterEqual(
                 m.scheduled_time,
@@ -576,8 +733,14 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         db.session.commit()
 
         db.session.refresh(final_m)
-        self.assertEqual(final_m.participant1_id, sf1.winner_id, "Winner of SF1 must advance to Final participant1")
-        self.assertIsNone(final_m.participant2_id, "SF2 not yet played so participant2 remains None")
+        self.assertEqual(
+            final_m.participant1_id,
+            sf1.winner_id,
+            "Winner of SF1 must advance to Final participant1",
+        )
+        self.assertIsNone(
+            final_m.participant2_id, "SF2 not yet played so participant2 remains None"
+        )
 
         # Complete SF2 with winner B1
         sf2.score1 = "21"
@@ -588,14 +751,22 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         db.session.commit()
 
         db.session.refresh(final_m)
-        self.assertEqual(final_m.participant2_id, sf2.winner_id, "Winner of SF2 must advance to Final participant2")
+        self.assertEqual(
+            final_m.participant2_id,
+            sf2.winner_id,
+            "Winner of SF2 must advance to Final participant2",
+        )
 
         # Test self-healing sync_knockout_advancement if a match slot was somehow cleared
         final_m.participant1_id = None
         db.session.commit()
         sync_knockout_advancement(cat)
         db.session.refresh(final_m)
-        self.assertEqual(final_m.participant1_id, sf1.winner_id, "sync_knockout_advancement must self-heal unpopulated next round slots")
+        self.assertEqual(
+            final_m.participant1_id,
+            sf1.winner_id,
+            "sync_knockout_advancement must self-heal unpopulated next round slots",
+        )
 
     def test_08_per_person_entry_fee_multiplier(self):
         """Verify fees configured per person result in team_entry_fee = fee * 2 for doubles."""

@@ -7,15 +7,18 @@ from app.services.format_engine import get_format
 from app.services.leaderboard import update_live_player_stats, recalculate_all_group_stats
 from datetime import datetime
 
-@api_bp.route('/matches/category/<int:category_id>', methods=['GET'])
-def get_matches(category_id):
-    matches = Match.query.filter_by(category_id=category_id).order_by(Match.round, Match.match_number).all()
-    return jsonify({
-        "success": True,
-        "matches": matches_schema.dump(matches)
-    }), 200
 
-@api_bp.route('/matches/<int:match_id>/report', methods=['POST'])
+@api_bp.route("/matches/category/<int:category_id>", methods=["GET"])
+def get_matches(category_id):
+    matches = (
+        Match.query.filter_by(category_id=category_id)
+        .order_by(Match.round, Match.match_number)
+        .all()
+    )
+    return jsonify({"success": True, "matches": matches_schema.dump(matches)}), 200
+
+
+@api_bp.route("/matches/<int:match_id>/report", methods=["POST"])
 @jwt_required()
 def report_match(match_id):
     current_user_id = get_jwt_identity()
@@ -33,11 +36,20 @@ def report_match(match_id):
 
     is_staff = False
     if user:
-        if user.role == 'superadmin' or match.tournament.user_id == user.id:
+        if user.role == "superadmin" or match.tournament.user_id == user.id:
             is_staff = True
         else:
-            staff = TournamentStaff.query.filter_by(tournament_id=match.tournament_id, user_id=user.id).first()
-            if staff and staff.role in ('manager', 'official', 'scorer', 'tournament_admin', 'desk', 'umpire'):
+            staff = TournamentStaff.query.filter_by(
+                tournament_id=match.tournament_id, user_id=user.id
+            ).first()
+            if staff and staff.role in (
+                "manager",
+                "official",
+                "scorer",
+                "tournament_admin",
+                "desk",
+                "umpire",
+            ):
                 is_staff = True
     elif court_pin_staff_id:
         staff = db.session.get(TournamentStaff, court_pin_staff_id)
@@ -46,7 +58,12 @@ def report_match(match_id):
                 is_staff = True
 
     if not is_staff:
-        return jsonify({"success": False, "message": "Forbidden: You do not have permission to score this tournament"}), 403
+        return jsonify(
+            {
+                "success": False,
+                "message": "Forbidden: You do not have permission to score this tournament",
+            }
+        ), 403
 
     try:
         check_scoring_conflict_of_interest(match, user)
@@ -54,24 +71,29 @@ def report_match(match_id):
         return jsonify({"success": False, "message": str(pe)}), 403
 
     data = request.get_json() or {}
-    client_lock_version = data.get('lock_version')
+    client_lock_version = data.get("lock_version")
     if client_lock_version and match.lock_version and match.lock_version != client_lock_version:
-        return jsonify({"success": False, "message": "Conflict: Match was updated by another official. Please refresh."}), 409
+        return jsonify(
+            {
+                "success": False,
+                "message": "Conflict: Match was updated by another official. Please refresh.",
+            }
+        ), 409
 
     match.lock_version = (match.lock_version or 1) + 1
 
     # Determine action type (pending, live_score, complete_match)
-    action_type = data.get('action_type', 'complete_match')
-    
-    scheduled_time_str = data.get('scheduled_time')
+    action_type = data.get("action_type", "complete_match")
+
+    scheduled_time_str = data.get("scheduled_time")
     if scheduled_time_str:
         try:
-            match.scheduled_time = datetime.fromisoformat(scheduled_time_str.replace('Z', '+00:00'))
+            match.scheduled_time = datetime.fromisoformat(scheduled_time_str.replace("Z", "+00:00"))
         except ValueError:
             pass
-            
-    if action_type == 'pending':
-        match.status = 'pending'
+
+    if action_type == "pending":
+        match.status = "pending"
         match.winner_id = None
         match.score1 = None
         match.score2 = None
@@ -85,32 +107,34 @@ def report_match(match_id):
         p2_sets = []
         # In this simplified API version, we expect the frontend to send parsed scores.
         # e.g., "6(7)", "4"
-        if match.status != 'completed':
+        if match.status != "completed":
             from app.services.utils.scheduler import check_match_progression_allowed
+
             allowed, reason = check_match_progression_allowed(match)
             if not allowed:
                 return jsonify({"success": False, "message": reason}), 400
 
-        score1 = data.get('score1', '')
-        score2 = data.get('score2', '')
-        
+        score1 = data.get("score1", "")
+        score2 = data.get("score2", "")
+
         match.score1 = score1
         match.score2 = score2
-        
-        if action_type == 'live_score':
-            match.status = 'in_progress'
+
+        if action_type == "live_score":
+            match.status = "in_progress"
             match.winner_id = None
             db.session.commit()
             return jsonify({"success": True, "message": "Live score updated"}), 200
-            
-        elif action_type == 'complete_match':
-            winner_id = data.get('winner_id')
+
+        elif action_type == "complete_match":
+            winner_id = data.get("winner_id")
             if not winner_id:
                 return jsonify({"success": False, "message": "Winner ID required"}), 400
 
-            if match.status == 'completed':
+            if match.status == "completed":
                 from app.domain.models import MatchScoreRevision
-                reason = data.get('reason') or data.get('edit_reason') or 'Score revised via API'
+
+                reason = data.get("reason") or data.get("edit_reason") or "Score revised via API"
                 revision = MatchScoreRevision(
                     match_id=match.id,
                     edited_by_id=user.id if user else None,
@@ -121,26 +145,26 @@ def report_match(match_id):
                     new_score2=score2,
                     new_winner_id=winner_id,
                     reason=reason,
-                    created_at=datetime.utcnow()
+                    created_at=datetime.utcnow(),
                 )
                 db.session.add(revision)
 
             match.winner_id = winner_id
-            match.status = 'completed'
+            match.status = "completed"
             match.completed_at = datetime.utcnow()
             db.session.commit()
-            
+
             update_live_player_stats(match)
 
             fmt = get_format(match.category.format)
             if fmt:
                 fmt.advance_match(match, match.category, winner_id)
-            
+
             db.session.commit()
 
-            if match.category.format in ['group_stage', 'round_robin']:
+            if match.category.format in ["group_stage", "round_robin"]:
                 recalculate_all_group_stats(match.category_id)
-                
+
             return jsonify({"success": True, "message": "Match completed"}), 200
 
     except Exception as e:

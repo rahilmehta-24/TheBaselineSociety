@@ -7,7 +7,15 @@ from typing import Optional, Dict, Any, Callable
 from functools import wraps
 from flask import abort, session, has_request_context
 from app import db
-from app.domain.models import User, Tournament, TournamentStaff, Academy, AcademyMember, Match, Player
+from app.domain.models import (
+    User,
+    Tournament,
+    TournamentStaff,
+    Academy,
+    AcademyMember,
+    Match,
+    Player,
+)
 from app.domain.constants import (
     PLATFORM_ROLE_SUPERADMIN,
     PLATFORM_ROLE_SUPPORT,
@@ -24,9 +32,7 @@ from app.domain.constants import (
 
 
 def has_permission(
-    user: Optional[User],
-    permission: str,
-    scope: Optional[Dict[str, Any]] = None
+    user: Optional[User], permission: str, scope: Optional[Dict[str, Any]] = None
 ) -> bool:
     """
     Evaluates whether the given user has the requested permission within the given resource scope.
@@ -91,12 +97,9 @@ def has_permission(
         if academy.owner_id == user.id:
             return True
 
-        membership = AcademyMember.query.filter_by(
-            academy_id=academy.id,
-            user_id=user.id
-        ).first()
+        membership = AcademyMember.query.filter_by(academy_id=academy.id, user_id=user.id).first()
 
-        if not membership or getattr(membership, 'membership_status', 'ACTIVE') != 'ACTIVE':
+        if not membership or getattr(membership, "membership_status", "ACTIVE") != "ACTIVE":
             return False
 
         if membership.role in ("owner", "admin"):
@@ -130,8 +133,7 @@ def has_permission(
 
         # Check TournamentStaff role
         staff = TournamentStaff.query.filter_by(
-            tournament_id=tournament.id,
-            user_id=user.id
+            tournament_id=tournament.id, user_id=user.id
         ).first()
 
         if not staff:
@@ -171,14 +173,16 @@ def check_scoring_conflict_of_interest(match: Match, user: Optional[User]) -> No
     def add_participant_user_ids(part):
         if not part:
             return
-        for pid in (getattr(part, 'player_id', None), getattr(part, 'player2_id', None)):
+        for pid in (getattr(part, "player_id", None), getattr(part, "player2_id", None)):
             if pid:
                 p = db.session.get(Player, pid)
                 if p and p.user_id:
                     player_user_ids.add(p.user_id)
-        if hasattr(part, 'team_members') and part.team_members:
+        if hasattr(part, "team_members") and part.team_members:
             for tm in part.team_members:
-                tm_pid = getattr(tm, 'player_id', None) or (tm.player.id if getattr(tm, 'player', None) else None)
+                tm_pid = getattr(tm, "player_id", None) or (
+                    tm.player.id if getattr(tm, "player", None) else None
+                )
                 if tm_pid:
                     p = db.session.get(Player, tm_pid)
                     if p and p.user_id:
@@ -187,7 +191,7 @@ def check_scoring_conflict_of_interest(match: Match, user: Optional[User]) -> No
     add_participant_user_ids(match.participant1)
     add_participant_user_ids(match.participant2)
 
-    for pid_attr in ('p1_player1_id', 'p1_player2_id', 'p2_player1_id', 'p2_player2_id'):
+    for pid_attr in ("p1_player1_id", "p1_player2_id", "p2_player1_id", "p2_player2_id"):
         pid = getattr(match, pid_attr, None)
         if pid:
             p = db.session.get(Player, pid)
@@ -223,10 +227,11 @@ def can_export_draw(category, user: Optional[User]) -> bool:
         return True
 
     if user:
-        staff = db.session.query(TournamentStaff).filter_by(
-            tournament_id=category.tournament_id,
-            user_id=user.id
-        ).first()
+        staff = (
+            db.session.query(TournamentStaff)
+            .filter_by(tournament_id=category.tournament_id, user_id=user.id)
+            .first()
+        )
         if staff and staff.role in ("manager", "official"):
             return True
 
@@ -237,9 +242,7 @@ def can_export_draw(category, user: Optional[User]) -> bool:
 
 
 def check_scoring_authorization(
-    match: Match,
-    user: Optional[User] = None,
-    tournament: Optional[Tournament] = None
+    match: Match, user: Optional[User] = None, tournament: Optional[Tournament] = None
 ) -> bool:
     """
     Verifies full authorization to record or alter scores:
@@ -256,6 +259,7 @@ def check_scoring_authorization(
             staff = db.session.get(TournamentStaff, pin_data.get("staff_id"))
             if staff and staff.tournament_id == tourney.id:
                 from datetime import datetime
+
                 if not staff.pin_expires_at or staff.pin_expires_at > datetime.utcnow():
                     # Neutral umpire session - conflict check unnecessary as not a user account
                     return True
@@ -280,10 +284,12 @@ def require_permission(permission: str, scope_getter: Optional[Callable] = None)
     """
     Decorator for Flask route handlers to enforce fine-grained permissions.
     """
+
     def decorator(f):
         @wraps(f)
         def decorated_function(*args, **kwargs):
             from app.web.controllers.auth import get_current_user
+
             user = get_current_user()
             if not user:
                 abort(401)
@@ -293,5 +299,7 @@ def require_permission(permission: str, scope_getter: Optional[Callable] = None)
                 abort(403)
 
             return f(*args, **kwargs)
+
         return decorated_function
+
     return decorator

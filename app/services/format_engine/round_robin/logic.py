@@ -36,7 +36,7 @@ class RoundRobinFormat(TournamentFormat):
         current_items = list(items)
         for r in range(rounds_count):
             round_num = r + 1
-            is_final = (round_num == rounds_count)
+            is_final = round_num == rounds_count
 
             for i in range(half):
                 p1 = current_items[i]
@@ -50,7 +50,9 @@ class RoundRobinFormat(TournamentFormat):
                         "participant1_id": p1.id,
                         "participant2_id": p2.id,
                         "bracket_type": "main",
-                        "match_type": "round_robin" if (not category or category.format == "round_robin") else "group_stage",
+                        "match_type": "round_robin"
+                        if (not category or category.format == "round_robin")
+                        else "group_stage",
                         "match_stage": "group",
                         "is_final_group_round": is_final,
                         "status": "pending",
@@ -89,7 +91,10 @@ class RoundRobinFormat(TournamentFormat):
 
             SingleEliminationFormat.advance_match(match, category, winner_id)
 
-            if getattr(category, "has_third_place_match", False) and getattr(match, "match_stage", None) == "semifinal":
+            if (
+                getattr(category, "has_third_place_match", False)
+                and getattr(match, "match_stage", None) == "semifinal"
+            ):
                 tp_match = Match.query.filter_by(
                     category_id=category.id,
                     bracket_type="third_place",
@@ -134,7 +139,7 @@ class RoundRobinFormat(TournamentFormat):
         - Walkovers (e.g. "w/o", "walkover") -> credit full target to 0
         - Retirements (e.g. "ret", "default") -> credit winner to full target
         """
-        is_p1 = (match.participant1_id == p_id)
+        is_p1 = match.participant1_id == p_id
         s1_raw = str(match.score1 or "").strip()
         s2_raw = str(match.score2 or "").strip()
         combined_raw = (s1_raw + " " + s2_raw).lower()
@@ -149,13 +154,21 @@ class RoundRobinFormat(TournamentFormat):
 
         # Determine target
         if scoring_format == "points":
-            target = getattr(match, "points_to_win", None) or (category.points_to_win if category else 21) or 21
+            target = (
+                getattr(match, "points_to_win", None)
+                or (category.points_to_win if category else 21)
+                or 21
+            )
         else:
-            target = getattr(match, "games_per_set", None) or (category.games_per_set if category else 6) or 6
+            target = (
+                getattr(match, "games_per_set", None)
+                or (category.games_per_set if category else 6)
+                or 6
+            )
 
         # 1. Handle Walkover
         if is_wo:
-            is_winner = (match.winner_id == p_id)
+            is_winner = match.winner_id == p_id
             if scoring_format == "points":
                 pw = target if is_winner else 0
                 pl = 0 if is_winner else target
@@ -167,7 +180,11 @@ class RoundRobinFormat(TournamentFormat):
 
         # 2. Check if Points-based single score (e.g. "21-17", "12-8 RET" or s1="21", s2="17")
         hyphen_m = re.search(r"(\d+)\s*[-:]\s*(\d+)", s1_raw)
-        if hyphen_m and (scoring_format == "points" or int(hyphen_m.group(1)) >= 10 or int(hyphen_m.group(2)) >= 10):
+        if hyphen_m and (
+            scoring_format == "points"
+            or int(hyphen_m.group(1)) >= 10
+            or int(hyphen_m.group(2)) >= 10
+        ):
             p1_pts = int(hyphen_m.group(1))
             p2_pts = int(hyphen_m.group(2))
             pw = p1_pts if is_p1 else p2_pts
@@ -199,7 +216,15 @@ class RoundRobinFormat(TournamentFormat):
             is_winner = (match.winner_id == p_id) if match.winner_id else (pw > pl)
             sw = 1 if is_winner else 0
             sl = 0 if is_winner else 1
-            return (sw, sl, pw if scoring_format == "games" else 0, pl if scoring_format == "games" else 0, pw, pl, is_ret)
+            return (
+                sw,
+                sl,
+                pw if scoring_format == "games" else 0,
+                pl if scoring_format == "games" else 0,
+                pw,
+                pl,
+                is_ret,
+            )
 
         # 3. Tennis set scores: e.g. "6-4, 4-6, [10-7]" or "6-4"
         sets_won = 0
@@ -327,7 +352,9 @@ class RoundRobinFormat(TournamentFormat):
                     if mm.participant1_id == pid or mm.participant2_id == pid:
                         if mm.winner_id == pid:
                             m_wins += 1
-                        sw, sl, gw, gl, pw, pl, _ = cls.parse_match_score(mm, pid, category=category)
+                        sw, sl, gw, gl, pw, pl, _ = cls.parse_match_score(
+                            mm, pid, category=category
+                        )
                         m_sets_w += sw
                         m_sets_l += sl
                         m_games_w += gw
@@ -394,7 +421,11 @@ class RoundRobinFormat(TournamentFormat):
             if len(groups) > 1:
                 resolved = []
                 for grp in groups:
-                    resolved.extend(cls.break_round_robin_tie(grp, matches, scoring_mode=scoring_mode, category=category))
+                    resolved.extend(
+                        cls.break_round_robin_tie(
+                            grp, matches, scoring_mode=scoring_mode, category=category
+                        )
+                    )
                 return resolved
 
         # Fallback for remaining ties: overall full group metrics
@@ -456,7 +487,9 @@ class RoundRobinFormat(TournamentFormat):
             p.group_losses = losses
             p.group_points = pts_w if scoring_mode == "points" else games_w
             p.group_points_conceded = pts_l if scoring_mode == "points" else games_l
-            p.group_point_diff = (pts_w - pts_l) if scoring_mode == "points" else (games_w - games_l)
+            p.group_point_diff = (
+                (pts_w - pts_l) if scoring_mode == "points" else (games_w - games_l)
+            )
             p.group_sets_won = sets_w
             p.group_sets_lost = sets_l
 
@@ -504,7 +537,11 @@ class RoundRobinFormat(TournamentFormat):
             if len(grp) == 1:
                 final_ordered.append(grp[0])
             else:
-                final_ordered.extend(cls.break_round_robin_tie(grp, completed_matches, scoring_mode=scoring_mode, category=category))
+                final_ordered.extend(
+                    cls.break_round_robin_tie(
+                        grp, completed_matches, scoring_mode=scoring_mode, category=category
+                    )
+                )
 
         # Assign final_rank
         for i, s in enumerate(final_ordered):

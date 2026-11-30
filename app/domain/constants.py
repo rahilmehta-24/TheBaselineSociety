@@ -161,9 +161,7 @@ PERM_TOURNAMENT_PARTICIPANTS_IMPORT = "tournament.participants.import"
 
 
 def calculate_canonical_age_category(
-    dob: Optional[date],
-    reference_year: Optional[int] = None,
-    tournament_year: Optional[int] = None
+    dob: Optional[date], reference_year: Optional[int] = None, tournament_year: Optional[int] = None
 ) -> str:
     """
     Calculates the player's canonical age category based on the December 31st calendar
@@ -208,7 +206,9 @@ def calculate_canonical_age_category(
         return "Veterans 60+"
 
 
-def get_eligible_age_categories(dob: Optional[date], reference_year: Optional[int] = None) -> Tuple[str, ...]:
+def get_eligible_age_categories(
+    dob: Optional[date], reference_year: Optional[int] = None
+) -> Tuple[str, ...]:
     """
     Returns all canonical age categories a player is eligible to compete in.
     Juniors can play in their natural bracket and play up into older brackets & Open.
@@ -322,7 +322,9 @@ def calculate_profile_completion_percentage(
         score += 15
     elif emergency_contact_name or emergency_contact_phone:
         score += 8
-        missing_fields.append("Emergency Contact Phone" if not emergency_contact_phone else "Emergency Contact Name")
+        missing_fields.append(
+            "Emergency Contact Phone" if not emergency_contact_phone else "Emergency Contact Name"
+        )
     else:
         missing_fields.append("Emergency Contact")
 
@@ -332,14 +334,14 @@ def calculate_profile_completion_percentage(
     # Required competitor eligibility criteria:
     # Full Name, Email, Phone, DOB, Gender, Primary Sport, Emergency Contact
     is_competitor_ready = (
-        bool(user_name and str(user_name).strip()) and
-        bool(email and str(email).strip()) and
-        bool(contact_number and str(contact_number).strip()) and
-        bool(dob) and
-        bool(gender and str(gender).strip() in VALID_GENDERS) and
-        bool(primary_sport and str(primary_sport).strip()) and
-        bool(emergency_contact_name and str(emergency_contact_name).strip()) and
-        bool(emergency_contact_phone and str(emergency_contact_phone).strip())
+        bool(user_name and str(user_name).strip())
+        and bool(email and str(email).strip())
+        and bool(contact_number and str(contact_number).strip())
+        and bool(dob)
+        and bool(gender and str(gender).strip() in VALID_GENDERS)
+        and bool(primary_sport and str(primary_sport).strip())
+        and bool(emergency_contact_name and str(emergency_contact_name).strip())
+        and bool(emergency_contact_phone and str(emergency_contact_phone).strip())
     )
 
     return {

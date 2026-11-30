@@ -280,7 +280,7 @@
                                             <span style="{% if match.participant2_id in data.participant_ids %}color: var(--accent-primary-text);{% endif %}">{{ match.participant2.name if match.participant2 else 'TBD' }}</span>
                                         </div>
                                         <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; margin-top: 0.5rem;">
-                                            <span style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.35rem;"><svg class="tp-icon" aria-hidden="true"><use href="#icon-calendar"></use></svg> {{ match.scheduled_time|ist('%b %d, %I:%M %p IST') if match.scheduled_time else 'TBD' }}</span>
+                                            <span style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.35rem;"><svg class="tp-icon" aria-hidden="true"><use href="#icon-calendar"></use></svg> {{ match.scheduled_time|ist('%b %d, %H:%M') if match.scheduled_time else 'TBD' }}</span>
                                             <span style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.2rem 0.5rem; border-radius: 4px; display: inline-flex; align-items: center; gap: 0.35rem;"><svg class="tp-icon" aria-hidden="true"><use href="#icon-landmark"></use></svg> {{ match.court_name or 'TBD' }}</span>
                                         </div>
                                     </div>

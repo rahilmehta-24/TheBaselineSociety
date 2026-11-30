@@ -21,7 +21,9 @@ def is_allowed_image(filename: str) -> bool:
     return ext in ALLOWED_IMAGE_EXTENSIONS
 
 
-def save_uploaded_logo(file_storage: Optional[FileStorage], subfolder: str = "tournaments/logos") -> Optional[str]:
+def save_uploaded_logo(
+    file_storage: Optional[FileStorage], subfolder: str = "tournaments/logos"
+) -> Optional[str]:
     """
     Validates and securely saves an uploaded logo image file.
     Returns the relative URL path (/static/uploads/...) or None if no valid file.

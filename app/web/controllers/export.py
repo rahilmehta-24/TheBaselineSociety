@@ -17,7 +17,12 @@ from flask import (
 from slugify import slugify
 
 from app.domain.models import db, Tournament, Category, Match, Group, Participant, Registration
-from app.web.controllers.auth import login_required, role_required, check_tournament_ownership, get_current_user
+from app.web.controllers.auth import (
+    login_required,
+    role_required,
+    check_tournament_ownership,
+    get_current_user,
+)
 from app.services.pdf.draw_adapter import DrawExportAdapter
 from app.services.pdf.order_of_play_adapter import OrderOfPlayExportAdapter
 from app.services.pdf.participants_adapter import ParticipantsExportAdapter

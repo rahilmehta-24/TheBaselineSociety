@@ -63,7 +63,9 @@ class RbacSecurityTestCase(unittest.TestCase):
             db.session.commit()
 
             # 1. Superadmin
-            self.superadmin = User(username="superadmin_user", email="super@test.com", role="superadmin")
+            self.superadmin = User(
+                username="superadmin_user", email="super@test.com", role="superadmin"
+            )
             self.superadmin.set_password("pass123")
             db.session.add(self.superadmin)
 
@@ -78,7 +80,9 @@ class RbacSecurityTestCase(unittest.TestCase):
             db.session.add(self.rogue_admin)
 
             # 4. Appointed Official (regular user assigned to staff)
-            self.official_user = User(username="official_staff", email="official@test.com", role="user")
+            self.official_user = User(
+                username="official_staff", email="official@test.com", role="user"
+            )
             self.official_user.set_password("pass123")
             db.session.add(self.official_user)
 
@@ -127,15 +131,37 @@ class RbacSecurityTestCase(unittest.TestCase):
             self.category_id = self.category.id
 
             # Players & Participants
-            self.p1_player = Player(user_id=self.player_user.id, name="Roger Federer", email="roger@test.com", gender="Male", age_category="Open")
-            self.p2_player = Player(user_id=None, name="Novak Djokovic", email="novak@test.com", gender="Male", age_category="Open")
+            self.p1_player = Player(
+                user_id=self.player_user.id,
+                name="Roger Federer",
+                email="roger@test.com",
+                gender="Male",
+                age_category="Open",
+            )
+            self.p2_player = Player(
+                user_id=None,
+                name="Novak Djokovic",
+                email="novak@test.com",
+                gender="Male",
+                age_category="Open",
+            )
             db.session.add_all([self.p1_player, self.p2_player])
             db.session.commit()
             self.p1_player_id = self.p1_player.id
             self.p2_player_id = self.p2_player.id
 
-            self.part1 = Participant(tournament_id=self.tournament.id, category_id=self.category.id, name="Roger Federer", player_id=self.p1_player.id)
-            self.part2 = Participant(tournament_id=self.tournament.id, category_id=self.category.id, name="Novak Djokovic", player_id=self.p2_player.id)
+            self.part1 = Participant(
+                tournament_id=self.tournament.id,
+                category_id=self.category.id,
+                name="Roger Federer",
+                player_id=self.p1_player.id,
+            )
+            self.part2 = Participant(
+                tournament_id=self.tournament.id,
+                category_id=self.category.id,
+                name="Novak Djokovic",
+                player_id=self.p2_player.id,
+            )
             db.session.add_all([self.part1, self.part2])
             db.session.commit()
             self.part1_id = self.part1.id
@@ -161,7 +187,9 @@ class RbacSecurityTestCase(unittest.TestCase):
 
     def _login(self, username, password="pass123"):
         self.client.get("/logout")
-        return self.client.post("/login", data={"username": username, "password": password}, follow_redirects=True)
+        return self.client.post(
+            "/login", data={"username": username, "password": password}, follow_redirects=True
+        )
 
     # ------------------------------------------------------------------
     # 1. DRAW PDF PUBLIC RELEASE & DRAFT ACCESS CONTROL
@@ -429,8 +457,12 @@ class RbacSecurityTestCase(unittest.TestCase):
             db.session.add(team_cat)
             db.session.commit()
 
-            team1 = Participant(tournament_id=self.tournament_id, category_id=team_cat.id, name="Team Red")
-            team2 = Participant(tournament_id=self.tournament_id, category_id=team_cat.id, name="Team Blue")
+            team1 = Participant(
+                tournament_id=self.tournament_id, category_id=team_cat.id, name="Team Red"
+            )
+            team2 = Participant(
+                tournament_id=self.tournament_id, category_id=team_cat.id, name="Team Blue"
+            )
             db.session.add_all([team1, team2])
             db.session.commit()
 

@@ -323,7 +323,7 @@ class GroupStageFormat(TournamentFormat):
 
                 for r in range(rounds_count):
                     round_num = round_offset + r + 1
-                    is_final = (r == rounds_count - 1 and match_iteration == matches_per_pair - 1)
+                    is_final = r == rounds_count - 1 and match_iteration == matches_per_pair - 1
 
                     for idx in range(half):
                         p1 = current_items[idx]
@@ -520,13 +520,20 @@ class GroupStageFormat(TournamentFormat):
                         SingleEliminationFormat.advance_match(parent, category, parent.winner_id)
                         cls._propagate_knockout_team_rubbers(parent, category)
 
-                        if getattr(category, "has_third_place_match", False) and getattr(parent, "match_stage", None) == "semifinal":
+                        if (
+                            getattr(category, "has_third_place_match", False)
+                            and getattr(parent, "match_stage", None) == "semifinal"
+                        ):
                             tp_match = Match.query.filter_by(
                                 category_id=category.id,
                                 bracket_type="third_place",
                             ).first()
                             if tp_match:
-                                loser_id = parent.participant2_id if parent.winner_id == parent.participant1_id else parent.participant1_id
+                                loser_id = (
+                                    parent.participant2_id
+                                    if parent.winner_id == parent.participant1_id
+                                    else parent.participant1_id
+                                )
                                 if parent.match_number % 2 == 1:
                                     tp_match.participant1_id = loser_id
                                 else:
@@ -545,13 +552,20 @@ class GroupStageFormat(TournamentFormat):
             SingleEliminationFormat.advance_match(match, category, winner_id)
             cls._propagate_knockout_team_rubbers(match, category)
 
-            if getattr(category, "has_third_place_match", False) and getattr(match, "match_stage", None) == "semifinal":
+            if (
+                getattr(category, "has_third_place_match", False)
+                and getattr(match, "match_stage", None) == "semifinal"
+            ):
                 tp_match = Match.query.filter_by(
                     category_id=category.id,
                     bracket_type="third_place",
                 ).first()
                 if tp_match:
-                    loser_id = match.participant2_id if winner_id == match.participant1_id else match.participant1_id
+                    loser_id = (
+                        match.participant2_id
+                        if winner_id == match.participant1_id
+                        else match.participant1_id
+                    )
                     if match.match_number % 2 == 1:
                         tp_match.participant1_id = loser_id
                     else:
@@ -670,7 +684,9 @@ class GroupStageFormat(TournamentFormat):
         group_obj = db.session.get(Group, group_id)
         category = group_obj.category if group_obj else None
         scoring_mode = getattr(category, "scoring_format", "games") or "games"
-        is_team_event = bool(category and category.max_players_per_team and category.max_players_per_team > 1)
+        is_team_event = bool(
+            category and category.max_players_per_team and category.max_players_per_team > 1
+        )
 
         participant_map = {p.id: p for p in participants}
 
@@ -745,7 +761,8 @@ class GroupStageFormat(TournamentFormat):
         stats_list = []
         for p in participants:
             p_matches = [
-                m for m in completed_matches
+                m
+                for m in completed_matches
                 if m.participant1_id == p.id or m.participant2_id == p.id
             ]
 
@@ -758,7 +775,7 @@ class GroupStageFormat(TournamentFormat):
 
             for m in p_matches:
                 if is_team_event:
-                    is_p1 = (m.participant1_id == p.id)
+                    is_p1 = m.participant1_id == p.id
                     try:
                         s1 = int(m.score1) if m.score1 is not None else 0
                         s2 = int(m.score2) if m.score2 is not None else 0
@@ -771,10 +788,12 @@ class GroupStageFormat(TournamentFormat):
                     games_l += gl
                     pts_w += gw
                     pts_l += gl
-                    sets_w += (1 if m.winner_id == p.id else 0)
-                    sets_l += (0 if m.winner_id == p.id else 1)
+                    sets_w += 1 if m.winner_id == p.id else 0
+                    sets_l += 0 if m.winner_id == p.id else 1
                 else:
-                    sw, sl, gw, gl, pw, pl, _ = RoundRobinFormat.parse_match_score(m, p.id, category=category)
+                    sw, sl, gw, gl, pw, pl, _ = RoundRobinFormat.parse_match_score(
+                        m, p.id, category=category
+                    )
                     sets_w += sw
                     sets_l += sl
                     games_w += gw
@@ -786,7 +805,9 @@ class GroupStageFormat(TournamentFormat):
             p.group_losses = losses
             p.group_points = pts_w if scoring_mode == "points" else games_w
             p.group_points_conceded = pts_l if scoring_mode == "points" else games_l
-            p.group_point_diff = (pts_w - pts_l) if scoring_mode == "points" else (games_w - games_l)
+            p.group_point_diff = (
+                (pts_w - pts_l) if scoring_mode == "points" else (games_w - games_l)
+            )
             p.group_sets_won = sets_w
             p.group_sets_lost = sets_l
             p._games_conceded = p.group_points_conceded
@@ -831,7 +852,9 @@ class GroupStageFormat(TournamentFormat):
                     return 1 if a.group_losses < b.group_losses else -1
                 return 0
 
-            final_ordered_participants = sorted(participants, key=cmp_to_key(compare_teams), reverse=True)
+            final_ordered_participants = sorted(
+                participants, key=cmp_to_key(compare_teams), reverse=True
+            )
             final_ordered = [{"participant": p} for p in final_ordered_participants]
         else:
             # Standard Lawn Tennis Tournament Rules:
@@ -1216,19 +1239,99 @@ class GroupStageFormat(TournamentFormat):
 
                 matches = [
                     # QFs
-                    {"category_id": category.id, "round": 1, "match_number": 1, "participant1_id": gA[0].id, "participant2_id": gB[1].id, "bracket_type": "main", "match_type": "knockout", "match_stage": "quarterfinal", "status": "pending"},
-                    {"category_id": category.id, "round": 1, "match_number": 2, "participant1_id": gC[0].id, "participant2_id": gD[1].id, "bracket_type": "main", "match_type": "knockout", "match_stage": "quarterfinal", "status": "pending"},
-                    {"category_id": category.id, "round": 1, "match_number": 3, "participant1_id": gB[0].id, "participant2_id": gA[1].id, "bracket_type": "main", "match_type": "knockout", "match_stage": "quarterfinal", "status": "pending"},
-                    {"category_id": category.id, "round": 1, "match_number": 4, "participant1_id": gD[0].id, "participant2_id": gC[1].id, "bracket_type": "main", "match_type": "knockout", "match_stage": "quarterfinal", "status": "pending"},
+                    {
+                        "category_id": category.id,
+                        "round": 1,
+                        "match_number": 1,
+                        "participant1_id": gA[0].id,
+                        "participant2_id": gB[1].id,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "quarterfinal",
+                        "status": "pending",
+                    },
+                    {
+                        "category_id": category.id,
+                        "round": 1,
+                        "match_number": 2,
+                        "participant1_id": gC[0].id,
+                        "participant2_id": gD[1].id,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "quarterfinal",
+                        "status": "pending",
+                    },
+                    {
+                        "category_id": category.id,
+                        "round": 1,
+                        "match_number": 3,
+                        "participant1_id": gB[0].id,
+                        "participant2_id": gA[1].id,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "quarterfinal",
+                        "status": "pending",
+                    },
+                    {
+                        "category_id": category.id,
+                        "round": 1,
+                        "match_number": 4,
+                        "participant1_id": gD[0].id,
+                        "participant2_id": gC[1].id,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "quarterfinal",
+                        "status": "pending",
+                    },
                     # SFs
-                    {"category_id": category.id, "round": 2, "match_number": 1, "participant1_id": None, "participant2_id": None, "bracket_type": "main", "match_type": "knockout", "match_stage": "semifinal", "status": "pending"},
-                    {"category_id": category.id, "round": 2, "match_number": 2, "participant1_id": None, "participant2_id": None, "bracket_type": "main", "match_type": "knockout", "match_stage": "semifinal", "status": "pending"},
+                    {
+                        "category_id": category.id,
+                        "round": 2,
+                        "match_number": 1,
+                        "participant1_id": None,
+                        "participant2_id": None,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "semifinal",
+                        "status": "pending",
+                    },
+                    {
+                        "category_id": category.id,
+                        "round": 2,
+                        "match_number": 2,
+                        "participant1_id": None,
+                        "participant2_id": None,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "semifinal",
+                        "status": "pending",
+                    },
                     # Final
-                    {"category_id": category.id, "round": 3, "match_number": 1, "participant1_id": None, "participant2_id": None, "bracket_type": "main", "match_type": "knockout", "match_stage": "final", "status": "pending"},
+                    {
+                        "category_id": category.id,
+                        "round": 3,
+                        "match_number": 1,
+                        "participant1_id": None,
+                        "participant2_id": None,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "final",
+                        "status": "pending",
+                    },
                 ]
                 if category.has_third_place_match:
                     matches.append(
-                        {"category_id": category.id, "round": 3, "match_number": 2, "participant1_id": None, "participant2_id": None, "bracket_type": "third_place", "match_type": "knockout", "match_stage": "third_place", "status": "pending"}
+                        {
+                            "category_id": category.id,
+                            "round": 3,
+                            "match_number": 2,
+                            "participant1_id": None,
+                            "participant2_id": None,
+                            "bracket_type": "third_place",
+                            "match_type": "knockout",
+                            "match_stage": "third_place",
+                            "status": "pending",
+                        }
                     )
             elif num_groups == 4 and qual_per_grp == 1:
                 # 4 Groups, Top 1: SF A1 vs B1, C1 vs D1 -> Final
@@ -1238,13 +1341,53 @@ class GroupStageFormat(TournamentFormat):
                 gD = cls.calculate_group_standings(preview["groups"][3].id)
 
                 matches = [
-                    {"category_id": category.id, "round": 1, "match_number": 1, "participant1_id": gA[0].id, "participant2_id": gB[0].id, "bracket_type": "main", "match_type": "knockout", "match_stage": "semifinal", "status": "pending"},
-                    {"category_id": category.id, "round": 1, "match_number": 2, "participant1_id": gC[0].id, "participant2_id": gD[0].id, "bracket_type": "main", "match_type": "knockout", "match_stage": "semifinal", "status": "pending"},
-                    {"category_id": category.id, "round": 2, "match_number": 1, "participant1_id": None, "participant2_id": None, "bracket_type": "main", "match_type": "knockout", "match_stage": "final", "status": "pending"},
+                    {
+                        "category_id": category.id,
+                        "round": 1,
+                        "match_number": 1,
+                        "participant1_id": gA[0].id,
+                        "participant2_id": gB[0].id,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "semifinal",
+                        "status": "pending",
+                    },
+                    {
+                        "category_id": category.id,
+                        "round": 1,
+                        "match_number": 2,
+                        "participant1_id": gC[0].id,
+                        "participant2_id": gD[0].id,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "semifinal",
+                        "status": "pending",
+                    },
+                    {
+                        "category_id": category.id,
+                        "round": 2,
+                        "match_number": 1,
+                        "participant1_id": None,
+                        "participant2_id": None,
+                        "bracket_type": "main",
+                        "match_type": "knockout",
+                        "match_stage": "final",
+                        "status": "pending",
+                    },
                 ]
                 if category.has_third_place_match:
                     matches.append(
-                        {"category_id": category.id, "round": 2, "match_number": 2, "participant1_id": None, "participant2_id": None, "bracket_type": "third_place", "match_type": "knockout", "match_stage": "third_place", "status": "pending"}
+                        {
+                            "category_id": category.id,
+                            "round": 2,
+                            "match_number": 2,
+                            "participant1_id": None,
+                            "participant2_id": None,
+                            "bracket_type": "third_place",
+                            "match_type": "knockout",
+                            "match_stage": "third_place",
+                            "status": "pending",
+                        }
                     )
             else:
                 matches = SingleEliminationFormat._generate_single_elimination(
@@ -1263,11 +1406,14 @@ class GroupStageFormat(TournamentFormat):
                 cls._avoid_same_group_r1_rematches(matches, participant_map)
 
         # Apply Stage Targets, Caps, and Win-By Margins
-        max_round = max((m.get("round", 1) for m in matches if m.get("bracket_type") != "third_place"), default=1)
+        max_round = max(
+            (m.get("round", 1) for m in matches if m.get("bracket_type") != "third_place"),
+            default=1,
+        )
         for match in matches:
             match["category_id"] = category.id
             r = match.get("round", 1)
-            is_tp = (match.get("bracket_type") == "third_place")
+            is_tp = match.get("bracket_type") == "third_place"
 
             if not match.get("match_stage"):
                 if is_tp:
@@ -1288,7 +1434,7 @@ class GroupStageFormat(TournamentFormat):
             elif category.scoring_format:
                 match["scoring_format"] = category.scoring_format
 
-            is_pts = (match.get("scoring_format") == "points")
+            is_pts = match.get("scoring_format") == "points"
             if match["match_stage"] == "semifinal" and category.semifinal_target:
                 if is_pts:
                     match["points_to_win"] = category.semifinal_target

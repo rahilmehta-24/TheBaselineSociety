@@ -1,56 +1,75 @@
 from flask import Blueprint, render_template, request, flash, redirect, url_for, make_response
 from app.domain.models import db, Player, PlayerTournamentRecord, Participant
-from app.web.controllers.auth import login_required, role_required, get_current_user, check_player_ownership
+from app.web.controllers.auth import (
+    login_required,
+    role_required,
+    get_current_user,
+    check_player_ownership,
+)
 from datetime import datetime
 import openpyxl
 from io import BytesIO
 
-leaderboard_bp = Blueprint('leaderboard', __name__, url_prefix='/leaderboard')
+leaderboard_bp = Blueprint("leaderboard", __name__, url_prefix="/leaderboard")
 
-@leaderboard_bp.route('/')
+
+@leaderboard_bp.route("/")
 def view_leaderboard():
     current_u = get_current_user()
     if not current_u:
         flash("Please log in and complete your profile to view the official leaderboard.", "info")
-        return redirect(url_for('auth.login', next=url_for('leaderboard.view_leaderboard')))
-    if not current_u.profile_completed and current_u.role not in ['admin', 'superadmin']:
+        return redirect(url_for("auth.login", next=url_for("leaderboard.view_leaderboard")))
+    if not current_u.profile_completed and current_u.role not in ["admin", "superadmin"]:
         flash("Please complete your profile to view the official leaderboard.", "info")
-        return redirect(url_for('auth.complete_profile', next=url_for('leaderboard.view_leaderboard')))
+        return redirect(
+            url_for("auth.complete_profile", next=url_for("leaderboard.view_leaderboard"))
+        )
 
-    category_filter = request.args.get('category', 'All')
-    gender_filter = request.args.get('gender', 'All')
+    category_filter = request.args.get("category", "All")
+    gender_filter = request.args.get("gender", "All")
 
     from app.domain.constants import AGE_CATEGORIES
     from app.services.leaderboard import get_qualified_leaderboard_query
 
     players = get_qualified_leaderboard_query(
-        category_filter=category_filter,
-        gender_filter=gender_filter
+        category_filter=category_filter, gender_filter=gender_filter
     ).all()
 
     categories = AGE_CATEGORIES
-    genders = ['Male', 'Female', 'Other']
+    genders = ["Male", "Female", "Other"]
 
     # Map rounds for dropdown
-    rounds = ['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Quarter-Final', 'Semi-Final', 'Runner-Up', 'Winner']
-    levels = ['Regular', 'State', 'National']
+    rounds = [
+        "Round 1",
+        "Round 2",
+        "Round 3",
+        "Round 4",
+        "Quarter-Final",
+        "Semi-Final",
+        "Runner-Up",
+        "Winner",
+    ]
+    levels = ["Regular", "State", "National"]
 
-    return render_template('leaderboard/index.html',
-                           players=players,
-                           current_category=category_filter,
-                           current_gender=gender_filter,
-                           categories=categories,
-                           genders=genders,
-                           rounds=rounds,
-                           levels=levels)
+    return render_template(
+        "leaderboard/index.html",
+        players=players,
+        current_category=category_filter,
+        current_gender=gender_filter,
+        categories=categories,
+        genders=genders,
+        rounds=rounds,
+        levels=levels,
+    )
 
-@leaderboard_bp.route('/add_player', methods=['POST'])
+
+@leaderboard_bp.route("/add_player", methods=["POST"])
 @login_required
-@role_required('admin', 'superadmin')
+@role_required("admin", "superadmin")
 def add_player():
-    name = request.form.get('name')
-    gender = request.form.get('gender')
-    age_category = request.form.get('age_category')
+    name = request.form.get("name")
+    gender = request.form.get("gender")
+    age_category = request.form.get("age_category")
 
     if name and gender and age_category:
         player = Player()
@@ -60,45 +79,42 @@ def add_player():
         player.age_category = age_category
         db.session.add(player)
         db.session.commit()
-        flash('Player added successfully!', 'success')
+        flash("Player added successfully!", "success")
     else:
-        flash('Missing required fields.', 'error')
+        flash("Missing required fields.", "error")
 
-    return redirect(url_for('leaderboard.view_leaderboard', category=age_category, gender=gender))
+    return redirect(url_for("leaderboard.view_leaderboard", category=age_category, gender=gender))
 
-@leaderboard_bp.route('/add_points/<int:player_id>', methods=['POST'])
+
+@leaderboard_bp.route("/add_points/<int:player_id>", methods=["POST"])
 @login_required
-@role_required('admin', 'superadmin')
+@role_required("admin", "superadmin")
 def add_points(player_id):
     player = Player.query.get_or_404(player_id)
     check_player_ownership(player)
 
-    tournament_name = request.form.get('tournament_name')
-    level = request.form.get('level', 'Regular')
-    round_reached = request.form.get('round_reached')
-    matches_won = int(request.form.get('matches_won', 0) or 0)
-    matches_lost = int(request.form.get('matches_lost', 0) or 0)
+    tournament_name = request.form.get("tournament_name")
+    level = request.form.get("level", "Regular")
+    round_reached = request.form.get("round_reached")
+    matches_won = int(request.form.get("matches_won", 0) or 0)
+    matches_lost = int(request.form.get("matches_lost", 0) or 0)
 
     if not tournament_name or not round_reached:
-        flash('Tournament name and round reached are required.', 'error')
-        return redirect(url_for('leaderboard.view_leaderboard'))
+        flash("Tournament name and round reached are required.", "error")
+        return redirect(url_for("leaderboard.view_leaderboard"))
 
     base_points = {
-        'Round 1': 5,
-        'Round 2': 10,
-        'Round 3': 20,
-        'Round 4': 40,
-        'Quarter-Final': 80,
-        'Semi-Final': 160,
-        'Runner-Up': 300,
-        'Winner': 500
+        "Round 1": 5,
+        "Round 2": 10,
+        "Round 3": 20,
+        "Round 4": 40,
+        "Quarter-Final": 80,
+        "Semi-Final": 160,
+        "Runner-Up": 300,
+        "Winner": 500,
     }
 
-    multiplier = {
-        'Regular': 1.0,
-        'State': 1.5,
-        'National': 3.0
-    }
+    multiplier = {"Regular": 1.0, "State": 1.5, "National": 3.0}
 
     pts = base_points.get(round_reached, 0) * multiplier.get(level, 1.0)
 
@@ -113,74 +129,82 @@ def add_points(player_id):
     player.total_points += pts
     player.matches_won += matches_won
     player.matches_lost += matches_lost
-    player.matches_played += (matches_won + matches_lost)
+    player.matches_played += matches_won + matches_lost
 
     db.session.add(record)
     db.session.commit()
 
-    flash(f'Points added for {player.name} successfully!', 'success')
-    return redirect(url_for('leaderboard.view_leaderboard', category=player.age_category, gender=player.gender))
+    flash(f"Points added for {player.name} successfully!", "success")
+    return redirect(
+        url_for("leaderboard.view_leaderboard", category=player.age_category, gender=player.gender)
+    )
 
-@leaderboard_bp.route('/reset', methods=['POST'])
+
+@leaderboard_bp.route("/reset", methods=["POST"])
 @login_required
-@role_required('superadmin')
+@role_required("superadmin")
 def reset_leaderboard():
     PlayerTournamentRecord.query.delete()
-    Participant.query.update({'player_id': None})
+    Participant.query.update({"player_id": None})
     Player.query.delete()
     db.session.commit()
-    flash('Leaderboard has been completely reset.', 'success')
-    return redirect(url_for('leaderboard.view_leaderboard'))
+    flash("Leaderboard has been completely reset.", "success")
+    return redirect(url_for("leaderboard.view_leaderboard"))
 
-@leaderboard_bp.route('/player/<int:player_id>/edit', methods=['POST'])
+
+@leaderboard_bp.route("/player/<int:player_id>/edit", methods=["POST"])
 @login_required
-@role_required('admin', 'superadmin')
+@role_required("admin", "superadmin")
 def edit_player(player_id):
     player = Player.query.get_or_404(player_id)
     check_player_ownership(player)
-    player.name = request.form.get('name')
-    player.gender = request.form.get('gender')
-    player.age_category = request.form.get('age_category')
+    player.name = request.form.get("name")
+    player.gender = request.form.get("gender")
+    player.age_category = request.form.get("age_category")
     db.session.commit()
-    flash(f'Player {player.name} updated successfully.', 'success')
-    return redirect(url_for('leaderboard.view_leaderboard', category=player.age_category, gender=player.gender))
+    flash(f"Player {player.name} updated successfully.", "success")
+    return redirect(
+        url_for("leaderboard.view_leaderboard", category=player.age_category, gender=player.gender)
+    )
 
-@leaderboard_bp.route('/player/<int:player_id>/delete', methods=['POST'])
+
+@leaderboard_bp.route("/player/<int:player_id>/delete", methods=["POST"])
 @login_required
-@role_required('admin', 'superadmin')
+@role_required("admin", "superadmin")
 def delete_player(player_id):
     player = Player.query.get_or_404(player_id)
     check_player_ownership(player)
-    Participant.query.filter_by(player_id=player.id).update({'player_id': None})
+    Participant.query.filter_by(player_id=player.id).update({"player_id": None})
     db.session.delete(player)
     db.session.commit()
-    flash('Player deleted successfully.', 'success')
-    return redirect(url_for('leaderboard.view_leaderboard'))
+    flash("Player deleted successfully.", "success")
+    return redirect(url_for("leaderboard.view_leaderboard"))
 
-@leaderboard_bp.route('/export')
+
+@leaderboard_bp.route("/export")
 @login_required
-@role_required('superadmin')
+@role_required("superadmin")
 def export_leaderboard():
-    start_date_str = request.args.get('start_date')
-    end_date_str = request.args.get('end_date')
-    
+    start_date_str = request.args.get("start_date")
+    end_date_str = request.args.get("end_date")
+
     if not start_date_str or not end_date_str:
-        flash('Please select a date range to export.', 'error')
-        return redirect(url_for('leaderboard.view_leaderboard'))
-        
+        flash("Please select a date range to export.", "error")
+        return redirect(url_for("leaderboard.view_leaderboard"))
+
     try:
-        start_date = datetime.strptime(start_date_str, '%Y-%m-%d')
-        end_date = datetime.strptime(end_date_str, '%Y-%m-%d')
+        start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
+        end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
         end_date = end_date.replace(hour=23, minute=59, second=59)
     except (ValueError, TypeError):
-        flash('Invalid date range provided.', 'error')
-        return redirect(url_for('leaderboard.view_leaderboard'))
-        
+        flash("Invalid date range provided.", "error")
+        return redirect(url_for("leaderboard.view_leaderboard"))
+
     records = PlayerTournamentRecord.query.filter(
         PlayerTournamentRecord.date_recorded >= start_date,
-        PlayerTournamentRecord.date_recorded <= end_date
+        PlayerTournamentRecord.date_recorded <= end_date,
     ).all()
-    
+
     # Group points by player
     player_stats = {}
     for r in records:
@@ -189,13 +213,13 @@ def export_leaderboard():
             if not player:
                 continue
             player_stats[r.player_id] = {
-                'name': player.name,
-                'gender': player.gender,
-                'category': player.age_category,
-                'points': 0
+                "name": player.name,
+                "gender": player.gender,
+                "category": player.age_category,
+                "points": 0,
             }
-        player_stats[r.player_id]['points'] += r.points_earned
-        
+        player_stats[r.player_id]["points"] += r.points_earned
+
     # Group by sheet (Category + Gender)
     sheets_data = {}
     for pid, stats in player_stats.items():
@@ -203,9 +227,9 @@ def export_leaderboard():
         if sheet_name not in sheets_data:
             sheets_data[sheet_name] = []
         sheets_data[sheet_name].append(stats)
-        
+
     wb = openpyxl.Workbook()
-    
+
     if not sheets_data:
         ws = wb.active
         ws.title = "No Data"
@@ -216,17 +240,21 @@ def export_leaderboard():
         for sheet_name, p_list in sheets_data.items():
             # openpyxl limits sheet names to 31 characters
             ws = wb.create_sheet(title=sheet_name[:31])
-            ws.append(['Rank', 'Player Name', 'Category', 'Gender', 'Points Earned (In Range)'])
+            ws.append(["Rank", "Player Name", "Category", "Gender", "Points Earned (In Range)"])
             # Sort by points desc
-            p_list.sort(key=lambda x: x['points'], reverse=True)
+            p_list.sort(key=lambda x: x["points"], reverse=True)
             for i, p in enumerate(p_list, 1):
-                ws.append([i, p['name'], p['category'], p['gender'], p['points']])
-                
+                ws.append([i, p["name"], p["category"], p["gender"], p["points"]])
+
     output = BytesIO()
     wb.save(output)
     output.seek(0)
-    
+
     response = make_response(output.read())
-    response.headers['Content-Type'] = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    response.headers['Content-Disposition'] = f'attachment; filename=Leaderboard_Export_{start_date_str}_to_{end_date_str}.xlsx'
+    response.headers["Content-Type"] = (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response.headers["Content-Disposition"] = (
+        f"attachment; filename=Leaderboard_Export_{start_date_str}_to_{end_date_str}.xlsx"
+    )
     return response

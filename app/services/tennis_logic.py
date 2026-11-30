@@ -3,7 +3,9 @@ def _validate_7pt_tiebreak(set_num, tb_pts_p1, tb_pts_p2):
     if tb_pts_p1 < 0 or tb_pts_p2 < 0:
         raise ValueError(f"Set {set_num} tie-break points cannot be negative.")
     if tb_pts_p1 == tb_pts_p2:
-        raise ValueError(f"Set {set_num} tie-break cannot end in a draw ({tb_pts_p1}-{tb_pts_p2}). Must win by 2 points.")
+        raise ValueError(
+            f"Set {set_num} tie-break cannot end in a draw ({tb_pts_p1}-{tb_pts_p2}). Must win by 2 points."
+        )
 
     tbw = max(tb_pts_p1, tb_pts_p2)
     tbl = min(tb_pts_p1, tb_pts_p2)
@@ -11,12 +13,18 @@ def _validate_7pt_tiebreak(set_num, tb_pts_p1, tb_pts_p2):
 
     if tbw == tb_target:
         if tbl > tb_target - 2:
-            raise ValueError(f"Set {set_num} tie-break score {tb_pts_p1}-{tb_pts_p2} is invalid. Winner must lead by 2.")
+            raise ValueError(
+                f"Set {set_num} tie-break score {tb_pts_p1}-{tb_pts_p2} is invalid. Winner must lead by 2."
+            )
     elif tbw > tb_target:
         if tbl != tbw - 2:
-            raise ValueError(f"Set {set_num} tie-break score {tb_pts_p1}-{tb_pts_p2} is invalid. Winner must lead by exactly 2.")
+            raise ValueError(
+                f"Set {set_num} tie-break score {tb_pts_p1}-{tb_pts_p2} is invalid. Winner must lead by exactly 2."
+            )
     else:
-        raise ValueError(f"Set {set_num} tie-break score {tb_pts_p1}-{tb_pts_p2} is invalid. Must reach at least {tb_target} points.")
+        raise ValueError(
+            f"Set {set_num} tie-break score {tb_pts_p1}-{tb_pts_p2} is invalid. Must reach at least {tb_target} points."
+        )
 
 
 def _resolve_walkover_retirement_winner(outcome, winner_id, p1_id, p2_id, retiring_player):
@@ -29,7 +37,7 @@ def _resolve_walkover_retirement_winner(outcome, winner_id, p1_id, p2_id, retiri
         actual_winner_id = winner_id
 
     if actual_winner_id not in (p1_id, p2_id):
-        label = "walkover" if outcome == 'walkover' else "retirement"
+        label = "walkover" if outcome == "walkover" else "retirement"
         raise ValueError(f"Please select which player withdrew/retired for this {label}.")
     if winner_id and winner_id != actual_winner_id:
         raise ValueError("The selected winner conflicts with the withdrawing/retiring player.")
@@ -44,22 +52,25 @@ def validate_and_format_score(
     games_per_set,
     form_data,
     is_live_update=False,
-    outcome_type='normal',
+    outcome_type="normal",
     retiring_player=None,
 ):
     """
     Validate set-by-set tennis scores against standard Lawn Tennis rules and return
     formatted score strings for both players. Supports walkovers and mid-match retirements.
     """
-    outcome = (outcome_type or 'normal').strip().lower()
-    if outcome == 'walkover' and not is_live_update:
-        actual_winner_id = _resolve_walkover_retirement_winner(outcome, winner_id, p1_id, p2_id, retiring_player)
+    outcome = (outcome_type or "normal").strip().lower()
+    if outcome == "walkover" and not is_live_update:
+        actual_winner_id = _resolve_walkover_retirement_winner(
+            outcome, winner_id, p1_id, p2_id, retiring_player
+        )
         return ("W/O", "") if actual_winner_id == p1_id else ("", "W/O")
 
-    is_retired = (outcome == 'retired' and not is_live_update)
+    is_retired = outcome == "retired" and not is_live_update
     retired_winner_id = (
         _resolve_walkover_retirement_winner(outcome, winner_id, p1_id, p2_id, retiring_player)
-        if is_retired else None
+        if is_retired
+        else None
     )
 
     W = games_per_set
@@ -72,11 +83,11 @@ def validate_and_format_score(
     set_results_p2 = []
 
     for s in range(1, num_sets + 1):
-        g1_val = form_data.get(f'set{s}_p1')
-        g2_val = form_data.get(f'set{s}_p2')
+        g1_val = form_data.get(f"set{s}_p1")
+        g2_val = form_data.get(f"set{s}_p2")
 
         # Check if set was played
-        if g1_val is None or g2_val is None or g1_val == '' or g2_val == '':
+        if g1_val is None or g2_val is None or g1_val == "" or g2_val == "":
             if not is_live_update and not is_retired:
                 # If we haven't reached target wins, this set was required
                 if sets_won_p1 < target_wins and sets_won_p2 < target_wins:
@@ -100,8 +111,8 @@ def validate_and_format_score(
         tb_pts_p1 = 0
         tb_pts_p2 = 0
 
-        tb1_val = form_data.get(f'tb{s}_p1')
-        tb2_val = form_data.get(f'tb{s}_p2')
+        tb1_val = form_data.get(f"tb{s}_p1")
+        tb2_val = form_data.get(f"tb{s}_p2")
         if tb1_val and tb2_val:
             is_tb_set = True
             try:
@@ -114,7 +125,9 @@ def validate_and_format_score(
             # Tennis set scoring rules:
             if W == 1:
                 if gw != 1 or gl != 0:
-                    raise ValueError(f"Set {s} score of {g1}-{g2} is invalid. With 1 game per set, score must be 1-0.")
+                    raise ValueError(
+                        f"Set {s} score of {g1}-{g2} is invalid. With 1 game per set, score must be 1-0."
+                    )
             else:
                 if W == 4:
                     tb_win_games = 4
@@ -128,7 +141,9 @@ def validate_and_format_score(
                 # Support entering tied games at tiebreak trigger (e.g. 6-6 for W=6, or 3-3 for W=4)
                 if g1 == tb_trigger_games and g2 == tb_trigger_games:
                     if not is_tb_set:
-                        raise ValueError(f"Set {s} reached a tie-break ({g1}-{g2}). Tie-break points are required.")
+                        raise ValueError(
+                            f"Set {s} reached a tie-break ({g1}-{g2}). Tie-break points are required."
+                        )
                     _validate_7pt_tiebreak(s, tb_pts_p1, tb_pts_p2)
 
                     # Auto-promote set score to winner (e.g., 7-6 or 6-7)
@@ -140,12 +155,16 @@ def validate_and_format_score(
 
                 elif gw == W and (W != 4 or gl < tb_lose_games):
                     if gl > W - 2:
-                        raise ValueError(f"Set {s} score of {g1}-{g2} is invalid. Must win by 2 games.")
+                        raise ValueError(
+                            f"Set {s} score of {g1}-{g2} is invalid. Must win by 2 games."
+                        )
                 elif gw == W + 1 and gl == W - 1 and W != 4:
                     pass
                 elif gw == tb_win_games and gl == tb_lose_games:
                     if not is_tb_set:
-                        raise ValueError(f"Set {s} reached a tie-break ({g1}-{g2}). Tie-break points are required.")
+                        raise ValueError(
+                            f"Set {s} reached a tie-break ({g1}-{g2}). Tie-break points are required."
+                        )
                     if (g1 > g2 and tb_pts_p1 < tb_pts_p2) or (g2 > g1 and tb_pts_p2 < tb_pts_p1):
                         raise ValueError(f"Set {s} winner must win the tie-break.")
                     _validate_7pt_tiebreak(s, tb_pts_p1, tb_pts_p2)
@@ -185,7 +204,9 @@ def validate_and_format_score(
     elif not is_live_update:
         # Validate match outcome
         if sets_won_p1 == target_wins and sets_won_p2 == target_wins:
-            raise ValueError("Invalid match outcome. Both players cannot reach the winning set target.")
+            raise ValueError(
+                "Invalid match outcome. Both players cannot reach the winning set target."
+            )
 
         if sets_won_p1 != target_wins and sets_won_p2 != target_wins:
             raise ValueError(f"Match is incomplete. A player must win {target_wins} sets.")
@@ -240,7 +261,17 @@ def award_walkover_or_retirement_rubber(p1_games=0, p2_games=0, retiring_player=
     return score1_str, score2_str, winner_indicator
 
 
-def validate_team_rubber_score(p1_games, p2_games, p1_tb_pts=None, p2_tb_pts=None, total_games=7, is_live_update=False, is_walkover=False, is_retired=False, retiring_player=None):
+def validate_team_rubber_score(
+    p1_games,
+    p2_games,
+    p1_tb_pts=None,
+    p2_tb_pts=None,
+    total_games=7,
+    is_live_update=False,
+    is_walkover=False,
+    is_retired=False,
+    retiring_player=None,
+):
     """
     Validates and formats scores for individual team rubbers under the configured total-games rule.
     Per tournament organizer rules:
@@ -251,12 +282,16 @@ def validate_team_rubber_score(p1_games, p2_games, p1_tb_pts=None, p2_tb_pts=Non
     T = int(total_games or 7)
     if is_walkover or is_retired:
         r_player = int(retiring_player or 2)
-        return award_walkover_or_retirement_rubber(p1_games, p2_games, retiring_player=r_player, total_games=T)
+        return award_walkover_or_retirement_rubber(
+            p1_games, p2_games, retiring_player=r_player, total_games=T
+        )
 
     if T % 2 == 0 or T < 1:
-        raise ValueError(f"Total games target must be a positive odd integer (e.g. 5, 7, 9). Received {T}.")
+        raise ValueError(
+            f"Total games target must be a positive odd integer (e.g. 5, 7, 9). Received {T}."
+        )
 
-    tb_trigger = (T - 1) // 2       # e.g. 3 for T=7
+    tb_trigger = (T - 1) // 2  # e.g. 3 for T=7
     tb_winner_games = (T + 1) // 2  # e.g. 4 for T=7
 
     try:
@@ -273,7 +308,7 @@ def validate_team_rubber_score(p1_games, p2_games, p1_tb_pts=None, p2_tb_pts=Non
     tb_pts_p1 = None
     tb_pts_p2 = None
 
-    if p1_tb_pts not in (None, '') and p2_tb_pts not in (None, ''):
+    if p1_tb_pts not in (None, "") and p2_tb_pts not in (None, ""):
         is_tb_provided = True
         try:
             tb_pts_p1 = int(p1_tb_pts)
@@ -283,7 +318,9 @@ def validate_team_rubber_score(p1_games, p2_games, p1_tb_pts=None, p2_tb_pts=Non
         if tb_pts_p1 < 0 or tb_pts_p2 < 0:
             raise ValueError("Tiebreak points cannot be negative.")
         if tb_pts_p1 == tb_pts_p2:
-            raise ValueError("Tiebreak cannot end in a draw. A player must win by at least 2 points.")
+            raise ValueError(
+                "Tiebreak cannot end in a draw. A player must win by at least 2 points."
+            )
 
     # Handle case where user entered 3-3 with tiebreak points to decide the final 7th game:
     if g1 == tb_trigger and g2 == tb_trigger and is_tb_provided:
@@ -292,10 +329,14 @@ def validate_team_rubber_score(p1_games, p2_games, p1_tb_pts=None, p2_tb_pts=Non
         tb_target = 7
         if tbw == tb_target:
             if tbl > tb_target - 2:
-                raise ValueError(f"Invalid tiebreak score {tb_pts_p1}-{tb_pts_p2}. Winner must lead by at least 2 points.")
+                raise ValueError(
+                    f"Invalid tiebreak score {tb_pts_p1}-{tb_pts_p2}. Winner must lead by at least 2 points."
+                )
         elif tbw > tb_target:
             if tbl != tbw - 2:
-                raise ValueError(f"Invalid tiebreak score {tb_pts_p1}-{tb_pts_p2}. Must lead by exactly 2 points when extending past {tb_target}.")
+                raise ValueError(
+                    f"Invalid tiebreak score {tb_pts_p1}-{tb_pts_p2}. Must lead by exactly 2 points when extending past {tb_target}."
+                )
         else:
             raise ValueError(f"Tiebreak winner must reach at least {tb_target} points.")
 
@@ -312,11 +353,18 @@ def validate_team_rubber_score(p1_games, p2_games, p1_tb_pts=None, p2_tb_pts=Non
         # Sum of games MUST equal total_games T
         if g1 + g2 != T:
             if g1 == tb_trigger and g2 == tb_trigger and not is_tb_provided:
-                raise ValueError(f"Score reached {tb_trigger}–{tb_trigger}. A 7-point tiebreak must be played to decide the final game ({tb_winner_games}–{tb_trigger}). Please enter the tiebreak points.")
-            raise ValueError(f"Total games must sum to {T}. For example: 6–1, 5–2, 7–0, or 4–3. You entered {g1} and {g2} (sum: {g1 + g2}).")
+                raise ValueError(
+                    f"Score reached {tb_trigger}–{tb_trigger}. A 7-point tiebreak must be played to decide the final game ({tb_winner_games}–{tb_trigger}). Please enter the tiebreak points."
+                )
+            raise ValueError(
+                f"Total games must sum to {T}. For example: 6–1, 5–2, 7–0, or 4–3. You entered {g1} and {g2} (sum: {g1 + g2})."
+            )
 
         # When score is 4-3 or 3-4 and tiebreak points WERE provided, validate them:
-        if is_tb_provided and ((g1 == tb_winner_games and g2 == tb_trigger) or (g2 == tb_winner_games and g1 == tb_trigger)):
+        if is_tb_provided and (
+            (g1 == tb_winner_games and g2 == tb_trigger)
+            or (g2 == tb_winner_games and g1 == tb_trigger)
+        ):
             tbw = max(tb_pts_p1, tb_pts_p2)
             tbl = min(tb_pts_p1, tb_pts_p2)
 
@@ -326,16 +374,22 @@ def validate_team_rubber_score(p1_games, p2_games, p1_tb_pts=None, p2_tb_pts=Non
             tb_target = 7
             if tbw == tb_target:
                 if tbl > tb_target - 2:
-                    raise ValueError(f"Invalid tiebreak score {tb_pts_p1}-{tb_pts_p2}. Winner must lead by at least 2 points.")
+                    raise ValueError(
+                        f"Invalid tiebreak score {tb_pts_p1}-{tb_pts_p2}. Winner must lead by at least 2 points."
+                    )
             elif tbw > tb_target:
                 if tbl != tbw - 2:
-                    raise ValueError(f"Invalid tiebreak score {tb_pts_p1}-{tb_pts_p2}. Must lead by exactly 2 points when extending past {tb_target}.")
+                    raise ValueError(
+                        f"Invalid tiebreak score {tb_pts_p1}-{tb_pts_p2}. Must lead by exactly 2 points when extending past {tb_target}."
+                    )
             else:
                 raise ValueError(f"Tiebreak winner must reach at least {tb_target} points.")
     else:
         # In-progress matches cannot exceed total_games
         if g1 + g2 > T:
-            raise ValueError(f"Total games in progress cannot exceed {T}. You entered {g1} and {g2} (sum: {g1 + g2}).")
+            raise ValueError(
+                f"Total games in progress cannot exceed {T}. You entered {g1} and {g2} (sum: {g1 + g2})."
+            )
 
     winner_indicator = None
     if g1 + g2 == T or not is_live_update:
@@ -346,7 +400,9 @@ def validate_team_rubber_score(p1_games, p2_games, p1_tb_pts=None, p2_tb_pts=Non
     elif is_live_update and (g1 > g2 or g2 > g1):
         winner_indicator = 1 if g1 > g2 else 2
 
-    if is_tb_provided and ((g1 == tb_winner_games and g2 == tb_trigger) or (g2 == tb_winner_games and g1 == tb_trigger)):
+    if is_tb_provided and (
+        (g1 == tb_winner_games and g2 == tb_trigger) or (g2 == tb_winner_games and g1 == tb_trigger)
+    ):
         tb_loser = tb_pts_p2 if g1 > g2 else tb_pts_p1
         score1_str = f"{g1}-{g2}({tb_loser})"
         score2_str = f"{g2}-{g1}({tb_loser})"
@@ -388,17 +444,21 @@ def calculate_team_fixture_status(rubbers, total_games=7):
     completed_rubbers = 0
 
     for r in rubbers:
-        score1 = getattr(r, 'score1', None) if not isinstance(r, dict) else r.get('score1')
-        score2 = getattr(r, 'score2', None) if not isinstance(r, dict) else r.get('score2')
-        status = getattr(r, 'status', None) if not isinstance(r, dict) else r.get('status')
-        winner_id = getattr(r, 'winner_id', None) if not isinstance(r, dict) else r.get('winner_id')
-        p1_id = getattr(r, 'participant1_id', None) if not isinstance(r, dict) else r.get('participant1_id')
+        score1 = getattr(r, "score1", None) if not isinstance(r, dict) else r.get("score1")
+        score2 = getattr(r, "score2", None) if not isinstance(r, dict) else r.get("score2")
+        status = getattr(r, "status", None) if not isinstance(r, dict) else r.get("status")
+        winner_id = getattr(r, "winner_id", None) if not isinstance(r, dict) else r.get("winner_id")
+        p1_id = (
+            getattr(r, "participant1_id", None)
+            if not isinstance(r, dict)
+            else r.get("participant1_id")
+        )
 
         if score1:
             try:
-                main_part = score1.split('(')[0].strip()
-                if '-' in main_part:
-                    s1, s2 = main_part.split('-')
+                main_part = score1.split("(")[0].strip()
+                if "-" in main_part:
+                    s1, s2 = main_part.split("-")
                     g1_total += int(s1)
                     g2_total += int(s2)
                 elif score1.isdigit():
@@ -408,7 +468,7 @@ def calculate_team_fixture_status(rubbers, total_games=7):
             except (ValueError, TypeError):
                 pass
 
-        if status == 'completed':
+        if status == "completed":
             completed_rubbers += 1
             if winner_id and p1_id:
                 if winner_id == p1_id:
@@ -416,7 +476,7 @@ def calculate_team_fixture_status(rubbers, total_games=7):
                 else:
                     rubbers_won_p2 += 1
 
-    is_decided = (g1_total >= target_to_win or g2_total >= target_to_win or completed_rubbers >= 3)
+    is_decided = g1_total >= target_to_win or g2_total >= target_to_win or completed_rubbers >= 3
     winner_ind = None
     if g1_total >= target_to_win or (completed_rubbers >= 3 and g1_total > g2_total):
         winner_ind = 1
@@ -424,16 +484,16 @@ def calculate_team_fixture_status(rubbers, total_games=7):
         winner_ind = 2
 
     return {
-        'g1': g1_total,
-        'g2': g2_total,
-        'rubbers_won_p1': rubbers_won_p1,
-        'rubbers_won_p2': rubbers_won_p2,
-        'completed_rubbers': completed_rubbers,
-        'target_games_to_win': target_to_win,
-        'is_decided': is_decided,
-        'winner_indicator': winner_ind,
-        'summary_score1': str(g1_total),
-        'summary_score2': str(g2_total)
+        "g1": g1_total,
+        "g2": g2_total,
+        "rubbers_won_p1": rubbers_won_p1,
+        "rubbers_won_p2": rubbers_won_p2,
+        "completed_rubbers": completed_rubbers,
+        "target_games_to_win": target_to_win,
+        "is_decided": is_decided,
+        "winner_indicator": winner_ind,
+        "summary_score1": str(g1_total),
+        "summary_score2": str(g2_total),
     }
 
 
@@ -445,17 +505,23 @@ def validate_points_score(
     p2_score_raw,
     points_to_win=11,
     is_live_update=False,
-    outcome_type='normal',
+    outcome_type="normal",
     retiring_player=None,
 ):
     """Validate and format points-based match scores, including walkovers and retirements."""
-    outcome = (outcome_type or 'normal').strip().lower()
-    if outcome == 'walkover' and not is_live_update:
-        actual_winner_id = _resolve_walkover_retirement_winner(outcome, winner_id, p1_id, p2_id, retiring_player)
-        return ("W/O", "", actual_winner_id) if actual_winner_id == p1_id else ("", "W/O", actual_winner_id)
+    outcome = (outcome_type or "normal").strip().lower()
+    if outcome == "walkover" and not is_live_update:
+        actual_winner_id = _resolve_walkover_retirement_winner(
+            outcome, winner_id, p1_id, p2_id, retiring_player
+        )
+        return (
+            ("W/O", "", actual_winner_id)
+            if actual_winner_id == p1_id
+            else ("", "W/O", actual_winner_id)
+        )
 
     def _parse_int(val):
-        if val is None or str(val).strip() == '':
+        if val is None or str(val).strip() == "":
             return None
         try:
             return int(val)
@@ -465,8 +531,10 @@ def validate_points_score(
     p1_score = _parse_int(p1_score_raw)
     p2_score = _parse_int(p2_score_raw)
 
-    if outcome == 'retired' and not is_live_update:
-        actual_winner_id = _resolve_walkover_retirement_winner(outcome, winner_id, p1_id, p2_id, retiring_player)
+    if outcome == "retired" and not is_live_update:
+        actual_winner_id = _resolve_walkover_retirement_winner(
+            outcome, winner_id, p1_id, p2_id, retiring_player
+        )
         s1 = p1_score or 0
         s2 = p2_score or 0
         if s1 < 0 or s2 < 0:
@@ -512,5 +580,3 @@ def validate_points_score(
         winner_id = actual_winner_id
 
     return str(p1_score), str(p2_score), winner_id
-
-

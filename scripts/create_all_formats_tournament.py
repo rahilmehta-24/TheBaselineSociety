@@ -40,6 +40,7 @@ from app.services.format_engine import get_format
 from app.services.leaderboard import update_live_player_stats, recalculate_all_group_stats
 from app.services.utils.scheduler import auto_schedule_tournament
 
+
 def create_all_formats_tournament():
     app = create_app()
     with app.app_context():
@@ -49,7 +50,9 @@ def create_all_formats_tournament():
             print("ERROR: Superadmin user not found!")
             sys.exit(1)
 
-        print(f"Using Superadmin: {superadmin.username} (ID: {superadmin.id}, Email: {superadmin.email})")
+        print(
+            f"Using Superadmin: {superadmin.username} (ID: {superadmin.id}, Email: {superadmin.email})"
+        )
 
         slug = "apex-world-tour-championship-2026"
 
@@ -206,7 +209,10 @@ def create_all_formats_tournament():
         mixed_doubles_pairs = [
             (("Sania Mirza", "India", 1986, "Female"), ("Mahesh Bhupathi", "India", 1974, "Male")),
             (("Ankita Raina", "India", 1993, "Female"), ("Rohan Bopanna", "India", 1980, "Male")),
-            (("Karman Kaur Thandi", "India", 1998, "Female"), ("Leander Paes", "India", 1973, "Male")),
+            (
+                ("Karman Kaur Thandi", "India", 1998, "Female"),
+                ("Leander Paes", "India", 1973, "Male"),
+            ),
             (("Rutuja Bhosale", "India", 1996, "Female"), ("Purav Raja", "India", 1985, "Male")),
         ]
         mxd_idx = 0
@@ -247,8 +253,12 @@ def create_all_formats_tournament():
         # -------------------------------------------------------------
         # Helper: Enroll participant & registration
         # -------------------------------------------------------------
-        def enroll_entry(cat, player1, player2=None, partner_display=None, seed=None, group_obj=None):
-            disp_name = player1.name if not partner_display else f"{player1.name} / {partner_display}"
+        def enroll_entry(
+            cat, player1, player2=None, partner_display=None, seed=None, group_obj=None
+        ):
+            disp_name = (
+                player1.name if not partner_display else f"{player1.name} / {partner_display}"
+            )
             p_mob = player1.contact_number
             p_em = player1.email
             p2_mob = player2.contact_number if player2 else None
@@ -325,7 +335,7 @@ def create_all_formats_tournament():
         fmt1 = get_format("single_elimination")
         matches1 = fmt1.generate(cat1, cat1_participants)
         for m_data in matches1:
-            m_data['category_id'] = cat1.id
+            m_data["category_id"] = cat1.id
             m = Match(**m_data, tournament_id=tournament.id)
             db.session.add(m)
         cat1.status = "in_progress"
@@ -333,7 +343,9 @@ def create_all_formats_tournament():
         db.session.commit()
 
         # Play 6 of the 8 Round 1 (R16) matches with realistic scores
-        r1_matches1 = Match.query.filter_by(category_id=cat1.id, round=1).order_by(Match.match_number).all()
+        r1_matches1 = (
+            Match.query.filter_by(category_id=cat1.id, round=1).order_by(Match.match_number).all()
+        )
         tennis_scores = [
             ("6-4, 6-3", "4-6, 3-6", 1),
             ("6-2, 6-2", "2-6, 2-6", 1),
@@ -354,7 +366,9 @@ def create_all_formats_tournament():
                 update_live_player_stats(m)
                 fmt1.advance_match(m, cat1, winner_id)
         db.session.commit()
-        print(f"  Single Elimination: {len(cat1_participants)} players, {len(r1_matches1)} R1 matches, 6 completed & advanced to QF.")
+        print(
+            f"  Single Elimination: {len(cat1_participants)} players, {len(r1_matches1)} R1 matches, 6 completed & advanced to QF."
+        )
 
         # =============================================================
         # FORMAT 2: Doubles Elimination (Men's Open Doubles)
@@ -390,7 +404,7 @@ def create_all_formats_tournament():
         fmt2 = get_format("doubles_elimination")
         matches2 = fmt2.generate(cat2, cat2_participants)
         for m_data in matches2:
-            m_data['category_id'] = cat2.id
+            m_data["category_id"] = cat2.id
             m = Match(**m_data, tournament_id=tournament.id)
             db.session.add(m)
         cat2.status = "in_progress"
@@ -398,7 +412,9 @@ def create_all_formats_tournament():
         db.session.commit()
 
         # Play 2 QF matches
-        qf_matches2 = Match.query.filter_by(category_id=cat2.id, round=1).order_by(Match.match_number).all()
+        qf_matches2 = (
+            Match.query.filter_by(category_id=cat2.id, round=1).order_by(Match.match_number).all()
+        )
         qf_scores = [
             ("6-3, 6-4", "3-6, 4-6", 1),
             ("7-6(5), 4-6, 10-6", "6-7(5), 6-4, 6-10", 1),
@@ -415,7 +431,9 @@ def create_all_formats_tournament():
                 update_live_player_stats(m)
                 fmt2.advance_match(m, cat2, winner_id)
         db.session.commit()
-        print(f"  Doubles Elimination: {len(cat2_participants)} pairs, 2 QF matches completed & advanced to SF.")
+        print(
+            f"  Doubles Elimination: {len(cat2_participants)} pairs, 2 QF matches completed & advanced to SF."
+        )
 
         # =============================================================
         # FORMAT 3: Double Elimination (Boys U-18 Championship)
@@ -450,7 +468,7 @@ def create_all_formats_tournament():
         fmt3 = get_format("double_elimination")
         matches3 = fmt3.generate(cat3, cat3_participants)
         for m_data in matches3:
-            m_data['category_id'] = cat3.id
+            m_data["category_id"] = cat3.id
             m = Match(**m_data, tournament_id=tournament.id)
             db.session.add(m)
         cat3.status = "in_progress"
@@ -458,7 +476,11 @@ def create_all_formats_tournament():
         db.session.commit()
 
         # Complete 3 matches in Winners Bracket Round 1 so winners advance and losers drop down to Losers Bracket
-        w_r1_matches3 = Match.query.filter_by(category_id=cat3.id, bracket_type="winners", round=1).order_by(Match.match_number).all()
+        w_r1_matches3 = (
+            Match.query.filter_by(category_id=cat3.id, bracket_type="winners", round=1)
+            .order_by(Match.match_number)
+            .all()
+        )
         de_scores = [
             ("6-4, 6-2", "4-6, 2-6", 1),
             ("7-5, 6-3", "5-7, 3-6", 1),
@@ -477,7 +499,9 @@ def create_all_formats_tournament():
                     update_live_player_stats(m)
                     fmt3.advance_match(m, cat3, winner_id)
         db.session.commit()
-        print(f"  Double Elimination: {len(cat3_participants)} players, 3 Winners R1 completed with losers moved to Losers Bracket.")
+        print(
+            f"  Double Elimination: {len(cat3_participants)} players, 3 Winners R1 completed with losers moved to Losers Bracket."
+        )
 
         # =============================================================
         # FORMAT 4: Round Robin (Masters 35+ Singles League)
@@ -511,7 +535,7 @@ def create_all_formats_tournament():
         fmt4 = get_format("round_robin")
         matches4 = fmt4.generate(cat4, cat4_participants)
         for m_data in matches4:
-            m_data['category_id'] = cat4.id
+            m_data["category_id"] = cat4.id
             m = Match(**m_data, tournament_id=tournament.id)
             db.session.add(m)
         cat4.status = "in_progress"
@@ -540,7 +564,9 @@ def create_all_formats_tournament():
                     fmt4.advance_match(m, cat4, winner_id)
         db.session.commit()
         recalculate_all_group_stats(cat4.id)
-        print(f"  Round Robin: {len(cat4_participants)} players, {len(rr_matches4)} fixtures, 4 matches completed with live standings.")
+        print(
+            f"  Round Robin: {len(cat4_participants)} players, {len(rr_matches4)} fixtures, 4 matches completed with live standings."
+        )
 
         # =============================================================
         # FORMAT 5: Doubles Round Robin (Mixed Doubles Pro Trophy)
@@ -575,7 +601,7 @@ def create_all_formats_tournament():
         fmt5 = get_format("doubles_round_robin")
         matches5 = fmt5.generate(cat5, cat5_participants)
         for m_data in matches5:
-            m_data['category_id'] = cat5.id
+            m_data["category_id"] = cat5.id
             m = Match(**m_data, tournament_id=tournament.id)
             db.session.add(m)
         cat5.status = "in_progress"
@@ -603,7 +629,9 @@ def create_all_formats_tournament():
                     fmt5.advance_match(m, cat5, winner_id)
         db.session.commit()
         recalculate_all_group_stats(cat5.id)
-        print(f"  Doubles Round Robin: {len(cat5_participants)} pairs, {len(drr_matches5)} fixtures, 3 completed with live standings.")
+        print(
+            f"  Doubles Round Robin: {len(cat5_participants)} pairs, {len(drr_matches5)} fixtures, 3 completed with live standings."
+        )
 
         # =============================================================
         # FORMAT 6: Group Stage (Women's Championship Trophy)
@@ -658,16 +686,16 @@ def create_all_formats_tournament():
         fmt6 = get_format("group_stage")
         matches6 = fmt6.generate(cat6, cat6_participants)
         for m_data in matches6:
-            sub_rubbers = m_data.pop('sub_matches', None)
-            m_data['category_id'] = cat6.id
+            sub_rubbers = m_data.pop("sub_matches", None)
+            m_data["category_id"] = cat6.id
             m = Match(**m_data, tournament_id=tournament.id)
             db.session.add(m)
             if sub_rubbers:
                 db.session.flush()
                 for s_data in sub_rubbers:
-                    s_data['parent_match_id'] = m.id
-                    s_data['category_id'] = cat6.id
-                    s_data['match_type'] = 'group_stage'
+                    s_data["parent_match_id"] = m.id
+                    s_data["category_id"] = cat6.id
+                    s_data["match_type"] = "group_stage"
                     s_match = Match(**s_data, tournament_id=tournament.id)
                     db.session.add(s_match)
         cat6.status = "in_progress"
@@ -675,7 +703,11 @@ def create_all_formats_tournament():
         db.session.commit()
 
         # Complete 2 matches per group = 8 group matches completed
-        gs_matches6 = Match.query.filter_by(category_id=cat6.id, parent_match_id=None).order_by(Match.group_id, Match.match_number).all()
+        gs_matches6 = (
+            Match.query.filter_by(category_id=cat6.id, parent_match_id=None)
+            .order_by(Match.group_id, Match.match_number)
+            .all()
+        )
         # Group matches:
         gs_scores = [
             ("6-4", "4-6", 1),
@@ -706,7 +738,9 @@ def create_all_formats_tournament():
                     matches_per_grp_completed[m.group_id] += 1
         db.session.commit()
         recalculate_all_group_stats(cat6.id)
-        print("  Group Stage: 4 groups of 4 (16 players), 8 group matches completed with live points & standings.")
+        print(
+            "  Group Stage: 4 groups of 4 (16 players), 8 group matches completed with live points & standings."
+        )
 
         # =============================================================
         # 4. Auto-Schedule All Tournament Matches Across Courts
@@ -730,16 +764,21 @@ def create_all_formats_tournament():
         print(f"URL:           /tournaments/{tournament.url_slug}")
         print(f"Order of Play: /tournaments/{tournament.url_slug}/schedule")
         print("Total Categories Created: 6 (Covering ALL Supported Formats):")
-        
+
         all_cats = Category.query.filter_by(tournament_id=tournament.id).all()
         for idx, cat in enumerate(all_cats):
             p_count = Participant.query.filter_by(category_id=cat.id).count()
             m_count = Match.query.filter_by(category_id=cat.id, parent_match_id=None).count()
-            comp_count = Match.query.filter_by(category_id=cat.id, parent_match_id=None, status="completed").count()
+            comp_count = Match.query.filter_by(
+                category_id=cat.id, parent_match_id=None, status="completed"
+            ).count()
             print(f"  {idx + 1}. {cat.name} [{cat.format}]")
-            print(f"     Participants: {p_count} | Fixtures: {m_count} | Completed Matches: {comp_count}")
+            print(
+                f"     Participants: {p_count} | Fixtures: {m_count} | Completed Matches: {comp_count}"
+            )
 
         print("=" * 70)
+
 
 if __name__ == "__main__":
     create_all_formats_tournament()

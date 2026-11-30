@@ -544,7 +544,7 @@
                                 {% elif is_bye_match %}
                                     <span class="match-status-badge badge-pending">— Bye</span>
                                 {% elif match.scheduled_time %}
-                                    <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %I:%M %p IST') }}">○ {{ match.scheduled_time|ist('%d/%m %I:%M %p') }}</span>
+                                    <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %H:%M') }}">○ {{ match.scheduled_time|ist('%d/%m %H:%M') }}</span>
                                 {% else %}
                                     <span class="match-status-badge badge-pending">○ To be played</span>
                                 {% endif %}
@@ -736,9 +736,9 @@
                                         <div style="display: flex; align-items: center; gap: 6px;">
                                             {% if match.status == 'completed' %}
                                                 {% if match.court_name %}
-                                                    <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %I:%M %p IST') if match.scheduled_time else '' }}">{{ match.court_name }}</span>
+                                                    <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %H:%M') if match.scheduled_time else '' }}">{{ match.court_name }}</span>
                                                 {% elif match.scheduled_time %}
-                                                    <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %I:%M %p IST') }}">{{ match.scheduled_time|ist('%d/%m') }}</span>
+                                                    <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %H:%M') }}">{{ match.scheduled_time|ist('%d/%m') }}</span>
                                                 {% endif %}
                                                 <span class="match-status-badge badge-completed">Complete</span>
                                             {% elif match.status == 'in_progress' %}
@@ -747,7 +747,7 @@
                                                 {% endif %}
                                                 <span class="match-status-badge badge-inprogress">● In Progress</span>
                                             {% elif match.scheduled_time %}
-                                                <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %I:%M %p IST') }}">{{ match.scheduled_time|ist('%d/%m %I:%M %p IST') }}{% if match.court_name %} | {{ match.court_name }}{% endif %}</span>
+                                                <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %H:%M') }}">{{ match.scheduled_time|ist('%d/%m %H:%M') }}{% if match.court_name %} | {{ match.court_name }}{% endif %}</span>
                                             {% else %}
                                                 <span class="match-status-badge badge-pending">To be played</span>
                                             {% endif %}
@@ -1198,8 +1198,8 @@
                             {% set tie_time = fixture.scheduled_time or (fixture.sub_matches[0].scheduled_time if fixture.sub_matches and fixture.sub_matches[0].scheduled_time else none) %}
                             {% set tie_court = fixture.court_name or (fixture.sub_matches[0].court_name if fixture.sub_matches and fixture.sub_matches[0].court_name else none) %}
                             {% if tie_time %}
-                                <span style="background: rgba(15, 61, 46, 0.08); color: var(--accent-primary-text); border: 1px solid rgba(15, 61, 46, 0.25); padding: 3px 9px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;" title="Scheduled: {{ tie_time | ist('%d %b %Y, %I:%M %p IST') }}{% if tie_court %} • {{ tie_court }}{% endif %}">
-                                    <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> {{ tie_time | ist('%d %b, %I:%M %p') }}{% if tie_court %} &bull; {{ tie_court }}{% endif %}
+                                <span style="background: rgba(15, 61, 46, 0.08); color: var(--accent-primary-text); border: 1px solid rgba(15, 61, 46, 0.25); padding: 3px 9px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;" title="Scheduled: {{ tie_time | ist('%d %b %Y, %H:%M') }}{% if tie_court %} • {{ tie_court }}{% endif %}">
+                                    <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> {{ tie_time | ist('%d %b, %H:%M') }}{% if tie_court %} &bull; {{ tie_court }}{% endif %}
                                 </span>
                             {% else %}
                                 <span style="background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 3px 9px; border-radius: 6px; font-weight: 500; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem;">
@@ -1286,7 +1286,7 @@
                                 </span>
                                 <div style="display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-muted); font-size: 0.72rem; white-space: nowrap; flex-shrink: 0;">
                                     {% if r.scheduled_time %}
-                                        <span style="color: var(--accent-primary-text); font-weight: 600; display: inline-flex; align-items: center; gap: 0.2rem;"><svg class="icon icon-xs"><use href="#icon-clock"></use></svg> {{ r.scheduled_time | ist('%I:%M %p') }}</span>
+                                        <span style="color: var(--accent-primary-text); font-weight: 600; display: inline-flex; align-items: center; gap: 0.2rem;"><svg class="icon icon-xs"><use href="#icon-clock"></use></svg> {{ r.scheduled_time | ist('%H:%M') }}</span>
                                     {% endif %}
                                     {% if r.court_name %}
                                         <span>&bull; {{ r.court_name }}</span>
@@ -1393,7 +1393,7 @@
                         {% if match.court_name or match.scheduled_time %}
                         <div style="margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed var(--border-color); font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between;">
                             <span>{{ match.court_name or '' }}</span>
-                            <span>{{ match.scheduled_time | ist('%d %b, %I:%M %p') if match.scheduled_time else '' }}</span>
+                            <span>{{ match.scheduled_time | ist('%d %b, %H:%M') if match.scheduled_time else '' }}</span>
                         </div>
                         {% endif %}
                     </div>
@@ -1789,7 +1789,7 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 0.5rem;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         {% if match.scheduled_time %}
-                            <span class="match-status-badge badge-pending"><svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> {{ match.scheduled_time|ist('%d/%m/%Y %I:%M %p IST') }}{% if match.court_name %} &bull; {{ match.court_name }}{% endif %}</span>
+                            <span class="match-status-badge badge-pending"><svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> {{ match.scheduled_time|ist('%d/%m/%Y %H:%M') }}{% if match.court_name %} &bull; {{ match.court_name }}{% endif %}</span>
                         {% endif %}
                         {% if match.status == 'completed' %}
                             {% if 'w/o' in ((match.score1 or '') + (match.score2 or '')).lower() %}

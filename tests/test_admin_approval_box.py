@@ -9,13 +9,13 @@ from app.domain.models import db, User, Tournament, Category, Participant, Playe
 class AdminApprovalBoxTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.db_fd, cls.db_path = tempfile.mkstemp(suffix='.db')
+        cls.db_fd, cls.db_path = tempfile.mkstemp(suffix=".db")
         os.close(cls.db_fd)
 
         class TestConfig:
             TESTING = True
-            SECRET_KEY = 'test-secret-key'
-            SQLALCHEMY_DATABASE_URI = f'sqlite:///{cls.db_path}'
+            SECRET_KEY = "test-secret-key"
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{cls.db_path}"
             SQLALCHEMY_TRACK_MODIFICATIONS = False
             WTF_CSRF_ENABLED = False
             UPLOAD_FOLDER = tempfile.mkdtemp()
@@ -46,37 +46,37 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
 
         # Create admin user with completed profile
         self.admin = User(
-            username='admin_tester',
-            email='admin_tester@example.com',
-            role='admin',
+            username="admin_tester",
+            email="admin_tester@example.com",
+            role="admin",
             profile_completed=True,
-            completion_percentage=100
+            completion_percentage=100,
         )
-        self.admin.set_password('pass123')
+        self.admin.set_password("pass123")
         db.session.add(self.admin)
         db.session.flush()
 
         self.admin_player = Player(
             user_id=self.admin.id,
-            name='Admin Tester',
-            email='admin_tester@example.com',
-            gender='Male',
-            age_category='Open',
-            contact_number='9876543299',
-            profile_status='complete'
+            name="Admin Tester",
+            email="admin_tester@example.com",
+            gender="Male",
+            age_category="Open",
+            contact_number="9876543299",
+            profile_status="complete",
         )
         db.session.add(self.admin_player)
         db.session.commit()
 
         # Create tournament
         self.tournament = Tournament(
-            name='Summer Tennis Championship',
-            url_slug='summer-tennis-championship',
+            name="Summer Tennis Championship",
+            url_slug="summer-tennis-championship",
             user_id=self.admin.id,
-            status='setup',
+            status="setup",
             start_date=date(2026, 6, 1),
             end_date=date(2026, 6, 5),
-            tournament_type='open',
+            tournament_type="open",
         )
         db.session.add(self.tournament)
         db.session.commit()
@@ -85,10 +85,10 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.category = Category(
             tournament_id=self.tournament.id,
             name="Men's Singles",
-            format='knockout',
+            format="knockout",
             entry_fee=500.0,
-            gender='Male',
-            age_category='Open',
+            gender="Male",
+            age_category="Open",
         )
         db.session.add(self.category)
         db.session.commit()
@@ -98,9 +98,9 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
 
     def _login(self):
         with self.client.session_transaction() as sess:
-            sess['_user_id'] = str(self.admin.id)
-            sess['user_id'] = self.admin.id
-            sess['role'] = 'admin'
+            sess["_user_id"] = str(self.admin.id)
+            sess["user_id"] = self.admin.id
+            sess["role"] = "admin"
 
     def tearDown(self):
         db.session.rollback()
@@ -108,11 +108,11 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
     def test_01_approve_registration_online(self):
         """Admin approves registration with Online payment method and transaction ID"""
         player = Player(
-            name='Rohan Bopanna',
-            contact_number='9876543210',
-            email='rohan@example.com',
-            gender='Male',
-            age_category='Open',
+            name="Rohan Bopanna",
+            contact_number="9876543210",
+            email="rohan@example.com",
+            gender="Male",
+            age_category="Open",
             dob=date(1995, 1, 1),
         )
         db.session.add(player)
@@ -123,53 +123,53 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
             category_id=self.category.id,
             user_id=self.admin.id,
             player_id=player.id,
-            status='pending',
+            status="pending",
             amount_due=500.0,
-            transaction_id='UPI987654321012',
-            payment_status='pending',
-            payment_method='online',
+            transaction_id="UPI987654321012",
+            payment_status="pending",
+            payment_method="online",
         )
         db.session.add(reg)
         db.session.commit()
 
         # Post approval via Online
         resp = self.client.post(
-            f'/t/{self.tournament.url_slug}/manage',
+            f"/t/{self.tournament.url_slug}/manage",
             data={
-                'action': 'approve_registration',
-                'registration_id': reg.id,
-                'payment_method': 'online',
-                'transaction_id': 'VERIFIED_UPI_12345',
+                "action": "approve_registration",
+                "registration_id": reg.id,
+                "payment_method": "online",
+                "transaction_id": "VERIFIED_UPI_12345",
             },
             follow_redirects=False,
         )
         self.assertEqual(resp.status_code, 302)
-        self.assertTrue(resp.headers['Location'].endswith('#players'))
+        self.assertTrue(resp.headers["Location"].endswith("#players"))
 
         # Verify DB records
         updated_reg = db.session.get(Registration, reg.id)
-        self.assertEqual(updated_reg.status, 'approved')
-        self.assertEqual(updated_reg.payment_status, 'paid')
-        self.assertEqual(updated_reg.payment_method, 'online')
-        self.assertEqual(updated_reg.transaction_id, 'VERIFIED_UPI_12345')
+        self.assertEqual(updated_reg.status, "approved")
+        self.assertEqual(updated_reg.payment_status, "paid")
+        self.assertEqual(updated_reg.payment_method, "online")
+        self.assertEqual(updated_reg.transaction_id, "VERIFIED_UPI_12345")
 
         participant = Participant.query.filter_by(
             tournament_id=self.tournament.id, player_id=player.id
         ).first()
         self.assertIsNotNone(participant)
-        self.assertEqual(participant.payment_method, 'online')
-        self.assertEqual(participant.payment_status, 'paid')
-        self.assertEqual(participant.mobile, '9876543210')
-        self.assertEqual(participant.email, 'rohan@example.com')
+        self.assertEqual(participant.payment_method, "online")
+        self.assertEqual(participant.payment_status, "paid")
+        self.assertEqual(participant.mobile, "9876543210")
+        self.assertEqual(participant.email, "rohan@example.com")
 
     def test_02_approve_registration_cash(self):
         """Admin approves registration with Cash payment method and optional receipt note"""
         player = Player(
-            name='Sania Mirza',
-            contact_number='9123456780',
-            email='sania@example.com',
-            gender='Female',
-            age_category='Open',
+            name="Sania Mirza",
+            contact_number="9123456780",
+            email="sania@example.com",
+            gender="Female",
+            age_category="Open",
             dob=date(1996, 5, 15),
         )
         db.session.add(player)
@@ -180,49 +180,49 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
             category_id=self.category.id,
             user_id=self.admin.id,
             player_id=player.id,
-            status='pending',
+            status="pending",
             amount_due=500.0,
             transaction_id=None,
-            payment_status='pending',
+            payment_status="pending",
         )
         db.session.add(reg)
         db.session.commit()
 
         # Post approval via Cash
         resp = self.client.post(
-            f'/t/{self.tournament.url_slug}/manage',
+            f"/t/{self.tournament.url_slug}/manage",
             data={
-                'action': 'approve_registration',
-                'registration_id': reg.id,
-                'payment_method': 'cash',
-                'cash_notes': 'Receipt #Desk-101',
+                "action": "approve_registration",
+                "registration_id": reg.id,
+                "payment_method": "cash",
+                "cash_notes": "Receipt #Desk-101",
             },
             follow_redirects=False,
         )
         self.assertEqual(resp.status_code, 302)
-        self.assertTrue(resp.headers['Location'].endswith('#players'))
+        self.assertTrue(resp.headers["Location"].endswith("#players"))
 
         # Verify DB records
         updated_reg = db.session.get(Registration, reg.id)
-        self.assertEqual(updated_reg.status, 'approved')
-        self.assertEqual(updated_reg.payment_status, 'paid')
-        self.assertEqual(updated_reg.payment_method, 'cash')
-        self.assertIn('Receipt #Desk-101', updated_reg.transaction_id)
+        self.assertEqual(updated_reg.status, "approved")
+        self.assertEqual(updated_reg.payment_status, "paid")
+        self.assertEqual(updated_reg.payment_method, "cash")
+        self.assertIn("Receipt #Desk-101", updated_reg.transaction_id)
 
         participant = Participant.query.filter_by(
             tournament_id=self.tournament.id, player_id=player.id
         ).first()
         self.assertIsNotNone(participant)
-        self.assertEqual(participant.payment_method, 'cash')
-        self.assertEqual(participant.payment_status, 'paid')
+        self.assertEqual(participant.payment_method, "cash")
+        self.assertEqual(participant.payment_status, "paid")
 
     def test_03_manage_page_renders_approval_modal_and_payment_badges(self):
         """Manage page includes the approval modal elements and data attributes"""
         player = Player(
-            name='Leander Paes',
-            contact_number='9988776655',
-            gender='Male',
-            age_category='Open',
+            name="Leander Paes",
+            contact_number="9988776655",
+            gender="Male",
+            age_category="Open",
         )
         db.session.add(player)
         db.session.commit()
@@ -232,10 +232,10 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
             category_id=self.category.id,
             user_id=self.admin.id,
             player_id=player.id,
-            status='pending',
+            status="pending",
             amount_due=500.0,
-            transaction_id='UTR9988776655',
-            payment_status='pending',
+            transaction_id="UTR9988776655",
+            payment_status="pending",
         )
         db.session.add(reg)
         db.session.commit()
@@ -244,54 +244,54 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         existing_p = Participant(
             tournament_id=self.tournament.id,
             category_id=self.category.id,
-            name='Mahesh Bhupathi',
-            payment_method='cash',
-            payment_status='paid',
+            name="Mahesh Bhupathi",
+            payment_method="cash",
+            payment_status="paid",
         )
         db.session.add(existing_p)
         db.session.commit()
 
-        resp = self.client.get(f'/t/{self.tournament.url_slug}/manage')
+        resp = self.client.get(f"/t/{self.tournament.url_slug}/manage")
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
 
         # Check modal existence
         self.assertIn('id="approveRegistrationModal"', html)
-        self.assertIn('modalPayMethodOnline', html)
-        self.assertIn('modalPayMethodCash', html)
-        self.assertIn('open-approval-modal-btn', html)
-        self.assertIn('UTR9988776655', html)
+        self.assertIn("modalPayMethodOnline", html)
+        self.assertIn("modalPayMethodCash", html)
+        self.assertIn("open-approval-modal-btn", html)
+        self.assertIn("UTR9988776655", html)
         # Check enrolled player cash badge
-        self.assertIn('💵 Cash', html)
+        self.assertIn("💵 Cash", html)
 
     def test_04_add_late_player_with_payment_method(self):
         """Admin adds late player with selected payment method"""
         resp = self.client.post(
-            f'/t/{self.tournament.url_slug}/manage',
+            f"/t/{self.tournament.url_slug}/manage",
             data={
-                'action': 'add_participant',
-                'participant_name': 'Somdev Devvarman',
-                'participant_age': '28',
-                'participant_mobile': '9876501234',
-                'participant_gender': 'Male',
-                'category_id': self.category.id,
-                'payment_method': 'online',
+                "action": "add_participant",
+                "participant_name": "Somdev Devvarman",
+                "participant_age": "28",
+                "participant_mobile": "9876501234",
+                "participant_gender": "Male",
+                "category_id": self.category.id,
+                "payment_method": "online",
             },
             follow_redirects=False,
         )
         self.assertEqual(resp.status_code, 302)
-        self.assertTrue(resp.headers['Location'].endswith('#players'))
+        self.assertTrue(resp.headers["Location"].endswith("#players"))
 
         participant = Participant.query.filter_by(
-            tournament_id=self.tournament.id, name='Somdev Devvarman'
+            tournament_id=self.tournament.id, name="Somdev Devvarman"
         ).first()
         self.assertIsNotNone(participant)
-        self.assertEqual(participant.payment_method, 'online')
-        self.assertEqual(participant.payment_status, 'paid')
+        self.assertEqual(participant.payment_method, "online")
+        self.assertEqual(participant.payment_status, "paid")
 
     def test_05_manage_page_renders_switch_dashboard_tab_and_tab_buttons(self):
         """Dashboard page contains working switchDashboardTab script and tab buttons"""
-        resp = self.client.get(f'/t/{self.tournament.url_slug}/manage')
+        resp = self.client.get(f"/t/{self.tournament.url_slug}/manage")
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
 
@@ -308,43 +308,43 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertIn('id="tabContentSettings"', html)
 
         # Global switchDashboardTab definition
-        self.assertIn('function switchDashboardTab(tabName)', html)
+        self.assertIn("function switchDashboardTab(tabName)", html)
         self.assertIn("switchDashboardTab('categories')", html)
 
     def test_06_public_registration_renders_online_and_cash_options(self):
         """Public registration page offers Online (with QR) and Cash options when fee > 0"""
         self._login()
-        self.tournament.status = 'registration'
-        self.tournament.payment_upi_id = 'tourney@okhdfcbank'
+        self.tournament.status = "registration"
+        self.tournament.payment_upi_id = "tourney@okhdfcbank"
         db.session.commit()
 
-        resp = self.client.get(f'/t/{self.tournament.url_slug}/register')
+        resp = self.client.get(f"/t/{self.tournament.url_slug}/register")
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
 
-        self.assertIn('playerPayMethodOnlineLabel', html)
-        self.assertIn('playerPayMethodCashLabel', html)
+        self.assertIn("playerPayMethodOnlineLabel", html)
+        self.assertIn("playerPayMethodCashLabel", html)
         self.assertIn('id="online_payment_section"', html)
         self.assertIn('id="cash_payment_section"', html)
-        self.assertIn('setRegPaymentMethod', html)
+        self.assertIn("setRegPaymentMethod", html)
 
     def test_07_public_registration_submit_online_with_utr(self):
         """Public user registers choosing Online payment and providing valid UTR"""
         self._login()
-        self.tournament.status = 'registration'
-        self.tournament.payment_upi_id = 'tourney@okhdfcbank'
+        self.tournament.status = "registration"
+        self.tournament.payment_upi_id = "tourney@okhdfcbank"
         db.session.commit()
 
         resp = self.client.post(
-            f'/t/{self.tournament.url_slug}/register',
+            f"/t/{self.tournament.url_slug}/register",
             data={
-                'category_id': [self.category.id],
-                'guest_name': 'Yuki Bhambri',
-                'guest_age': '30',
-                'guest_mobile': '9876543211',
-                'guest_gender': 'Male',
-                'payment_method': 'online',
-                'transaction_id': 'UTR9876543211',
+                "category_id": [self.category.id],
+                "guest_name": "Yuki Bhambri",
+                "guest_age": "30",
+                "guest_mobile": "9876543211",
+                "guest_gender": "Male",
+                "payment_method": "online",
+                "transaction_id": "UTR9876543211",
             },
             follow_redirects=False,
         )
@@ -354,26 +354,26 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
             tournament_id=self.tournament.id, category_id=self.category.id
         ).first()
         self.assertIsNotNone(reg)
-        self.assertEqual(reg.payment_method, 'online')
-        self.assertEqual(reg.status, 'pending')
-        self.assertEqual(reg.transaction_id, 'UTR9876543211')
+        self.assertEqual(reg.payment_method, "online")
+        self.assertEqual(reg.status, "pending")
+        self.assertEqual(reg.transaction_id, "UTR9876543211")
 
     def test_08_public_registration_submit_cash_without_utr(self):
         """Public user registers choosing Cash payment without requiring UTR"""
         self._login()
-        self.tournament.status = 'registration'
-        self.tournament.payment_upi_id = 'tourney@okhdfcbank'
+        self.tournament.status = "registration"
+        self.tournament.payment_upi_id = "tourney@okhdfcbank"
         db.session.commit()
 
         resp = self.client.post(
-            f'/t/{self.tournament.url_slug}/register',
+            f"/t/{self.tournament.url_slug}/register",
             data={
-                'category_id': [self.category.id],
-                'guest_name': 'Ramkumar Ramanathan',
-                'guest_age': '29',
-                'guest_mobile': '9876543212',
-                'guest_gender': 'Male',
-                'payment_method': 'cash',
+                "category_id": [self.category.id],
+                "guest_name": "Ramkumar Ramanathan",
+                "guest_age": "29",
+                "guest_mobile": "9876543212",
+                "guest_gender": "Male",
+                "payment_method": "cash",
             },
             follow_redirects=False,
         )
@@ -383,17 +383,17 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
             tournament_id=self.tournament.id, category_id=self.category.id
         ).first()
         self.assertIsNotNone(reg)
-        self.assertEqual(reg.payment_method, 'cash')
-        self.assertEqual(reg.status, 'pending')
-        self.assertIn('CASH', reg.transaction_id)
+        self.assertEqual(reg.payment_method, "cash")
+        self.assertEqual(reg.status, "pending")
+        self.assertIn("CASH", reg.transaction_id)
 
     def test_09_manage_page_renders_cash_badge_for_pending_cash_registration(self):
         """Manage page shows '💵 Cash on Arrival' badge for registrations submitted via cash"""
         player = Player(
-            name='Prajnesh Gunneswaran',
-            contact_number='9876543213',
-            gender='Male',
-            age_category='Open',
+            name="Prajnesh Gunneswaran",
+            contact_number="9876543213",
+            gender="Male",
+            age_category="Open",
         )
         db.session.add(player)
         db.session.commit()
@@ -403,25 +403,25 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
             category_id=self.category.id,
             user_id=self.admin.id,
             player_id=player.id,
-            status='pending',
+            status="pending",
             amount_due=500.0,
-            payment_method='cash',
-            transaction_id='CASH / Pay at Venue',
-            payment_status='pending',
+            payment_method="cash",
+            transaction_id="CASH / Pay at Venue",
+            payment_status="pending",
         )
         db.session.add(reg)
         db.session.commit()
 
-        resp = self.client.get(f'/t/{self.tournament.url_slug}/manage')
+        resp = self.client.get(f"/t/{self.tournament.url_slug}/manage")
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
 
-        self.assertIn('💵 Cash on Arrival', html)
+        self.assertIn("💵 Cash on Arrival", html)
         self.assertIn('data-payment-method="cash"', html)
 
     def test_10_create_tournament_renders_accessible_duration_tabs(self):
         """Create tournament page contains accessible quick duration tab pills and handlers"""
-        resp = self.client.get('/tournaments/new')
+        resp = self.client.get("/tournaments/new")
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
 
@@ -434,19 +434,494 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertIn('onclick="selectDurationDays(2)"', html)
 
         # Global JS handler and turbo load listener
-        self.assertIn('function selectDurationDays(days)', html)
+        self.assertIn("function selectDurationDays(days)", html)
         self.assertIn("addEventListener('turbo:load', initCreateTournamentPage)", html)
 
     def test_11_manage_tournament_renders_duration_presets(self):
         """Manage tournament schedule settings contains duration preset pills and handler"""
-        resp = self.client.get(f'/t/{self.tournament.url_slug}/manage')
+        resp = self.client.get(f"/t/{self.tournament.url_slug}/manage")
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
 
-        self.assertIn('manage-dur-pill', html)
-        self.assertIn('setManageDurationDays(1)', html)
-        self.assertIn('function setManageDurationDays(days)', html)
+        self.assertIn("manage-dur-pill", html)
+        self.assertIn("setManageDurationDays(1)", html)
+        self.assertIn("function setManageDurationDays(days)", html)
+
+    def test_12_manage_page_renders_grouped_multi_category_badges(self):
+        """When a player registers for multiple categories, page renders a grouped card with category chips"""
+        player = Player(
+            name="Heer Shah",
+            contact_number="8128937379",
+            gender="Female",
+            age_category="Under 12",
+        )
+        db.session.add(player)
+        db.session.commit()
+
+        cat2 = Category(
+            tournament_id=self.tournament.id,
+            name="Under 12 Feeding Point",
+            gender="Mixed",
+            entry_fee=600.0,
+            format="round_robin",
+        )
+        db.session.add(cat2)
+        db.session.commit()
+
+        reg1 = Registration(
+            tournament_id=self.tournament.id,
+            category_id=self.category.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=600.0,
+            transaction_id="UTR633113876643",
+            payment_status="pending",
+        )
+        reg2 = Registration(
+            tournament_id=self.tournament.id,
+            category_id=cat2.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=600.0,
+            transaction_id="UTR633113876643",
+            payment_status="pending",
+        )
+        db.session.add_all([reg1, reg2])
+        db.session.commit()
+
+        resp = self.client.get(f"/t/{self.tournament.url_slug}/manage")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        # Player name should appear in the pending list
+        self.assertIn("Heer Shah", html)
+        # Category count badge
+        self.assertIn("2 Categories", html)
+        # Category chips
+        self.assertIn("Under 12 Feeding Point", html)
+        self.assertTrue("Men&#39;s Singles" in html or "Men's Singles" in html)
+        # Total fee should be 1200
+        self.assertIn("₹1200", html)
+        # UTR
+        self.assertIn("UTR633113876643", html)
+        # Batch approve button and nested breakdown
+        self.assertIn("Approve All (₹1200)", html)
+        self.assertIn("Registered Categories Breakdown", html)
+
+    def test_13_batch_approve_multi_category_registrations(self):
+        """Batch approving multi-category registrations creates participants for all categories"""
+        player = Player(
+            name="Rohan Bopanna",
+            contact_number="9876543210",
+            gender="Male",
+            age_category="Open",
+        )
+        db.session.add(player)
+        db.session.commit()
+
+        cat2 = Category(
+            tournament_id=self.tournament.id,
+            name="Open Doubles",
+            gender="Male",
+            entry_fee=750.0,
+            format="knockout",
+        )
+        db.session.add(cat2)
+        db.session.commit()
+
+        reg1 = Registration(
+            tournament_id=self.tournament.id,
+            category_id=self.category.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=500.0,
+            transaction_id="UTR_MULTI_123",
+            payment_status="pending",
+        )
+        reg2 = Registration(
+            tournament_id=self.tournament.id,
+            category_id=cat2.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=750.0,
+            transaction_id="UTR_MULTI_123",
+            payment_status="pending",
+        )
+        db.session.add_all([reg1, reg2])
+        db.session.commit()
+
+        # Post batch approval with both registration ids
+        resp = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={
+                "action": "approve_registration",
+                "registration_ids": f"{reg1.id},{reg2.id}",
+                "payment_method": "online",
+                "transaction_id": "VERIFIED_UTR_MULTI",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+
+        db.session.refresh(reg1)
+        db.session.refresh(reg2)
+        self.assertEqual(reg1.status, "approved")
+        self.assertEqual(reg2.status, "approved")
+        self.assertEqual(reg1.transaction_id, "VERIFIED_UTR_MULTI")
+        self.assertEqual(reg2.transaction_id, "VERIFIED_UTR_MULTI")
+
+        # Check Participants were created for each category
+        p1 = Participant.query.filter_by(
+            tournament_id=self.tournament.id, category_id=self.category.id, player_id=player.id
+        ).first()
+        p2 = Participant.query.filter_by(
+            tournament_id=self.tournament.id, category_id=cat2.id, player_id=player.id
+        ).first()
+        self.assertIsNotNone(p1)
+        self.assertIsNotNone(p2)
+
+    def test_14_batch_reject_multi_category_registrations(self):
+        """Batch rejecting multi-category registrations marks all as rejected"""
+        player = Player(
+            name="Sania Mirza",
+            contact_number="9876543211",
+            gender="Female",
+            age_category="Open",
+        )
+        db.session.add(player)
+        db.session.commit()
+
+        reg1 = Registration(
+            tournament_id=self.tournament.id,
+            category_id=self.category.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=500.0,
+            transaction_id="UTR_REJECT_123",
+            payment_status="pending",
+        )
+        db.session.add(reg1)
+        db.session.commit()
+
+        resp = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={
+                "action": "reject_registration",
+                "registration_ids": f"{reg1.id}",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+
+        db.session.refresh(reg1)
+        self.assertEqual(reg1.status, "rejected")
+
+    def test_15_doubles_registration_displays_partner_name(self):
+        """Doubles pending registration displays the partner name in header and category breakdown"""
+        player = Player(
+            name="Vatsal Parikh",
+            contact_number="9328192316",
+            gender="Male",
+            age_category="Open",
+        )
+        db.session.add(player)
+        db.session.commit()
+
+        doubles_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Men's DOUBLES",
+            gender="Male",
+            entry_fee=500.0,
+            format="knockout",
+        )
+        db.session.add(doubles_cat)
+        db.session.commit()
+
+        reg = Registration(
+            tournament_id=self.tournament.id,
+            category_id=doubles_cat.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            partner_name="Anand Shah",
+            partner_mobile="9876543210",
+            status="pending",
+            amount_due=1000.0,
+            payment_method="cash",
+            payment_status="pending",
+        )
+        db.session.add(reg)
+        db.session.commit()
+
+        resp = self.client.get(f"/t/{self.tournament.url_slug}/manage")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        # Primary player name and partner name
+        self.assertIn("Vatsal Parikh", html)
+        self.assertIn("Anand Shah", html)
+        # Partner badge in category row
+        self.assertIn("Partner: Anand Shah", html)
+        # Category name
+        self.assertTrue("Men&#39;s DOUBLES" in html or "Men's DOUBLES" in html)
+
+    def test_16_add_doubles_partner_after_approval(self):
+        """Admin can add a partner to an approved doubles participant who didn't have one initially"""
+        player = Player(
+            name="Vatsal Parikh",
+            contact_number="9328192316",
+            gender="Male",
+            age_category="Open",
+        )
+        db.session.add(player)
+        db.session.commit()
+
+        doubles_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Men's DOUBLES",
+            gender="Male",
+            entry_fee=500.0,
+            format="knockout",
+        )
+        db.session.add(doubles_cat)
+        db.session.commit()
+
+        # Registration approved with NO partner initially
+        reg = Registration(
+            tournament_id=self.tournament.id,
+            category_id=doubles_cat.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            partner_name=None,
+            partner_mobile=None,
+            status="approved",
+            amount_due=1000.0,
+            payment_method="online",
+            payment_status="paid",
+        )
+        db.session.add(reg)
+        db.session.commit()
+
+        participant = Participant(
+            tournament_id=self.tournament.id,
+            category_id=doubles_cat.id,
+            name=player.name,
+            player_id=player.id,
+            player2_id=None,
+            partner_name=None,
+            partner_mobile=None,
+            email="vatsal@example.com",
+            mobile="9328192316",
+            payment_status="paid",
+            payment_method="online",
+        )
+        db.session.add(participant)
+        db.session.commit()
+
+        # Check manage page renders "+ Add Partner" button and editPartnerModal
+        resp = self.client.get(f"/t/{self.tournament.url_slug}/manage")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("Add Partner", html)
+        self.assertIn("editPartnerModal", html)
+
+        # POST action update_participant_partner to add partner
+        post_resp = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={
+                "action": "update_participant_partner",
+                "participant_id": participant.id,
+                "partner_name": "Rohan Bopanna",
+                "partner_mobile": "9876543210",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(post_resp.status_code, 200)
+
+        db.session.refresh(participant)
+        self.assertEqual(participant.partner_name, "Rohan Bopanna")
+        self.assertEqual(participant.partner_mobile, "9876543210")
+        self.assertEqual(participant.name, "Vatsal Parikh / Rohan Bopanna")
+        self.assertIsNotNone(participant.player2_id)
+
+        # Verify created Player 2
+        p2 = db.session.get(Player, participant.player2_id)
+        self.assertEqual(p2.name, "Rohan Bopanna")
+        self.assertEqual(p2.contact_number, "9876543210")
+
+        # Verify registration was synced
+        db.session.refresh(reg)
+        self.assertEqual(reg.partner_name, "Rohan Bopanna")
+        self.assertEqual(reg.partner_mobile, "9876543210")
+        self.assertEqual(reg.player2_id, participant.player2_id)
+
+    def test_17_change_existing_doubles_partner_after_approval(self):
+        """Admin can change an existing doubles partner to a new partner name and mobile"""
+        player = Player(
+            name="Vatsal Parikh",
+            contact_number="9328192316",
+            gender="Male",
+            age_category="Open",
+        )
+        p2_initial = Player(
+            name="Anand Shah",
+            contact_number="9876500000",
+            gender="Male",
+        )
+        db.session.add_all([player, p2_initial])
+        db.session.commit()
+
+        doubles_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Men's DOUBLES",
+            gender="Male",
+            entry_fee=500.0,
+            format="knockout",
+        )
+        db.session.add(doubles_cat)
+        db.session.commit()
+
+        participant = Participant(
+            tournament_id=self.tournament.id,
+            category_id=doubles_cat.id,
+            name=f"{player.name} / {p2_initial.name}",
+            player_id=player.id,
+            player2_id=p2_initial.id,
+            partner_name=p2_initial.name,
+            partner_mobile=p2_initial.contact_number,
+            payment_status="paid",
+            payment_method="online",
+        )
+        db.session.add(participant)
+        db.session.commit()
+
+        # Update partner to Leander Paes
+        post_resp = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={
+                "action": "update_participant_partner",
+                "participant_id": participant.id,
+                "partner_name": "Leander Paes",
+                "partner_mobile": "9123456789",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(post_resp.status_code, 200)
+
+        db.session.refresh(participant)
+        self.assertEqual(participant.partner_name, "Leander Paes")
+        self.assertEqual(participant.partner_mobile, "9123456789")
+        self.assertEqual(participant.name, "Vatsal Parikh / Leander Paes")
+        self.assertNotEqual(participant.player2_id, p2_initial.id)
+
+    def test_18_remove_doubles_partner(self):
+        """Submitting empty partner name removes the partner and reverts name to primary player"""
+        player = Player(
+            name="Vatsal Parikh",
+            contact_number="9328192316",
+            gender="Male",
+            age_category="Open",
+        )
+        db.session.add(player)
+        db.session.commit()
+
+        doubles_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Men's DOUBLES",
+            gender="Male",
+            entry_fee=500.0,
+            format="knockout",
+        )
+        db.session.add(doubles_cat)
+        db.session.commit()
+
+        participant = Participant(
+            tournament_id=self.tournament.id,
+            category_id=doubles_cat.id,
+            name="Vatsal Parikh / Mahesh Bhupathi",
+            player_id=player.id,
+            partner_name="Mahesh Bhupathi",
+            partner_mobile="9876543210",
+            payment_status="paid",
+            payment_method="cash",
+        )
+        db.session.add(participant)
+        db.session.commit()
+
+        # Remove partner by posting empty string
+        post_resp = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={
+                "action": "update_participant_partner",
+                "participant_id": participant.id,
+                "partner_name": "",
+                "partner_mobile": "",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(post_resp.status_code, 200)
+
+        db.session.refresh(participant)
+        self.assertIsNone(participant.partner_name)
+        self.assertIsNone(participant.partner_mobile)
+        self.assertIsNone(participant.player2_id)
+        self.assertEqual(participant.name, "Vatsal Parikh")
+
+    def test_19_ist_24hr_time_format_and_pending_display(self):
+        """Verify format_datetime_ist converts UTC to IST in 24hr format and pending cards show IST"""
+        from datetime import datetime
+        from app.services.utils.time_utils import format_datetime_ist
+
+        # 11:24 UTC should be 16:54 IST (UTC + 5:30)
+        utc_dt = datetime(2026, 11, 30, 11, 24)
+        formatted = format_datetime_ist(utc_dt, "%b %d, %H:%M")
+        self.assertEqual(formatted, "Nov 30, 16:54")
+
+        # Default format should be 24-hr without AM/PM
+        default_fmt = format_datetime_ist(utc_dt)
+        self.assertEqual(default_fmt, "30 Nov 2026, 16:54")
+        self.assertNotIn("AM", default_fmt)
+        self.assertNotIn("PM", default_fmt)
+
+        # Legacy 12-hr format tokens should auto-sanitize to 24-hr
+        legacy_fmt = format_datetime_ist(utc_dt, "%d %b %Y, %I:%M %p IST")
+        self.assertEqual(legacy_fmt, "30 Nov 2026, 16:54 IST")
+
+        # Create pending registration with known created_at (11:24 UTC)
+        player = Player(
+            name="Rohan Bopanna",
+            contact_number="9876543210",
+            gender="Male",
+            age_category="Open",
+        )
+        db.session.add(player)
+        db.session.commit()
+
+        reg = Registration(
+            tournament_id=self.tournament.id,
+            category_id=self.category.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=500.0,
+            payment_method="online",
+            payment_status="pending",
+            created_at=utc_dt,
+        )
+        db.session.add(reg)
+        db.session.commit()
+
+        resp = self.client.get(f"/t/{self.tournament.url_slug}/manage")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        # Should render IST 24-hr format "Nov 30, 16:54" and not raw UTC "11:24"
+        self.assertIn("Nov 30, 16:54", html)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

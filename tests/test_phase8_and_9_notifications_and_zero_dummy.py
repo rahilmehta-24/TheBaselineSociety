@@ -9,8 +9,15 @@ import unittest
 from datetime import date
 from app import create_app, db
 from app.domain.models import (
-    User, Player, Tournament, Category, Registration, Participant, Match,
-    UserNotificationPreferences, AcademyApplication
+    User,
+    Player,
+    Tournament,
+    Category,
+    Registration,
+    Participant,
+    Match,
+    UserNotificationPreferences,
+    AcademyApplication,
 )
 from app.services.notification_service import (
     send_notification,
@@ -63,7 +70,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             username="notif_test_user",
             email="notif@example.com",
             full_name="Notification Tester",
-            role="player"
+            role="player",
         )
         user.set_password("pass123")
         db.session.add(user)
@@ -74,7 +81,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             user_id=user.id,
             title="Test Alert",
             body="Test alert content",
-            notification_type=NOTIFICATION_TYPE_REGISTRATION_UPDATE
+            notification_type=NOTIFICATION_TYPE_REGISTRATION_UPDATE,
         )
         db.session.commit()
         self.assertIsNotNone(notif)
@@ -83,9 +90,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
 
         # Set user preference to disable registration updates
         prefs = UserNotificationPreferences(
-            user_id=user.id,
-            notify_registration_updates=False,
-            notify_match_called=True
+            user_id=user.id, notify_registration_updates=False, notify_match_called=True
         )
         db.session.add(prefs)
         db.session.commit()
@@ -95,7 +100,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             user_id=user.id,
             title="Suppressed Alert",
             body="Should not be delivered",
-            notification_type=NOTIFICATION_TYPE_REGISTRATION_UPDATE
+            notification_type=NOTIFICATION_TYPE_REGISTRATION_UPDATE,
         )
         self.assertIsNone(suppressed)
 
@@ -104,7 +109,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             user_id=user.id,
             title="Allowed Alert",
             body="Match is called",
-            notification_type=NOTIFICATION_TYPE_MATCH_CALL
+            notification_type=NOTIFICATION_TYPE_MATCH_CALL,
         )
         db.session.commit()
         self.assertIsNotNone(allowed)
@@ -114,7 +119,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             username="athlete_reg_notify",
             email="athlete_notif@example.com",
             full_name="Athlete Notif",
-            role="player"
+            role="player",
         )
         user.set_password("pass123")
         db.session.add(user)
@@ -125,7 +130,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             name="Athlete Notif",
             gender="Male",
             age_category="Open",
-            dob=date(1995, 5, 5)
+            dob=date(1995, 5, 5),
         )
         db.session.add(player)
         db.session.flush()
@@ -135,7 +140,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             url_slug="open-slam-notif-2026",
             status="setup",
             user_id=user.id,
-            creator_name="Organizer"
+            creator_name="Organizer",
         )
         db.session.add(tournament)
         db.session.flush()
@@ -144,7 +149,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             tournament_id=tournament.id,
             name="Men's Singles",
             age_category="Open",
-            format="single_elimination"
+            format="single_elimination",
         )
         db.session.add(category)
         db.session.flush()
@@ -154,7 +159,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             category_id=category.id,
             user_id=user.id,
             player_id=player.id,
-            status="pending"
+            status="pending",
         )
         db.session.add(reg)
         db.session.commit()
@@ -180,7 +185,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             status="PENDING",
             city="New York",
             state="NY",
-            country="USA"
+            country="USA",
         )
         db.session.add(app_record)
         db.session.commit()
@@ -196,7 +201,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             username="player_draw_test",
             email="player_draw@example.com",
             full_name="Player Draw",
-            role="player"
+            role="player",
         )
         user.set_password("pass123")
         db.session.add(user)
@@ -207,16 +212,13 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             name="Player Draw",
             gender="Male",
             age_category="Open",
-            dob=date(2000, 1, 1)
+            dob=date(2000, 1, 1),
         )
         db.session.add(player)
         db.session.flush()
 
         tournament = Tournament(
-            name="Championship Notif",
-            url_slug="champ-notif-2026",
-            status="setup",
-            user_id=user.id
+            name="Championship Notif", url_slug="champ-notif-2026", status="setup", user_id=user.id
         )
         db.session.add(tournament)
         db.session.flush()
@@ -225,7 +227,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             tournament_id=tournament.id,
             name="Men's Singles",
             age_category="Open",
-            format="single_elimination"
+            format="single_elimination",
         )
         db.session.add(category)
         db.session.flush()
@@ -235,7 +237,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             category_id=category.id,
             user_id=user.id,
             player_id=player.id,
-            status="approved"
+            status="approved",
         )
         db.session.add(reg)
 
@@ -243,7 +245,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             tournament_id=tournament.id,
             category_id=category.id,
             player_id=player.id,
-            name="Player Draw"
+            name="Player Draw",
         )
         db.session.add(part1)
         db.session.flush()
@@ -254,7 +256,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             round=1,
             match_number=1,
             participant1_id=part1.id,
-            court_name="Centre Court"
+            court_name="Centre Court",
         )
         db.session.add(match)
         db.session.commit()
@@ -279,7 +281,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             gender="Male",
             age_category="Open",
             total_points=0,
-            matches_played=0
+            matches_played=0,
         )
         # Qualified player by points
         qualified_by_points = Player(
@@ -288,7 +290,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             age_category="Open",
             total_points=450,
             matches_played=3,
-            matches_won=3
+            matches_won=3,
         )
         # Qualified player by tournament participation
         qualified_by_entry = Player(
@@ -296,15 +298,13 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             gender="Female",
             age_category="Under 18",
             total_points=0,
-            matches_played=0
+            matches_played=0,
         )
         db.session.add_all([unqualified, qualified_by_points, qualified_by_entry])
         db.session.flush()
 
         part = Participant(
-            tournament_id=1,
-            name=qualified_by_entry.name,
-            player_id=qualified_by_entry.id
+            tournament_id=1, name=qualified_by_entry.name, player_id=qualified_by_entry.id
         )
         db.session.add(part)
         db.session.commit()
@@ -318,7 +318,9 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
         self.assertNotIn("Ghost Unqualified Player", q_names)
 
         # Category and gender filtering
-        u18_females = get_qualified_leaderboard_query(category_filter="Under 18", gender_filter="Female").all()
+        u18_females = get_qualified_leaderboard_query(
+            category_filter="Under 18", gender_filter="Female"
+        ).all()
         u18_names = [p.name for p in u18_females]
         self.assertIn("New Active Competitor", u18_names)
         self.assertNotIn("Champion Star", u18_names)
@@ -328,17 +330,14 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             username="admin_dummy_test",
             email="admin_dummy@example.com",
             full_name="Admin Dummy Test",
-            role="admin"
+            role="admin",
         )
         admin.set_password("pass123")
         db.session.add(admin)
         db.session.flush()
 
         tournament = Tournament(
-            name="Draft Cup 2026",
-            url_slug="draft-cup-zero-dummy",
-            user_id=admin.id,
-            status="setup"
+            name="Draft Cup 2026", url_slug="draft-cup-zero-dummy", user_id=admin.id, status="setup"
         )
         db.session.add(tournament)
         db.session.flush()
@@ -348,7 +347,7 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
             name="Team Event",
             age_category="Open",
             format="single_elimination",
-            status="setup"
+            status="setup",
         )
         db.session.add(category)
         db.session.commit()
@@ -359,17 +358,17 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
 
         # Log in as admin
         with self.client.session_transaction() as sess:
-            sess['user_id'] = admin_id
-            sess['_fresh'] = True
+            sess["user_id"] = admin_id
+            sess["_fresh"] = True
 
         # Attempt to post to add-dummy-players -> must return 400
         resp = self.client.post(
             f"/tournaments/{t_slug}/categories/{cat_id}/add-dummy-players",
             data={"count": 2},
-            follow_redirects=False
+            follow_redirects=False,
         )
         self.assertEqual(resp.status_code, 400)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

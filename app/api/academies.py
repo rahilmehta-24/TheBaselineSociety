@@ -60,23 +60,23 @@ def _serialize_application(app_rec: AcademyApplication) -> dict:
     }
 
 
-@api_bp.route('/academies', methods=['GET'])
+@api_bp.route("/academies", methods=["GET"])
 def list_academies():
     """Returns all verified active academies."""
-    academies = Academy.query.filter_by(status='ACTIVE').order_by(Academy.created_at.desc()).all()
+    academies = Academy.query.filter_by(status="ACTIVE").order_by(Academy.created_at.desc()).all()
     return jsonify([_serialize_academy(a) for a in academies]), 200
 
 
-@api_bp.route('/academies/<int:academy_id>', methods=['GET'])
+@api_bp.route("/academies/<int:academy_id>", methods=["GET"])
 def get_academy(academy_id: int):
     """Retrieve details for a single verified active academy."""
     academy = db.session.get(Academy, academy_id)
-    if not academy or academy.status != 'ACTIVE':
+    if not academy or academy.status != "ACTIVE":
         return jsonify({"error": "Academy not found or not active"}), 404
     return jsonify(_serialize_academy(academy)), 200
 
 
-@api_bp.route('/academies/apply', methods=['POST'])
+@api_bp.route("/academies/apply", methods=["POST"])
 @jwt_required()
 def apply_academy():
     """Submit a formal academy verification application."""
@@ -85,22 +85,26 @@ def apply_academy():
 
     try:
         app_rec = submit_academy_application(user_id, data)
-        return jsonify({
-            "message": "Academy verification application submitted successfully.",
-            "application": _serialize_application(app_rec)
-        }), 201
+        return jsonify(
+            {
+                "message": "Academy verification application submitted successfully.",
+                "application": _serialize_application(app_rec),
+            }
+        ), 201
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
 
-@api_bp.route('/academies/my-application', methods=['GET'])
+@api_bp.route("/academies/my-application", methods=["GET"])
 @jwt_required()
 def get_my_application():
     """Fetch the authenticated user's latest academy application."""
     user_id = int(get_jwt_identity())
-    app_rec = AcademyApplication.query.filter_by(
-        applicant_id=user_id
-    ).order_by(AcademyApplication.created_at.desc()).first()
+    app_rec = (
+        AcademyApplication.query.filter_by(applicant_id=user_id)
+        .order_by(AcademyApplication.created_at.desc())
+        .first()
+    )
 
     if not app_rec:
         return jsonify({"application": None}), 200
@@ -108,7 +112,7 @@ def get_my_application():
     return jsonify({"application": _serialize_application(app_rec)}), 200
 
 
-@api_bp.route('/admin/academies/applications', methods=['GET'])
+@api_bp.route("/admin/academies/applications", methods=["GET"])
 @jwt_required()
 def platform_list_applications():
     """Platform Superadmin / Support view of all academy verification applications."""
@@ -117,7 +121,7 @@ def platform_list_applications():
     if not user or not has_permission(user, PERM_PLATFORM_ACADEMIES_VIEW):
         return jsonify({"error": "Forbidden"}), 403
 
-    status_filter = request.args.get('status')
+    status_filter = request.args.get("status")
     query = AcademyApplication.query
     if status_filter:
         query = query.filter_by(status=status_filter.upper())
@@ -126,14 +130,16 @@ def platform_list_applications():
     return jsonify([_serialize_application(a) for a in applications]), 200
 
 
-@api_bp.route('/admin/academies/applications/<int:app_id>/review', methods=['POST'])
+@api_bp.route("/admin/academies/applications/<int:app_id>/review", methods=["POST"])
 @jwt_required()
 def platform_review_application(app_id: int):
     """Platform Superadmin verifies or rejects an application."""
     user_id = int(get_jwt_identity())
     user = db.session.get(User, user_id)
     if not user or not has_permission(user, PERM_PLATFORM_ACADEMIES_VERIFY):
-        return jsonify({"error": "Forbidden: Superadmin permission required to verify academies."}), 403
+        return jsonify(
+            {"error": "Forbidden: Superadmin permission required to verify academies."}
+        ), 403
 
     data = request.get_json() or {}
     decision = data.get("decision", "").strip().upper()
@@ -144,11 +150,11 @@ def platform_review_application(app_id: int):
             application_id=app_id,
             reviewer_user=user,
             decision=decision,
-            rejection_reason=rejection_reason
+            rejection_reason=rejection_reason,
         )
         resp = {
             "message": f"Application {decision.lower()} successfully.",
-            "application": _serialize_application(app_rec)
+            "application": _serialize_application(app_rec),
         }
         if academy:
             resp["academy"] = _serialize_academy(academy)
@@ -157,25 +163,27 @@ def platform_review_application(app_id: int):
         return jsonify({"error": str(e)}), 400
 
 
-@api_bp.route('/academies/<int:academy_id>/join', methods=['POST'])
+@api_bp.route("/academies/<int:academy_id>/join", methods=["POST"])
 @jwt_required()
 def join_academy(academy_id: int):
     """Join an active academy under Single Active Academy Membership."""
     user_id = int(get_jwt_identity())
     try:
         member = add_academy_member(academy_id=academy_id, user_id=user_id, role="member")
-        return jsonify({
-            "message": "Successfully joined academy.",
-            "membership_id": member.id,
-            "academy_id": member.academy_id,
-            "role": member.role,
-            "status": member.membership_status
-        }), 200
+        return jsonify(
+            {
+                "message": "Successfully joined academy.",
+                "membership_id": member.id,
+                "academy_id": member.academy_id,
+                "role": member.role,
+                "status": member.membership_status,
+            }
+        ), 200
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
 
-@api_bp.route('/academies/<int:academy_id>/transfer', methods=['POST'])
+@api_bp.route("/academies/<int:academy_id>/transfer", methods=["POST"])
 @jwt_required()
 def transfer_academy(academy_id: int):
     """Transfer active academy membership."""
@@ -184,21 +192,21 @@ def transfer_academy(academy_id: int):
     reason = data.get("reason", "API requested transfer")
     try:
         member = transfer_user_academy_membership(
-            user_id=user_id,
-            target_academy_id=academy_id,
-            reason=reason
+            user_id=user_id, target_academy_id=academy_id, reason=reason
         )
-        return jsonify({
-            "message": "Membership successfully transferred.",
-            "membership_id": member.id,
-            "academy_id": member.academy_id,
-            "status": member.membership_status
-        }), 200
+        return jsonify(
+            {
+                "message": "Membership successfully transferred.",
+                "membership_id": member.id,
+                "academy_id": member.academy_id,
+                "status": member.membership_status,
+            }
+        ), 200
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
 
 
-@api_bp.route('/academies/<int:academy_id>/leave', methods=['POST'])
+@api_bp.route("/academies/<int:academy_id>/leave", methods=["POST"])
 @jwt_required()
 def leave_academy(academy_id: int):
     """Leave current active academy."""

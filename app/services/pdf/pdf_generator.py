@@ -23,13 +23,15 @@ def safe_pdf_link_callback(uri, rel):
     if not uri:
         return None
     lower_uri = uri.lower().strip()
-    if lower_uri.startswith(('http://', 'https://', 'file://', 'ftp://', '//')):
+    if lower_uri.startswith(("http://", "https://", "file://", "ftp://", "//")):
         logger.warning(f"Blocked unsafe PDF resource fetch attempt: {uri}")
         return None
 
     try:
         static_folder = os.path.abspath(current_app.static_folder or "app/web/static")
-        cleaned_path = uri.replace("/static/", "", 1) if uri.startswith("/static/") else uri.lstrip("/")
+        cleaned_path = (
+            uri.replace("/static/", "", 1) if uri.startswith("/static/") else uri.lstrip("/")
+        )
         full_path = os.path.abspath(os.path.join(static_folder, cleaned_path))
         if full_path.startswith(static_folder) and os.path.exists(full_path):
             return full_path

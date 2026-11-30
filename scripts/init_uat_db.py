@@ -18,6 +18,7 @@ if BASE_DIR not in sys.path:
 
 try:
     from dotenv import load_dotenv
+
     load_dotenv(os.path.join(BASE_DIR, ".env.uat"))
     load_dotenv(os.path.join(BASE_DIR, ".env"))
 except ImportError:
@@ -53,7 +54,9 @@ def main():
     if not raw_url:
         print("[Error] No database URL provided.")
         print("Please provide the Supabase UAT connection URL:")
-        print("    python scripts/init_uat_db.py 'postgresql://postgres.<ref>:<pass>@<host>:6543/postgres'")
+        print(
+            "    python scripts/init_uat_db.py 'postgresql://postgres.<ref>:<pass>@<host>:6543/postgres'"
+        )
         print("Or define UAT_DATABASE_URL in .env or .env.uat")
         return 1
 
@@ -96,7 +99,7 @@ def main():
             cwd=BASE_DIR,
             env=env,
             capture_output=True,
-            text=True
+            text=True,
         )
         if res.returncode != 0:
             print(f"[Warning] 'flask db upgrade' output: {res.stderr or res.stdout}")

@@ -25,7 +25,16 @@ Features:
 
 import json
 from datetime import datetime, date, time, timedelta
-from app.domain.models import db, Match, Category, Tournament, Participant, Group, Player, TeamMember
+from app.domain.models import (
+    db,
+    Match,
+    Category,
+    Tournament,
+    Participant,
+    Group,
+    Player,
+    TeamMember,
+)
 
 
 def parse_time_str(time_str: str, default: time = time(9, 0)) -> time:
@@ -33,7 +42,7 @@ def parse_time_str(time_str: str, default: time = time(9, 0)) -> time:
     if not time_str:
         return default
     try:
-        parts = time_str.strip().split(':')
+        parts = time_str.strip().split(":")
         return time(int(parts[0]), int(parts[1]))
     except Exception:
         return default
@@ -43,8 +52,10 @@ def get_court_names_list(source_courts_text: str | None, num_courts: int) -> lis
     """Parse court names string or generate Court 1..N."""
     if source_courts_text:
         # Check comma-separated or json-style
-        cleaned = source_courts_text.replace('[', '').replace(']', '').replace('"', '').replace("'", "")
-        names = [n.strip() for n in cleaned.split(',') if n.strip()]
+        cleaned = (
+            source_courts_text.replace("[", "").replace("]", "").replace('"', "").replace("'", "")
+        )
+        names = [n.strip() for n in cleaned.split(",") if n.strip()]
         if len(names) >= num_courts:
             return names[:num_courts]
         elif names:
@@ -55,7 +66,9 @@ def get_court_names_list(source_courts_text: str | None, num_courts: int) -> lis
     return [f"Court {i + 1}" for i in range(max(num_courts, 1))]
 
 
-def get_tournament_daily_schedule(tournament: Tournament, tournament_days: list[date]) -> dict[date, dict[str, time]]:
+def get_tournament_daily_schedule(
+    tournament: Tournament, tournament_days: list[date]
+) -> dict[date, dict[str, time]]:
     """
     Returns a mapping for each day in tournament_days:
     {
@@ -70,7 +83,7 @@ def get_tournament_daily_schedule(tournament: Tournament, tournament_days: list[
     default_end = parse_time_str(tournament.court_operating_end, default=time(19, 0))
 
     custom_hours = {}
-    if getattr(tournament, 'daily_operating_hours', None):
+    if getattr(tournament, "daily_operating_hours", None):
         try:
             raw = tournament.daily_operating_hours
             custom_hours = json.loads(raw) if isinstance(raw, str) else (raw or {})
@@ -81,8 +94,8 @@ def get_tournament_daily_schedule(tournament: Tournament, tournament_days: list[
     for d in tournament_days:
         d_str = d.strftime("%Y-%m-%d")
         if d_str in custom_hours and isinstance(custom_hours[d_str], dict):
-            s_val = custom_hours[d_str].get('start')
-            e_val = custom_hours[d_str].get('end')
+            s_val = custom_hours[d_str].get("start")
+            e_val = custom_hours[d_str].get("end")
             d_start = parse_time_str(s_val, default=default_start) if s_val else default_start
             d_end = parse_time_str(e_val, default=default_end) if e_val else default_end
         else:
@@ -99,12 +112,12 @@ def get_participant_player_keys(p: Participant | None) -> set:
     keys = set()
     if p.player_id:
         keys.add(f"player_{p.player_id}")
-    if getattr(p, 'player2_id', None):
+    if getattr(p, "player2_id", None):
         keys.add(f"player_{p.player2_id}")
     # Also fallback to normalized name if player_id is missing
     norm_name = p.name.strip().lower()
-    if '/' in norm_name:
-        for sub in norm_name.split('/'):
+    if "/" in norm_name:
+        for sub in norm_name.split("/"):
             sub_clean = sub.strip()
             if sub_clean:
                 keys.add(f"name_{sub_clean}")
@@ -169,15 +182,15 @@ def get_target_session(round_num: int, max_rounds: int, num_days: int) -> str:
     if num_days >= 3:
         # On Day 2 (rounds 2 & 3 for 5-round brackets): QF targets evening
         if max_rounds >= 4 and round_num == max_rounds - 2:
-            return 'evening'
+            return "evening"
         # On Day 3 (SF & Finals): Grand Finals target evening
         if round_num >= max_rounds and max_rounds >= 3:
-            return 'evening'
+            return "evening"
     elif num_days == 2:
         # On Day 2: Finals target evening
         if round_num >= max_rounds and max_rounds >= 2:
-            return 'evening'
-    return 'day'
+            return "evening"
+    return "day"
 
 
 class CourtSchedule(list):
@@ -186,6 +199,7 @@ class CourtSchedule(list):
     day_matches, evening_matches, day_count, evening_count, etc.
     Inherits from list for complete backward compatibility.
     """
+
     def __init__(self, matches=(), day_matches=(), evening_matches=()):
         super().__init__(matches)
         self.matches = list(matches)
@@ -202,7 +216,7 @@ def enforce_order_of_play_day_progression(tournament_id: int) -> int:
     if Day N-1 (or any earlier day) matches have not been completed.
     Also ensures that within each category, Round R+1 cannot be completed
     if Round R matches have not been completed.
-    
+
     If any downstream match on a future day/round was prematurely marked completed
     while earlier matches are pending/unstarted, this function resets the premature match
     to 'pending', clears premature scores, and clears unearned downstream bracket participant
@@ -234,15 +248,15 @@ def enforce_order_of_play_day_progression(tournament_id: int) -> int:
             category_id=m.category_id,
             round=next_round,
             match_number=next_match_num,
-            bracket_type=m.bracket_type or 'main'
+            bracket_type=m.bracket_type or "main",
         ).first()
         if next_m:
             if m.match_number % 2 == 1:
                 next_m.participant1_id = None
             else:
                 next_m.participant2_id = None
-            if next_m.status != 'pending':
-                next_m.status = 'pending'
+            if next_m.status != "pending":
+                next_m.status = "pending"
                 next_m.score1 = None
                 next_m.score2 = None
                 next_m.winner_id = None
@@ -254,17 +268,19 @@ def enforce_order_of_play_day_progression(tournament_id: int) -> int:
         first_incomplete_date = None
         for d in unique_dates:
             day_matches = [m for m in all_matches if m.scheduled_time.date() == d]
-            if any(m.status != 'completed' for m in day_matches):
+            if any(m.status != "completed" for m in day_matches):
                 first_incomplete_date = d
                 break
 
         if first_incomplete_date:
             future_premature = [
-                m for m in all_matches
-                if m.scheduled_time.date() > first_incomplete_date and m.status in ('completed', 'in_progress')
+                m
+                for m in all_matches
+                if m.scheduled_time.date() > first_incomplete_date
+                and m.status in ("completed", "in_progress")
             ]
             for fm in future_premature:
-                fm.status = 'pending'
+                fm.status = "pending"
                 fm.score1 = None
                 fm.score2 = None
                 fm.winner_id = None
@@ -278,13 +294,14 @@ def enforce_order_of_play_day_progression(tournament_id: int) -> int:
 
         # Knockout progression: If any group/round-robin match is incomplete, knockout matches must remain pending
         pending_league = [
-            m for m in cat_matches
-            if m.match_type in ('group_stage', 'round_robin') and m.status != 'completed'
+            m
+            for m in cat_matches
+            if m.match_type in ("group_stage", "round_robin") and m.status != "completed"
         ]
         if pending_league:
             for m in cat_matches:
-                if m.match_type == 'knockout' and m.status in ('completed', 'in_progress'):
-                    m.status = 'pending'
+                if m.match_type == "knockout" and m.status in ("completed", "in_progress"):
+                    m.status = "pending"
                     m.score1 = None
                     m.score2 = None
                     m.winner_id = None
@@ -296,13 +313,13 @@ def enforce_order_of_play_day_progression(tournament_id: int) -> int:
         earliest_incomplete_round = None
         for r in cat_rounds:
             r_matches = [m for m in cat_matches if m.round == r]
-            if any(m.status != 'completed' for m in r_matches):
+            if any(m.status != "completed" for m in r_matches):
                 earliest_incomplete_round = r
                 break
         if earliest_incomplete_round is not None:
             for m in cat_matches:
-                if m.round > earliest_incomplete_round and m.status in ('completed', 'in_progress'):
-                    m.status = 'pending'
+                if m.round > earliest_incomplete_round and m.status in ("completed", "in_progress"):
+                    m.status = "pending"
                     m.score1 = None
                     m.score2 = None
                     m.winner_id = None
@@ -322,7 +339,7 @@ def check_match_progression_allowed(match: Match) -> tuple[bool, str | None]:
     based on:
     1. Day-to-Day tournament progression: Matches on Day D cannot start if Day < D matches are incomplete.
     2. Category bracket round progression: Matches in Round R cannot start if Round < R matches in the category are incomplete.
-    
+
     Returns (True, None) if allowed, or (False, error_message) if locked/premature.
     """
     if not match:
@@ -336,28 +353,31 @@ def check_match_progression_allowed(match: Match) -> tuple[bool, str | None]:
                 Match.tournament_id == match.tournament_id,
                 Match.scheduled_time.isnot(None),
                 Match.scheduled_time < datetime.combine(match_date, time.min),
-                Match.status != 'completed'
+                Match.status != "completed",
             )
             .order_by(Match.scheduled_time)
             .first()
         )
         if earlier_day_pending and earlier_day_pending.scheduled_time:
-            earlier_d_str = earlier_day_pending.scheduled_time.strftime('%d %b')
-            return False, f"Matches on {earlier_d_str} must be completed before starting this match."
+            earlier_d_str = earlier_day_pending.scheduled_time.strftime("%d %b")
+            return (
+                False,
+                f"Matches on {earlier_d_str} must be completed before starting this match.",
+            )
 
     # 2. Category Round progression check
     if match.category_id and match.match_type == "knockout":
-        pending_group = (
-            Match.query.filter(
-                Match.category_id == match.category_id,
-                Match.match_type.in_(["group_stage", "round_robin"]),
-                Match.status != "completed",
-                Match.parent_match_id.is_(None),
-            )
-            .first()
-        )
+        pending_group = Match.query.filter(
+            Match.category_id == match.category_id,
+            Match.match_type.in_(["group_stage", "round_robin"]),
+            Match.status != "completed",
+            Match.parent_match_id.is_(None),
+        ).first()
         if pending_group:
-            return False, "All group stage / league matches in this category must be completed before starting knockout matches."
+            return (
+                False,
+                "All group stage / league matches in this category must be completed before starting knockout matches.",
+            )
 
     if match.category_id and match.round and match.round > 1:
         earlier_round_pending = (
@@ -371,7 +391,10 @@ def check_match_progression_allowed(match: Match) -> tuple[bool, str | None]:
             .first()
         )
         if earlier_round_pending:
-            return False, f"Round {earlier_round_pending.round} matches in this category must be completed first."
+            return (
+                False,
+                f"Round {earlier_round_pending.round} matches in this category must be completed first.",
+            )
 
     return True, None
 
@@ -390,7 +413,9 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
         return {"scheduled": 0, "message": "No categories found"}
 
     # 1. Determine Tournament Calendar Days
-    start_d = tournament.start_date or (tournament.created_at.date() if tournament.created_at else date.today())
+    start_d = tournament.start_date or (
+        tournament.created_at.date() if tournament.created_at else date.today()
+    )
     end_d = tournament.end_date or start_d
     if end_d < start_d:
         end_d = start_d
@@ -401,7 +426,7 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
 
     # 2. Operating hours & court setup
     daily_schedules = get_tournament_daily_schedule(tournament, tournament_days)
-    
+
     # Determine overall court count & names
     max_courts = tournament.num_courts or 1
     for cat in categories:
@@ -409,13 +434,22 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
             max_courts = cat.num_courts or 1
     courts = get_court_names_list(tournament.court_names, max_courts)
 
-    court_buffer = timedelta(minutes=tournament.court_buffer_minutes if tournament.court_buffer_minutes is not None else 10)
-    player_rest_buffer = timedelta(minutes=tournament.min_rest_minutes if tournament.min_rest_minutes is not None else 0)
+    court_buffer = timedelta(
+        minutes=tournament.court_buffer_minutes
+        if tournament.court_buffer_minutes is not None
+        else 10
+    )
+    player_rest_buffer = timedelta(
+        minutes=tournament.min_rest_minutes if tournament.min_rest_minutes is not None else 0
+    )
     max_daily_matches = tournament.max_matches_per_player_day  # Can be None (no limit) or integer
 
     # 3. Gather all pending/in-progress matches across all categories (only top-level matches)
     # Pre-fetch all groups in this tournament to avoid N+1 queries in the loop
-    groups = {g.id: g for g in Group.query.join(Category).filter(Category.tournament_id == tournament_id).all()}
+    groups = {
+        g.id: g
+        for g in Group.query.join(Category).filter(Category.tournament_id == tournament_id).all()
+    }
 
     all_matches = (
         Match.query.filter_by(tournament_id=tournament_id)
@@ -446,21 +480,30 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
 
     def match_priority_key(m: Match):
         cat = cat_map.get(m.category_id)
-        pref_day = getattr(cat, 'preferred_start_day', 1) or 1
-        is_doubles = 1 if (cat and 'doubles' in (cat.format or '')) else 0
-        
+        pref_day = getattr(cat, "preferred_start_day", 1) or 1
+        is_doubles = 1 if (cat and "doubles" in (cat.format or "")) else 0
+
         max_round = max_rounds_by_cat.get(m.category_id, 1)
         target_day_idx = get_earliest_day_index(m.round, max_round, len(tournament_days))
         target_session = get_target_session(m.round, max_round, len(tournament_days))
-        target_session_idx = 1 if target_session == 'evening' else 0
+        target_session_idx = 1 if target_session == "evening" else 0
 
         # Match type priority (group stage strictly before knockout)
-        type_priority = 0 if m.match_type in ('group_stage', 'round_robin') else 1
+        type_priority = 0 if m.match_type in ("group_stage", "round_robin") else 1
 
         # Interleave groups across available courts: sort by round first, then group
         group_priority = m.group_id or 0
 
-        return (type_priority, target_day_idx, target_session_idx, pref_day, m.round, group_priority, is_doubles, m.match_number)
+        return (
+            type_priority,
+            target_day_idx,
+            target_session_idx,
+            pref_day,
+            m.round,
+            group_priority,
+            is_doubles,
+            m.match_number,
+        )
 
     sorted_matches = sorted(all_matches, key=match_priority_key)
 
@@ -506,9 +549,15 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
                 player_next_available[pk] = p_ready
 
     # Match earliest start time per category round (Round N cannot start before Round N-1 ends)
-    round_ready_at: dict[tuple[int, int], datetime] = {} # (category_id, round) -> earliest datetime
-    group_final_start_times: dict[int, datetime] = {} # group_id -> synchronized start time for final group round
-    category_league_end_time: dict[int, datetime] = {} # category_id -> latest scheduled end time of league matches
+    round_ready_at: dict[
+        tuple[int, int], datetime
+    ] = {}  # (category_id, round) -> earliest datetime
+    group_final_start_times: dict[
+        int, datetime
+    ] = {}  # group_id -> synchronized start time for final group round
+    category_league_end_time: dict[
+        int, datetime
+    ] = {}  # category_id -> latest scheduled end time of league matches
 
     existing_group_matches = (
         Match.query.filter_by(tournament_id=tournament_id)
@@ -547,10 +596,10 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
 
         # Multi-day round distribution across tournament calendar
         max_round = max_rounds_by_cat.get(match.category_id, 1)
-        if len(tournament_days) > 1 and match.match_type not in ('group_stage', 'round_robin'):
+        if len(tournament_days) > 1 and match.match_type not in ("group_stage", "round_robin"):
             min_day_idx = get_earliest_day_index(match.round, max_round, len(tournament_days))
             target_days = tournament_days[min_day_idx:]
-        elif len(tournament_days) > 1 and match.match_type in ('group_stage', 'round_robin'):
+        elif len(tournament_days) > 1 and match.match_type in ("group_stage", "round_robin"):
             min_day_idx = min(max(match.round - 1, 0), len(tournament_days) - 1)
             target_days = tournament_days[min_day_idx:]
         else:
@@ -583,7 +632,7 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
                 earliest_time = max(earliest_time, grp_start_dt)
 
         # Synchronize simultaneous start time for group stage final round
-        if getattr(match, 'is_final_group_round', False) and match.group_id:
+        if getattr(match, "is_final_group_round", False) and match.group_id:
             if match.group_id in group_final_start_times:
                 earliest_time = max(earliest_time, group_final_start_times[match.group_id])
 
@@ -598,7 +647,9 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
 
         # Session targeting (Day Session vs Evening Session)
         target_session = get_target_session(match.round, max_round, len(tournament_days))
-        evening_start_time = parse_time_str(getattr(tournament, 'evening_session_start', '16:00'), default=time(16, 0))
+        evening_start_time = parse_time_str(
+            getattr(tournament, "evening_session_start", "16:00"), default=time(16, 0)
+        )
 
         # Search for best available (day, court, slot) that respects:
         # - Daily closing time (dynamically per day)
@@ -609,7 +660,13 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
 
         for current_day in target_days:
             # Check player daily match cap for this day (only if organizer set a limit)
-            if max_daily_matches is not None and p_keys and any(player_daily_count[current_day].get(pk, 0) >= max_daily_matches for pk in p_keys):
+            if (
+                max_daily_matches is not None
+                and p_keys
+                and any(
+                    player_daily_count[current_day].get(pk, 0) >= max_daily_matches for pk in p_keys
+                )
+            ):
                 continue  # Try next day
 
             current_day_start = daily_schedules[current_day]["start"]
@@ -619,11 +676,12 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
             if cat and cat.daily_schedule:
                 try:
                     import json
+
                     cat_sched = json.loads(cat.daily_schedule)
-                    d_key = current_day.strftime('%Y-%m-%d')
+                    d_key = current_day.strftime("%Y-%m-%d")
                     if d_key in cat_sched:
-                        cs_start = parse_time_str(cat_sched[d_key].get('start'), default=None)
-                        cs_end = parse_time_str(cat_sched[d_key].get('end'), default=None)
+                        cs_start = parse_time_str(cat_sched[d_key].get("start"), default=None)
+                        cs_end = parse_time_str(cat_sched[d_key].get("end"), default=None)
                         if cs_start:
                             current_day_start = max(current_day_start, cs_start)
                         if cs_end:
@@ -644,14 +702,20 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
 
             # Find court with earliest available slot (prioritizing group's assigned courts)
             if grp and grp.assigned_courts:
-                assigned_c_set = set(c.strip() for c in grp.assigned_courts.split(',') if c.strip())
-                sorted_courts = sorted(courts, key=lambda c: (0 if c in assigned_c_set else 1, court_next_available[current_day][c]))
+                assigned_c_set = set(c.strip() for c in grp.assigned_courts.split(",") if c.strip())
+                sorted_courts = sorted(
+                    courts,
+                    key=lambda c: (
+                        0 if c in assigned_c_set else 1,
+                        court_next_available[current_day][c],
+                    ),
+                )
             else:
                 sorted_courts = sorted(courts, key=lambda c: court_next_available[current_day][c])
 
             # 1. If round targets evening session, attempt scheduling in the evening session first
             evening_start_dt = datetime.combine(current_day, evening_start_time)
-            prefer_evening = (target_session == 'evening' and earliest_time <= evening_start_dt)
+            prefer_evening = target_session == "evening" and earliest_time <= evening_start_dt
 
             if prefer_evening:
                 for court_name in sorted_courts:
@@ -663,7 +727,10 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
                         continue
 
                     for pk in p_keys:
-                        if pk in player_next_available and player_next_available[pk].date() == current_day:
+                        if (
+                            pk in player_next_available
+                            and player_next_available[pk].date() == current_day
+                        ):
                             tentative_start = max(tentative_start, player_next_available[pk])
 
                     tentative_end = tentative_start + match_duration
@@ -679,12 +746,22 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
                         player_free_time = tentative_end + player_rest_buffer
                         for pk in p_keys:
                             player_next_available[pk] = player_free_time
-                            player_daily_count[current_day][pk] = player_daily_count[current_day].get(pk, 0) + 1
+                            player_daily_count[current_day][pk] = (
+                                player_daily_count[current_day].get(pk, 0) + 1
+                            )
 
-                        curr_round_max = round_ready_at.get((match.category_id, match.round), datetime.min)
-                        round_ready_at[(match.category_id, match.round)] = max(curr_round_max, tentative_end)
+                        curr_round_max = round_ready_at.get(
+                            (match.category_id, match.round), datetime.min
+                        )
+                        round_ready_at[(match.category_id, match.round)] = max(
+                            curr_round_max, tentative_end
+                        )
 
-                        if getattr(match, "is_final_group_round", False) and match.group_id and match.group_id not in group_final_start_times:
+                        if (
+                            getattr(match, "is_final_group_round", False)
+                            and match.group_id
+                            and match.group_id not in group_final_start_times
+                        ):
                             group_final_start_times[match.group_id] = tentative_start
 
                         scheduled_count += 1
@@ -697,7 +774,7 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
             # 2. Standard slot search (day session or fallback)
             for court_name in sorted_courts:
                 court_ready = court_next_available[current_day][court_name]
-                
+
                 # The match cannot start before court_ready, earliest_time, or any player's next_available time
                 tentative_start = max(court_ready, datetime.combine(current_day, current_day_start))
                 if earliest_time.date() == current_day:
@@ -707,7 +784,10 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
 
                 # Check player anti-clash & rest buffer
                 for pk in p_keys:
-                    if pk in player_next_available and player_next_available[pk].date() == current_day:
+                    if (
+                        pk in player_next_available
+                        and player_next_available[pk].date() == current_day
+                    ):
                         tentative_start = max(tentative_start, player_next_available[pk])
 
                 tentative_end = tentative_start + match_duration
@@ -717,8 +797,8 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
                     continue  # Cannot fit on this court today
 
                 # Found valid slot!
-                is_first_match_of_day = (tentative_start.time() == current_day_start)
-                
+                is_first_match_of_day = tentative_start.time() == current_day_start
+
                 match.scheduled_time = tentative_start
                 match.scheduled_date = current_day
                 match.scheduled_end_time = tentative_end
@@ -732,13 +812,21 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
                 player_free_time = tentative_end + player_rest_buffer
                 for pk in p_keys:
                     player_next_available[pk] = player_free_time
-                    player_daily_count[current_day][pk] = player_daily_count[current_day].get(pk, 0) + 1
+                    player_daily_count[current_day][pk] = (
+                        player_daily_count[current_day].get(pk, 0) + 1
+                    )
 
                 # Update category round progress time
                 curr_round_max = round_ready_at.get((match.category_id, match.round), datetime.min)
-                round_ready_at[(match.category_id, match.round)] = max(curr_round_max, tentative_end)
+                round_ready_at[(match.category_id, match.round)] = max(
+                    curr_round_max, tentative_end
+                )
 
-                if getattr(match, "is_final_group_round", False) and match.group_id and match.group_id not in group_final_start_times:
+                if (
+                    getattr(match, "is_final_group_round", False)
+                    and match.group_id
+                    and match.group_id not in group_final_start_times
+                ):
                     group_final_start_times[match.group_id] = tentative_start
 
                 scheduled_count += 1
@@ -773,20 +861,28 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
                 m_end,
             )
 
-        match_updates.append({
-            "id": match.id,
-            "scheduled_time": match.scheduled_time,
-            "scheduled_date": match.scheduled_date,
-            "scheduled_end_time": match.scheduled_end_time,
-            "court_name": match.court_name,
-            "is_not_before": match.is_not_before,
-        })
+        match_updates.append(
+            {
+                "id": match.id,
+                "scheduled_time": match.scheduled_time,
+                "scheduled_date": match.scheduled_date,
+                "scheduled_end_time": match.scheduled_end_time,
+                "court_name": match.court_name,
+                "is_not_before": match.is_not_before,
+            }
+        )
 
         # Synchronize child rubbers with parent fixture
         if match.sub_matches:
             grp = groups.get(match.group_id) if match.group_id else None
-            assigned_c_list = [c.strip() for c in (grp.assigned_courts or '').split(',') if c.strip()] if grp else []
-            sub_courts = assigned_c_list if len(assigned_c_list) >= len(match.sub_matches) else courts
+            assigned_c_list = (
+                [c.strip() for c in (grp.assigned_courts or "").split(",") if c.strip()]
+                if grp
+                else []
+            )
+            sub_courts = (
+                assigned_c_list if len(assigned_c_list) >= len(match.sub_matches) else courts
+            )
             for idx, r in enumerate(match.sub_matches):
                 r.scheduled_time = match.scheduled_time
                 r.scheduled_date = match.scheduled_date
@@ -796,14 +892,16 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
                     r.court_name = sub_courts[idx % len(sub_courts)]
                 else:
                     r.court_name = match.court_name
-                match_updates.append({
-                    "id": r.id,
-                    "scheduled_time": r.scheduled_time,
-                    "scheduled_date": r.scheduled_date,
-                    "scheduled_end_time": r.scheduled_end_time,
-                    "court_name": r.court_name,
-                    "is_not_before": r.is_not_before,
-                })
+                match_updates.append(
+                    {
+                        "id": r.id,
+                        "scheduled_time": r.scheduled_time,
+                        "scheduled_date": r.scheduled_date,
+                        "scheduled_end_time": r.scheduled_end_time,
+                        "court_name": r.court_name,
+                        "is_not_before": r.is_not_before,
+                    }
+                )
 
     if match_updates:
         db.session.bulk_update_mappings(Match, match_updates)
@@ -813,7 +911,7 @@ def auto_schedule_tournament(tournament_id: int) -> dict:
         "scheduled": scheduled_count,
         "days": len(tournament_days),
         "courts": courts,
-        "message": f"Successfully scheduled {scheduled_count} matches across {len(tournament_days)} day(s) with anti-clash protection."
+        "message": f"Successfully scheduled {scheduled_count} matches across {len(tournament_days)} day(s) with anti-clash protection.",
     }
 
 
@@ -825,16 +923,20 @@ def auto_schedule_category(category_id: int) -> dict:
     return auto_schedule_tournament(category.tournament_id)
 
 
-def apply_weather_delay(tournament_id: int, delay_minutes: int, court_filter: str | None = None) -> int:
+def apply_weather_delay(
+    tournament_id: int, delay_minutes: int, court_filter: str | None = None
+) -> int:
     """
     Shifts all pending matches in a tournament by +delay_minutes.
     Useful for rain delays or prolonged matches.
     """
     shift = timedelta(minutes=delay_minutes)
-    query = Match.query.filter_by(tournament_id=tournament_id).filter(Match.status == 'pending', Match.scheduled_time.isnot(None))
+    query = Match.query.filter_by(tournament_id=tournament_id).filter(
+        Match.status == "pending", Match.scheduled_time.isnot(None)
+    )
     if court_filter:
         query = query.filter_by(court_name=court_filter)
-        
+
     matches = query.all()
     for m in matches:
         m.scheduled_time = m.scheduled_time + shift
@@ -847,7 +949,9 @@ def apply_weather_delay(tournament_id: int, delay_minutes: int, court_filter: st
     return len(matches)
 
 
-def reassign_match_court(match_id: int, new_court_name: str, new_time: datetime | None = None) -> bool:
+def reassign_match_court(
+    match_id: int, new_court_name: str, new_time: datetime | None = None
+) -> bool:
     """
     Move a match to another court immediately (e.g. quick call to available court).
     """
@@ -862,7 +966,9 @@ def reassign_match_court(match_id: int, new_court_name: str, new_time: datetime 
     return True
 
 
-def extract_participant_players(participant: Participant | None, player_cache: dict[str, int | None] | None = None) -> list[dict]:
+def extract_participant_players(
+    participant: Participant | None, player_cache: dict[str, int | None] | None = None
+) -> list[dict]:
     """
     Extracts individual players for singles or doubles pairs.
     Returns list of dicts: [{'name': 'Player Name', 'player_id': int | None}, ...]
@@ -912,10 +1018,7 @@ def extract_participant_players(participant: Participant | None, player_cache: d
         if not p2_id and p2_name:
             p2_id = _lookup(p2_name)
 
-        return [
-            {"name": p1_name, "player_id": p1_id},
-            {"name": p2_name, "player_id": p2_id}
-        ]
+        return [{"name": p1_name, "player_id": p1_id}, {"name": p2_name, "player_id": p2_id}]
 
     # Singles participant
     p_id = participant.player_id
@@ -964,7 +1067,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         .all()
     )
 
-    evening_start_str = getattr(tournament, 'evening_session_start', None) or '16:00'
+    evening_start_str = getattr(tournament, "evening_session_start", None) or "16:00"
     evening_cutoff = parse_time_str(evening_start_str, default=time(16, 0))
 
     # 1. Fast lightweight summary query (no relationship joins) to discover dates, tab counts, and progress
@@ -991,11 +1094,19 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
 
     # Discover all operating tournament dates:
     calendar_dates = set()
-    if tournament.start_date and tournament.end_date and tournament.start_date <= tournament.end_date:
+    if (
+        tournament.start_date
+        and tournament.end_date
+        and tournament.start_date <= tournament.end_date
+    ):
         num_calendar_days = (tournament.end_date - tournament.start_date).days + 1
-        calendar_dates = {tournament.start_date + timedelta(days=i) for i in range(num_calendar_days)}
+        calendar_dates = {
+            tournament.start_date + timedelta(days=i) for i in range(num_calendar_days)
+        }
 
-    match_dates = {r.scheduled_date or r.scheduled_time.date() for r in summary_rows if r.scheduled_time}
+    match_dates = {
+        r.scheduled_date or r.scheduled_time.date() for r in summary_rows if r.scheduled_time
+    }
     all_dates_set = calendar_dates.union(match_dates)
     unique_dates = sorted(list(all_dates_set)) if all_dates_set else sorted(list(match_dates))
 
@@ -1011,7 +1122,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
     incomplete_dates = {
         r.scheduled_date or r.scheduled_time.date()
         for r in summary_rows
-        if r.scheduled_time and r.status != 'completed'
+        if r.scheduled_time and r.status != "completed"
     }
     earlier_pending = [
         r
@@ -1019,7 +1130,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         if r.scheduled_time
         and active_date
         and (r.scheduled_date or r.scheduled_time.date()) < active_date
-        and r.status != 'completed'
+        and r.status != "completed"
     ]
     earlier_pending_count = len(earlier_pending)
     is_provisional = earlier_pending_count > 0
@@ -1035,7 +1146,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
     # Map max round per category for knockout round naming from summary rows
     max_rounds_by_cat: dict[int | None, int] = {}
     for r in summary_rows:
-        if r.match_type not in ('group_stage', 'round_robin'):
+        if r.match_type not in ("group_stage", "round_robin"):
             cid = r.category_id
             if cid not in max_rounds_by_cat or r.round > max_rounds_by_cat[cid]:
                 max_rounds_by_cat[cid] = r.round
@@ -1076,15 +1187,15 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         for p in [m.participant1, m.participant2]:
             if p:
                 active_participant_ids.add(p.id)
-                if p.name and p.name not in ('TBD', 'Bye', '') and not p.player_id:
-                    for sep in [' / ', '/', ' & ']:
+                if p.name and p.name not in ("TBD", "Bye", "") and not p.player_id:
+                    for sep in [" / ", "/", " & "]:
                         if sep in p.name:
                             parts = [x.strip() for x in p.name.split(sep, 1)]
                             active_player_names.update(parts)
                             break
                     else:
                         active_player_names.add(p.name.strip())
-                if p.partner_name and not getattr(p, 'player2_id', None):
+                if p.partner_name and not getattr(p, "player2_id", None):
                     active_player_names.add(p.partner_name.strip())
 
     player_cache: dict[str, int | None] = {name: None for name in active_player_names}
@@ -1108,17 +1219,17 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         }
 
     def get_match_round_name(m: Match) -> str:
-        b_type = getattr(m, 'bracket_type', None)
-        if b_type in ('grand_finals', 'grand_final'):
+        b_type = getattr(m, "bracket_type", None)
+        if b_type in ("grand_finals", "grand_final"):
             return "Grand Final"
-        elif b_type == 'third_place':
+        elif b_type == "third_place":
             return "3rd Place"
 
-        if getattr(m, 'rubber_type', None):
+        if getattr(m, "rubber_type", None):
             rubber_lbl = (
                 "Singles"
-                if m.rubber_type == 'singles'
-                else ("Doubles 1" if m.rubber_type == 'doubles_1' else "Doubles 2")
+                if m.rubber_type == "singles"
+                else ("Doubles 1" if m.rubber_type == "doubles_1" else "Doubles 2")
             )
             if m.group_id and m.group_id in groups:
                 return f"{groups[m.group_id].name} ({rubber_lbl})"
@@ -1127,9 +1238,9 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         if m.group_id and m.group_id in groups:
             return groups[m.group_id].name
 
-        if m.match_type == 'group_stage':
+        if m.match_type == "group_stage":
             return f"Group Stage (R{m.round})"
-        elif m.match_type == 'round_robin':
+        elif m.match_type == "round_robin":
             return f"Round {m.round}"
         else:
             max_r = max_rounds_by_cat.get(m.category_id, 1)
@@ -1161,8 +1272,11 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         sub_count = sub_counts.get(match.id, 0)
         is_team = bool(
             sub_count > 0
-            or (cat and cat.format == 'group_stage')
-            or (match.participant1 and getattr(match.participant1, 'participant_type', None) == 'team')
+            or (cat and cat.format == "group_stage")
+            or (
+                match.participant1
+                and getattr(match.participant1, "participant_type", None) == "team"
+            )
             or (match.participant1 and match.participant1.id in team_participant_ids)
         )
 
@@ -1173,7 +1287,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
             p1_players = extract_participant_players(match.participant1, player_cache=player_cache)
             p2_players = extract_participant_players(match.participant2, player_cache=player_cache)
 
-        if getattr(match, 'rubber_type', None):
+        if getattr(match, "rubber_type", None):
             p1_assigned = [p for p in [match.p1_player1, match.p1_player2] if p]
             p2_assigned = [p for p in [match.p2_player1, match.p2_player2] if p]
             if p1_assigned:
@@ -1182,17 +1296,15 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
                 p2_players = [{"id": p.id, "name": p.name} for p in p2_assigned]
 
         time_str = match.scheduled_time.strftime("%H:%M") if match.scheduled_time else "TBD"
-        is_nb = getattr(match, 'is_not_before', False)
+        is_nb = getattr(match, "is_not_before", False)
         is_evening = bool(match.scheduled_time and match.scheduled_time.time() >= evening_cutoff)
-        session_type = 'evening' if is_evening else 'day'
-        session_label = 'Evening Session' if is_evening else 'Day Session'
-        session_icon = '🌙' if is_evening else '☀️'
-        is_locked = bool(is_provisional and match.status != 'completed')
+        session_type = "evening" if is_evening else "day"
+        session_label = "Evening Session" if is_evening else "Day Session"
+        session_icon = "🌙" if is_evening else "☀️"
+        is_locked = bool(is_provisional and match.status != "completed")
 
         grp_name = (
-            groups[match.group_id].name
-            if (match.group_id and match.group_id in groups)
-            else None
+            groups[match.group_id].name if (match.group_id and match.group_id in groups) else None
         )
 
         order[court].append(
@@ -1288,8 +1400,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         [
             m
             for m in matches
-            if m.scheduled_time
-            and (m.scheduled_date or m.scheduled_time.date()) == active_date
+            if m.scheduled_time and (m.scheduled_date or m.scheduled_time.date()) == active_date
         ]
         if active_date
         else matches

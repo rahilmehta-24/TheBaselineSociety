@@ -3,9 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 from app import create_app, db
-from app.domain.models import (
-    User, Player, Tournament, Category, Registration
-)
+from app.domain.models import User, Player, Tournament, Category, Registration
 from app.services.email_service import (
     send_email,
     notify_registration_created,
@@ -205,9 +203,7 @@ class EmailNotificationsTestCase(unittest.TestCase):
             # Call 3: To Superadmin
             admin_call = calls[2]
             admin_recips = admin_call.kwargs["to_email"]
-            self.assertTrue(
-                any("superadmin" in r for r in admin_recips)
-            )
+            self.assertTrue(any("superadmin" in r for r in admin_recips))
             self.assertIn("System Audit", admin_call.kwargs["subject"])
 
     def test_notify_registration_status_update_email(self):
@@ -379,7 +375,6 @@ class EmailNotificationsTestCase(unittest.TestCase):
             )
             self.assertEqual(resp.status_code, 200)
             mock_notif.assert_called_once()
-
 
 
 if __name__ == "__main__":

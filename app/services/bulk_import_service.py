@@ -12,7 +12,16 @@ import re
 from datetime import datetime
 from typing import Dict, Any, List, Tuple, Optional
 
-from app.domain.models import db, Player, Participant, Registration, Category, Tournament, ParticipantImportBatch, User
+from app.domain.models import (
+    db,
+    Player,
+    Participant,
+    Registration,
+    Category,
+    Tournament,
+    ParticipantImportBatch,
+    User,
+)
 from app.services.utils.audit import log_audit
 
 
@@ -35,10 +44,10 @@ COLUMN_ALIASES = {
         "partner email",
         "partner name",
         "partner_identifier",
-        "doubles_partner"
+        "doubles_partner",
     ],
     "player_level": ["player level", "level", "skill level", "skill_level", "player_level"],
-    "notes": ["optional notes", "notes", "remarks", "comment", "comments"]
+    "notes": ["optional notes", "notes", "remarks", "comment", "comments"],
 }
 
 
@@ -70,17 +79,35 @@ def generate_csv_template() -> str:
         "Registration Type",
         "Doubles Partner Identifier",
         "Player Level",
-        "Notes"
+        "Notes",
     ]
     writer.writerow(headers)
-    writer.writerow([
-        "Roger", "Federer", "roger@example.com", "9876543210",
-        "Men's Singles", "Singles", "", "Pro", "Seed 1"
-    ])
-    writer.writerow([
-        "Rafael", "Nadal", "rafael@example.com", "9876543211",
-        "Men's Doubles", "Doubles", "Carlos Alcaraz", "Pro", "Doubles pair"
-    ])
+    writer.writerow(
+        [
+            "Roger",
+            "Federer",
+            "roger@example.com",
+            "9876543210",
+            "Men's Singles",
+            "Singles",
+            "",
+            "Pro",
+            "Seed 1",
+        ]
+    )
+    writer.writerow(
+        [
+            "Rafael",
+            "Nadal",
+            "rafael@example.com",
+            "9876543211",
+            "Men's Doubles",
+            "Doubles",
+            "Carlos Alcaraz",
+            "Pro",
+            "Doubles pair",
+        ]
+    )
     return output.getvalue()
 
 
@@ -105,10 +132,7 @@ def _resolve_column_mapping(fieldnames: List[str]) -> Dict[str, str]:
 
 
 def validate_and_parse_csv(
-    tournament: Tournament,
-    file_bytes: bytes,
-    original_filename: str,
-    organizer_id: int
+    tournament: Tournament, file_bytes: bytes, original_filename: str, organizer_id: int
 ) -> Dict[str, Any]:
     """
     Validates CSV file content, structure, categories, and rows.
@@ -116,7 +140,9 @@ def validate_and_parse_csv(
     Creates a ParticipantImportBatch in status PENDING_CONFIRMATION.
     """
     if len(file_bytes) > MAX_CSV_FILE_SIZE:
-        raise ValueError(f"File size exceeds the maximum limit of {MAX_CSV_FILE_SIZE // (1024*1024)}MB.")
+        raise ValueError(
+            f"File size exceeds the maximum limit of {MAX_CSV_FILE_SIZE // (1024 * 1024)}MB."
+        )
 
     # Calculate SHA-256 for idempotency and tracking
     file_hash = hashlib.sha256(file_bytes).hexdigest()
@@ -166,7 +192,9 @@ def validate_and_parse_csv(
     for row_idx, row in enumerate(dict_reader, start=2):  # Row 1 is header
         total_rows += 1
         if total_rows > MAX_CSV_ROWS:
-            raise ValueError(f"CSV row limit exceeded. Maximum {MAX_CSV_ROWS} rows permitted per import.")
+            raise ValueError(
+                f"CSV row limit exceeded. Maximum {MAX_CSV_ROWS} rows permitted per import."
+            )
 
         first_name = (row.get(mapping.get("first_name", "")) or "").strip()
         last_name = (row.get(mapping.get("last_name", "")) or "").strip()
@@ -218,7 +246,10 @@ def validate_and_parse_csv(
 
         row_data["category_id"] = category.id
 
-        if not category.is_registration_open or getattr(category, "registration_status", "OPEN") != "OPEN":
+        if (
+            not category.is_registration_open
+            or getattr(category, "registration_status", "OPEN") != "OPEN"
+        ):
             row_data["error"] = f"Registration for category '{category.name}' is closed."
             invalid_rows.append(row_data)
             continue
@@ -227,7 +258,9 @@ def validate_and_parse_csv(
         if category.max_participants and category.max_participants > 0:
             current_count = len(category.participants)
             if current_count >= category.max_participants:
-                row_data["error"] = f"Category '{category.name}' has reached its participant capacity ({category.max_participants})."
+                row_data["error"] = (
+                    f"Category '{category.name}' has reached its participant capacity ({category.max_participants})."
+                )
                 invalid_rows.append(row_data)
                 continue
 
@@ -242,7 +275,9 @@ def validate_and_parse_csv(
                 row_data["error"] = "Doubles registrations require a partner identifier or name."
                 invalid_rows.append(row_data)
                 continue
-            if partner.lower() == row_data["full_name"].lower() or (email and partner.lower() == email.lower()):
+            if partner.lower() == row_data["full_name"].lower() or (
+                email and partner.lower() == email.lower()
+            ):
                 row_data["error"] = "Doubles partner cannot be the same player."
                 invalid_rows.append(row_data)
                 continue
@@ -264,11 +299,13 @@ def validate_and_parse_csv(
                 (Participant.name == row_data["full_name"])
                 | ((Participant.email != "") & (Participant.email == email))
                 | ((Participant.mobile != "") & (Participant.mobile == phone))
-            )
+            ),
         ).first()
 
         if existing_participant:
-            row_data["error"] = f"Player '{row_data['full_name']}' is already registered/participating in '{category.name}'."
+            row_data["error"] = (
+                f"Player '{row_data['full_name']}' is already registered/participating in '{category.name}'."
+            )
             duplicate_rows.append(row_data)
             continue
 
@@ -289,7 +326,7 @@ def validate_and_parse_csv(
         imported_rows=0,
         status="PENDING_CONFIRMATION",
         error_data=json.dumps({"errors": all_errors, "valid": valid_rows}),
-        created_at=datetime.utcnow()
+        created_at=datetime.utcnow(),
     )
     db.session.add(batch)
     db.session.commit()
@@ -307,7 +344,9 @@ def validate_and_parse_csv(
     }
 
 
-def execute_import_batch(batch_id: int, organizer_id: int, valid_rows: Optional[List[Dict[str, Any]]] = None) -> Tuple[bool, str, int]:
+def execute_import_batch(
+    batch_id: int, organizer_id: int, valid_rows: Optional[List[Dict[str, Any]]] = None
+) -> Tuple[bool, str, int]:
     """
     Executes and commits the valid rows for a pending import batch in a database transaction.
     Guarantees idempotency and prevents double-import.
@@ -371,7 +410,10 @@ def execute_import_batch(batch_id: int, organizer_id: int, valid_rows: Optional[
                         contact_number=phone or None,
                         skill_level=level,
                         bio=notes or None,
-                        gender="Male" if "women" not in category.name.lower() and "girl" not in category.name.lower() else "Female"
+                        gender="Male"
+                        if "women" not in category.name.lower()
+                        and "girl" not in category.name.lower()
+                        else "Female",
                     )
                     db.session.add(player)
                     db.session.flush()
@@ -406,7 +448,7 @@ def execute_import_batch(batch_id: int, organizer_id: int, valid_rows: Optional[
                     status="approved",
                     payment_status="paid",
                     payment_method="cash",
-                    transaction_id=f"CSV_BATCH_{batch.id}"
+                    transaction_id=f"CSV_BATCH_{batch.id}",
                 )
                 db.session.add(reg)
                 imported_count += 1
@@ -430,9 +472,9 @@ def execute_import_batch(batch_id: int, organizer_id: int, valid_rows: Optional[
                 "imported_rows": imported_count,
                 "invalid_rows": batch.invalid_rows,
                 "duplicate_rows": batch.duplicate_rows,
-                "status": batch.status
+                "status": batch.status,
             },
-            user_id=organizer_id
+            user_id=organizer_id,
         )
 
         return True, f"Successfully imported {imported_count} participant(s).", imported_count
@@ -451,17 +493,19 @@ def generate_error_csv_report(batch: ParticipantImportBatch) -> str:
     """
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow([
-        "Row Number",
-        "First Name",
-        "Last Name",
-        "Email",
-        "Phone Number",
-        "Category",
-        "Registration Type",
-        "Doubles Partner",
-        "Error Reason"
-    ])
+    writer.writerow(
+        [
+            "Row Number",
+            "First Name",
+            "Last Name",
+            "Email",
+            "Phone Number",
+            "Category",
+            "Registration Type",
+            "Doubles Partner",
+            "Error Reason",
+        ]
+    )
 
     if batch.error_data:
         try:
@@ -476,16 +520,18 @@ def generate_error_csv_report(batch: ParticipantImportBatch) -> str:
             errors = []
 
         for item in errors:
-            writer.writerow([
-                sanitize_for_csv_injection(item.get("row_number", "")),
-                sanitize_for_csv_injection(item.get("first_name", "")),
-                sanitize_for_csv_injection(item.get("last_name", "")),
-                sanitize_for_csv_injection(item.get("email", "")),
-                sanitize_for_csv_injection(item.get("phone", "")),
-                sanitize_for_csv_injection(item.get("category_name", "")),
-                sanitize_for_csv_injection(item.get("registration_type", "")),
-                sanitize_for_csv_injection(item.get("doubles_partner", "")),
-                sanitize_for_csv_injection(item.get("error", "Unknown error")),
-            ])
+            writer.writerow(
+                [
+                    sanitize_for_csv_injection(item.get("row_number", "")),
+                    sanitize_for_csv_injection(item.get("first_name", "")),
+                    sanitize_for_csv_injection(item.get("last_name", "")),
+                    sanitize_for_csv_injection(item.get("email", "")),
+                    sanitize_for_csv_injection(item.get("phone", "")),
+                    sanitize_for_csv_injection(item.get("category_name", "")),
+                    sanitize_for_csv_injection(item.get("registration_type", "")),
+                    sanitize_for_csv_injection(item.get("doubles_partner", "")),
+                    sanitize_for_csv_injection(item.get("error", "Unknown error")),
+                ]
+            )
 
     return output.getvalue()

@@ -4,9 +4,19 @@ import unittest
 from datetime import date, datetime, timedelta
 from app import create_app
 from app.domain.models import (
-    db, User, Tournament, Category, Match, Participant, Player,
-    TournamentStaff, Registration, DeviceRegistration, InAppNotification,
-    UserNotificationPreferences, Group
+    db,
+    User,
+    Tournament,
+    Category,
+    Match,
+    Participant,
+    Player,
+    TournamentStaff,
+    Registration,
+    DeviceRegistration,
+    InAppNotification,
+    UserNotificationPreferences,
+    Group,
 )
 
 
@@ -69,13 +79,15 @@ class MobileApiTestCase(unittest.TestCase):
                 email="player1@baseline.local",
                 role="user",
                 profile_completed=True,
-                completion_percentage=100
+                completion_percentage=100,
             )
             self.player_user.set_password("pass123")
             db.session.add(self.player_user)
 
             # Seed Official User
-            self.official_user = User(username="umpire1", email="umpire1@baseline.local", role="user")
+            self.official_user = User(
+                username="umpire1", email="umpire1@baseline.local", role="user"
+            )
             self.official_user.set_password("pass123")
             db.session.add(self.official_user)
 
@@ -88,14 +100,14 @@ class MobileApiTestCase(unittest.TestCase):
                 gender="Boys",
                 age_category="Open",
                 contact_number="9876543210",
-                email="player1@baseline.local"
+                email="player1@baseline.local",
             )
             self.player_profile2 = Player(
                 name="Roger Federer",
                 gender="Boys",
                 age_category="Open",
                 contact_number="9876543211",
-                email="federer@baseline.local"
+                email="federer@baseline.local",
             )
             db.session.add_all([self.player_profile, self.player_profile2])
             db.session.commit()
@@ -109,7 +121,7 @@ class MobileApiTestCase(unittest.TestCase):
                 start_date=date.today(),
                 end_date=date.today() + timedelta(days=2),
                 num_courts=2,
-                court_names="Court 1, Court 2"
+                court_names="Court 1, Court 2",
             )
             db.session.add(self.tournament)
             db.session.commit()
@@ -122,7 +134,7 @@ class MobileApiTestCase(unittest.TestCase):
                 format="single_elimination",
                 entry_fee=500.0,
                 status="in_progress",
-                draw_published=False
+                draw_published=False,
             )
             db.session.add(self.category)
             db.session.commit()
@@ -133,14 +145,14 @@ class MobileApiTestCase(unittest.TestCase):
                 category_id=self.category.id,
                 player_id=self.player_profile.id,
                 name="Rafael Nadal",
-                manual_seed=1
+                manual_seed=1,
             )
             self.part2 = Participant(
                 tournament_id=self.tournament.id,
                 category_id=self.category.id,
                 player_id=self.player_profile2.id,
                 name="Roger Federer",
-                manual_seed=2
+                manual_seed=2,
             )
             db.session.add_all([self.part1, self.part2])
             db.session.commit()
@@ -157,7 +169,7 @@ class MobileApiTestCase(unittest.TestCase):
                 scheduled_date=date.today(),
                 scheduled_time=datetime.utcnow() + timedelta(hours=1),
                 status="pending",
-                lock_version=1
+                lock_version=1,
             )
             db.session.add(self.match)
 
@@ -168,7 +180,7 @@ class MobileApiTestCase(unittest.TestCase):
                 role="official",
                 assigned_court="Court 1",
                 access_pin="123456",
-                pin_expires_at=datetime.utcnow() + timedelta(hours=12)
+                pin_expires_at=datetime.utcnow() + timedelta(hours=12),
             )
             db.session.add(self.court_staff)
             db.session.commit()
@@ -183,10 +195,9 @@ class MobileApiTestCase(unittest.TestCase):
             self.player_profile_id = self.player_profile.id
 
     def _login(self, username, password="pass123"):
-        res = self.client.post("/api/v1/auth/login", json={
-            "username": username,
-            "password": password
-        })
+        res = self.client.post(
+            "/api/v1/auth/login", json={"username": username, "password": password}
+        )
         return res.get_json()
 
     # ----------------------------------------------------------------------
@@ -201,8 +212,7 @@ class MobileApiTestCase(unittest.TestCase):
 
         refresh_token = login_data["refresh_token"]
         res_refresh = self.client.post(
-            "/api/v1/auth/refresh",
-            headers={"Authorization": f"Bearer {refresh_token}"}
+            "/api/v1/auth/refresh", headers={"Authorization": f"Bearer {refresh_token}"}
         )
         self.assertEqual(res_refresh.status_code, 200)
         data = res_refresh.get_json()
@@ -214,17 +224,15 @@ class MobileApiTestCase(unittest.TestCase):
     # ----------------------------------------------------------------------
     def test_02_court_pin_login_and_scoring(self):
         # Invalid PIN
-        res_bad = self.client.post("/api/v1/auth/court-login", json={
-            "pin": "999999",
-            "slug": self.tournament_slug
-        })
+        res_bad = self.client.post(
+            "/api/v1/auth/court-login", json={"pin": "999999", "slug": self.tournament_slug}
+        )
         self.assertEqual(res_bad.status_code, 401)
 
         # Valid 6-digit PIN
-        res_good = self.client.post("/api/v1/auth/court-login", json={
-            "pin": "123456",
-            "slug": self.tournament_slug
-        })
+        res_good = self.client.post(
+            "/api/v1/auth/court-login", json={"pin": "123456", "slug": self.tournament_slug}
+        )
         self.assertEqual(res_good.status_code, 200)
         court_data = res_good.get_json()
         self.assertTrue(court_data["success"])
@@ -235,12 +243,7 @@ class MobileApiTestCase(unittest.TestCase):
         res_live = self.client.post(
             f"/api/v1/matches/{self.match_id}/report",
             headers={"Authorization": f"Bearer {access_token}"},
-            json={
-                "action_type": "live_score",
-                "score1": "6",
-                "score2": "4",
-                "lock_version": 1
-            }
+            json={"action_type": "live_score", "score1": "6", "score2": "4", "lock_version": 1},
         )
         self.assertEqual(res_live.status_code, 200)
 
@@ -253,8 +256,8 @@ class MobileApiTestCase(unittest.TestCase):
                 "winner_id": self.part1_id,
                 "score1": "6, 6",
                 "score2": "4, 3",
-                "lock_version": 2
-            }
+                "lock_version": 2,
+            },
         )
         self.assertEqual(res_complete.status_code, 200)
 
@@ -274,12 +277,7 @@ class MobileApiTestCase(unittest.TestCase):
         res1 = self.client.post(
             f"/api/v1/matches/{self.match_id}/report",
             headers={"Authorization": f"Bearer {token}"},
-            json={
-                "action_type": "live_score",
-                "score1": "3",
-                "score2": "2",
-                "lock_version": 1
-            }
+            json={"action_type": "live_score", "score1": "3", "score2": "2", "lock_version": 1},
         )
         self.assertEqual(res1.status_code, 200)
 
@@ -287,12 +285,7 @@ class MobileApiTestCase(unittest.TestCase):
         res2 = self.client.post(
             f"/api/v1/matches/{self.match_id}/report",
             headers={"Authorization": f"Bearer {token}"},
-            json={
-                "action_type": "live_score",
-                "score1": "4",
-                "score2": "2",
-                "lock_version": 1
-            }
+            json={"action_type": "live_score", "score1": "4", "score2": "2", "lock_version": 1},
         )
         self.assertEqual(res2.status_code, 409)
         self.assertIn("Conflict", res2.get_json()["message"])
@@ -313,8 +306,8 @@ class MobileApiTestCase(unittest.TestCase):
                 "winner_id": self.part1_id,
                 "score1": "6",
                 "score2": "0",
-                "lock_version": 1
-            }
+                "lock_version": 1,
+            },
         )
         self.assertEqual(res.status_code, 403)
         self.assertIn("Forbidden", res.get_json()["message"])
@@ -335,8 +328,8 @@ class MobileApiTestCase(unittest.TestCase):
                 "player_id": self.player_profile_id,
                 "payment_method": "online",
                 "transaction_id": "UPI_UTR_987654321012",
-                "amount_due": 500.0
-            }
+                "amount_due": 500.0,
+            },
         )
         self.assertEqual(res_reg.status_code, 201)
         reg_id = res_reg.get_json()["registration"]["id"]
@@ -345,10 +338,7 @@ class MobileApiTestCase(unittest.TestCase):
         res_dup = self.client.post(
             f"/api/v1/tournaments/{self.tournament_slug}/register",
             headers={"Authorization": f"Bearer {token}"},
-            json={
-                "category_id": self.category_id,
-                "player_id": self.player_profile_id
-            }
+            json={"category_id": self.category_id, "player_id": self.player_profile_id},
         )
         self.assertEqual(res_dup.status_code, 409)
 
@@ -359,18 +349,14 @@ class MobileApiTestCase(unittest.TestCase):
         res_review = self.client.post(
             f"/api/v1/registrations/{reg_id}/review",
             headers={"Authorization": f"Bearer {owner_token}"},
-            json={
-                "status": "approved",
-                "payment_status": "paid"
-            }
+            json={"status": "approved", "payment_status": "paid"},
         )
         self.assertEqual(res_review.status_code, 200)
         self.assertEqual(res_review.get_json()["registration"]["status"], "approved")
 
         # Check in-app notification delivered to player
         res_notif = self.client.get(
-            "/api/v1/notifications",
-            headers={"Authorization": f"Bearer {token}"}
+            "/api/v1/notifications", headers={"Authorization": f"Bearer {token}"}
         )
         self.assertEqual(res_notif.status_code, 200)
         notifs = res_notif.get_json()["notifications"]
@@ -406,7 +392,7 @@ class MobileApiTestCase(unittest.TestCase):
 
         res_pub = self.client.post(
             f"/api/v1/categories/{self.category_id}/toggle-publish",
-            headers={"Authorization": f"Bearer {owner_token}"}
+            headers={"Authorization": f"Bearer {owner_token}"},
         )
         self.assertEqual(res_pub.status_code, 200)
         self.assertTrue(res_pub.get_json()["draw_published"])
@@ -426,8 +412,8 @@ class MobileApiTestCase(unittest.TestCase):
                 "device_token": "fcm_test_token_abc123xyz456",
                 "platform": "android",
                 "device_name": "Google Pixel 8",
-                "os_version": "Android 14"
-            }
+                "os_version": "Android 14",
+            },
         )
         self.assertEqual(res_dev.status_code, 200)
 
@@ -435,10 +421,7 @@ class MobileApiTestCase(unittest.TestCase):
         res_pref = self.client.put(
             "/api/v1/users/notification-preferences",
             headers={"Authorization": f"Bearer {token}"},
-            json={
-                "notify_match_called": True,
-                "notify_draw_published": False
-            }
+            json={"notify_match_called": True, "notify_draw_published": False},
         )
         self.assertEqual(res_pref.status_code, 200)
         self.assertFalse(res_pref.get_json()["preferences"]["notify_draw_published"])
@@ -451,8 +434,7 @@ class MobileApiTestCase(unittest.TestCase):
         token = login_data["access_token"]
 
         res_del = self.client.post(
-            "/api/v1/users/delete_account",
-            headers={"Authorization": f"Bearer {token}"}
+            "/api/v1/users/delete_account", headers={"Authorization": f"Bearer {token}"}
         )
         self.assertEqual(res_del.status_code, 200)
         self.assertTrue(res_del.get_json()["success"])

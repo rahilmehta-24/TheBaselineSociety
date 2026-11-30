@@ -7,7 +7,7 @@ from app.services.user_service import (
     register_user,
     MSG_REGISTRATION_CLEAN_WORKSPACE,
     MSG_REGISTRATION_EXISTING_DATA,
-    MSG_REGISTRATION_INIT_FAILED
+    MSG_REGISTRATION_INIT_FAILED,
 )
 from app.services.utils.rate_limiter import reset_rate_limit
 
@@ -71,7 +71,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
             password="StrongPass123!",
             password_confirm="StrongPass123!",
             full_name="Alice Smith",
-            gender="Female"
+            gender="Female",
         )
         self.assertTrue(res.success)
         self.assertEqual(res.status_code, 201)
@@ -106,7 +106,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
             registration_no="TP-LEGACY-001",
             matches_played=12,
             matches_won=9,
-            matches_lost=3
+            matches_lost=3,
         )
         db.session.add(legacy_player)
         db.session.commit()
@@ -116,7 +116,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
             email="bob@baseline.test",
             password="StrongPass123!",
             password_confirm="StrongPass123!",
-            full_name="Bob Jones"
+            full_name="Bob Jones",
         )
         self.assertTrue(res.success)
         self.assertEqual(res.message, MSG_REGISTRATION_EXISTING_DATA)
@@ -136,7 +136,9 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         register_user("charlie", "charlie@baseline.test", "StrongPass123!", "StrongPass123!")
 
         # Duplicate username
-        res = register_user("charlie", "different@baseline.test", "StrongPass123!", "StrongPass123!")
+        res = register_user(
+            "charlie", "different@baseline.test", "StrongPass123!", "StrongPass123!"
+        )
         self.assertFalse(res.success)
         self.assertIn("Username already exists", res.message)
 
@@ -166,7 +168,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
             email="fail@baseline.test",
             password="StrongPass123!",
             password_confirm="StrongPass123!",
-            simulate_init_failure=True
+            simulate_init_failure=True,
         )
         self.assertFalse(res.success)
         self.assertEqual(res.message, MSG_REGISTRATION_INIT_FAILED)
@@ -182,47 +184,57 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
     # -------------------------------------------------------------
     def test_05_api_register_and_login_flow(self):
         """API registration and sign-in returns JWT and isolates identity."""
-        reg_res = self.client.post("/api/v1/auth/register", json={
-            "username": "emma_raducanu",
-            "email": "emma@baseline.test",
-            "password": "Champion2026!",
-            "password_confirm": "Champion2026!",
-            "full_name": "Emma Raducanu",
-            "role": "admin"  # Attempt privilege escalation
-        })
+        reg_res = self.client.post(
+            "/api/v1/auth/register",
+            json={
+                "username": "emma_raducanu",
+                "email": "emma@baseline.test",
+                "password": "Champion2026!",
+                "password_confirm": "Champion2026!",
+                "full_name": "Emma Raducanu",
+                "role": "admin",  # Attempt privilege escalation
+            },
+        )
         self.assertEqual(reg_res.status_code, 201)
         data = reg_res.get_json()
         self.assertTrue(data["success"])
-        self.assertEqual(data["user"]["role"], "user")  # Privileged role escalation MUST be rejected!
+        self.assertEqual(
+            data["user"]["role"], "user"
+        )  # Privileged role escalation MUST be rejected!
 
         access_token = data["access_token"]
         self.assertIsNotNone(access_token)
 
         # Authenticate via /auth/login
-        login_res = self.client.post("/api/v1/auth/login", json={
-            "username": "emma_raducanu",
-            "password": "Champion2026!"
-        })
+        login_res = self.client.post(
+            "/api/v1/auth/login", json={"username": "emma_raducanu", "password": "Champion2026!"}
+        )
         self.assertEqual(login_res.status_code, 200)
         login_data = login_res.get_json()
         self.assertTrue(login_data["success"])
         self.assertEqual(login_data["user"]["username"], "emma_raducanu")
 
         # Wrong password rejected
-        bad_login = self.client.post("/api/v1/auth/login", json={
-            "username": "emma_raducanu",
-            "password": "WrongPassword!"
-        })
+        bad_login = self.client.post(
+            "/api/v1/auth/login", json={"username": "emma_raducanu", "password": "WrongPassword!"}
+        )
         self.assertEqual(bad_login.status_code, 401)
 
     def test_06_web_login_correct_profile_redirection(self):
         """Web login correctly redirects to authenticated user's player dashboard."""
-        register_user("roger_f", "roger@baseline.test", "Federer2026!", "Federer2026!", full_name="Roger Federer")
+        register_user(
+            "roger_f",
+            "roger@baseline.test",
+            "Federer2026!",
+            "Federer2026!",
+            full_name="Roger Federer",
+        )
 
-        login_res = self.client.post("/login", data={
-            "username": "roger_f",
-            "password": "Federer2026!"
-        }, follow_redirects=False)
+        login_res = self.client.post(
+            "/login",
+            data={"username": "roger_f", "password": "Federer2026!"},
+            follow_redirects=False,
+        )
 
         # Must redirect to player.dashboard, NOT to main.index or a hardcoded profile!
         self.assertEqual(login_res.status_code, 302)
@@ -239,10 +251,9 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         db.session.add(orphan_user)
         db.session.commit()
 
-        login_res = self.client.post("/api/v1/auth/login", json={
-            "username": "orphan_user",
-            "password": "SecurePass123!"
-        })
+        login_res = self.client.post(
+            "/api/v1/auth/login", json={"username": "orphan_user", "password": "SecurePass123!"}
+        )
         token = login_res.get_json()["access_token"]
 
         # Call /users/me: must automatically self-heal and return player profile
@@ -257,11 +268,19 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
     def test_08_cross_user_data_isolation(self):
         """User B cannot view or tamper with User A's profile or data."""
         # Create User A
-        res_a = register_user("user_a", "usera@baseline.test", "PassUserA123!", "PassUserA123!", full_name="User Alpha")
+        res_a = register_user(
+            "user_a",
+            "usera@baseline.test",
+            "PassUserA123!",
+            "PassUserA123!",
+            full_name="User Alpha",
+        )
         player_a = Player.query.filter_by(user_id=res_a.user.id).first()
 
         # Create User B
-        res_b = register_user("user_b", "userb@baseline.test", "PassUserB123!", "PassUserB123!", full_name="User Beta")
+        res_b = register_user(
+            "user_b", "userb@baseline.test", "PassUserB123!", "PassUserB123!", full_name="User Beta"
+        )
         res_b.user.profile_completed = True
         db.session.commit()
         player_b = Player.query.filter_by(user_id=res_b.user.id).first()
@@ -277,11 +296,10 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         self.assertNotIn("User Alpha", html)
 
         # Attempt IDOR: User B attempts to edit User A's profile
-        edit_res = self.client.post("/player/dashboard", data={
-            "action": "update_profile",
-            "player_id": player_a.id,
-            "name": "Hacked Name"
-        })
+        edit_res = self.client.post(
+            "/player/dashboard",
+            data={"action": "update_profile", "player_id": player_a.id, "name": "Hacked Name"},
+        )
         # Should return 404 because player_id is scoped to current_user.id
         self.assertEqual(edit_res.status_code, 404)
 
@@ -291,16 +309,19 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
     def test_09_account_deletion_scrubs_pii(self):
         """Account deletion scrubs user and personal details properly."""
-        reg = register_user("delete_me", "deleteme@baseline.test", "DeletePass123!", "DeletePass123!")
+        reg = register_user(
+            "delete_me", "deleteme@baseline.test", "DeletePass123!", "DeletePass123!"
+        )
         uid = reg.user.id
 
-        login_res = self.client.post("/api/v1/auth/login", json={
-            "username": "delete_me",
-            "password": "DeletePass123!"
-        })
+        login_res = self.client.post(
+            "/api/v1/auth/login", json={"username": "delete_me", "password": "DeletePass123!"}
+        )
         token = login_res.get_json()["access_token"]
 
-        del_res = self.client.post("/api/v1/users/delete_account", headers={"Authorization": f"Bearer {token}"})
+        del_res = self.client.post(
+            "/api/v1/users/delete_account", headers={"Authorization": f"Bearer {token}"}
+        )
         self.assertEqual(del_res.status_code, 200)
 
         # User should no longer exist or be deleted
@@ -308,10 +329,9 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         self.assertTrue(reloaded is None or reloaded.role == "deleted")
 
         # Subsequent login must fail
-        login_again = self.client.post("/api/v1/auth/login", json={
-            "username": "delete_me",
-            "password": "DeletePass123!"
-        })
+        login_again = self.client.post(
+            "/api/v1/auth/login", json={"username": "delete_me", "password": "DeletePass123!"}
+        )
         self.assertEqual(login_again.status_code, 401)
 
     def test_10_organizer_self_activation_api(self):
@@ -320,17 +340,16 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         uid = reg.user.id
         self.assertEqual(reg.user.role, "user")
 
-        login_res = self.client.post("/api/v1/auth/login", json={
-            "username": "aspiring_host",
-            "password": "HostPass123!"
-        })
+        login_res = self.client.post(
+            "/api/v1/auth/login", json={"username": "aspiring_host", "password": "HostPass123!"}
+        )
         token = login_res.get_json()["access_token"]
 
         # Missing terms should fail
         fail_res = self.client.post(
             "/api/v1/organizer/activate",
             json={"organization_name": "Metro Club", "agreed_terms": False},
-            headers={"Authorization": f"Bearer {token}"}
+            headers={"Authorization": f"Bearer {token}"},
         )
         self.assertEqual(fail_res.status_code, 400)
 
@@ -338,15 +357,19 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         fail_res2 = self.client.post(
             "/api/v1/organizer/activate",
             json={"organization_name": "AB", "agreed_terms": True},
-            headers={"Authorization": f"Bearer {token}"}
+            headers={"Authorization": f"Bearer {token}"},
         )
         self.assertEqual(fail_res2.status_code, 400)
 
         # Valid activation
         act_res = self.client.post(
             "/api/v1/organizer/activate",
-            json={"organization_name": "Metro Lawn Tennis Club", "contact_phone": "+91 99999 88888", "agreed_terms": True},
-            headers={"Authorization": f"Bearer {token}"}
+            json={
+                "organization_name": "Metro Lawn Tennis Club",
+                "contact_phone": "+91 99999 88888",
+                "agreed_terms": True,
+            },
+            headers={"Authorization": f"Bearer {token}"},
         )
         self.assertEqual(act_res.status_code, 200)
         data = act_res.get_json()
@@ -361,18 +384,20 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
     def test_11_organizer_self_activation_web(self):
         """Test web self-service organizer activation flow."""
-        reg = register_user("web_host", "webhost@baseline.test", "WebHostPass123!", "WebHostPass123!")
+        reg = register_user(
+            "web_host", "webhost@baseline.test", "WebHostPass123!", "WebHostPass123!"
+        )
         uid = reg.user.id
         self.assertEqual(reg.user.role, "user")
 
         # Log in via web session
         with self.client.session_transaction() as sess:
-            sess['user_id'] = uid
+            sess["user_id"] = uid
 
         post_res = self.client.post(
             "/organizer/activate",
             data={"organization_name": "Wimbledon Club", "agreed_terms": "1"},
-            follow_redirects=False
+            follow_redirects=False,
         )
         # Should redirect to create tournament
         self.assertEqual(post_res.status_code, 302)
@@ -393,14 +418,19 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
     def test_13_rate_limiting_enforcement(self):
         """Test sliding-window rate limiting on login endpoint."""
         from app.services.utils.rate_limiter import reset_rate_limit
+
         reset_rate_limit("api_login_127.0.0.1")
 
         for _ in range(10):
-            res = self.client.post("/api/v1/auth/login", json={"username": "fake", "password": "bad"})
+            res = self.client.post(
+                "/api/v1/auth/login", json={"username": "fake", "password": "bad"}
+            )
             self.assertEqual(res.status_code, 401)
 
         # 11th request should be rate-limited (HTTP 429)
-        blocked_res = self.client.post("/api/v1/auth/login", json={"username": "fake", "password": "bad"})
+        blocked_res = self.client.post(
+            "/api/v1/auth/login", json={"username": "fake", "password": "bad"}
+        )
         self.assertEqual(blocked_res.status_code, 429)
         self.assertIn("Too many login attempts", blocked_res.get_json()["message"])
 
@@ -420,13 +450,16 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
     def test_15_app_verify_authenticated_100_percent(self):
         """On app boot, authenticated session runs full suite and passes 100%."""
-        reg = register_user("secure_app_user", "secureapp@baseline.test", "SecurePass123!", "SecurePass123!")
-        token = self.client.post("/api/v1/auth/login", json={
-            "username": "secure_app_user",
-            "password": "SecurePass123!"
-        }).get_json()["access_token"]
+        reg = register_user(
+            "secure_app_user", "secureapp@baseline.test", "SecurePass123!", "SecurePass123!"
+        )
+        token = self.client.post(
+            "/api/v1/auth/login", json={"username": "secure_app_user", "password": "SecurePass123!"}
+        ).get_json()["access_token"]
 
-        res = self.client.get("/api/v1/security/app-verify", headers={"Authorization": f"Bearer {token}"})
+        res = self.client.get(
+            "/api/v1/security/app-verify", headers={"Authorization": f"Bearer {token}"}
+        )
         self.assertEqual(res.status_code, 200)
         data = res.get_json()
         self.assertTrue(data["success"])
@@ -443,7 +476,9 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
     def test_16_app_verify_invalid_token_fails(self):
         """Tampered or invalid token fails auth check with HTTP 401."""
-        res = self.client.get("/api/v1/security/app-verify", headers={"Authorization": "Bearer invalid.jwt.token"})
+        res = self.client.get(
+            "/api/v1/security/app-verify", headers={"Authorization": "Bearer invalid.jwt.token"}
+        )
         self.assertEqual(res.status_code, 401)
         data = res.get_json()
         self.assertFalse(data["success"])

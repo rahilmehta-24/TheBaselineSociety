@@ -16,12 +16,16 @@ class Tournament(db.Model):
     description = db.Column(db.Text)
     game_info = db.Column(db.String(200))
     format = db.Column(db.String(50))  # Legacy field, kept for backward compatibility
-    format_status = db.Column(db.String(20), default="NOT_DECIDED", nullable=False)  # NOT_DECIDED, FINALIZED
+    format_status = db.Column(
+        db.String(20), default="NOT_DECIDED", nullable=False
+    )  # NOT_DECIDED, FINALIZED
     tournament_type = db.Column(db.String(20), default="single_stage")
     status = db.Column(
         db.String(20), default="setup"
     )  # setup, registration, in_progress, completed
-    registration_status = db.Column(db.String(20), default="DRAFT", nullable=False)  # DRAFT, UPCOMING, OPEN, CLOSED
+    registration_status = db.Column(
+        db.String(20), default="DRAFT", nullable=False
+    )  # DRAFT, UPCOMING, OPEN, CLOSED
     max_participants = db.Column(db.Integer)
     is_private = db.Column(db.Boolean, default=False)
     is_published = db.Column(db.Boolean, default=True, nullable=False)
@@ -85,7 +89,9 @@ class Category(db.Model):
     format = db.Column(
         db.String(50), nullable=True
     )  # single_elimination, double_elimination, round_robin, group_stage, or None if undecided
-    format_status = db.Column(db.String(20), default="NOT_DECIDED", nullable=False)  # NOT_DECIDED, FINALIZED
+    format_status = db.Column(
+        db.String(20), default="NOT_DECIDED", nullable=False
+    )  # NOT_DECIDED, FINALIZED
     status = db.Column(db.String(20), default="setup")  # setup, in_progress, completed
     registration_status = db.Column(db.String(20), default="OPEN", nullable=False)  # OPEN, CLOSED
     is_registration_open = db.Column(db.Boolean, default=True, nullable=False)
@@ -168,7 +174,6 @@ class Category(db.Model):
     def team_entry_fee(self) -> float:
         """Total entry fee for the team/entry (per-person fee * multiplier)."""
         return float(self.entry_fee or 0.0) * self.fee_multiplier
-
 
 
 class Group(db.Model):
@@ -286,7 +291,9 @@ class Match(db.Model):
     court_name = db.Column(db.String(100))  # e.g. "Court 1", assigned by scheduler
     completed_at = db.Column(db.DateTime)
     lock_version = db.Column(db.Integer, default=1, nullable=False)
-    match_stage = db.Column(db.String(20), nullable=True)  # 'group', 'quarterfinal', 'semifinal', 'final', 'third_place'
+    match_stage = db.Column(
+        db.String(20), nullable=True
+    )  # 'group', 'quarterfinal', 'semifinal', 'final', 'third_place'
     is_final_group_round = db.Column(db.Boolean, default=False)
     win_by_margin = db.Column(db.Integer, nullable=True)
     score_cap = db.Column(db.Integer, nullable=True)
@@ -869,7 +876,9 @@ class ParticipantImportBatch(db.Model):
     __tablename__ = "import_batches"
 
     id = db.Column(db.Integer, primary_key=True)
-    tournament_id = db.Column(db.Integer, db.ForeignKey("tournaments.id", ondelete="CASCADE"), nullable=False)
+    tournament_id = db.Column(
+        db.Integer, db.ForeignKey("tournaments.id", ondelete="CASCADE"), nullable=False
+    )
     user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     filename = db.Column(db.String(255), nullable=False)
     file_hash = db.Column(db.String(64), nullable=False, index=True)
@@ -886,5 +895,6 @@ class ParticipantImportBatch(db.Model):
     tournament = db.relationship(
         "Tournament", backref=db.backref("import_batches", cascade="all, delete-orphan"), lazy=True
     )
-    user = db.relationship("User", backref=db.backref("import_batches", cascade="all, delete-orphan"), lazy=True)
-
+    user = db.relationship(
+        "User", backref=db.backref("import_batches", cascade="all, delete-orphan"), lazy=True
+    )

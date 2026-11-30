@@ -2,7 +2,16 @@ from app.domain.models import db, AuditLog
 from app.web.controllers.auth import get_current_user
 import json
 
-def log_audit(action_type, target_id=None, target_name=None, reason=None, explanation=None, details=None, user_id=None):
+
+def log_audit(
+    action_type,
+    target_id=None,
+    target_name=None,
+    reason=None,
+    explanation=None,
+    details=None,
+    user_id=None,
+):
     """
     Logs a sensitive action to the AuditLog for auditing and compliance (SEC-069, SEC-093).
     """
@@ -13,6 +22,7 @@ def log_audit(action_type, target_id=None, target_name=None, reason=None, explan
         else:
             try:
                 from flask_jwt_extended import get_jwt_identity
+
                 jwt_id = get_jwt_identity()
                 if jwt_id and str(jwt_id).isdigit():
                     user_id = int(jwt_id)
@@ -21,14 +31,14 @@ def log_audit(action_type, target_id=None, target_name=None, reason=None, explan
 
     if not user_id:
         return
-        
+
     details_str = None
     if details:
         if isinstance(details, (dict, list)):
             details_str = json.dumps(details)
         else:
             details_str = str(details)
-            
+
     log = AuditLog(
         user_id=user_id,
         action_type=action_type,
@@ -36,8 +46,8 @@ def log_audit(action_type, target_id=None, target_name=None, reason=None, explan
         target_name=target_name,
         reason=reason or "System Action",
         explanation=explanation,
-        details=details_str
+        details=details_str,
     )
-    
+
     db.session.add(log)
     db.session.commit()

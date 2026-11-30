@@ -128,7 +128,7 @@
                     <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">Opens</span>
                     <span style="display: inline-flex; align-items: center; gap: 4px;">
                         <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-calendar"></use></svg>
-                        <span><strong>{{ tournament.registration_opens_at|ist('%b %d, %Y') }}</strong> at {{ tournament.registration_opens_at|ist('%I:%M %p IST') }}</span>
+                        <span><strong>{{ tournament.registration_opens_at|ist('%b %d, %Y') }}</strong> at {{ tournament.registration_opens_at|ist('%H:%M IST') }}</span>
                     </span>
                 </div>
                 {% endif %}
@@ -138,7 +138,7 @@
                     <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">Deadline</span>
                     <span style="display: inline-flex; align-items: center; gap: 4px;">
                         <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-clock"></use></svg>
-                        <span><strong>{{ tournament.registration_closes_at|ist('%b %d, %Y') }}</strong> at {{ tournament.registration_closes_at|ist('%I:%M %p IST') }}</span>
+                        <span><strong>{{ tournament.registration_closes_at|ist('%b %d, %Y') }}</strong> at {{ tournament.registration_closes_at|ist('%H:%M IST') }}</span>
                     </span>
                 </div>
                 {% endif %}
@@ -180,7 +180,7 @@
                 {% set is_full = cat.max_participants and (cat.participants|length >= cat.max_participants) %}
                 {% set remaining_slots = (cat.max_participants - cat.participants|length) if cat.max_participants else None %}
                 <label class="category-option-card" style="{% if is_closed or is_full %}opacity: 0.6; cursor: not-allowed;{% else %}cursor: pointer;{% endif %}">
-                    <input type="checkbox" name="category_id" value="{{ cat.id }}" data-name="{{ cat.name|lower }}" data-fee="{{ cat.entry_fee or 0 }}" data-multiplier="{{ cat.fee_multiplier }}" onchange="updateForm()" style="margin-top: 0.2rem; width: 18px; height: 18px; accent-color: var(--accent-primary); cursor: pointer; flex-shrink: 0;" {% if is_closed or is_full %}disabled{% endif %}>
+                    <input type="checkbox" name="category_id" value="{{ cat.id }}" data-name="{{ cat.name|lower }}" data-is-doubles="{{ 'true' if cat.is_doubles else 'false' }}" data-fee="{{ cat.entry_fee or 0 }}" data-multiplier="{{ cat.fee_multiplier }}" onchange="updateForm()" style="margin-top: 0.2rem; width: 18px; height: 18px; accent-color: var(--accent-primary); cursor: pointer; flex-shrink: 0;" {% if is_closed or is_full %}disabled{% endif %}>
                     <div style="flex: 1; min-width: 0;">
                         <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
                             <div class="category-option-name">{{ cat.name }}</div>
@@ -582,12 +582,13 @@ function updateForm() {
         const catName = cb.getAttribute('data-name');
         const catId = cb.value;
         const fee = parseFloat(cb.getAttribute('data-fee') || 0);
-        const multiplier = parseInt(cb.getAttribute('data-multiplier') || (catName && catName.includes('double') ? 2 : 1), 10);
+        const isDoubles = cb.getAttribute('data-is-doubles') === 'true' || (catName && catName.includes('double'));
+        const multiplier = parseInt(cb.getAttribute('data-multiplier') || (isDoubles ? 2 : 1), 10);
         const cardTitle = cb.closest('label').querySelector('div > div').innerText.trim();
         
         let categoryFee = fee * multiplier;
         
-        if (catName && catName.includes('double')) {
+        if (isDoubles) {
             if (container) {
                 const partnerDiv = document.createElement('div');
                 partnerDiv.className = 'card partner-card';

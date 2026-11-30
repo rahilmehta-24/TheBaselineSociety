@@ -176,36 +176,48 @@ def _extract_category_scoring_config(format_type, form):
     if format_type == "group_stage":
         raw_total = form.get("total_games", type=int)
         raw_points = form.get("points_to_win", type=int)
-        base.update({
-            "scoring_format": scoring_format,
-            "num_sets": form.get("num_sets", type=int) if scoring_format == "games" else None,
-            "games_per_set": form.get("games_per_set", type=int) if scoring_format == "games" else None,
-            "total_games": raw_total if raw_total is not None else (7 if scoring_format == "games" else None),
-            "points_to_win": raw_points if raw_points is not None else (21 if scoring_format == "points" else None),
-            "max_players_per_team": form.get("max_players_per_team", type=int),
-        })
+        base.update(
+            {
+                "scoring_format": scoring_format,
+                "num_sets": form.get("num_sets", type=int) if scoring_format == "games" else None,
+                "games_per_set": form.get("games_per_set", type=int)
+                if scoring_format == "games"
+                else None,
+                "total_games": raw_total
+                if raw_total is not None
+                else (7 if scoring_format == "games" else None),
+                "points_to_win": raw_points
+                if raw_points is not None
+                else (21 if scoring_format == "points" else None),
+                "max_players_per_team": form.get("max_players_per_team", type=int),
+            }
+        )
         return base
 
     if scoring_format == "points":
         raw_points = form.get("points_to_win", type=int)
-        base.update({
-            "scoring_format": "points",
-            "num_sets": None,
-            "games_per_set": None,
-            "total_games": None,
-            "points_to_win": raw_points if raw_points is not None else 11,
-            "max_players_per_team": None,
-        })
+        base.update(
+            {
+                "scoring_format": "points",
+                "num_sets": None,
+                "games_per_set": None,
+                "total_games": None,
+                "points_to_win": raw_points if raw_points is not None else 11,
+                "max_players_per_team": None,
+            }
+        )
         return base
 
-    base.update({
-        "scoring_format": "games",
-        "num_sets": form.get("num_sets", type=int) or 3,
-        "games_per_set": form.get("games_per_set", type=int) or 6,
-        "total_games": None,
-        "points_to_win": None,
-        "max_players_per_team": None,
-    })
+    base.update(
+        {
+            "scoring_format": "games",
+            "num_sets": form.get("num_sets", type=int) or 3,
+            "games_per_set": form.get("games_per_set", type=int) or 6,
+            "total_games": None,
+            "points_to_win": None,
+            "max_players_per_team": None,
+        }
+    )
     return base
 
 
@@ -526,6 +538,7 @@ def create_category(slug):
 
 class ScoreMatrixCell(dict):
     """Rich matrix cell holding match object, display string, and raw scores."""
+
     def __init__(self, match, is_p1, score_display="", val="", opp_val=""):
         super().__init__(
             match=match,
@@ -635,16 +648,17 @@ def sync_knockout_advancement(category):
                         updated = True
 
             # Third place match check for semifinals
-            if getattr(category, "has_third_place_match", False) and getattr(m, "match_stage", None) == "semifinal":
+            if (
+                getattr(category, "has_third_place_match", False)
+                and getattr(m, "match_stage", None) == "semifinal"
+            ):
                 tp_m = next(
                     (nm for nm in knockout_matches if nm.bracket_type == "third_place"),
                     None,
                 )
                 if tp_m:
                     loser_id = (
-                        m.participant2_id
-                        if m.winner_id == m.participant1_id
-                        else m.participant1_id
+                        m.participant2_id if m.winner_id == m.participant1_id else m.participant1_id
                     )
                     if m.match_number % 2 == 1:
                         if tp_m.participant1_id != loser_id:
@@ -765,12 +779,14 @@ def view_category(slug, category_id):
                 .order_by(Match.round, Match.match_number)
                 .all()
             )
-            groups_data.append({
-                "group": group,
-                "standings": standings,
-                "matches": group_matches,
-                "score_matrix": _build_score_matrix(group_matches),
-            })
+            groups_data.append(
+                {
+                    "group": group,
+                    "standings": standings,
+                    "matches": group_matches,
+                    "score_matrix": _build_score_matrix(group_matches),
+                }
+            )
 
     # Calculate final rankings if tournament is complete
     rankings = None
@@ -1428,7 +1444,9 @@ def manage_category(slug, category_id):
                     category.total_games = scoring_cfg["total_games"]
                     category.points_to_win = scoring_cfg["points_to_win"]
                     category.max_players_per_team = scoring_cfg["max_players_per_team"]
-                    category.knockout_scoring_format = scoring_cfg.get("knockout_scoring_format", "same")
+                    category.knockout_scoring_format = scoring_cfg.get(
+                        "knockout_scoring_format", "same"
+                    )
                     category.win_by_margin = scoring_cfg.get("win_by_margin", 2)
                     category.score_cap = scoring_cfg.get("score_cap")
                     category.semifinal_target = scoring_cfg.get("semifinal_target")
@@ -2367,9 +2385,11 @@ def update_grid_scores(slug, category_id):
     # Recalculate group/round-robin stats
     if category.has_group_stage:
         from app.services.leaderboard import recalculate_all_group_stats
+
         recalculate_all_group_stats(category.id)
     if category.format in ["round_robin", "doubles_round_robin"]:
         from app.services.leaderboard import calculate_combined_round_robin_standings
+
         calculate_combined_round_robin_standings(category.id)
 
     # Check if category is finished
@@ -3018,9 +3038,7 @@ def add_dummy_players(slug, category_id):
 @category_bp.route(
     "/tournaments/<slug>/category/<int:category_id>/finalize-format", methods=["POST"]
 )
-@category_bp.route(
-    "/t/<slug>/categories/<int:category_id>/finalize-format", methods=["POST"]
-)
+@category_bp.route("/t/<slug>/categories/<int:category_id>/finalize-format", methods=["POST"])
 @login_required
 @role_required("admin", "superadmin")
 def finalize_category_format(slug, category_id):
@@ -3105,9 +3123,7 @@ def finalize_category_format(slug, category_id):
 @category_bp.route(
     "/tournaments/<slug>/category/<int:category_id>/toggle-registration", methods=["POST"]
 )
-@category_bp.route(
-    "/t/<slug>/categories/<int:category_id>/toggle-registration", methods=["POST"]
-)
+@category_bp.route("/t/<slug>/categories/<int:category_id>/toggle-registration", methods=["POST"])
 @login_required
 @role_required("admin", "superadmin")
 def toggle_category_registration(slug, category_id):
@@ -3137,4 +3153,3 @@ def toggle_category_registration(slug, category_id):
     state_str = "opened" if new_state else "closed"
     flash(f"Registration for category '{category.name}' is now {state_str}.", "success")
     return redirect(url_for("tournament.manage_tournament", slug=slug) + "#categories")
-

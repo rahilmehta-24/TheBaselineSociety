@@ -64,7 +64,7 @@
                 <div class="card-body">
                     <h5 class="card-title text-primary">{{ ann.title }}</h5>
                     <h6 class="card-subtitle mb-3 text-muted small">
-                        Posted by {{ ann.author.username }} on {{ ann.created_at.strftime('%B %d, %Y at %I:%M %p') }}
+                        Posted by {{ ann.author.username }} on {{ ann.created_at|ist('%B %d, %Y, %H:%M') }}
                     </h6>
                     <p class="card-text">{{ ann.content|nl2br }}</p>
                 </div>

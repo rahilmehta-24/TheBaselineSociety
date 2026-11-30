@@ -8,11 +8,11 @@ class TournamentFormat:
     def generate(cls, category, participants):
         """
         Generate matches for the category.
-        
+
         Args:
             category: Category model instance
             participants: List of Participant objects
-            
+
         Returns:
             List of dictionaries representing kwargs for Match creation.
         """
@@ -21,9 +21,9 @@ class TournamentFormat:
     @classmethod
     def advance_match(cls, match, category, winner_id=None):
         """
-        Handle match completion (e.g., progressing a winner to the next round, 
+        Handle match completion (e.g., progressing a winner to the next round,
         or recalculating group points).
-        
+
         Args:
             match: The Match instance just completed
             category: The Category instance
@@ -35,7 +35,7 @@ class TournamentFormat:
     def calculate_final_rankings(cls, category):
         """
         Determine final ranks and assign `final_rank` to participants when the tournament ends.
-        
+
         Args:
             category: The Category instance
         """

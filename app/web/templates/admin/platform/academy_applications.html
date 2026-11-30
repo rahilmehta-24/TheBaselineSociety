@@ -34,7 +34,7 @@
                                     <h5 class="card-title mb-1 fw-bold">{{ app.name }}</h5>
                                     <div class="text-muted small">
                                         Submitted by <strong>{{ app.applicant.username if app.applicant else 'Unknown' }}</strong>
-                                        ({{ app.applicant.email if app.applicant else '' }}) on {{ app.created_at.strftime('%Y-%m-%d %H:%M') }}
+                                        ({{ app.applicant.email if app.applicant else '' }}) on {{ app.created_at|ist('%Y-%m-%d %H:%M') }}
                                     </div>
                                 </div>
                                 <div>

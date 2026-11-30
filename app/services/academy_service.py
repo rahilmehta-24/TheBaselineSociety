@@ -19,7 +19,7 @@ from app.services.rbac_service import has_permission
 
 def _generate_academy_slug(name: str) -> str:
     """Generates a URL-safe, collision-free slug for an academy."""
-    base_slug = re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')
+    base_slug = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
     if not base_slug:
         base_slug = "academy"
     slug = base_slug
@@ -41,17 +41,13 @@ def submit_academy_application(user_id: int, data: Dict[str, Any]) -> AcademyApp
 
     # 1. Check for pending application
     existing_pending = AcademyApplication.query.filter_by(
-        applicant_id=user_id,
-        status="PENDING"
+        applicant_id=user_id, status="PENDING"
     ).first()
     if existing_pending:
         raise ValueError("You already have an academy application pending review.")
 
     # 2. Check if user already owns an active academy
-    existing_owned = Academy.query.filter_by(
-        owner_id=user_id,
-        status="ACTIVE"
-    ).first()
+    existing_owned = Academy.query.filter_by(owner_id=user_id, status="ACTIVE").first()
     if existing_owned:
         raise ValueError(f"You already own an active academy ({existing_owned.name}).")
 
@@ -76,7 +72,7 @@ def submit_academy_application(user_id: int, data: Dict[str, Any]) -> AcademyApp
         sports_offered=data.get("sports_offered", "").strip(),
         website_url=data.get("website_url", "").strip(),
         status="PENDING",
-        created_at=datetime.utcnow()
+        created_at=datetime.utcnow(),
     )
     db.session.add(application)
     db.session.flush()
@@ -87,7 +83,7 @@ def submit_academy_application(user_id: int, data: Dict[str, Any]) -> AcademyApp
         target_id=application.id,
         target_name=application.name,
         reason="Academy verification application submitted",
-        explanation=f"Applicant {user.username} submitted academy application for '{name}'"
+        explanation=f"Applicant {user.username} submitted academy application for '{name}'",
     )
     db.session.add(audit)
     db.session.commit()
@@ -96,10 +92,7 @@ def submit_academy_application(user_id: int, data: Dict[str, Any]) -> AcademyApp
 
 
 def review_academy_application(
-    application_id: int,
-    reviewer_user: User,
-    decision: str,
-    rejection_reason: Optional[str] = None
+    application_id: int, reviewer_user: User, decision: str, rejection_reason: Optional[str] = None
 ) -> Tuple[AcademyApplication, Optional[Academy]]:
     """
     Platform Superadmin reviews an academy application.
@@ -118,7 +111,9 @@ def review_academy_application(
         raise ValueError("Academy application not found.")
 
     if app_record.status != "PENDING":
-        raise ValueError(f"Application has already been reviewed (current status: {app_record.status}).")
+        raise ValueError(
+            f"Application has already been reviewed (current status: {app_record.status})."
+        )
 
     if decision_norm == "REJECTED":
         reason = (rejection_reason or "").strip()
@@ -136,13 +131,14 @@ def review_academy_application(
             target_id=app_record.id,
             target_name=app_record.name,
             reason="Platform Superadmin rejected application",
-            explanation=f"Rejection reason: {reason}"
+            explanation=f"Rejection reason: {reason}",
         )
         db.session.add(audit)
 
         # Notify applicant
         try:
             from app.services.notification_service import notify_academy_application_status
+
             notify_academy_application_status(app_record, "REJECTED", reason)
         except Exception:
             pass
@@ -168,15 +164,14 @@ def review_academy_application(
         website_url=app_record.website_url,
         verified_at=datetime.utcnow(),
         verified_by_id=reviewer_user.id,
-        created_at=datetime.utcnow()
+        created_at=datetime.utcnow(),
     )
     db.session.add(academy)
     db.session.flush()
 
     # Enforce Single Active Membership rule: de-activate any existing active membership for applicant
     existing_memberships = AcademyMember.query.filter_by(
-        user_id=app_record.applicant_id,
-        membership_status="ACTIVE"
+        user_id=app_record.applicant_id, membership_status="ACTIVE"
     ).all()
     for em in existing_memberships:
         em.membership_status = "TRANSFERRED"
@@ -188,7 +183,7 @@ def review_academy_application(
         user_id=app_record.applicant_id,
         role=ACADEMY_ROLE_OWNER,
         membership_status="ACTIVE",
-        joined_at=datetime.utcnow()
+        joined_at=datetime.utcnow(),
     )
     db.session.add(owner_member)
 
@@ -204,13 +199,14 @@ def review_academy_application(
         target_id=academy.id,
         target_name=academy.name,
         reason="Platform Superadmin approved application",
-        explanation=f"Academy '{academy.name}' activated with slug '{slug}' for owner {app_record.applicant.username}"
+        explanation=f"Academy '{academy.name}' activated with slug '{slug}' for owner {app_record.applicant.username}",
     )
     db.session.add(audit)
 
     # Notify applicant
     try:
         from app.services.notification_service import notify_academy_application_status
+
         notify_academy_application_status(app_record, "APPROVED")
     except Exception:
         pass
@@ -222,17 +218,14 @@ def review_academy_application(
 
 def get_user_active_academy_membership(user_id: int) -> Optional[AcademyMember]:
     """Retrieves the single active academy membership for the user, if one exists."""
-    return AcademyMember.query.filter_by(
-        user_id=user_id,
-        membership_status="ACTIVE"
-    ).first()
+    return AcademyMember.query.filter_by(user_id=user_id, membership_status="ACTIVE").first()
 
 
 def add_academy_member(
     academy_id: int,
     user_id: int,
     role: str = ACADEMY_ROLE_MEMBER,
-    acting_user: Optional[User] = None
+    acting_user: Optional[User] = None,
 ) -> AcademyMember:
     """
     Enrolls a user into an academy.
@@ -259,7 +252,9 @@ def add_academy_member(
             # Already active in this academy
             return active_membership
         other_academy = db.session.get(Academy, active_membership.academy_id)
-        other_name = other_academy.name if other_academy else f"Academy #{active_membership.academy_id}"
+        other_name = (
+            other_academy.name if other_academy else f"Academy #{active_membership.academy_id}"
+        )
         raise ValueError(
             f"User '{user.username}' is already an active member of '{other_name}'. "
             "A formal transfer or departure is required before joining another academy."
@@ -267,8 +262,7 @@ def add_academy_member(
 
     # 2. Check if user previously had an inactive membership in this academy
     existing_in_target = AcademyMember.query.filter_by(
-        academy_id=academy_id,
-        user_id=user_id
+        academy_id=academy_id, user_id=user_id
     ).first()
 
     if existing_in_target:
@@ -284,7 +278,7 @@ def add_academy_member(
         user_id=user_id,
         role=role,
         membership_status="ACTIVE",
-        joined_at=datetime.utcnow()
+        joined_at=datetime.utcnow(),
     )
     db.session.add(new_member)
 
@@ -295,7 +289,7 @@ def add_academy_member(
             target_id=academy_id,
             target_name=academy.name,
             reason="Added member to academy",
-            explanation=f"Added {user.username} as {role}"
+            explanation=f"Added {user.username} as {role}",
         )
         db.session.add(audit)
 
@@ -308,7 +302,7 @@ def transfer_user_academy_membership(
     target_academy_id: int,
     acting_user: Optional[User] = None,
     new_role: str = ACADEMY_ROLE_MEMBER,
-    reason: str = "Player requested transfer"
+    reason: str = "Player requested transfer",
 ) -> AcademyMember:
     """
     Transactionally transfers a user from their current active academy to a target active academy.
@@ -330,14 +324,15 @@ def transfer_user_academy_membership(
     source_name = "None"
     if current_membership:
         source_academy = db.session.get(Academy, current_membership.academy_id)
-        source_name = source_academy.name if source_academy else f"Academy #{current_membership.academy_id}"
+        source_name = (
+            source_academy.name if source_academy else f"Academy #{current_membership.academy_id}"
+        )
         current_membership.membership_status = "TRANSFERRED"
         current_membership.left_at = datetime.utcnow()
 
     # 2. Activate in target academy
     existing_in_target = AcademyMember.query.filter_by(
-        academy_id=target_academy_id,
-        user_id=user_id
+        academy_id=target_academy_id, user_id=user_id
     ).first()
 
     if existing_in_target:
@@ -351,7 +346,7 @@ def transfer_user_academy_membership(
             user_id=user_id,
             role=new_role,
             membership_status="ACTIVE",
-            joined_at=datetime.utcnow()
+            joined_at=datetime.utcnow(),
         )
         db.session.add(new_membership)
 
@@ -362,7 +357,7 @@ def transfer_user_academy_membership(
         target_id=target_academy_id,
         target_name=target_academy.name,
         reason=reason,
-        explanation=f"Transferred user '{user.username}' from '{source_name}' to '{target_academy.name}'"
+        explanation=f"Transferred user '{user.username}' from '{source_name}' to '{target_academy.name}'",
     )
     db.session.add(audit)
     db.session.commit()
@@ -373,9 +368,7 @@ def transfer_user_academy_membership(
 def leave_academy_membership(user_id: int, academy_id: int) -> None:
     """Sets the user's active membership in the specified academy to INACTIVE."""
     membership = AcademyMember.query.filter_by(
-        academy_id=academy_id,
-        user_id=user_id,
-        membership_status="ACTIVE"
+        academy_id=academy_id, user_id=user_id, membership_status="ACTIVE"
     ).first()
     if not membership:
         raise ValueError("No active membership found in this academy.")
@@ -389,7 +382,7 @@ def leave_academy_membership(user_id: int, academy_id: int) -> None:
         target_id=academy_id,
         target_name=membership.academy.name if membership.academy else "Academy",
         reason="User left academy",
-        explanation=f"User ID {user_id} left academy ID {academy_id}"
+        explanation=f"User ID {user_id} left academy ID {academy_id}",
     )
     db.session.add(audit)
     db.session.commit()

@@ -7,6 +7,7 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from typing import List, Optional, Union
 from flask import current_app, render_template, has_request_context
+from app.services.utils.time_utils import format_datetime_ist
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,10 @@ def _send_smtp_message(
     mail_password = (config.get("MAIL_PASSWORD") or "").strip() or None
     if mail_password and " " in mail_password and mail_server and "gmail" in mail_server.lower():
         mail_password = mail_password.replace(" ", "")
-    default_sender = config.get("MAIL_DEFAULT_SENDER") or "The Baseline Society <confirmation@thebaselinesociety.com>"
+    default_sender = (
+        config.get("MAIL_DEFAULT_SENDER")
+        or "The Baseline Society <confirmation@thebaselinesociety.com>"
+    )
     mail_sender = from_sender or default_sender
     suppress_send = config.get("MAIL_SUPPRESS_SEND", False)
 
@@ -106,7 +110,9 @@ def _send_smtp_message(
             msg["Reply-To"] = reply_to
 
         # Plain text alternative
-        plain_text = text_body or f"{subject}\n\nPlease view this email with an HTML-capable email viewer."
+        plain_text = (
+            text_body or f"{subject}\n\nPlease view this email with an HTML-capable email viewer."
+        )
         msg.set_content(plain_text)
         msg.add_alternative(html_body, subtype="html")
 
@@ -123,10 +129,16 @@ def _send_smtp_message(
                     server.login(mail_username, mail_password)
                 server.send_message(msg)
 
-        logger.info("[EmailService] Successfully dispatched email to %s (Subject: %s)", valid_recipients, subject)
+        logger.info(
+            "[EmailService] Successfully dispatched email to %s (Subject: %s)",
+            valid_recipients,
+            subject,
+        )
         return True
     except Exception as e:
-        logger.error("[EmailService] Failed to send email to %s: %s", valid_recipients, e, exc_info=True)
+        logger.error(
+            "[EmailService] Failed to send email to %s: %s", valid_recipients, e, exc_info=True
+        )
         return False
 
 
@@ -162,7 +174,16 @@ def send_email(
     if async_send:
         thread = threading.Thread(
             target=_send_smtp_message,
-            args=(to_emails, subject, html_body, text_body, reply_to, from_sender, config_dict, instance_path),
+            args=(
+                to_emails,
+                subject,
+                html_body,
+                text_body,
+                reply_to,
+                from_sender,
+                config_dict,
+                instance_path,
+            ),
             daemon=True,
         )
         thread.start()
@@ -191,7 +212,9 @@ def notify_registration_created(registration_id: int, async_send: bool = True) -
 
     reg = db.session.get(Registration, registration_id)
     if not reg:
-        logger.error("[EmailService] Registration ID %s not found for email notification", registration_id)
+        logger.error(
+            "[EmailService] Registration ID %s not found for email notification", registration_id
+        )
         return {"status": "error", "message": "Registration not found"}
 
     tournament = reg.tournament
@@ -200,7 +223,9 @@ def notify_registration_created(registration_id: int, async_send: bool = True) -
     user = reg.user
 
     # Resolve Player details
-    player_name = player.name if player else (user.full_name or user.username if user else "Competitor")
+    player_name = (
+        player.name if player else (user.full_name or user.username if user else "Competitor")
+    )
     player_email = player.email if (player and player.email) else (user.email if user else None)
     player_phone = (
         player.contact_number
@@ -210,7 +235,12 @@ def notify_registration_created(registration_id: int, async_send: bool = True) -
 
     # Resolve Organizer details
     organizer = db.session.get(User, tournament.user_id) if tournament.user_id else None
-    organizer_name = organizer.full_name or organizer.username or tournament.creator_name or "Tournament Organizer"
+    organizer_name = (
+        organizer.full_name
+        or organizer.username
+        or tournament.creator_name
+        or "Tournament Organizer"
+    )
     organizer_email = organizer.email if (organizer and organizer.email) else None
     organizer_phone = getattr(organizer, "phone_number", "") if organizer else ""
 
@@ -246,7 +276,9 @@ def notify_registration_created(registration_id: int, async_send: bool = True) -
         "payment_status": reg.payment_status or "pending",
         "payment_method": reg.payment_method or "online",
         "registration_status": reg.status or "pending",
-        "registered_at": reg.created_at.strftime("%b %d, %Y, %I:%M %p") if reg.created_at else "",
+        "registered_at": format_datetime_ist(reg.created_at, "%b %d, %Y, %H:%M")
+        if reg.created_at
+        else "",
         "tournament_url": tournament_url,
         "manage_url": manage_url,
         "admin_url": admin_url,
@@ -261,7 +293,9 @@ def notify_registration_created(registration_id: int, async_send: bool = True) -
     # 1. Send Player Confirmation
     if player_email:
         try:
-            player_html = _render_email_template("emails/player_registration_confirmation.html", **base_context)
+            player_html = _render_email_template(
+                "emails/player_registration_confirmation.html", **base_context
+            )
             results["player"] = send_email(
                 to_email=player_email,
                 subject=f"Registration Confirmed: {tournament.name} 🎾",
@@ -276,7 +310,9 @@ def notify_registration_created(registration_id: int, async_send: bool = True) -
     # 2. Send Organizer Alert
     if organizer_email:
         try:
-            organizer_html = _render_email_template("emails/organizer_registration_alert.html", **base_context)
+            organizer_html = _render_email_template(
+                "emails/organizer_registration_alert.html", **base_context
+            )
             results["organizer"] = send_email(
                 to_email=organizer_email,
                 subject=f"New Registration: {tournament.name} ({player_name})",
@@ -290,7 +326,9 @@ def notify_registration_created(registration_id: int, async_send: bool = True) -
     # 3. Send Superadmin Platform Alert
     if superadmin_emails:
         try:
-            superadmin_html = _render_email_template("emails/superadmin_registration_alert.html", **base_context)
+            superadmin_html = _render_email_template(
+                "emails/superadmin_registration_alert.html", **base_context
+            )
             results["superadmin"] = send_email(
                 to_email=superadmin_emails,
                 subject=f"[System Audit] New Registration: {tournament.name} - {player_name}",
@@ -381,4 +419,3 @@ def notify_registration_status_update(
     except Exception as e:
         logger.error("[EmailService] Failed sending status update email: %s", e)
         return False
-

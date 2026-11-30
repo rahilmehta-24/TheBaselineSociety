@@ -5,13 +5,14 @@ Revises: aa73db979438
 Create Date: 2026-10-19 22:35:04.073491
 
 """
+
 from alembic import op
 import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision = 'e7cb93d109e7'
-down_revision = 'aa73db979438'
+revision = "e7cb93d109e7"
+down_revision = "aa73db979438"
 branch_labels = None
 depends_on = None
 
@@ -21,88 +22,106 @@ def upgrade():
     inspector = sa.inspect(bind)
     tables = inspector.get_table_names()
 
-    if 'player_category_tiers' not in tables:
+    if "player_category_tiers" not in tables:
         op.create_table(
-            'player_category_tiers',
-            sa.Column('id', sa.Integer(), nullable=False),
-            sa.Column('category_id', sa.Integer(), nullable=False),
-            sa.Column('player_id', sa.Integer(), nullable=False),
-            sa.Column('tier', sa.String(length=10), nullable=False),
-            sa.Column('role', sa.String(length=20), nullable=True),
-            sa.Column('is_drafted', sa.Boolean(), nullable=True),
-            sa.Column('created_at', sa.DateTime(), nullable=True),
-            sa.ForeignKeyConstraint(['category_id'], ['categories.id'], name='fk_player_category_tiers_category_id'),
-            sa.ForeignKeyConstraint(['player_id'], ['players.id'], name='fk_player_category_tiers_player_id'),
-            sa.PrimaryKeyConstraint('id')
+            "player_category_tiers",
+            sa.Column("id", sa.Integer(), nullable=False),
+            sa.Column("category_id", sa.Integer(), nullable=False),
+            sa.Column("player_id", sa.Integer(), nullable=False),
+            sa.Column("tier", sa.String(length=10), nullable=False),
+            sa.Column("role", sa.String(length=20), nullable=True),
+            sa.Column("is_drafted", sa.Boolean(), nullable=True),
+            sa.Column("created_at", sa.DateTime(), nullable=True),
+            sa.ForeignKeyConstraint(
+                ["category_id"], ["categories.id"], name="fk_player_category_tiers_category_id"
+            ),
+            sa.ForeignKeyConstraint(
+                ["player_id"], ["players.id"], name="fk_player_category_tiers_player_id"
+            ),
+            sa.PrimaryKeyConstraint("id"),
         )
 
-    if 'team_members' not in tables:
+    if "team_members" not in tables:
         op.create_table(
-            'team_members',
-            sa.Column('id', sa.Integer(), nullable=False),
-            sa.Column('participant_id', sa.Integer(), nullable=False),
-            sa.Column('player_id', sa.Integer(), nullable=False),
-            sa.Column('role', sa.String(length=20), nullable=True),
-            sa.Column('tier', sa.String(length=10), nullable=True),
-            sa.Column('roster_order', sa.Integer(), nullable=True),
-            sa.Column('created_at', sa.DateTime(), nullable=True),
-            sa.ForeignKeyConstraint(['participant_id'], ['participants.id'], name='fk_team_members_participant_id'),
-            sa.ForeignKeyConstraint(['player_id'], ['players.id'], name='fk_team_members_player_id'),
-            sa.PrimaryKeyConstraint('id')
+            "team_members",
+            sa.Column("id", sa.Integer(), nullable=False),
+            sa.Column("participant_id", sa.Integer(), nullable=False),
+            sa.Column("player_id", sa.Integer(), nullable=False),
+            sa.Column("role", sa.String(length=20), nullable=True),
+            sa.Column("tier", sa.String(length=10), nullable=True),
+            sa.Column("roster_order", sa.Integer(), nullable=True),
+            sa.Column("created_at", sa.DateTime(), nullable=True),
+            sa.ForeignKeyConstraint(
+                ["participant_id"], ["participants.id"], name="fk_team_members_participant_id"
+            ),
+            sa.ForeignKeyConstraint(
+                ["player_id"], ["players.id"], name="fk_team_members_player_id"
+            ),
+            sa.PrimaryKeyConstraint("id"),
         )
 
-    group_cols = [c['name'] for c in inspector.get_columns('groups')]
-    with op.batch_alter_table('groups', schema=None) as batch_op:
-        if 'start_time' not in group_cols:
-            batch_op.add_column(sa.Column('start_time', sa.String(length=10), nullable=True))
-        if 'assigned_courts' not in group_cols:
-            batch_op.add_column(sa.Column('assigned_courts', sa.String(length=100), nullable=True))
+    group_cols = [c["name"] for c in inspector.get_columns("groups")]
+    with op.batch_alter_table("groups", schema=None) as batch_op:
+        if "start_time" not in group_cols:
+            batch_op.add_column(sa.Column("start_time", sa.String(length=10), nullable=True))
+        if "assigned_courts" not in group_cols:
+            batch_op.add_column(sa.Column("assigned_courts", sa.String(length=100), nullable=True))
 
-    match_cols = [c['name'] for c in inspector.get_columns('matches')]
-    with op.batch_alter_table('matches', schema=None) as batch_op:
-        if 'parent_match_id' not in match_cols:
-            batch_op.add_column(sa.Column('parent_match_id', sa.Integer(), nullable=True))
-            batch_op.create_foreign_key('fk_matches_parent_match_id', 'matches', ['parent_match_id'], ['id'])
-        if 'rubber_type' not in match_cols:
-            batch_op.add_column(sa.Column('rubber_type', sa.String(length=20), nullable=True))
-        if 'rubber_number' not in match_cols:
-            batch_op.add_column(sa.Column('rubber_number', sa.Integer(), nullable=True))
-        if 'p1_player1_id' not in match_cols:
-            batch_op.add_column(sa.Column('p1_player1_id', sa.Integer(), nullable=True))
-            batch_op.create_foreign_key('fk_matches_p1_player1_id', 'players', ['p1_player1_id'], ['id'])
-        if 'p1_player2_id' not in match_cols:
-            batch_op.add_column(sa.Column('p1_player2_id', sa.Integer(), nullable=True))
-            batch_op.create_foreign_key('fk_matches_p1_player2_id', 'players', ['p1_player2_id'], ['id'])
-        if 'p2_player1_id' not in match_cols:
-            batch_op.add_column(sa.Column('p2_player1_id', sa.Integer(), nullable=True))
-            batch_op.create_foreign_key('fk_matches_p2_player1_id', 'players', ['p2_player1_id'], ['id'])
-        if 'p2_player2_id' not in match_cols:
-            batch_op.add_column(sa.Column('p2_player2_id', sa.Integer(), nullable=True))
-            batch_op.create_foreign_key('fk_matches_p2_player2_id', 'players', ['p2_player2_id'], ['id'])
+    match_cols = [c["name"] for c in inspector.get_columns("matches")]
+    with op.batch_alter_table("matches", schema=None) as batch_op:
+        if "parent_match_id" not in match_cols:
+            batch_op.add_column(sa.Column("parent_match_id", sa.Integer(), nullable=True))
+            batch_op.create_foreign_key(
+                "fk_matches_parent_match_id", "matches", ["parent_match_id"], ["id"]
+            )
+        if "rubber_type" not in match_cols:
+            batch_op.add_column(sa.Column("rubber_type", sa.String(length=20), nullable=True))
+        if "rubber_number" not in match_cols:
+            batch_op.add_column(sa.Column("rubber_number", sa.Integer(), nullable=True))
+        if "p1_player1_id" not in match_cols:
+            batch_op.add_column(sa.Column("p1_player1_id", sa.Integer(), nullable=True))
+            batch_op.create_foreign_key(
+                "fk_matches_p1_player1_id", "players", ["p1_player1_id"], ["id"]
+            )
+        if "p1_player2_id" not in match_cols:
+            batch_op.add_column(sa.Column("p1_player2_id", sa.Integer(), nullable=True))
+            batch_op.create_foreign_key(
+                "fk_matches_p1_player2_id", "players", ["p1_player2_id"], ["id"]
+            )
+        if "p2_player1_id" not in match_cols:
+            batch_op.add_column(sa.Column("p2_player1_id", sa.Integer(), nullable=True))
+            batch_op.create_foreign_key(
+                "fk_matches_p2_player1_id", "players", ["p2_player1_id"], ["id"]
+            )
+        if "p2_player2_id" not in match_cols:
+            batch_op.add_column(sa.Column("p2_player2_id", sa.Integer(), nullable=True))
+            batch_op.create_foreign_key(
+                "fk_matches_p2_player2_id", "players", ["p2_player2_id"], ["id"]
+            )
 
     # ### end Alembic commands ###
 
 
 def downgrade():
     # ### commands auto generated by Alembic - please adjust! ###
-    with op.batch_alter_table('matches', schema=None) as batch_op:
-        batch_op.drop_constraint('fk_matches_p2_player2_id', type_='foreignkey')
-        batch_op.drop_constraint('fk_matches_p1_player2_id', type_='foreignkey')
-        batch_op.drop_constraint('fk_matches_p1_player1_id', type_='foreignkey')
-        batch_op.drop_constraint('fk_matches_parent_match_id', type_='foreignkey')
-        batch_op.drop_constraint('fk_matches_p2_player1_id', type_='foreignkey')
-        batch_op.drop_column('p2_player2_id')
-        batch_op.drop_column('p2_player1_id')
-        batch_op.drop_column('p1_player2_id')
-        batch_op.drop_column('p1_player1_id')
-        batch_op.drop_column('rubber_number')
-        batch_op.drop_column('rubber_type')
-        batch_op.drop_column('parent_match_id')
+    with op.batch_alter_table("matches", schema=None) as batch_op:
+        batch_op.drop_constraint("fk_matches_p2_player2_id", type_="foreignkey")
+        batch_op.drop_constraint("fk_matches_p1_player2_id", type_="foreignkey")
+        batch_op.drop_constraint("fk_matches_p1_player1_id", type_="foreignkey")
+        batch_op.drop_constraint("fk_matches_parent_match_id", type_="foreignkey")
+        batch_op.drop_constraint("fk_matches_p2_player1_id", type_="foreignkey")
+        batch_op.drop_column("p2_player2_id")
+        batch_op.drop_column("p2_player1_id")
+        batch_op.drop_column("p1_player2_id")
+        batch_op.drop_column("p1_player1_id")
+        batch_op.drop_column("rubber_number")
+        batch_op.drop_column("rubber_type")
+        batch_op.drop_column("parent_match_id")
 
-    with op.batch_alter_table('groups', schema=None) as batch_op:
-        batch_op.drop_column('assigned_courts')
-        batch_op.drop_column('start_time')
+    with op.batch_alter_table("groups", schema=None) as batch_op:
+        batch_op.drop_column("assigned_courts")
+        batch_op.drop_column("start_time")
 
-    op.drop_table('team_members')
-    op.drop_table('player_category_tiers')
+    op.drop_table("team_members")
+    op.drop_table("player_category_tiers")
     # ### end Alembic commands ###
