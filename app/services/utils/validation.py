@@ -1,6 +1,8 @@
+import html
 import re
 from datetime import date, datetime
-from typing import Any, Optional, Tuple, Union
+from html.parser import HTMLParser
+from typing import Any, List, Optional, Tuple, Union
 
 # Regex patterns
 RE_MOBILE_INDIAN = re.compile(r"^(?:\+91|0)?([6-9]\d{9})$")
@@ -503,3 +505,254 @@ def parse_datetime_safe(
             except (ValueError, TypeError):
                 continue
     return None
+
+
+_ALLOWED_RICH_TAGS = frozenset(
+    {
+        "p",
+        "br",
+        "div",
+        "span",
+        "strong",
+        "b",
+        "em",
+        "i",
+        "u",
+        "ul",
+        "ol",
+        "li",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "a",
+    }
+)
+_VOID_RICH_TAGS = frozenset({"br"})
+_BLOCKED_CONTENT_TAGS = frozenset(
+    {
+        "script",
+        "style",
+        "iframe",
+        "object",
+        "embed",
+        "svg",
+        "math",
+        "form",
+        "input",
+        "button",
+        "textarea",
+        "select",
+        "link",
+        "meta",
+        "noscript",
+    }
+)
+_RE_SAFE_COLOR = re.compile(
+    r"^(?:#(?:[0-9a-f]{3}|[0-9a-f]{6})|rgb\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*\)|rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*(?:0|1|0?\.\d+)\s*\)|[a-z]{3,20}|transparent)$",
+    re.IGNORECASE,
+)
+_RE_SAFE_ALIGN = re.compile(r"^(?:left|center|right|justify|start|end)$", re.IGNORECASE)
+_RE_SAFE_FONT_SIZE = re.compile(
+    r"^(?:(?:[89]|[1-3][0-9]|4[0-8])px|xx-small|x-small|small|medium|large|x-large|xx-large|smaller|larger)$",
+    re.IGNORECASE,
+)
+_RE_SAFE_FONT_WEIGHT = re.compile(r"^(?:bold|bolder|normal|[4-9]00)$", re.IGNORECASE)
+_RE_SAFE_FONT_STYLE = re.compile(r"^(?:italic|oblique|normal)$", re.IGNORECASE)
+_RE_SAFE_TEXT_DECOR = re.compile(r"^(?:underline|line-through|none)$", re.IGNORECASE)
+_FONT_SIZE_LEGACY_MAP = {
+    "1": "12px",
+    "2": "14px",
+    "3": "15px",
+    "4": "16px",
+    "5": "18px",
+    "6": "22px",
+    "7": "28px",
+}
+_RE_HTML_TAG_CHECK = re.compile(
+    r"<\s*/?\s*(?:p|br|div|span|strong|b|em|i|u|ul|ol|li|h[1-4]|a)\b", re.IGNORECASE
+)
+
+
+def _sanitize_inline_style(style_val: str) -> str:
+    """Allows safe typography, color, alignment, and font-size CSS declarations."""
+    if not style_val:
+        return ""
+    safe_props: List[str] = []
+    for decl in style_val.split(";"):
+        if ":" not in decl:
+            continue
+        prop, val = decl.split(":", 1)
+        prop_clean = prop.strip().lower()
+        val_clean = val.strip()
+        if not val_clean or "{" in val_clean or "}" in val_clean or "url(" in val_clean.lower():
+            continue
+        if prop_clean in ("color", "background-color") and _RE_SAFE_COLOR.match(val_clean):
+            safe_props.append(f"{prop_clean}: {val_clean}")
+        elif prop_clean == "font-size" and _RE_SAFE_FONT_SIZE.match(val_clean):
+            safe_props.append(f"font-size: {val_clean.lower()}")
+        elif prop_clean == "font-weight" and _RE_SAFE_FONT_WEIGHT.match(val_clean):
+            safe_props.append(f"font-weight: {val_clean.lower()}")
+        elif prop_clean == "font-style" and _RE_SAFE_FONT_STYLE.match(val_clean):
+            safe_props.append(f"font-style: {val_clean.lower()}")
+        elif prop_clean in (
+            "text-decoration",
+            "text-decoration-line",
+        ) and _RE_SAFE_TEXT_DECOR.match(val_clean):
+            safe_props.append(f"text-decoration: {val_clean.lower()}")
+        elif prop_clean == "font-weight" and _RE_SAFE_FONT_WEIGHT.match(val_clean):
+            safe_props.append(f"font-weight: {val_clean.lower()}")
+        elif prop_clean == "font-style" and _RE_SAFE_FONT_STYLE.match(val_clean):
+            safe_props.append(f"font-style: {val_clean.lower()}")
+        elif prop_clean in ("text-decoration", "text-decoration-line") and _RE_SAFE_TEXT_DECOR.match(
+            val_clean
+        ):
+            safe_props.append(f"text-decoration: {val_clean.lower()}")
+        elif prop_clean == "text-align" and _RE_SAFE_ALIGN.match(val_clean):
+            safe_props.append(f"text-align: {val_clean.lower()}")
+    return "; ".join(safe_props)
+
+
+def _sanitize_href(href_val: str) -> Optional[str]:
+    """Validates link href against strict URL scheme allowlist (blocks javascript:/data:)."""
+    if not href_val:
+        return None
+    cleaned = href_val.strip()
+    lower = re.sub(r"[\x00-\x20]+", "", cleaned.lower())
+    if lower.startswith(("https://", "http://", "mailto:", "tel:", "upi://", "/")):
+        return cleaned
+    return None
+
+
+class _RichTextHTMLSanitizer(HTMLParser):
+    """Strict allowlist HTML sanitizer for tournament descriptions."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.chunks: List[str] = []
+        self.open_tags: List[str] = []
+        self.skip_depth: int = 0
+        self.visible_text_parts: List[str] = []
+
+    def handle_starttag(self, tag: str, attrs: List[Tuple[str, Optional[str]]]) -> None:
+        t = tag.lower()
+        if t in _BLOCKED_CONTENT_TAGS:
+            self.skip_depth += 1
+            return
+        if self.skip_depth > 0:
+            return
+
+        # Map legacy <font color="..." size="..."> emitted by browsers' execCommand to <span>
+        if t == "font":
+            style_parts = []
+            color_val = next((v for k, v in attrs if k.lower() == "color" and v), "")
+            if color_val:
+                style_parts.append(f"color: {color_val}")
+            size_val = next((v for k, v in attrs if k.lower() == "size" and v), "")
+            if size_val and size_val.strip() in _FONT_SIZE_LEGACY_MAP:
+                style_parts.append(f"font-size: {_FONT_SIZE_LEGACY_MAP[size_val.strip()]}")
+            safe_style = _sanitize_inline_style("; ".join(style_parts))
+            attr_str = f' style="{html.escape(safe_style, quote=True)}"' if safe_style else ""
+            self.chunks.append(f"<span{attr_str}>")
+            self.open_tags.append("span")
+            return
+
+        if t not in _ALLOWED_RICH_TAGS:
+            return
+
+        attr_map = {k.lower(): (v or "") for k, v in attrs}
+        rendered_attrs: List[str] = []
+
+        if "style" in attr_map:
+            safe_style = _sanitize_inline_style(attr_map["style"])
+            if safe_style:
+                rendered_attrs.append(f'style="{html.escape(safe_style, quote=True)}"')
+
+        if t == "a":
+            safe_href = _sanitize_href(attr_map.get("href", ""))
+            if safe_href:
+                rendered_attrs.append(f'href="{html.escape(safe_href, quote=True)}"')
+                if safe_href.startswith(("http://", "https://", "upi://")):
+                    rendered_attrs.append('target="_blank"')
+                    rendered_attrs.append('rel="noopener noreferrer"')
+
+        attr_str = (" " + " ".join(rendered_attrs)) if rendered_attrs else ""
+        self.chunks.append(f"<{t}{attr_str}>")
+        if t not in _VOID_RICH_TAGS:
+            self.open_tags.append(t)
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t in _BLOCKED_CONTENT_TAGS:
+            if self.skip_depth > 0:
+                self.skip_depth -= 1
+            return
+        if self.skip_depth > 0:
+            return
+
+        mapped = "span" if t == "font" else t
+        if mapped not in _ALLOWED_RICH_TAGS or mapped in _VOID_RICH_TAGS:
+            return
+
+        if mapped in self.open_tags:
+            while self.open_tags:
+                top = self.open_tags.pop()
+                self.chunks.append(f"</{top}>")
+                if top == mapped:
+                    break
+
+    def handle_data(self, data: str) -> None:
+        if self.skip_depth > 0:
+            return
+        self.visible_text_parts.append(data)
+        self.chunks.append(html.escape(data, quote=False))
+
+    def handle_entityref(self, name: str) -> None:
+        if self.skip_depth > 0:
+            return
+        self.chunks.append(f"&{re.sub(r'[^a-zA-Z0-9]', '', name)};")
+
+    def handle_charref(self, name: str) -> None:
+        if self.skip_depth > 0:
+            return
+        if re.match(r"^(?:\d{1,7}|x[0-9a-fA-F]{1,6})$", name):
+            self.chunks.append(f"&#{name};")
+
+    def get_sanitized(self) -> Optional[str]:
+        while self.open_tags:
+            self.chunks.append(f"</{self.open_tags.pop()}>")
+        result = "".join(self.chunks).strip()
+        text_only = html.unescape("".join(self.visible_text_parts)).replace("\xa0", " ").strip()
+        if not text_only:
+            return None
+        return result
+
+
+def sanitize_rich_html(raw_html: Optional[str], max_length: int = 50000) -> Optional[str]:
+    """Sanitizes rich-text tournament descriptions, stripping scripts and unsafe URLs/styles."""
+    if not raw_html or not raw_html.strip():
+        return None
+    parser = _RichTextHTMLSanitizer()
+    parser.feed(raw_html[:max_length])
+    parser.close()
+    return parser.get_sanitized()
+
+
+def render_rich_description_html(desc_text: Optional[str]) -> str:
+    """
+    Renders sanitized rich HTML descriptions cleanly.
+    Automatically formats legacy newline-separated plain text as a clean <ul> bullet list.
+    """
+    if not desc_text or not desc_text.strip():
+        return ""
+    if _RE_HTML_TAG_CHECK.search(desc_text):
+        return sanitize_rich_html(desc_text) or ""
+
+    items: List[str] = []
+    for line in desc_text.splitlines():
+        clean_line = line.strip().lstrip("-*• ").strip()
+        if clean_line:
+            items.append(f"<li>{html.escape(clean_line)}</li>")
+    if not items:
+        return ""
+    return f"<ul>{''.join(items)}</ul>"

@@ -58,6 +58,7 @@ from app.services.utils.validation import (
     validate_operating_hours,
     parse_date_safe,
     parse_datetime_safe,
+    sanitize_rich_html,
 )
 import json
 from slugify import slugify
@@ -147,7 +148,7 @@ def create_tournament():
             or current_u.full_name
             or current_u.username
         )
-        description = request.form.get("description", "")
+        description = sanitize_rich_html(request.form.get("description", "")) or ""
         payment_upi_id = request.form.get("payment_upi_id", "").strip()
         game_info = request.form.get("game_info", "")
         academy_id = request.form.get("academy_id") or academy_id
@@ -1958,8 +1959,7 @@ def manage_tournament(slug):
                 return redirect(url_for("tournament.manage_tournament", slug=slug))
 
             elif action in ["update_description", "update_details"]:
-                new_desc = request.form.get("description", "").strip()
-                tournament.description = new_desc if new_desc else None
+                tournament.description = sanitize_rich_html(request.form.get("description", ""))
 
                 if "game_info" in request.form:
                     tournament.game_info = request.form.get("game_info", "").strip() or None
@@ -2326,12 +2326,11 @@ def manage_tournament(slug):
 @login_required
 @role_required("admin", "superadmin")
 def edit_tournament_description(slug):
-    """Update tournament description directly from modal or overview page."""
+    """Update tournament description with sanitized rich-text HTML."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)
 
-    new_desc = request.form.get("description", "").strip()
-    tournament.description = new_desc if new_desc else None
+    tournament.description = sanitize_rich_html(request.form.get("description", ""))
 
     db.session.commit()
     flash("Tournament description updated successfully!", "success")

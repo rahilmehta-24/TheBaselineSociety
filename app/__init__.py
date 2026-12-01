@@ -209,6 +209,15 @@ def create_app(config_class=Config):
 
         return markupsafe.Markup(markupsafe.escape(s).replace("\n", "<br>\n"))
 
+    @app.template_filter("rich_description")
+    def rich_description_filter(s):
+        if not s:
+            return ""
+        import markupsafe
+        from app.services.utils.validation import render_rich_description_html
+
+        return markupsafe.Markup(render_rich_description_html(s))
+
     @app.before_request
     def ensure_session_permanent():
         session.permanent = True

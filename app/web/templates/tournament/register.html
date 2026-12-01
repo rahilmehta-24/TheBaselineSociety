@@ -1,8 +1,10 @@
 {% extends 'base.html' %}
+{% from "components/rich_text_editor.html" import rich_text_editor_assets %}
 
 {% block title %}Register - {{ tournament.name }}{% endblock %}
 
 {% block content %}
+{{ rich_text_editor_assets() }}
 <div class="container" style="max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 3rem;">
     <!-- Breadcrumb & Navigation Bar -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color);">
@@ -157,16 +159,11 @@
         <div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid var(--border-color);">
             <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 4px;">
                 <svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary);"><use href="#icon-file-text"></use></svg>
-                <span>Tournament Information & Events</span>
+                <span>Tournament Information &amp; Events</span>
             </div>
-            <ul style="margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.2rem; color: var(--text-secondary); font-size: 0.84rem; line-height: 1.4;">
-                {% for line in tournament.description.splitlines() %}
-                    {% set clean_line = line.strip().lstrip('-*• ').strip() %}
-                    {% if clean_line %}
-                    <li style="margin: 0; padding: 0;">{{ clean_line }}</li>
-                    {% endif %}
-                {% endfor %}
-            </ul>
+            <div class="rich-content-view">
+                {{ tournament.description|rich_description }}
+            </div>
         </div>
         {% endif %}
     </div>

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "components/rich_text_editor.html" import rich_text_editor_assets, rich_text_editor %}
 
 {% block title %}Manage {{ tournament.name }}{% endblock %}
 
 {% block content %}
+{{ rich_text_editor_assets() }}
 <div class="container" style="max-width: 1320px; margin: 0 auto; padding: 0.75rem 1.25rem 3rem;">
     <!-- BREADCRUMB & QUICK SHORTCUTS -->
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-color);">
@@ -961,15 +963,10 @@
                             <input type="hidden" name="action" value="update_description">
                             
                             <div style="margin-bottom: 1rem;">
-                                <label for="manage_tournament_description" class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-primary);">
+                                <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-primary);">
                                     Description &amp; Event Details
                                 </label>
-                                <textarea id="manage_tournament_description" name="description" class="form-textarea" rows="6" maxlength="2000"
-                                    placeholder="Tournament rules, category events, reporting schedule, prizes, etc. (one bullet per line recommended)"
-                                    style="width: 100%; padding: 0.6rem 0.75rem; font-size: 0.88rem; line-height: 1.5; border-radius: var(--radius-sm); border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-primary); resize: vertical; box-sizing: border-box;">{{ tournament.description or '' }}</textarea>
-                                <small style="color: var(--text-muted); font-size: 0.75rem; display: block; margin-top: 0.25rem;">
-                                    Tip: Put each category, rule, or schedule note on a new line. It will be neatly formatted with bullet points on the overview and registration pages.
-                                </small>
+                                {{ rich_text_editor('manageDescriptionInput', input_name='description', initial_html=tournament.description|rich_description, min_height='220px', placeholder='Tournament rules, schedule, fees, UPI details, and links...') }}
                             </div>
 
                             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
