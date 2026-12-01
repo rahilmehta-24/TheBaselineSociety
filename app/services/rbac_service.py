@@ -23,7 +23,6 @@ from app.domain.constants import (
     PERM_PLATFORM_USERS_VIEW,
     PERM_ACADEMY_VIEW,
     PERM_ACADEMY_MEMBERS_VIEW,
-    PERM_ACADEMY_COACHES_ASSIGN,
     PERM_TOURNAMENT_CREATE,
     PERM_TOURNAMENT_VIEW,
     PERM_TOURNAMENT_DRAW_MANAGE,
@@ -67,16 +66,25 @@ def has_permission(
         # Standard users and academy roles have 0 platform permissions
         return False
 
-    # 4. Tournament Creation: Superadmin, Academy Owner/Admin, or activated organizer
+    # 4. Tournament Creation: Superadmin, Academy Owner/Head Coach/Admin, or organizer
     if permission == PERM_TOURNAMENT_CREATE:
         if user.role in ("admin", "superadmin"):
             return True
-        # Check if user owns or admins an active academy
-        academy = Academy.query.filter_by(owner_id=user.id).first()
-        if academy and academy.status == "ACTIVE":
+        # Check if user owns or leads an active academy
+        academy = Academy.query.filter_by(owner_id=user.id, status="ACTIVE").first()
+        if academy:
             return True
-        membership = AcademyMember.query.filter_by(user_id=user.id).first()
-        if membership and membership.role in ("owner", "admin"):
+        membership = (
+            AcademyMember.query.join(Academy, AcademyMember.academy_id == Academy.id)
+            .filter(
+                AcademyMember.user_id == user.id,
+                AcademyMember.membership_status == "ACTIVE",
+                Academy.status == "ACTIVE",
+                AcademyMember.role.in_(("owner", "admin", "head_coach")),
+            )
+            .first()
+        )
+        if membership:
             return True
         return False
 
@@ -102,13 +110,11 @@ def has_permission(
         if not membership or getattr(membership, "membership_status", "ACTIVE") != "ACTIVE":
             return False
 
-        if membership.role in ("owner", "admin"):
+        if membership.role in ("owner", "admin", "head_coach"):
             return True
 
-        if membership.role in ("head_coach", "coach"):
+        if membership.role == "coach":
             if permission in (PERM_ACADEMY_MEMBERS_VIEW, PERM_ACADEMY_VIEW):
-                return True
-            if permission == PERM_ACADEMY_COACHES_ASSIGN and membership.role == "head_coach":
                 return True
             return False
 

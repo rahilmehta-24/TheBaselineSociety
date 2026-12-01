@@ -11,17 +11,27 @@ def get_visible_tournaments(limit=None):
     query = Tournament.query
 
     if current_user:
-        user_academy_ids = [m.academy_id for m in current_user.academy_memberships]
-        if user_academy_ids:
-            query = query.filter(
-                Tournament.is_internal.is_(False)
-                | Tournament.is_internal.is_(None)
-                | Tournament.academy_id.in_(user_academy_ids)
-            )
+        if current_user.role == "superadmin":
+            pass
         else:
-            query = query.filter(
-                Tournament.is_internal.is_(False) | Tournament.is_internal.is_(None)
-            )
+            user_academy_ids = [
+                m.academy_id
+                for m in current_user.academy_memberships
+                if getattr(m, "membership_status", "ACTIVE") == "ACTIVE"
+            ]
+            if user_academy_ids:
+                query = query.filter(
+                    Tournament.is_internal.is_(False)
+                    | Tournament.is_internal.is_(None)
+                    | Tournament.academy_id.in_(user_academy_ids)
+                    | (Tournament.user_id == current_user.id)
+                )
+            else:
+                query = query.filter(
+                    Tournament.is_internal.is_(False)
+                    | Tournament.is_internal.is_(None)
+                    | (Tournament.user_id == current_user.id)
+                )
     else:
         query = query.filter(Tournament.is_internal.is_(False) | Tournament.is_internal.is_(None))
 

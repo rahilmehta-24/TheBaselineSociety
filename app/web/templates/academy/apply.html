@@ -28,6 +28,7 @@
         <!-- Card Body -->
         <div style="padding: 2rem;">
             <form method="POST" action="{{ url_for('academy.apply') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <div style="margin-bottom: 1.5rem;">
                     <label for="name" class="form-label" style="display: block; font-weight: 700; margin-bottom: 0.45rem; color: var(--text-primary); font-size: 0.95rem;">
                         Academy / Club Name *

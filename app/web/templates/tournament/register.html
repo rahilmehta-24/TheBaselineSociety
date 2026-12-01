@@ -354,6 +354,45 @@
                 </div>
             </div>
             {% endif %}
+
+            <!-- ACADEMY / CLUB AFFILIATION -->
+            <div style="margin-top: 1.25rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 1rem;">
+                <label for="academy_choice_select" class="form-label" style="font-size: 0.85rem; margin-bottom: 0.35rem; display: block; color: var(--text-primary); font-weight: 700;">
+                    Academy / Club Affiliation
+                </label>
+
+                {% if tournament.academy_id and tournament.is_internal and tournament.academy %}
+                    <input type="hidden" name="academy_choice" value="{{ tournament.academy_id }}">
+                    <input type="text" class="form-input" value="{{ tournament.academy.name }}" readonly style="width: 100%; background: rgba(15, 61, 46, 0.06); font-weight: 700; color: var(--accent-primary); cursor: not-allowed;">
+                    <small style="display: block; margin-top: 0.3rem; color: var(--accent-success); font-size: 0.78rem; font-weight: 600;">
+                        Defaulted automatically for this internal tournament hosted by {{ tournament.academy.name }}.
+                    </small>
+                {% else %}
+                    <select name="academy_choice" id="academy_choice_select" class="form-input" style="width: 100%; background: var(--bg-card);" onchange="toggleOtherAcademyInput(this.value)">
+                        <option value="">-- Select Registered Academy --</option>
+                        {% for acad in registered_academies %}
+                        <option value="{{ acad.id }}" {{ 'selected' if default_academy_choice == (acad.id|string) else '' }}>
+                            {{ acad.name }}{% if acad.city %} ({{ acad.city }}){% endif %}
+                        </option>
+                        {% endfor %}
+                        <option value="independent">Independent / No Academy</option>
+                        <option value="other">Other (Enter Academy / Club Name)</option>
+                    </select>
+
+                    <div id="other_academy_wrap" style="display: none; margin-top: 0.75rem;">
+                        <label for="other_academy_name_input" class="form-label" style="font-size: 0.82rem; margin-bottom: 0.25rem; display: block; color: var(--text-secondary); font-weight: 600;">
+                            Enter Academy / Club Name *
+                        </label>
+                        <input type="text" name="other_academy_name" id="other_academy_name_input" class="form-input" maxlength="100" placeholder="Enter your academy or club name" style="width: 100%; background: var(--bg-card);">
+                    </div>
+
+                    {% if tournament.academy %}
+                    <small style="display: block; margin-top: 0.3rem; color: var(--text-muted); font-size: 0.76rem;">
+                        Defaulted to host academy ({{ tournament.academy.name }}) or select another registered academy / Other.
+                    </small>
+                    {% endif %}
+                {% endif %}
+            </div>
         </div>
 
         <!-- 3. DOUBLES PARTNERS CONTAINER (DYNAMIC) -->
@@ -744,10 +783,27 @@ function validateLivePartnerName(input) {
     }
 }
 
+function toggleOtherAcademyInput(val) {
+    const wrap = document.getElementById('other_academy_wrap');
+    const input = document.getElementById('other_academy_name_input');
+    if (!wrap || !input) return;
+    if (val === 'other') {
+        wrap.style.display = 'block';
+        input.required = true;
+    } else {
+        wrap.style.display = 'none';
+        input.required = false;
+    }
+}
+
 function initDobDerivedAge() {
     const dobInput = document.getElementById('guest_dob');
     if (dobInput && dobInput.value) {
         autoCalcAgeFromDob(dobInput.value, 'derived_age_box');
+    }
+    const acadSelect = document.getElementById('academy_choice_select');
+    if (acadSelect) {
+        toggleOtherAcademyInput(acadSelect.value);
     }
 }
 

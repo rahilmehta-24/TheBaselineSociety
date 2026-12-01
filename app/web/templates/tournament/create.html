@@ -29,18 +29,21 @@
     </div>
 
     <form method="POST" enctype="multipart/form-data" class="tournament-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="tz_offset" id="tz_offset_create">
         <div class="form-section">
             <h2 class="form-section-title">Basic Information</h2>
             
             {% if academy_id %}
             <input type="hidden" name="academy_id" value="{{ academy_id }}">
-            <div class="form-group alert alert-info py-2 px-3 mb-4">
-                <div class="form-check form-switch">
-                    <input class="form-check-input" type="checkbox" id="is_internal" name="is_internal" checked>
-                    <label class="form-check-label fw-bold" for="is_internal">Make this an Internal Academy Tournament</label>
+            <div class="form-group alert alert-info py-2 px-3 mb-4" style="background: rgba(15, 61, 46, 0.07); border: 1px solid rgba(15, 61, 46, 0.22); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 0.85rem 1rem;">
+                <div class="form-check form-switch" style="display: flex; align-items: center; gap: 0.55rem;">
+                    <input class="form-check-input" type="checkbox" id="is_internal" name="is_internal" checked style="width: 17px; height: 17px; accent-color: var(--accent-primary);">
+                    <label class="form-check-label fw-bold" for="is_internal" style="font-weight: 700; cursor: pointer;">
+                        Make this an Internal Academy Tournament{% if academy %} ({{ academy.name }}){% endif %}
+                    </label>
                 </div>
-                <small class="text-muted d-block mt-1">If checked, this tournament will not appear on the public browse page and only academy members can view and join it.</small>
+                <small class="text-muted d-block mt-1" style="display: block; margin-top: 0.25rem; color: var(--text-secondary);">If checked, this tournament will not appear on the public browse page and only academy members can view and join it.</small>
             </div>
             {% endif %}
 

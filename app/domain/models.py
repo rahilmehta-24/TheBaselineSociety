@@ -728,6 +728,7 @@ class AcademyMember(db.Model):
     academy_id = db.Column(db.Integer, db.ForeignKey("academies.id"), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     role = db.Column(db.String(50), default="member")  # owner, admin, head_coach, coach, member
+    assigned_coach_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     membership_status = db.Column(
         db.String(20), default="ACTIVE", nullable=False
     )  # ACTIVE, INACTIVE, TRANSFERRED, REMOVED
@@ -735,8 +736,11 @@ class AcademyMember(db.Model):
     left_at = db.Column(db.DateTime, nullable=True)
 
     user = db.relationship(
-        "User", backref=db.backref("academy_memberships", cascade="all, delete-orphan")
+        "User",
+        foreign_keys=[user_id],
+        backref=db.backref("academy_memberships", cascade="all, delete-orphan"),
     )
+    assigned_coach = db.relationship("User", foreign_keys=[assigned_coach_id])
 
     __table_args__ = (db.Index("idx_academy_members_user_status", "user_id", "membership_status"),)
 

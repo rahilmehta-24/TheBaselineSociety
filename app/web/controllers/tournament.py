@@ -10,6 +10,7 @@ from flask import (
     jsonify,
     session,
     current_app,
+    abort,
 )
 from app.domain.models import (
     db,
@@ -21,6 +22,8 @@ from app.domain.models import (
     Category,
     Player,
     User,
+    Academy,
+    AcademyMember,
     TournamentStaff,
     ParticipantImportBatch,
     TournamentExpense,
@@ -32,7 +35,8 @@ from app.domain.models import (
 from app.services.analytics_service import get_tournament_analytics_dashboard
 from app.services.format_engine import get_format
 from app.services.format_engine import TOURNAMENT_FORMATS
-from app.services.rbac_service import check_scoring_conflict_of_interest
+from app.services.rbac_service import check_scoring_conflict_of_interest, has_permission
+from app.domain.constants import PERM_TOURNAMENT_CREATE, PERM_ACADEMY_MEMBERS_MANAGE
 from app.web.controllers.auth import (
     login_required,
     role_required,
@@ -62,13 +66,54 @@ from datetime import datetime, timedelta
 tournament_bp = Blueprint("tournament", __name__)
 
 
+def _user_can_access_internal_academy_tournament(user, tournament) -> bool:
+    """Enforces internal academy visibility: host, superadmin, or active member of tournament.academy_id."""
+    if not getattr(tournament, "is_internal", False) or not tournament.academy_id:
+        return True
+    if not user:
+        return False
+    if user.role == "superadmin" or tournament.user_id == user.id:
+        return True
+    return bool(
+        AcademyMember.query.filter_by(
+            academy_id=tournament.academy_id,
+            user_id=user.id,
+            membership_status="ACTIVE",
+        ).first()
+    )
+
+
+def _resolve_academy_context(academy_id_raw, current_u):
+    """Resolves optional academy_id and verifies the acting user can host events inside it."""
+    if not academy_id_raw:
+        return None
+    try:
+        acad_id_int = int(academy_id_raw)
+    except (ValueError, TypeError):
+        return None
+    acad = db.session.get(Academy, acad_id_int)
+    if not acad:
+        return None
+    if not (
+        current_u.role == "superadmin"
+        or acad.owner_id == current_u.id
+        or has_permission(current_u, PERM_ACADEMY_MEMBERS_MANAGE, scope={"academy": acad})
+    ):
+        abort(403)
+    return acad
+
+
 @tournament_bp.route("/tournaments/new", methods=["GET", "POST"])
 @login_required
-@role_required("admin", "superadmin")
 def create_tournament():
     """Create new tournament"""
-    academy_id = request.args.get("academy_id")
     current_u = get_current_user()
+    if not has_permission(current_u, PERM_TOURNAMENT_CREATE):
+        abort(403)
+
+    academy_id = request.args.get("academy_id")
+    academy = _resolve_academy_context(academy_id, current_u)
+
     if request.method == "POST":
         name = request.form.get("name")
         creator_name = (
@@ -80,7 +125,9 @@ def create_tournament():
         payment_upi_id = request.form.get("payment_upi_id", "").strip()
         game_info = request.form.get("game_info", "")
         academy_id = request.form.get("academy_id") or academy_id
-        is_internal = request.form.get("is_internal") == "on"
+        academy = _resolve_academy_context(academy_id, current_u)
+        academy_id = academy.id if academy else None
+        is_internal = bool(academy_id) and (request.form.get("is_internal") == "on")
 
         # Handle custom tournament logo upload
         logo_url = None
@@ -94,14 +141,20 @@ def create_tournament():
                 except ValueError as e:
                     flash(str(e), "error")
                     return render_template(
-                        "tournament/create.html", academy_id=academy_id, formats=TOURNAMENT_FORMATS
+                        "tournament/create.html",
+                        academy_id=academy_id,
+                        academy=academy,
+                        formats=TOURNAMENT_FORMATS,
                     )
 
         ok, clean_name = validate_name(name, min_len=3, max_len=100, field_name="Tournament Name")
         if not ok:
             flash(clean_name, "error")
             return render_template(
-                "tournament/create.html", academy_id=academy_id, formats=TOURNAMENT_FORMATS
+                "tournament/create.html",
+                academy_id=academy_id,
+                academy=academy,
+                formats=TOURNAMENT_FORMATS,
             )
         name = clean_name
 
@@ -110,7 +163,10 @@ def create_tournament():
             if not ok:
                 flash(clean_upi, "error")
                 return render_template(
-                    "tournament/create.html", academy_id=academy_id, formats=TOURNAMENT_FORMATS
+                    "tournament/create.html",
+                    academy_id=academy_id,
+                    academy=academy,
+                    formats=TOURNAMENT_FORMATS,
                 )
             payment_upi_id = clean_upi
 
@@ -293,8 +349,12 @@ def create_tournament():
             flash("Error creating tournament. Please try again.", "error")
 
     academy_id = request.args.get("academy_id")
+    academy = _resolve_academy_context(academy_id, current_u)
     return render_template(
-        "tournament/create.html", academy_id=academy_id, formats=TOURNAMENT_FORMATS
+        "tournament/create.html",
+        academy_id=academy.id if academy else academy_id,
+        academy=academy,
+        formats=TOURNAMENT_FORMATS,
     )
 
 
@@ -309,6 +369,9 @@ def view_tournament(slug):
         .filter_by(url_slug=slug)
         .first_or_404()
     )
+
+    if not _user_can_access_internal_academy_tournament(get_current_user(), tournament):
+        abort(403)
 
     participants = (
         Participant.query.filter_by(tournament_id=tournament.id).order_by(Participant.seed).all()
@@ -456,6 +519,14 @@ def print_tournament(slug):
 def register_for_tournament(slug):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
 
+    current_u = get_current_user()
+    if not _user_can_access_internal_academy_tournament(current_u, tournament):
+        flash(
+            "This tournament is private to members of its host academy.",
+            "error",
+        )
+        return redirect(url_for("academy.index"))
+
     # 1. Verification of tournament publication
     if not getattr(tournament, "is_published", True):
         flash("This tournament is not published.", "warning")
@@ -488,8 +559,10 @@ def register_for_tournament(slug):
         return redirect(url_for("tournament.view_tournament", slug=slug, view="bracket"))
 
     categories = Category.query.filter_by(tournament_id=tournament.id).all()
+    registered_academies = (
+        Academy.query.filter_by(status="ACTIVE").order_by(Academy.name.asc()).all()
+    )
 
-    current_u = get_current_user()
     is_admin = False
     if current_u:
         if current_u.role == "superadmin" or tournament.user_id == current_u.id:
@@ -834,6 +907,50 @@ def register_for_tournament(slug):
 
             partner_players[cat_id] = p_player
 
+        # Resolve player's Academy affiliation for this tournament entry
+        academy_choice = (request.form.get("academy_choice") or "").strip()
+        other_academy_name = (request.form.get("other_academy_name") or "").strip()
+
+        active_mem = (
+            AcademyMember.query.filter_by(user_id=current_u_id, membership_status="ACTIVE").first()
+            if current_u
+            else None
+        )
+        resolved_snapshot_id = active_mem.academy_id if active_mem else None
+        resolved_academy_name = None
+
+        if tournament.academy_id and getattr(tournament, "is_internal", False):
+            # Internal academy tournaments default to their host academy
+            resolved_snapshot_id = tournament.academy_id
+            resolved_academy_name = tournament.academy.name if tournament.academy else None
+        elif academy_choice:
+            if academy_choice == "other":
+                if not other_academy_name or len(other_academy_name) < 2:
+                    flash("Please enter your academy or club name.", "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                resolved_snapshot_id = None
+                resolved_academy_name = other_academy_name[:100]
+            elif academy_choice == "independent":
+                resolved_snapshot_id = None
+                resolved_academy_name = "Independent"
+            else:
+                try:
+                    chosen_acad = Academy.query.filter_by(
+                        id=int(academy_choice), status="ACTIVE"
+                    ).first()
+                except (ValueError, TypeError):
+                    chosen_acad = None
+                if chosen_acad:
+                    resolved_snapshot_id = chosen_acad.id
+                    resolved_academy_name = chosen_acad.name
+        elif tournament.academy_id and not resolved_snapshot_id:
+            # Public tournament launched inside an academy defaults to that academy when unaffiliated
+            resolved_snapshot_id = tournament.academy_id
+            resolved_academy_name = tournament.academy.name if tournament.academy else None
+
+        if resolved_academy_name and new_player:
+            new_player.academy = resolved_academy_name
+
         # Create Registrations and Participants for each category
         created_registrations = []
         for cat in selected_categories:
@@ -880,17 +997,6 @@ def register_for_tournament(slug):
 
             reg_status = "pending" if amount_due > 0 else "approved"
 
-            from app.domain.models import AcademyMember
-
-            active_mem = (
-                AcademyMember.query.filter_by(
-                    user_id=current_u_id, membership_status="ACTIVE"
-                ).first()
-                if current_u
-                else None
-            )
-            academy_snapshot_id = active_mem.academy_id if active_mem else None
-
             reg = Registration(
                 tournament_id=tournament.id,
                 category_id=cat.id,
@@ -904,7 +1010,7 @@ def register_for_tournament(slug):
                 transaction_id=transaction_id if amount_due > 0 else None,
                 payment_status="pending" if amount_due > 0 else "paid",
                 payment_method=payment_method if amount_due > 0 else "free",
-                academy_id_snapshot=academy_snapshot_id,
+                academy_id_snapshot=resolved_snapshot_id,
             )
             db.session.add(reg)
             created_registrations.append(reg)
@@ -977,6 +1083,16 @@ def register_for_tournament(slug):
             "conversion_rate": conversion_rate,
         }
 
+    default_academy_choice = ""
+    if tournament.academy_id:
+        default_academy_choice = str(tournament.academy_id)
+    elif current_u:
+        mem = AcademyMember.query.filter_by(
+            user_id=current_u.id, membership_status="ACTIVE"
+        ).first()
+        if mem:
+            default_academy_choice = str(mem.academy_id)
+
     return render_template(
         "tournament/register.html",
         tournament=tournament,
@@ -984,6 +1100,8 @@ def register_for_tournament(slug):
         player=player,
         is_admin=is_admin,
         admin_telemetry=admin_telemetry,
+        registered_academies=registered_academies,
+        default_academy_choice=default_academy_choice,
     )
 
 

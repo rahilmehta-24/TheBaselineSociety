@@ -3,140 +3,213 @@
 {% block title %}{{ academy.name }} - The Baseline Society{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <!-- Academy Header -->
-    <div class="card shadow-sm mb-4 border-0 bg-primary text-white">
-        <div class="card-body p-5 text-center">
-            <h1 class="display-4 fw-bold mb-3">{{ academy.name }}</h1>
-            <p class="lead mb-4">{{ academy.description }}</p>
-            
-            {% if current_user %}
-                {% if not is_member %}
-                    {% if active_membership_elsewhere %}
-                        <a href="{{ url_for('academy.join', slug=academy.url_slug) }}" class="btn btn-warning btn-lg px-4 fw-bold">
-                            <i class="bi bi-arrow-left-right me-1"></i>Transfer Membership Here
-                        </a>
+<div class="container" style="max-width: 1180px; margin: 1.5rem auto 3rem; padding: 0 1rem;">
+    <div style="margin-bottom: 1rem;">
+        <a href="{{ url_for('academy.index') }}" style="color: var(--text-muted); text-decoration: none; font-size: 0.9rem; font-weight: 600;">
+            &larr; Back to Verified Academies
+        </a>
+    </div>
+
+    <!-- Academy Hero Header -->
+    <div style="background: var(--gradient-court); color: #FFFFFF; border-radius: var(--radius-lg); padding: 2rem; border-bottom: 3px solid var(--accent-secondary); box-shadow: var(--shadow-md); margin-bottom: 1.5rem;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1.25rem;">
+            <div style="max-width: 700px;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.5rem;">
+                    <span style="background: rgba(201, 165, 92, 0.2); border: 1px solid var(--accent-secondary); color: #FDFBF6; font-size: 0.72rem; font-weight: 700; padding: 0.18rem 0.6rem; border-radius: 9999px; text-transform: uppercase; letter-spacing: 0.05em;">
+                        Verified Facility
+                    </span>
+                    {% if academy.city or academy.state or academy.country %}
+                    <span style="color: rgba(255,255,255,0.8); font-size: 0.85rem;">
+                        {{ [academy.city, academy.state, academy.country] | select | join(', ') }}
+                    </span>
+                    {% endif %}
+                </div>
+                <h1 style="margin: 0 0 0.5rem; font-family: var(--font-display); font-size: 2.2rem; font-weight: 600; color: #FFFFFF;">{{ academy.name }}</h1>
+                <p style="margin: 0; color: rgba(255, 255, 255, 0.88); font-size: 0.95rem; line-height: 1.55;">
+                    {{ academy.description or 'Sanctioned sports training facility and competitive tournament host.' }}
+                </p>
+            </div>
+
+            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.65rem;">
+                {% if current_user %}
+                    {% if not is_member %}
+                        {% if active_membership_elsewhere %}
+                            <a href="{{ url_for('academy.join', slug=academy.url_slug) }}" class="btn" style="background: var(--accent-secondary); color: #0B2B20; font-weight: 700; padding: 0.65rem 1.2rem; border-radius: var(--radius-md); text-decoration: none;">
+                                Transfer Membership Here
+                            </a>
+                        {% else %}
+                            <a href="{{ url_for('academy.join', slug=academy.url_slug) }}" class="btn" style="background: #FFFFFF; color: var(--accent-primary); font-weight: 700; padding: 0.65rem 1.25rem; border-radius: var(--radius-md); text-decoration: none;">
+                                Join Academy
+                            </a>
+                        {% endif %}
                     {% else %}
-                        <a href="{{ url_for('academy.join', slug=academy.url_slug) }}" class="btn btn-light btn-lg px-5 text-primary fw-bold">
-                            <i class="bi bi-person-plus-fill me-1"></i>Join Academy
-                        </a>
+                        <span style="background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.35); color: #FFFFFF; font-weight: 700; font-size: 0.85rem; padding: 0.45rem 0.9rem; border-radius: 9999px; display: inline-flex; align-items: center; gap: 0.4rem;">
+                            <svg class="tp-icon tp-icon-xs"><use href="#icon-check-circle"></use></svg>
+                            You are a Member ({{ member_role|replace('_', ' ')|title }})
+                        </span>
+                    {% endif %}
+
+                    {% if can_manage %}
+                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                            <a href="{{ url_for('academy.members', slug=academy.url_slug) }}" class="btn" style="background: #FFFFFF; color: var(--accent-primary); font-weight: 700; padding: 0.5rem 0.95rem; border-radius: var(--radius-md); text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                <svg class="tp-icon tp-icon-xs"><use href="#icon-users"></use></svg>
+                                <span>Manage Squad &amp; Coaches</span>
+                            </a>
+                            <a href="{{ url_for('tournament.create_tournament', academy_id=academy.id) }}" class="btn" style="background: var(--accent-secondary); color: #0B2B20; font-weight: 700; padding: 0.5rem 0.95rem; border-radius: var(--radius-md); text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                <svg class="tp-icon tp-icon-xs"><use href="#icon-plus"></use></svg>
+                                <span>Create Event</span>
+                            </a>
+                        </div>
                     {% endif %}
                 {% else %}
-                    <span class="badge bg-light text-primary fs-6 px-3 py-2">
-                        <i class="bi bi-check-circle-fill me-2"></i>You are a {{ member_role|title }}
-                    </span>
-                    {% if member_role in ['admin', 'owner', 'superadmin'] %}
-                        <a href="{{ url_for('academy.members', slug=academy.url_slug) }}" class="btn btn-outline-light ms-3">Manage Members</a>
-                    {% endif %}
+                    <a href="{{ url_for('auth.login', next=request.path) }}" class="btn" style="background: #FFFFFF; color: var(--accent-primary); font-weight: 700; padding: 0.65rem 1.25rem; border-radius: var(--radius-md); text-decoration: none;">
+                        Log in to Join
+                    </a>
                 {% endif %}
-            {% else %}
-                <a href="{{ url_for('auth.login') }}" class="btn btn-light btn-lg px-5 text-primary fw-bold">Log in to Join</a>
-            {% endif %}
+            </div>
         </div>
     </div>
 
-    {% if is_member %}
-    <div class="row g-4">
-        <!-- Announcements Column -->
-        <div class="col-lg-8">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h3 class="mb-0"><i class="bi bi-megaphone me-2"></i>Announcements</h3>
+    {% if is_member or can_manage %}
+    <!-- Academy Coaching Hierarchy Summary Strip -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+        <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem 1.15rem;">
+            <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700;">Head Coach / Owner</div>
+            {% set hc_user = head_coaches[0].user if head_coaches else academy.owner %}
+            <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;">
+                {{ (hc_user.full_name or hc_user.username) if hc_user else 'Unassigned' }}
             </div>
-            
-            {% if member_role == 'admin' %}
-            <div class="card shadow-sm mb-4 border-primary border-opacity-25">
-                <div class="card-body">
-                    <form method="POST" action="{{ url_for('academy.post_announcement', slug=academy.url_slug) }}">
-                        <div class="mb-3">
-                            <input type="text" name="title" class="form-control fw-bold" placeholder="Announcement Title" required>
-                        </div>
-                        <div class="mb-3">
-                            <textarea name="content" class="form-control" rows="3" placeholder="Write your message here..." required></textarea>
-                        </div>
-                        <button type="submit" class="btn btn-primary btn-sm">Post Announcement</button>
-                    </form>
-                </div>
+            {% if hc_user and hc_user.phone_number %}
+            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem;">{{ hc_user.phone_number }}</div>
+            {% elif academy.contact_phone %}
+            <div style="font-size: 0.78rem; color: var(--text-muted); margin-top: 0.15rem;">{{ academy.contact_phone }}</div>
+            {% endif %}
+        </div>
+        <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem 1.15rem;">
+            <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700;">Coaching Staff</div>
+            <div style="font-size: 1.35rem; font-weight: 700; color: var(--accent-primary); margin-top: 0.2rem;">{{ coaches|length }} Coaches</div>
+        </div>
+        <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem 1.15rem;">
+            <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700;">Active Squad Players</div>
+            <div style="font-size: 1.35rem; font-weight: 700; color: var(--accent-primary); margin-top: 0.2rem;">{{ players_count }} Players</div>
+        </div>
+        <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem 1.15rem;">
+            <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700;">Academy Tournaments</div>
+            <div style="font-size: 1.35rem; font-weight: 700; color: var(--accent-primary); margin-top: 0.2rem;">{{ tournaments|length }} Events</div>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.5rem; align-items: start;">
+        <!-- Announcements Column -->
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2 style="margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-weight: 600;">Noticeboard &amp; Announcements</h2>
+            </div>
+
+            {% if can_manage %}
+            <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1.25rem;">
+                <form method="POST" action="{{ url_for('academy.post_announcement', slug=academy.url_slug) }}" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="text" name="title" class="form-input" placeholder="Announcement Title" required>
+                    <textarea name="content" class="form-input" rows="3" placeholder="Share training schedules, internal event updates, or notices..." required></textarea>
+                    <div style="display: flex; justify-content: flex-end;">
+                        <button type="submit" class="btn btn-primary">Post Announcement</button>
+                    </div>
+                </form>
             </div>
             {% endif %}
 
             {% for ann in announcements %}
-            <div class="card shadow-sm mb-3">
-                <div class="card-body">
-                    <h5 class="card-title text-primary">{{ ann.title }}</h5>
-                    <h6 class="card-subtitle mb-3 text-muted small">
-                        Posted by {{ ann.author.username }} on {{ ann.created_at|ist('%B %d, %Y, %H:%M') }}
-                    </h6>
-                    <p class="card-text">{{ ann.content|nl2br }}</p>
+            <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 1.15rem 1.25rem; margin-bottom: 0.9rem;">
+                <h4 style="margin: 0 0 0.25rem; font-size: 1.05rem; font-weight: 700; color: var(--text-primary);">{{ ann.title }}</h4>
+                <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.65rem;">
+                    Posted by {{ ann.author.full_name or ann.author.username }} on {{ ann.created_at|ist('%B %d, %Y, %H:%M') }}
                 </div>
+                <div style="font-size: 0.9rem; color: var(--text-secondary); line-height: 1.55;">{{ ann.content|nl2br }}</div>
             </div>
             {% else %}
-            <div class="text-center text-muted py-4 bg-light rounded">
-                <p class="mb-0">No announcements yet.</p>
+            <div class="card" style="background: var(--bg-secondary); border: 1px dashed var(--border-color); border-radius: var(--radius-md); padding: 2rem; text-align: center; color: var(--text-muted);">
+                No announcements posted yet.
             </div>
             {% endfor %}
         </div>
 
-        <!-- Tournaments Column -->
-        <div class="col-lg-4">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h3 class="mb-0"><i class="bi bi-trophy me-2"></i>Internal Events</h3>
-                {% if member_role in ['admin', 'superadmin'] %}
-                    <a href="{{ url_for('tournament.create_tournament', academy_id=academy.id) }}" class="btn btn-sm btn-outline-primary">Create Event</a>
+        <!-- Academy Events Column -->
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h2 style="margin: 0; font-family: var(--font-display); font-size: 1.5rem; font-weight: 600;">Academy Events</h2>
+                {% if can_manage %}
+                <a href="{{ url_for('tournament.create_tournament', academy_id=academy.id) }}" class="btn btn-primary" style="padding: 0.45rem 0.9rem; font-size: 0.82rem; text-decoration: none;">
+                    Create Event
+                </a>
                 {% endif %}
             </div>
-            
+
             {% for t in tournaments %}
-            <div class="card shadow-sm mb-3">
-                <div class="card-body">
-                    <h5 class="card-title">{{ t.name }}</h5>
-                    <p class="card-text small text-muted mb-2">
-                        <i class="bi bi-calendar me-1"></i> {{ t.start_date.strftime('%b %d, %Y') if t.start_date else 'TBD' }}
-                    </p>
-                    <div class="d-flex justify-content-between align-items-center mt-3">
-                        <span class="badge bg-{{ 'success' if t.status == 'in_progress' else 'secondary' if t.status == 'completed' else 'primary' }}">{{ t.status|replace('_', ' ')|title }}</span>
-                        <a href="{{ url_for('tournament.tournament_details', slug=t.url_slug) }}" class="btn btn-sm btn-primary">View</a>
-                    </div>
+            <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.1rem 1.2rem; margin-bottom: 0.85rem;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.35rem;">
+                    <h4 style="margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-primary);">{{ t.name }}</h4>
+                    <span style="font-size: 0.68rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 9999px; background: {{ 'rgba(201,165,92,0.2)' if t.is_internal else 'rgba(4,120,87,0.12)' }}; color: {{ '#7A5F1E' if t.is_internal else '#065F46' }}; white-space: nowrap;">
+                        {{ 'Internal Only' if t.is_internal else 'Public Event' }}
+                    </span>
+                </div>
+                <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.85rem;">
+                    {{ t.start_date.strftime('%b %d, %Y') if t.start_date else 'Dates TBD' }} &bull; {{ t.status|replace('_', ' ')|title }}
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <a href="{{ url_for('tournament.view_tournament', slug=t.url_slug) }}" class="btn btn-secondary" style="flex: 1; justify-content: center; text-decoration: none; font-size: 0.82rem; padding: 0.4rem 0.7rem;">
+                        View
+                    </a>
+                    {% if can_manage %}
+                    <a href="{{ url_for('tournament.manage_tournament', slug=t.url_slug) }}" class="btn btn-primary" style="flex: 1; justify-content: center; text-decoration: none; font-size: 0.82rem; padding: 0.4rem 0.7rem;">
+                        Manage
+                    </a>
+                    {% endif %}
                 </div>
             </div>
             {% else %}
-            <div class="text-center text-muted py-4 bg-light rounded">
-                <p class="mb-0">No internal events scheduled.</p>
+            <div class="card" style="background: var(--bg-secondary); border: 1px dashed var(--border-color); border-radius: var(--radius-md); padding: 2rem; text-align: center; color: var(--text-muted);">
+                No events scheduled yet.
             </div>
             {% endfor %}
+
+            {% if is_member and current_user and academy.owner_id != current_user.id %}
+            <form method="POST" action="{{ url_for('academy.leave', slug=academy.url_slug) }}" style="margin-top: 1rem; text-align: right;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-secondary" style="font-size: 0.78rem; padding: 0.35rem 0.75rem;" onclick="return confirm('Leave {{ academy.name }}?');">
+                    Leave Academy
+                </button>
+            </form>
+            {% endif %}
         </div>
     </div>
     {% else %}
     <!-- Non-member view -->
-    <div class="text-center py-5">
-        <i class="bi bi-lock display-1 text-muted mb-3 d-block"></i>
-        <h3 class="fw-bold">Private Academy Hub</h3>
-        <p class="text-muted lead mb-4">You must be a member of this academy to view announcements, rosters, and internal tournaments.</p>
-        
+    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 3rem 1.5rem; text-align: center;">
+        <div style="color: var(--text-muted); opacity: 0.55; margin-bottom: 0.75rem;">
+            <svg class="tp-icon" style="width: 44px; height: 44px;"><use href="#icon-lock"></use></svg>
+        </div>
+        <h3 style="margin: 0 0 0.4rem; font-family: var(--font-display); font-size: 1.6rem;">Members-Only Academy Hub</h3>
+        <p style="color: var(--text-secondary); max-width: 520px; margin: 0 auto 1.35rem;">
+            Join this verified academy to access club announcements, coaching assignments, and internal tournaments.
+        </p>
+
         {% if current_user %}
             {% if active_membership_elsewhere %}
-                <div class="alert alert-warning d-inline-block text-start mb-4 shadow-sm" style="max-width: 540px;">
-                    <div class="d-flex align-items-center mb-1">
-                        <i class="bi bi-info-circle-fill fs-5 text-warning me-2"></i>
-                        <span class="fw-bold">Currently Registered Elsewhere</span>
-                    </div>
-                    <p class="small mb-0 text-muted">
-                        You are active with <strong>{{ active_membership_elsewhere.academy.name if active_membership_elsewhere.academy else 'another academy' }}</strong>. 
-                        You can transfer your active membership here in one click.
-                    </p>
+                <div style="background: rgba(201, 165, 92, 0.14); border: 1px solid var(--accent-secondary); border-radius: var(--radius-md); padding: 0.9rem 1.15rem; max-width: 520px; margin: 0 auto 1.1rem; text-align: left; font-size: 0.85rem; color: var(--text-secondary);">
+                    <strong>Currently Registered Elsewhere:</strong> You are active with <strong>{{ active_membership_elsewhere.academy.name if active_membership_elsewhere.academy else 'another academy' }}</strong>. You can transfer your active membership to {{ academy.name }}.
                 </div>
-                <div>
-                    <a href="{{ url_for('academy.join', slug=academy.url_slug) }}" class="btn btn-warning btn-lg px-4 fw-bold">
-                        <i class="bi bi-arrow-left-right me-1"></i>Transfer Membership to {{ academy.name }}
-                    </a>
-                </div>
+                <a href="{{ url_for('academy.join', slug=academy.url_slug) }}" class="btn btn-primary" style="text-decoration: none;">
+                    Transfer Membership to {{ academy.name }}
+                </a>
             {% else %}
-                <a href="{{ url_for('academy.join', slug=academy.url_slug) }}" class="btn btn-primary btn-lg px-5 fw-bold shadow-sm">
-                    <i class="bi bi-person-plus-fill me-1"></i>Join {{ academy.name }}
+                <a href="{{ url_for('academy.join', slug=academy.url_slug) }}" class="btn btn-primary" style="text-decoration: none;">
+                    Join {{ academy.name }}
                 </a>
             {% endif %}
         {% else %}
-            <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-lg px-5 fw-bold">
-                <i class="bi bi-box-arrow-in-right me-1"></i>Log in to Join
+            <a href="{{ url_for('auth.login', next=request.path) }}" class="btn btn-primary" style="text-decoration: none;">
+                Log in to Join
             </a>
         {% endif %}
     </div>

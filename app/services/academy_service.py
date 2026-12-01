@@ -4,17 +4,99 @@ The Baseline Society
 """
 
 import re
-from datetime import datetime
+import secrets
+from datetime import date, datetime
 from typing import Optional, Dict, Any, Tuple
 from app import db
-from app.domain.models import Academy, AcademyMember, AcademyApplication, User, AuditLog
+from app.domain.models import (
+    Academy,
+    AcademyMember,
+    AcademyApplication,
+    User,
+    Player,
+    AuditLog,
+    determine_age_category,
+)
 from app.domain.constants import (
     PERM_PLATFORM_ACADEMIES_VERIFY,
     PERM_ACADEMY_MEMBERS_MANAGE,
     ACADEMY_ROLE_OWNER,
+    ACADEMY_ROLE_ADMIN,
+    ACADEMY_ROLE_HEAD_COACH,
+    ACADEMY_ROLE_COACH,
     ACADEMY_ROLE_MEMBER,
+    ACADEMY_ROLES,
+    VALID_GENDERS,
 )
 from app.services.rbac_service import has_permission
+from app.services.utils.validation import parse_date_safe
+
+
+def _normalize_gender(gender_val: Optional[str]) -> str:
+    """Normalizes gender string to canonical VALID_GENDERS value or raises ValueError."""
+    cleaned = (gender_val or "").strip().title()
+    if cleaned not in VALID_GENDERS:
+        raise ValueError(f"Gender must be one of: {', '.join(VALID_GENDERS)}.")
+    return cleaned
+
+
+def _normalize_10_digit_phone(
+    phone_val: Optional[str], field_name: str = "Contact Number", required: bool = False
+) -> Optional[str]:
+    """Extracts and validates an exact 10-digit mobile number (stripping spaces/dashes/+91)."""
+    raw = (phone_val or "").strip()
+    if not raw:
+        if required:
+            raise ValueError(f"{field_name} is required.")
+        return None
+    digits = re.sub(r"\D", "", raw)
+    if len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    elif len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    if len(digits) != 10:
+        raise ValueError(f"{field_name} must be an exact 10-digit mobile number (e.g. 9876543210).")
+    return digits
+
+
+def _promote_organizer_if_needed(user: User, academy_role: str) -> None:
+    """Ensures academy leads/admins hold tournament organizer access globally without altering superadmin."""
+    if not user:
+        return
+    if academy_role in (ACADEMY_ROLE_OWNER, ACADEMY_ROLE_HEAD_COACH, ACADEMY_ROLE_ADMIN):
+        if user.role in ("user", "player", "participant", "", None):
+            user.role = "admin"
+
+
+def _validate_coach_assignment(academy_id: int, assigned_coach_id: Optional[int]) -> Optional[User]:
+    """Validates that assigned_coach_id belongs to an active coach/head_coach/owner in the same academy."""
+    if not assigned_coach_id:
+        return None
+    coach_mem = AcademyMember.query.filter_by(
+        academy_id=academy_id,
+        user_id=assigned_coach_id,
+        membership_status="ACTIVE",
+    ).first()
+    if not coach_mem or coach_mem.role not in (
+        ACADEMY_ROLE_OWNER,
+        ACADEMY_ROLE_HEAD_COACH,
+        ACADEMY_ROLE_COACH,
+        ACADEMY_ROLE_ADMIN,
+    ):
+        raise ValueError("Assigned coach must be an active Head Coach or Coach in this academy.")
+    return db.session.get(User, assigned_coach_id)
+
+
+def _generate_unique_username(full_name: str) -> str:
+    """Generates a collision-free username from a full name."""
+    base = re.sub(r"[^a-z0-9]+", "_", full_name.lower()).strip("_") or "player"
+    base = base[:40]
+    candidate = base
+    counter = 1
+    while User.query.filter_by(username=candidate).first():
+        candidate = f"{base}_{counter}"
+        counter += 1
+    return candidate
 
 
 def _generate_academy_slug(name: str) -> str:
@@ -177,7 +259,7 @@ def review_academy_application(
         em.membership_status = "TRANSFERRED"
         em.left_at = datetime.utcnow()
 
-    # Create Owner membership in the new verified academy
+    # Create Owner membership in the new verified academy & ensure tournament organizer rights
     owner_member = AcademyMember(
         academy_id=academy.id,
         user_id=app_record.applicant_id,
@@ -186,6 +268,7 @@ def review_academy_application(
         joined_at=datetime.utcnow(),
     )
     db.session.add(owner_member)
+    _promote_organizer_if_needed(app_record.applicant, ACADEMY_ROLE_OWNER)
 
     # Update application
     app_record.status = "APPROVED"
@@ -221,11 +304,140 @@ def get_user_active_academy_membership(user_id: int) -> Optional[AcademyMember]:
     return AcademyMember.query.filter_by(user_id=user_id, membership_status="ACTIVE").first()
 
 
+def create_academy_directly(
+    creator_user: User,
+    data: Dict[str, Any],
+    head_coach_email: Optional[str] = None,
+    head_coach_name: Optional[str] = None,
+    head_coach_phone: Optional[str] = None,
+    owner_role: str = ACADEMY_ROLE_HEAD_COACH,
+) -> Academy:
+    """
+    Platform Superadmin creates and immediately activates a verified Academy.
+    Assigns the specified Head Coach (by name, 10-digit phone, and/or email)
+    or defaults to creator_user only when all Head Coach fields are omitted.
+    """
+    if not has_permission(creator_user, PERM_PLATFORM_ACADEMIES_VERIFY):
+        raise PermissionError("Only Platform Superadmins can directly create verified academies.")
+
+    name = (data.get("name") or "").strip()
+    if not name or len(name) < 3:
+        raise ValueError("Academy name must be at least 3 characters long.")
+
+    clean_acad_phone = _normalize_10_digit_phone(
+        data.get("contact_phone"), field_name="Official Contact Phone"
+    )
+    clean_hc_phone = _normalize_10_digit_phone(
+        head_coach_phone, field_name="Head Coach Contact Number"
+    )
+    clean_hc_name = (head_coach_name or "").strip()
+    target_email = (head_coach_email or "").strip().lower()
+    if target_email and "@" not in target_email:
+        raise ValueError("Please enter a valid Head Coach email address.")
+
+    normalized_owner_role = (owner_role or ACADEMY_ROLE_HEAD_COACH).strip().lower()
+    if normalized_owner_role not in (
+        ACADEMY_ROLE_OWNER,
+        ACADEMY_ROLE_HEAD_COACH,
+        ACADEMY_ROLE_ADMIN,
+    ):
+        normalized_owner_role = ACADEMY_ROLE_HEAD_COACH
+
+    owner_user = None
+    if target_email:
+        owner_user = User.query.filter(db.func.lower(User.email) == target_email).first()
+    if not owner_user and clean_hc_phone:
+        owner_user = User.query.filter_by(phone_number=clean_hc_phone).first()
+
+    if owner_user:
+        if clean_hc_name and not owner_user.full_name:
+            owner_user.full_name = clean_hc_name
+        if clean_hc_phone and not owner_user.phone_number:
+            owner_user.phone_number = clean_hc_phone
+    elif clean_hc_name or target_email or clean_hc_phone:
+        resolved_name = (
+            clean_hc_name
+            or (target_email.split("@")[0].replace(".", " ").title() if target_email else "")
+            or f"Head Coach {clean_hc_phone}"
+        )
+        gen_username = _generate_unique_username(resolved_name)
+        owner_user = User(
+            username=gen_username,
+            email=target_email or f"{gen_username}.{secrets.token_hex(3)}@academy.local",
+            full_name=resolved_name,
+            phone_number=clean_hc_phone,
+            role="admin",
+            registration_intent="user",
+            profile_completed=True,
+            account_status="ACTIVE",
+        )
+        owner_user.set_password(secrets.token_urlsafe(16))
+        db.session.add(owner_user)
+        db.session.flush()
+    else:
+        owner_user = creator_user
+
+    slug = _generate_academy_slug(name)
+    academy = Academy(
+        name=name,
+        url_slug=slug,
+        description=(data.get("description") or "").strip(),
+        owner_id=owner_user.id,
+        status="ACTIVE",
+        address=(data.get("address") or "").strip(),
+        city=(data.get("city") or "").strip(),
+        state=(data.get("state") or "").strip(),
+        country=(data.get("country") or "").strip(),
+        contact_email=(data.get("contact_email") or owner_user.email or "").strip().lower(),
+        contact_phone=clean_acad_phone or clean_hc_phone or "",
+        sports_offered=(data.get("sports_offered") or "Tennis").strip(),
+        website_url=(data.get("website_url") or "").strip(),
+        verified_at=datetime.utcnow(),
+        verified_by_id=creator_user.id,
+        created_at=datetime.utcnow(),
+    )
+    db.session.add(academy)
+    db.session.flush()
+
+    existing_memberships = AcademyMember.query.filter_by(
+        user_id=owner_user.id, membership_status="ACTIVE"
+    ).all()
+    for em in existing_memberships:
+        em.membership_status = "TRANSFERRED"
+        em.left_at = datetime.utcnow()
+
+    lead_member = AcademyMember(
+        academy_id=academy.id,
+        user_id=owner_user.id,
+        role=normalized_owner_role,
+        membership_status="ACTIVE",
+        joined_at=datetime.utcnow(),
+    )
+    db.session.add(lead_member)
+    _promote_organizer_if_needed(owner_user, normalized_owner_role)
+
+    audit = AuditLog(
+        user_id=creator_user.id,
+        action_type="ACADEMY_CREATED_DIRECTLY",
+        target_id=academy.id,
+        target_name=academy.name,
+        reason="Platform Superadmin created academy directly",
+        explanation=(
+            f"Academy '{academy.name}' created ACTIVE with slug '{slug}'; "
+            f"Head Coach / Owner: {owner_user.username} ({normalized_owner_role})"
+        ),
+    )
+    db.session.add(audit)
+    db.session.commit()
+    return academy
+
+
 def add_academy_member(
     academy_id: int,
     user_id: int,
     role: str = ACADEMY_ROLE_MEMBER,
     acting_user: Optional[User] = None,
+    assigned_coach_id: Optional[int] = None,
 ) -> AcademyMember:
     """
     Enrolls a user into an academy.
@@ -241,9 +453,15 @@ def add_academy_member(
         if not has_permission(acting_user, PERM_ACADEMY_MEMBERS_MANAGE, scope=scope):
             raise PermissionError("You do not have permission to manage members for this academy.")
 
+    norm_role = (role or ACADEMY_ROLE_MEMBER).strip().lower()
+    if norm_role not in ACADEMY_ROLES:
+        raise ValueError(f"Invalid academy role '{role}'.")
+
     user = db.session.get(User, user_id)
     if not user:
         raise ValueError("User not found.")
+
+    coach_user = _validate_coach_assignment(academy_id, assigned_coach_id)
 
     # 1. Check existing active membership across ALL academies
     active_membership = get_user_active_academy_membership(user_id)
@@ -267,8 +485,10 @@ def add_academy_member(
 
     if existing_in_target:
         existing_in_target.membership_status = "ACTIVE"
-        existing_in_target.role = role
+        existing_in_target.role = norm_role
+        existing_in_target.assigned_coach_id = coach_user.id if coach_user else None
         existing_in_target.left_at = None
+        _promote_organizer_if_needed(user, norm_role)
         db.session.commit()
         return existing_in_target
 
@@ -276,11 +496,13 @@ def add_academy_member(
     new_member = AcademyMember(
         academy_id=academy_id,
         user_id=user_id,
-        role=role,
+        role=norm_role,
+        assigned_coach_id=coach_user.id if coach_user else None,
         membership_status="ACTIVE",
         joined_at=datetime.utcnow(),
     )
     db.session.add(new_member)
+    _promote_organizer_if_needed(user, norm_role)
 
     if acting_user:
         audit = AuditLog(
@@ -289,12 +511,257 @@ def add_academy_member(
             target_id=academy_id,
             target_name=academy.name,
             reason="Added member to academy",
-            explanation=f"Added {user.username} as {role}",
+            explanation=f"Added {user.username} as {norm_role}",
         )
         db.session.add(audit)
 
     db.session.commit()
     return new_member
+
+
+def onboard_academy_member(
+    academy_id: int,
+    acting_user: User,
+    full_name: str,
+    dob_val: Any,
+    gender: str,
+    contact_number: str = "",
+    email: str = "",
+    role: str = ACADEMY_ROLE_MEMBER,
+    assigned_coach_id: Optional[int] = None,
+) -> Tuple[AcademyMember, Player, bool]:
+    """
+    Quick-onboards a new or existing player/coach into an academy using Date of Birth,
+    auto-calculating Age Category, Gender, Role (Head Coach / Coach / Member / Admin),
+    and Coach reporting line without requiring pre-registration.
+    """
+    academy = db.session.get(Academy, academy_id)
+    if not academy or academy.status != "ACTIVE":
+        raise ValueError("Target academy does not exist or is not active.")
+
+    scope = {"academy_id": academy.id, "academy": academy}
+    if not has_permission(acting_user, PERM_ACADEMY_MEMBERS_MANAGE, scope=scope):
+        raise PermissionError("You do not have permission to manage members for this academy.")
+
+    clean_name = (full_name or "").strip()
+    if len(clean_name) < 2:
+        raise ValueError("Full name must be at least 2 characters.")
+
+    dob = parse_date_safe(dob_val)
+    if not dob:
+        raise ValueError("A valid Date of Birth (YYYY-MM-DD) is required.")
+    if dob > date.today():
+        raise ValueError("Date of Birth cannot be in the future.")
+
+    norm_gender = _normalize_gender(gender)
+    norm_role = (role or ACADEMY_ROLE_MEMBER).strip().lower()
+    if norm_role not in ACADEMY_ROLES:
+        raise ValueError(f"Invalid role '{role}'.")
+
+    coach_user = _validate_coach_assignment(academy_id, assigned_coach_id)
+    coach_name = (coach_user.full_name or coach_user.username) if coach_user else None
+
+    clean_email = (email or "").strip().lower()
+    clean_phone = _normalize_10_digit_phone(contact_number, field_name="Contact Number") or ""
+    created_new_user = False
+
+    user = None
+    if clean_email:
+        if "@" not in clean_email:
+            raise ValueError("Please enter a valid email address or leave email blank.")
+        user = User.query.filter(db.func.lower(User.email) == clean_email).first()
+
+    if not user:
+        created_new_user = True
+        username = _generate_unique_username(clean_name)
+        generated_email = clean_email or f"{username}.{secrets.token_hex(3)}@academy.local"
+        user = User(
+            username=username,
+            email=generated_email,
+            full_name=clean_name,
+            phone_number=clean_phone or None,
+            role="player" if norm_role in (ACADEMY_ROLE_MEMBER, ACADEMY_ROLE_COACH) else "admin",
+            registration_intent="player",
+            profile_completed=True,
+            account_status="ACTIVE",
+        )
+        user.set_password(secrets.token_urlsafe(16))
+        db.session.add(user)
+        db.session.flush()
+    else:
+        if not user.full_name:
+            user.full_name = clean_name
+        if clean_phone and not user.phone_number:
+            user.phone_number = clean_phone
+
+    # Enforce single active academy membership before saving member/player changes
+    active_membership = get_user_active_academy_membership(user.id)
+    if active_membership and active_membership.academy_id != academy_id:
+        other_academy = db.session.get(Academy, active_membership.academy_id)
+        other_name = (
+            other_academy.name if other_academy else f"Academy #{active_membership.academy_id}"
+        )
+        raise ValueError(f"User '{user.username}' is already an active member of '{other_name}'.")
+
+    age_category = determine_age_category(dob=dob)
+    player = Player.query.filter_by(user_id=user.id).first()
+    if not player:
+        player = Player(
+            user_id=user.id,
+            name=clean_name,
+            dob=dob,
+            gender=norm_gender,
+            contact_number=clean_phone or None,
+            email=clean_email or user.email,
+            age_category=age_category,
+            academy=academy.name,
+            coach=coach_name,
+            current_status="Active",
+            profile_status="complete",
+        )
+        db.session.add(player)
+    else:
+        player.name = clean_name
+        player.dob = dob
+        player.gender = norm_gender
+        player.age_category = age_category
+        player.academy = academy.name
+        if clean_phone:
+            player.contact_number = clean_phone
+        if coach_name:
+            player.coach = coach_name
+
+    existing_in_target = AcademyMember.query.filter_by(
+        academy_id=academy_id, user_id=user.id
+    ).first()
+    if existing_in_target:
+        existing_in_target.membership_status = "ACTIVE"
+        existing_in_target.role = norm_role
+        existing_in_target.assigned_coach_id = coach_user.id if coach_user else None
+        existing_in_target.left_at = None
+        member = existing_in_target
+    else:
+        member = AcademyMember(
+            academy_id=academy_id,
+            user_id=user.id,
+            role=norm_role,
+            assigned_coach_id=coach_user.id if coach_user else None,
+            membership_status="ACTIVE",
+            joined_at=datetime.utcnow(),
+        )
+        db.session.add(member)
+
+    _promote_organizer_if_needed(user, norm_role)
+
+    audit = AuditLog(
+        user_id=acting_user.id,
+        action_type="ACADEMY_MEMBER_ONBOARDED",
+        target_id=academy_id,
+        target_name=academy.name,
+        reason="Onboarded member with DOB and Gender",
+        explanation=(
+            f"Onboarded '{clean_name}' as {norm_role} (Gender: {norm_gender}, DOB: {dob.isoformat()})"
+        ),
+    )
+    db.session.add(audit)
+    db.session.commit()
+    return member, player, created_new_user
+
+
+def update_academy_member_hierarchy(
+    academy_id: int,
+    member_id: int,
+    acting_user: User,
+    new_role: Optional[str] = None,
+    assigned_coach_id: Optional[int] = None,
+    clear_coach: bool = False,
+) -> AcademyMember:
+    """Updates an academy member's role and/or assigned coach cleanly with audit logging."""
+    academy = db.session.get(Academy, academy_id)
+    if not academy or academy.status != "ACTIVE":
+        raise ValueError("Target academy does not exist or is not active.")
+
+    scope = {"academy_id": academy.id, "academy": academy}
+    if not has_permission(acting_user, PERM_ACADEMY_MEMBERS_MANAGE, scope=scope):
+        raise PermissionError("You do not have permission to manage members for this academy.")
+
+    member = AcademyMember.query.filter_by(
+        id=member_id, academy_id=academy_id, membership_status="ACTIVE"
+    ).first()
+    if not member:
+        raise ValueError("Active academy member record not found.")
+
+    if new_role:
+        norm_role = new_role.strip().lower()
+        if norm_role not in ACADEMY_ROLES:
+            raise ValueError(f"Invalid role '{new_role}'.")
+        if member.user_id == academy.owner_id and norm_role not in (
+            ACADEMY_ROLE_OWNER,
+            ACADEMY_ROLE_HEAD_COACH,
+            ACADEMY_ROLE_ADMIN,
+        ):
+            raise ValueError("Cannot demote the primary academy owner below leadership role.")
+        member.role = norm_role
+        _promote_organizer_if_needed(member.user, norm_role)
+
+    player = Player.query.filter_by(user_id=member.user_id).first()
+    if clear_coach:
+        member.assigned_coach_id = None
+        if player:
+            player.coach = None
+    elif assigned_coach_id is not None:
+        if assigned_coach_id == member.user_id:
+            raise ValueError("A member cannot be assigned as their own coach.")
+        coach_user = _validate_coach_assignment(academy_id, assigned_coach_id)
+        member.assigned_coach_id = coach_user.id if coach_user else None
+        if player and coach_user:
+            player.coach = coach_user.full_name or coach_user.username
+
+    audit = AuditLog(
+        user_id=acting_user.id,
+        action_type="ACADEMY_MEMBER_UPDATED",
+        target_id=academy_id,
+        target_name=academy.name,
+        reason="Updated member role or coach assignment",
+        explanation=f"Member #{member.id} updated (role={member.role}, coach_id={member.assigned_coach_id})",
+    )
+    db.session.add(audit)
+    db.session.commit()
+    return member
+
+
+def remove_academy_member(academy_id: int, member_id: int, acting_user: User) -> None:
+    """Removes an active member from the academy (sets status REMOVED)."""
+    academy = db.session.get(Academy, academy_id)
+    if not academy or academy.status != "ACTIVE":
+        raise ValueError("Target academy does not exist or is not active.")
+
+    scope = {"academy_id": academy.id, "academy": academy}
+    if not has_permission(acting_user, PERM_ACADEMY_MEMBERS_MANAGE, scope=scope):
+        raise PermissionError("You do not have permission to manage members for this academy.")
+
+    member = AcademyMember.query.filter_by(
+        id=member_id, academy_id=academy_id, membership_status="ACTIVE"
+    ).first()
+    if not member:
+        raise ValueError("Active academy member record not found.")
+
+    if member.user_id == academy.owner_id:
+        raise ValueError("Cannot remove the primary academy owner.")
+
+    member.membership_status = "REMOVED"
+    member.left_at = datetime.utcnow()
+
+    audit = AuditLog(
+        user_id=acting_user.id,
+        action_type="ACADEMY_MEMBER_REMOVED",
+        target_id=academy_id,
+        target_name=academy.name,
+        reason="Removed member from academy",
+        explanation=f"Removed user #{member.user_id} from '{academy.name}'",
+    )
+    db.session.add(audit)
+    db.session.commit()
 
 
 def transfer_user_academy_membership(

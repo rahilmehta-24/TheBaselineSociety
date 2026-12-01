@@ -3,45 +3,43 @@
 {% block title %}Join {{ academy.name }} - The Baseline Society{% endblock %}
 
 {% block content %}
-<div class="container py-4">
-    <div class="row justify-content-center">
-        <div class="col-md-6">
-            <div class="card shadow-sm border-0">
-                <div class="card-body text-center p-5">
-                    <h2 class="mb-3">Join {{ academy.name }}</h2>
+<div class="container" style="max-width: 620px; margin: 2rem auto 3.5rem; padding: 0 1rem;">
+    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-md);">
+        <div style="background: var(--gradient-court); color: #FFFFFF; padding: 1.5rem 1.75rem; border-bottom: 3px solid var(--accent-secondary); text-align: center;">
+            <span style="font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-secondary); font-weight: 700;">Membership Enrollment</span>
+            <h2 style="margin: 0.25rem 0 0; font-family: var(--font-display); font-size: 1.8rem; color: #FFFFFF;">Join {{ academy.name }}</h2>
+        </div>
 
-                    {% if current_membership and current_membership.academy_id != academy.id %}
-                        <div class="alert alert-warning text-start">
-                            <h6 class="fw-bold mb-1"><i class="bi bi-exclamation-triangle-fill me-1"></i> Single Active Academy Policy</h6>
-                            <p class="small mb-2">
-                                You are currently an active member of <strong>{{ current_membership.academy.name if current_membership.academy else 'another academy' }}</strong>.
-                                Under Baseline Society rules, you can only hold one active academy membership at a time.
-                            </p>
-                            <p class="small mb-0 text-muted">
-                                If you transfer, your active membership will switch to {{ academy.name }}. All your past match and tournament history will remain safely recorded under your profile.
-                            </p>
-                        </div>
-
-                        <form method="POST" action="{{ url_for('academy.transfer', slug=academy.url_slug) }}">
-                            <div class="d-grid gap-2">
-                                <button type="submit" class="btn btn-warning btn-lg" onclick="return confirm('Transfer your active membership to {{ academy.name }}?');">
-                                    <i class="bi bi-arrow-left-right me-1"></i> Transfer Membership to {{ academy.name }}
-                                </button>
-                                <a href="{{ url_for('academy.dashboard', slug=academy.url_slug) }}" class="btn btn-outline-secondary">Cancel</a>
-                            </div>
-                        </form>
-                    {% else %}
-                        <p class="text-muted mb-4">By joining this verified academy, you will gain access to its internal announcements, coaching programs, and club events.</p>
-
-                        <form method="POST" action="{{ url_for('academy.join', slug=academy.url_slug) }}">
-                            <div class="d-grid gap-2">
-                                <button type="submit" class="btn btn-primary btn-lg">Join Academy Now</button>
-                                <a href="{{ url_for('academy.dashboard', slug=academy.url_slug) }}" class="btn btn-outline-secondary">Back to Dashboard</a>
-                            </div>
-                        </form>
-                    {% endif %}
+        <div style="padding: 1.75rem; text-align: center;">
+            {% if current_membership and current_membership.academy_id != academy.id %}
+                <div style="background: rgba(201, 165, 92, 0.14); border: 1px solid var(--accent-secondary); border-left: 4px solid var(--accent-secondary); border-radius: var(--radius-md); padding: 1rem 1.15rem; text-align: left; margin-bottom: 1.5rem;">
+                    <div style="font-weight: 700; color: #7A5F1E; margin-bottom: 0.35rem;">Single Active Academy Policy</div>
+                    <p style="margin: 0 0 0.5rem; font-size: 0.88rem; color: var(--text-secondary);">
+                        You are currently an active member of <strong>{{ current_membership.academy.name if current_membership.academy else 'another academy' }}</strong>. Under Baseline Society rules, you can only hold one active academy membership at a time.
+                    </p>
+                    <p style="margin: 0; font-size: 0.82rem; color: var(--text-muted);">
+                        Transferring switches your active academy to {{ academy.name }} while keeping all past match and tournament snapshots intact.
+                    </p>
                 </div>
-            </div>
+
+                <form method="POST" action="{{ url_for('academy.transfer', slug=academy.url_slug) }}" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-primary" style="justify-content: center;" onclick="return confirm('Transfer your active membership to {{ academy.name }}?');">
+                        Transfer Membership to {{ academy.name }}
+                    </button>
+                    <a href="{{ url_for('academy.dashboard', slug=academy.url_slug) }}" class="btn btn-secondary" style="justify-content: center; text-decoration: none;">Cancel</a>
+                </form>
+            {% else %}
+                <p style="color: var(--text-secondary); font-size: 0.94rem; line-height: 1.6; margin: 0 0 1.5rem;">
+                    By joining <strong>{{ academy.name }}</strong>, you gain access to its announcements, coaching programs, and internal club events.
+                </p>
+
+                <form method="POST" action="{{ url_for('academy.join', slug=academy.url_slug) }}" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-primary" style="justify-content: center;">Join Academy Now</button>
+                    <a href="{{ url_for('academy.dashboard', slug=academy.url_slug) }}" class="btn btn-secondary" style="justify-content: center; text-decoration: none;">Back to Dashboard</a>
+                </form>
+            {% endif %}
         </div>
     </div>
 </div>

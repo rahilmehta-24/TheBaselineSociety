@@ -827,6 +827,57 @@ def platform_review_academy_application(app_id):
     return redirect(url_for("auth.platform_academy_applications"))
 
 
+@auth_bp.route("/admin/platform/academies/create", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def platform_create_academy():
+    """Platform Superadmin directly creates and immediately activates a verified Academy."""
+    from app.services.academy_service import create_academy_directly
+
+    current_user = get_current_user()
+    data = {
+        "name": request.form.get("name"),
+        "description": request.form.get("description"),
+        "address": request.form.get("address"),
+        "city": request.form.get("city"),
+        "state": request.form.get("state"),
+        "country": request.form.get("country"),
+        "contact_email": request.form.get("contact_email"),
+        "contact_phone": request.form.get("contact_phone"),
+        "sports_offered": request.form.get("sports_offered"),
+        "website_url": request.form.get("website_url"),
+    }
+    head_coach_email = (request.form.get("head_coach_email") or "").strip()
+    head_coach_name = (request.form.get("head_coach_name") or "").strip()
+    head_coach_phone = (request.form.get("head_coach_phone") or "").strip()
+    owner_role = (request.form.get("owner_role") or "head_coach").strip()
+
+    try:
+        academy = create_academy_directly(
+            creator_user=current_user,
+            data=data,
+            head_coach_email=head_coach_email or None,
+            head_coach_name=head_coach_name or None,
+            head_coach_phone=head_coach_phone or None,
+            owner_role=owner_role,
+        )
+        flash(
+            f"Academy '{academy.name}' created and activated immediately!",
+            "success",
+        )
+        next_target = (request.form.get("next") or "").strip()
+        if next_target == "hub":
+            return redirect(url_for("academy.dashboard", slug=academy.url_slug))
+        if next_target == "directory":
+            return redirect(url_for("academy.index"))
+    except (ValueError, PermissionError) as e:
+        flash(str(e), "error")
+        if (request.form.get("next") or "").strip() == "directory":
+            return redirect(url_for("academy.index"))
+
+    return redirect(url_for("auth.platform_academy_applications"))
+
+
 @auth_bp.route("/profile")
 @login_required
 def profile():

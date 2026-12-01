@@ -1,5 +1,6 @@
 from flask import Blueprint, render_template, redirect, url_for, flash, request, abort
 import csv
+from datetime import date
 from app import db
 from app.domain.models import (
     Academy,
@@ -8,17 +9,30 @@ from app.domain.models import (
     AcademyApplication,
     Tournament,
     User,
+    Player,
+    calculate_age_from_dob,
 )
 from app.web.controllers.auth import login_required, get_current_user
 from app.services.academy_service import (
     submit_academy_application,
     add_academy_member,
+    onboard_academy_member,
+    update_academy_member_hierarchy,
+    remove_academy_member,
     transfer_user_academy_membership,
     leave_academy_membership,
     get_user_active_academy_membership,
 )
 from app.services.rbac_service import has_permission
-from app.domain.constants import PERM_ACADEMY_MEMBERS_MANAGE
+from app.domain.constants import (
+    PERM_ACADEMY_MEMBERS_MANAGE,
+    ACADEMY_ROLE_OWNER,
+    ACADEMY_ROLE_ADMIN,
+    ACADEMY_ROLE_HEAD_COACH,
+    ACADEMY_ROLE_COACH,
+    VALID_GENDERS,
+    VALID_SPORTS,
+)
 
 academy_bp = Blueprint("academy", __name__, url_prefix="/academies")
 
@@ -29,14 +43,44 @@ def index():
     academies = Academy.query.filter_by(status="ACTIVE").order_by(Academy.created_at.desc()).all()
     current_user = get_current_user()
     user_app = None
+    active_membership = None
     if current_user:
         user_app = (
             AcademyApplication.query.filter_by(applicant_id=current_user.id)
             .order_by(AcademyApplication.created_at.desc())
             .first()
         )
+        active_membership = get_user_active_academy_membership(current_user.id)
 
-    return render_template("academy/index.html", academies=academies, user_application=user_app)
+    # Pre-compute active member & tournament counts for display
+    academy_stats = {}
+    for acad in academies:
+        active_mems = [
+            m for m in acad.members if getattr(m, "membership_status", "ACTIVE") == "ACTIVE"
+        ]
+        head_coach_mem = next(
+            (m for m in active_mems if m.role in (ACADEMY_ROLE_HEAD_COACH, ACADEMY_ROLE_OWNER)),
+            None,
+        )
+        academy_stats[acad.id] = {
+            "member_count": len(active_mems),
+            "tournament_count": len(acad.tournaments),
+            "head_coach_name": (
+                (head_coach_mem.user.full_name or head_coach_mem.user.username)
+                if head_coach_mem and head_coach_mem.user
+                else (acad.owner.full_name or acad.owner.username if acad.owner else "Academy Lead")
+            ),
+        }
+
+    return render_template(
+        "academy/index.html",
+        academies=academies,
+        academy_stats=academy_stats,
+        user_application=user_app,
+        active_membership=active_membership,
+        is_superadmin=(current_user.role == "superadmin") if current_user else False,
+        sports_options=VALID_SPORTS,
+    )
 
 
 @academy_bp.route("/apply", methods=["GET", "POST"])
@@ -123,6 +167,30 @@ def dashboard(slug):
             is_member = True
             member_role = membership.role
 
+    scope = {"academy_id": academy.id, "academy": academy}
+    can_manage = bool(
+        current_user and has_permission(current_user, PERM_ACADEMY_MEMBERS_MANAGE, scope=scope)
+    )
+
+    active_members = AcademyMember.query.filter_by(
+        academy_id=academy.id, membership_status="ACTIVE"
+    ).all()
+    head_coaches = [
+        m for m in active_members if m.role in (ACADEMY_ROLE_HEAD_COACH, ACADEMY_ROLE_OWNER)
+    ]
+    coaches = [m for m in active_members if m.role == ACADEMY_ROLE_COACH]
+    players_only = [
+        m
+        for m in active_members
+        if m.role
+        not in (
+            ACADEMY_ROLE_OWNER,
+            ACADEMY_ROLE_HEAD_COACH,
+            ACADEMY_ROLE_ADMIN,
+            ACADEMY_ROLE_COACH,
+        )
+    ]
+
     announcements = (
         AcademyAnnouncement.query.filter_by(academy_id=academy.id)
         .order_by(AcademyAnnouncement.created_at.desc())
@@ -145,6 +213,11 @@ def dashboard(slug):
         academy=academy,
         is_member=is_member,
         member_role=member_role,
+        can_manage=can_manage,
+        head_coaches=head_coaches,
+        coaches=coaches,
+        players_count=len(players_only),
+        total_active_members=len(active_members),
         announcements=announcements,
         tournaments=tournaments,
         active_membership_elsewhere=active_membership_elsewhere,
@@ -224,7 +297,7 @@ def leave(slug):
 @academy_bp.route("/<slug>/members", methods=["GET", "POST"])
 @login_required
 def members(slug):
-    """Manage members (Academy Admin/Owner or Superadmin)."""
+    """Manage academy hierarchy & roster (Head Coach/Owner/Admin or Superadmin)."""
     academy = Academy.query.filter_by(url_slug=slug).first_or_404()
     current_user = get_current_user()
 
@@ -235,18 +308,88 @@ def members(slug):
     if request.method == "POST":
         action = request.form.get("action")
 
-        if action == "add_manual":
+        if action == "quick_onboard":
+            full_name = request.form.get("full_name", "")
+            dob_str = request.form.get("dob", "")
+            gender = request.form.get("gender", "")
+            contact_number = request.form.get("contact_number", "")
+            email = request.form.get("email", "")
+            role = request.form.get("role", "member")
+            assigned_coach_id = request.form.get("assigned_coach_id", type=int)
+            try:
+                member, player, created = onboard_academy_member(
+                    academy_id=academy.id,
+                    acting_user=current_user,
+                    full_name=full_name,
+                    dob_val=dob_str,
+                    gender=gender,
+                    contact_number=contact_number,
+                    email=email,
+                    role=role,
+                    assigned_coach_id=assigned_coach_id,
+                )
+                suffix = " (new profile created)" if created else " (existing profile linked)"
+                flash(
+                    f"Added {player.name} as {member.role.replace('_', ' ').title()}{suffix}.",
+                    "success",
+                )
+            except (ValueError, PermissionError) as e:
+                flash(str(e), "error")
+
+        elif action == "add_manual":
             email = (request.form.get("email") or "").strip().lower()
             role = request.form.get("role", "member")
-            user = User.query.filter_by(email=email).first()
+            assigned_coach_id = request.form.get("assigned_coach_id", type=int)
+            user = User.query.filter(db.func.lower(User.email) == email).first() if email else None
             if not user:
-                flash("User with that email not found. They must register first.", "error")
+                flash(
+                    "User with that email not found. Use Quick-Onboard to create a profile.",
+                    "error",
+                )
             else:
                 try:
-                    add_academy_member(academy.id, user.id, role=role, acting_user=current_user)
-                    flash(f"Added {user.username} to {academy.name}.", "success")
-                except ValueError as e:
+                    add_academy_member(
+                        academy.id,
+                        user.id,
+                        role=role,
+                        acting_user=current_user,
+                        assigned_coach_id=assigned_coach_id,
+                    )
+                    flash(f"Added {user.full_name or user.username} to {academy.name}.", "success")
+                except (ValueError, PermissionError) as e:
                     flash(str(e), "error")
+
+        elif action == "update_member":
+            member_id = request.form.get("member_id", type=int)
+            new_role = request.form.get("role")
+            coach_raw = request.form.get("assigned_coach_id", "")
+            clear_coach = coach_raw == "none"
+            assigned_coach_id = None
+            if coach_raw and coach_raw != "none":
+                try:
+                    assigned_coach_id = int(coach_raw)
+                except ValueError:
+                    assigned_coach_id = None
+            try:
+                update_academy_member_hierarchy(
+                    academy_id=academy.id,
+                    member_id=member_id,
+                    acting_user=current_user,
+                    new_role=new_role or None,
+                    assigned_coach_id=assigned_coach_id,
+                    clear_coach=clear_coach,
+                )
+                flash("Member role and reporting hierarchy updated.", "success")
+            except (ValueError, PermissionError) as e:
+                flash(str(e), "error")
+
+        elif action == "remove_member":
+            member_id = request.form.get("member_id", type=int)
+            try:
+                remove_academy_member(academy.id, member_id, current_user)
+                flash("Member removed from academy roster.", "info")
+            except (ValueError, PermissionError) as e:
+                flash(str(e), "error")
 
         elif action == "upload_csv":
             if "csv_file" not in request.files:
@@ -254,19 +397,19 @@ def members(slug):
             else:
                 file = request.files["csv_file"]
                 if file.filename != "":
-                    content = file.read().decode("utf-8").splitlines()
+                    content = file.read().decode("utf-8", errors="ignore").splitlines()
                     reader = csv.reader(content)
                     added = 0
-                    not_found = 0
-                    conflicts = 0
+                    skipped = 0
                     for idx, row in enumerate(reader):
-                        if idx == 0:
-                            continue  # Skip header
-                        if len(row) > 0:
+                        if idx == 0 or not row:
+                            continue
+                        # Format A (Email-only legacy CSV): column 0 contains email
+                        if len(row) == 1 or ("@" in row[0] and len(row) < 4):
                             email = row[0].strip().lower()
-                            user = User.query.filter_by(email=email).first()
+                            user = User.query.filter(db.func.lower(User.email) == email).first()
                             if not user:
-                                not_found += 1
+                                skipped += 1
                                 continue
                             try:
                                 add_academy_member(
@@ -274,13 +417,44 @@ def members(slug):
                                 )
                                 added += 1
                             except ValueError:
-                                conflicts += 1
+                                skipped += 1
+                        else:
+                            # Format B (Extended CSV): Name, Email, Mobile, DOB (YYYY-MM-DD), Gender, Role, Coach Email
+                            full_name = row[0].strip() if len(row) > 0 else ""
+                            email = row[1].strip().lower() if len(row) > 1 else ""
+                            mobile = row[2].strip() if len(row) > 2 else ""
+                            dob_str = row[3].strip() if len(row) > 3 else ""
+                            gender = row[4].strip() if len(row) > 4 else "Male"
+                            role = (
+                                row[5].strip().lower()
+                                if len(row) > 5 and row[5].strip()
+                                else "member"
+                            )
+                            coach_email = row[6].strip().lower() if len(row) > 6 else ""
+                            coach_user = (
+                                User.query.filter(db.func.lower(User.email) == coach_email).first()
+                                if coach_email
+                                else None
+                            )
+                            try:
+                                onboard_academy_member(
+                                    academy_id=academy.id,
+                                    acting_user=current_user,
+                                    full_name=full_name,
+                                    dob_val=dob_str,
+                                    gender=gender,
+                                    contact_number=mobile,
+                                    email=email,
+                                    role=role,
+                                    assigned_coach_id=coach_user.id if coach_user else None,
+                                )
+                                added += 1
+                            except ValueError:
+                                skipped += 1
 
-                    msg = f"Successfully added {added} members."
-                    if not_found:
-                        msg += f" {not_found} emails not found."
-                    if conflicts:
-                        msg += f" {conflicts} users skipped because they have active memberships in other academies."
+                    msg = f"Imported {added} squad members."
+                    if skipped:
+                        msg += f" {skipped} rows skipped due to invalid data or existing academy conflict."
                     flash(msg, "info")
 
         return redirect(url_for("academy.members", slug=slug))
@@ -288,7 +462,73 @@ def members(slug):
     memberships = AcademyMember.query.filter_by(
         academy_id=academy.id, membership_status="ACTIVE"
     ).all()
-    return render_template("academy/members.html", academy=academy, memberships=memberships)
+
+    user_ids = [m.user_id for m in memberships]
+    players_by_user = {}
+    if user_ids:
+        for p in Player.query.filter(Player.user_id.in_(user_ids)).all():
+            players_by_user[p.user_id] = p
+
+    coach_candidates = [
+        m
+        for m in memberships
+        if m.role
+        in (ACADEMY_ROLE_OWNER, ACADEMY_ROLE_HEAD_COACH, ACADEMY_ROLE_COACH, ACADEMY_ROLE_ADMIN)
+    ]
+
+    roster_rows = []
+    role_priority = {
+        ACADEMY_ROLE_OWNER: 0,
+        ACADEMY_ROLE_HEAD_COACH: 1,
+        ACADEMY_ROLE_ADMIN: 2,
+        ACADEMY_ROLE_COACH: 3,
+    }
+    for m in sorted(
+        memberships,
+        key=lambda x: (
+            role_priority.get(x.role, 9),
+            (x.user.full_name or x.user.username or "").lower(),
+        ),
+    ):
+        p = players_by_user.get(m.user_id)
+        dob = p.dob if p else None
+        computed_age = calculate_age_from_dob(dob) if dob else None
+        roster_rows.append(
+            {
+                "member": m,
+                "user": m.user,
+                "player": p,
+                "dob": dob,
+                "age": computed_age,
+                "gender": p.gender if p else None,
+                "age_category": p.age_category if p else None,
+                "assigned_coach": m.assigned_coach,
+            }
+        )
+
+    head_coach_count = sum(
+        1 for m in memberships if m.role in (ACADEMY_ROLE_OWNER, ACADEMY_ROLE_HEAD_COACH)
+    )
+    coach_count = sum(1 for m in memberships if m.role == ACADEMY_ROLE_COACH)
+    player_count = sum(
+        1
+        for m in memberships
+        if m.role
+        not in (ACADEMY_ROLE_OWNER, ACADEMY_ROLE_HEAD_COACH, ACADEMY_ROLE_ADMIN, ACADEMY_ROLE_COACH)
+    )
+
+    return render_template(
+        "academy/members.html",
+        academy=academy,
+        memberships=memberships,
+        roster_rows=roster_rows,
+        coach_candidates=coach_candidates,
+        head_coach_count=head_coach_count,
+        coach_count=coach_count,
+        player_count=player_count,
+        today_iso=date.today().isoformat(),
+        valid_genders=VALID_GENDERS,
+    )
 
 
 @academy_bp.route("/<slug>/announcements", methods=["POST"])
