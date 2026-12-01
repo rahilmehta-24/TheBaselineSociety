@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ tournament.name }} - Executive Financial &amp; Analytics Report</title>
+    <style>
+        @page {
+            size: a4 portrait;
+            margin: 10mm 11mm 12mm 11mm;
+        }
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            color: #0B2B20;
+            background-color: #ffffff;
+            margin: 0;
+            padding: 0;
+            font-size: 8pt;
+            line-height: 1.4;
+        }
+        .header-table {
+            width: 100%;
+            border-bottom: 2px solid #C9A55C;
+            padding-bottom: 6px;
+            margin-bottom: 10px;
+        }
+        .header-table td {
+            vertical-align: middle;
+        }
+        .title {
+            font-size: 15pt;
+            font-weight: bold;
+            color: #0F3D2E;
+        }
+        .subtitle {
+            font-size: 9pt;
+            font-weight: bold;
+            color: #4A5752;
+            margin-top: 2px;
+        }
+        .meta {
+            font-size: 7pt;
+            color: #7D8B85;
+            margin-top: 2px;
+        }
+        .badge {
+            background-color: #0F3D2E;
+            color: #FDFBF6;
+            border-bottom: 2px solid #C9A55C;
+            font-size: 7pt;
+            font-weight: bold;
+            padding: 4px 8px;
+            text-align: center;
+            display: inline-block;
+        }
+        .kpi-table {
+            width: 100%;
+            border-collapse: separate;
+            margin-bottom: 12px;
+        }
+        .kpi-cell {
+            width: 20%;
+            border: 1px solid #E2DBD2;
+            background-color: #FAF8F5;
+            padding: 6px;
+            text-align: center;
+            vertical-align: middle;
+        }
+        .kpi-label {
+            font-size: 6.2pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            color: #7D8B85;
+            margin-bottom: 3px;
+        }
+        .kpi-val {
+            font-size: 10.5pt;
+            font-weight: bold;
+            color: #0F3D2E;
+        }
+        .kpi-sub {
+            font-size: 6pt;
+            color: #4A5752;
+            margin-top: 2px;
+        }
+        .section-title {
+            font-size: 9.5pt;
+            font-weight: bold;
+            color: #0F3D2E;
+            border-bottom: 1px solid #E2DBD2;
+            padding-bottom: 3px;
+            margin-top: 10px;
+            margin-bottom: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+        table.data {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 10px;
+        }
+        table.data th {
+            background-color: #0F3D2E;
+            color: #FFFFFF;
+            font-size: 7pt;
+            font-weight: bold;
+            text-align: left;
+            padding: 5px 6px;
+            text-transform: uppercase;
+        }
+        table.data td {
+            padding: 5px 6px;
+            border-bottom: 1px solid #EDE7E0;
+            font-size: 7.5pt;
+            vertical-align: top;
+        }
+        table.data tr:nth-child(even) td {
+            background-color: #FAF8F5;
+        }
+        .right {
+            text-align: right;
+        }
+        .center {
+            text-align: center;
+        }
+        .summary-banner {
+            background-color: #FBF7EE;
+            border: 1px solid #C9A55C;
+            padding: 6px 8px;
+            margin-bottom: 10px;
+            font-size: 7.5pt;
+        }
+        .footer {
+            margin-top: 14px;
+            padding-top: 6px;
+            border-top: 1px solid #E2DBD2;
+            font-size: 6.5pt;
+            color: #7D8B85;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <table class="header-table">
+        <tr>
+            <td style="width: 72%;">
+                <div class="title">{{ tournament.name }}</div>
+                <div class="subtitle">Executive Financial &amp; Operational Debrief Report</div>
+                <div class="meta">
+                    Generated: {{ generated_at_ist }} IST
+                    {% if tournament.start_date %}
+                    &bull; Dates: {{ tournament.start_date.strftime('%d %b %Y') }}{% if tournament.end_date %} - {{ tournament.end_date.strftime('%d %b %Y') }}{% endif %}
+                    {% endif %}
+                    &bull; Categories: {{ tournament.categories|length }}
+                    &bull; Total Entries: {{ analytics.pnl.total_enrolled_count }}
+                </div>
+            </td>
+            <td style="width: 28%; text-align: right;">
+                <span class="badge">COMMITTEE &amp; SPONSOR BRIEF</span>
+            </td>
+        </tr>
+    </table>
+
+    <!-- Executive KPI Strip -->
+    <table class="kpi-table">
+        <tr>
+            <td class="kpi-cell">
+                <div class="kpi-label">Entry Revenue</div>
+                <div class="kpi-val">Rs. {{ '{:,.0f}'.format(analytics.pnl.player_revenue) }}</div>
+                <div class="kpi-sub">UPI: Rs. {{ '{:,.0f}'.format(analytics.pnl.online_revenue) }} | Cash: Rs. {{ '{:,.0f}'.format(analytics.pnl.cash_revenue) }}</div>
+            </td>
+            <td class="kpi-cell">
+                <div class="kpi-label">Sponsors</div>
+                <div class="kpi-val" style="color: #0284C7;">Rs. {{ '{:,.0f}'.format(analytics.pnl.received_sponsors) }}</div>
+                <div class="kpi-sub">Pledged: Rs. {{ '{:,.0f}'.format(analytics.pnl.pledged_sponsors) }}</div>
+            </td>
+            <td class="kpi-cell">
+                <div class="kpi-label">Total Expenses</div>
+                <div class="kpi-val" style="color: #B5593A;">Rs. {{ '{:,.0f}'.format(analytics.pnl.total_expenses) }}</div>
+                <div class="kpi-sub">{{ analytics.pnl.expenses_count }} line items</div>
+            </td>
+            <td class="kpi-cell">
+                <div class="kpi-label">Net Surplus</div>
+                <div class="kpi-val" style="color: {% if analytics.pnl.net_surplus >= 0 %}#059669{% else %}#DC2626{% endif %};">
+                    {% if analytics.pnl.net_surplus >= 0 %}+{% endif %}Rs. {{ '{:,.0f}'.format(analytics.pnl.net_surplus) }}
+                </div>
+                <div class="kpi-sub">Margin: {{ analytics.pnl.profit_margin_pct }}%</div>
+            </td>
+            <td class="kpi-cell">
+                <div class="kpi-label">Pending Due</div>
+                <div class="kpi-val" style="color: #D97706;">Rs. {{ '{:,.0f}'.format(analytics.pnl.pending_receivables) }}</div>
+                <div class="kpi-sub">{{ analytics.pnl.pending_count }} unverified</div>
+            </td>
+        </tr>
+    </table>
+
+    <div class="summary-banner">
+        <strong>Break-Even Analysis:</strong>
+        {% if analytics.pnl.breakeven_entries > 0 %}
+            Fixed expenses of Rs. {{ '{:,.0f}'.format(analytics.pnl.total_expenses) }} required <strong>{{ analytics.pnl.breakeven_entries }} entries</strong>
+            (at avg fee Rs. {{ '{:,.0f}'.format(analytics.pnl.avg_entry_fee) }}). Current entries: <strong>{{ analytics.pnl.total_enrolled_count }}</strong>
+            ({{ analytics.pnl.breakeven_target_ratio }}% of target).
+        {% else %}
+            Current collections total Rs. {{ '{:,.0f}'.format(analytics.pnl.total_income) }} across {{ analytics.pnl.total_enrolled_count }} enrolled entries.
+        {% endif %}
+    </div>
+
+    <!-- Category Revenue Breakdown -->
+    <div class="section-title">1. Category Revenue Breakdown</div>
+    <table class="data">
+        <thead>
+            <tr>
+                <th>Category</th>
+                <th class="center">Entries</th>
+                <th class="right">Team Fee</th>
+                <th class="right">Gross Revenue</th>
+                <th class="right">Share %</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cat in analytics.categories_breakdown %}
+            <tr>
+                <td><strong>{{ cat.name }}</strong></td>
+                <td class="center">{{ cat.entries_count }} {{ cat.unit_label }}</td>
+                <td class="right">Rs. {{ '{:,.0f}'.format(cat.team_fee) }}</td>
+                <td class="right"><strong>Rs. {{ '{:,.0f}'.format(cat.gross_revenue) }}</strong></td>
+                <td class="right">{{ cat.share_pct }}%</td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="center">No categories configured.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Expenses Ledger -->
+    <div class="section-title">2. Itemized Operating Expenses</div>
+    <table class="data">
+        <thead>
+            <tr>
+                <th>Expense Item</th>
+                <th>Category</th>
+                <th>Payment Mode / Ref</th>
+                <th class="right">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for exp in analytics.pnl.expenses %}
+            <tr>
+                <td>
+                    <strong>{{ exp.title }}</strong>
+                    {% if exp.notes %}<div style="font-size: 6.8pt; color: #7D8B85;">{{ exp.notes }}</div>{% endif %}
+                </td>
+                <td>{{ analytics.expense_meta.get(exp.category, {}).get('label', exp.category|title) }}</td>
+                <td>{{ (exp.payment_method or 'cash')|upper }}{% if exp.reference_number %} ({{ exp.reference_number }}){% endif %}</td>
+                <td class="right"><strong>Rs. {{ '{:,.0f}'.format(exp.amount) }}</strong></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4" class="center">No expenses recorded yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Sponsors Tracker -->
+    <div class="section-title">3. Sponsorship &amp; Brand Partners</div>
+    <table class="data">
+        <thead>
+            <tr>
+                <th>Sponsor / Partner</th>
+                <th>Tier</th>
+                <th>Status</th>
+                <th>Deliverables</th>
+                <th class="right">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sp in analytics.pnl.sponsors %}
+            <tr>
+                <td><strong>{{ sp.name }}</strong></td>
+                <td>{{ sp.tier }}</td>
+                <td>{{ (sp.status or 'received')|title }}</td>
+                <td>{{ sp.deliverables or '-' }}</td>
+                <td class="right"><strong>Rs. {{ '{:,.0f}'.format(sp.amount) }}</strong></td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5" class="center">No sponsors recorded yet.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Operational & Match Quality Summary -->
+    <div class="section-title">4. Operational Velocity &amp; Match Quality</div>
+    <table class="data">
+        <thead>
+            <tr>
+                <th>Completed Matches</th>
+                <th>Total Play Time</th>
+                <th>Avg Match Duration</th>
+                <th>Nail-Biter Rate</th>
+                <th>Seeding Accuracy</th>
+                <th>Upsets / Walkovers</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>{{ analytics.velocity.completed_matches }} / {{ analytics.velocity.total_matches }}</td>
+                <td>{{ analytics.velocity.total_play_time_display }}</td>
+                <td>{{ analytics.velocity.avg_duration_display }}</td>
+                <td>{{ analytics.quality.nail_biter_pct }}%</td>
+                <td>{{ analytics.quality.seeding_accuracy_pct }}%</td>
+                <td>{{ analytics.quality.upset_count }} upsets / {{ analytics.quality.walkover_count }} W/O</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="footer">
+        Generated by TourneyPro Financial &amp; Analytics Command Center &bull; Official Committee Record
+    </div>
+</body>
+</html>

@@ -99,6 +99,9 @@
                     </span>
                     {% endif %}
                 </button>
+                <button type="button" id="tabBtnAnalytics" onclick="switchDashboardTab('analytics')" style="padding: 0.5rem 1.1rem; font-size: 0.85rem; font-weight: 600; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-secondary); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <svg class="icon icon-xs"><use href="#icon-bar-chart"></use></svg> Analytics &amp; Finances
+                </button>
                 <button type="button" id="tabBtnStaff" onclick="switchDashboardTab('staff')" style="padding: 0.5rem 1.1rem; font-size: 0.85rem; font-weight: 600; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-secondary); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 0.35rem;">
                     <svg class="icon icon-xs"><use href="#icon-shield"></use></svg> Staff &amp; Umpires ({{ staff_members|length if staff_members else 0 }})
                 </button>
@@ -1207,6 +1210,524 @@
                 </div>
             </div>
 
+            <!-- TAB 7: ANALYTICS & FINANCES -->
+            <div id="tabContentAnalytics" style="display: none;">
+                <style>
+                .analytics-kpi-grid {
+                    display: grid;
+                    grid-template-columns: repeat(5, 1fr);
+                    gap: 0.85rem;
+                    margin-bottom: 1.15rem;
+                }
+                .analytics-kpi-card {
+                    background: var(--bg-card);
+                    border: 1px solid var(--border-color);
+                    border-radius: var(--radius-md);
+                    padding: 0.95rem 1.05rem;
+                    box-shadow: var(--shadow-sm);
+                    position: relative;
+                    overflow: hidden;
+                    min-width: 0;
+                }
+                .analytics-kpi-card::before {
+                    content: '';
+                    position: absolute;
+                    top: 0; left: 0; right: 0;
+                    height: 3px;
+                }
+                .analytics-kpi-card.kpi-revenue::before { background: #059669; }
+                .analytics-kpi-card.kpi-sponsors::before { background: #0284C7; }
+                .analytics-kpi-card.kpi-expense::before { background: #B5593A; }
+                .analytics-kpi-card.kpi-profit::before { background: #C9A55C; }
+                .analytics-kpi-card.kpi-pending::before { background: #D97706; }
+
+                .analytics-kpi-val {
+                    font-size: 1.4rem;
+                    font-weight: 800;
+                    color: var(--text-primary);
+                    letter-spacing: -0.02em;
+                    line-height: 1.15;
+                    margin: 0.3rem 0;
+                }
+                .analytics-breakeven {
+                    background: linear-gradient(135deg, rgba(15, 61, 46, 0.05), rgba(201, 165, 92, 0.1));
+                    border: 1px solid rgba(201, 165, 92, 0.45);
+                    border-radius: var(--radius-md);
+                    padding: 0.9rem 1.1rem;
+                    margin-bottom: 1.15rem;
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    flex-wrap: wrap;
+                    gap: 1rem;
+                }
+                .analytics-split-row {
+                    display: grid;
+                    grid-template-columns: 1.25fr 1fr;
+                    gap: 1.15rem;
+                    margin-bottom: 1.15rem;
+                }
+                .analytics-ops-grid {
+                    display: grid;
+                    grid-template-columns: repeat(3, 1fr);
+                    gap: 1.15rem;
+                }
+                .analytics-stat-box {
+                    background: var(--bg-secondary);
+                    border: 1px solid var(--border-color);
+                    border-radius: var(--radius-sm);
+                    padding: 0.65rem 0.85rem;
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    margin-bottom: 0.5rem;
+                    gap: 0.5rem;
+                }
+                .analytics-court-bar {
+                    flex: 1;
+                    display: flex;
+                    height: 16px;
+                    border-radius: 4px;
+                    overflow: hidden;
+                    background: var(--border-color);
+                }
+                @keyframes analyticsPulse {
+                    0%, 100% { opacity: 1; }
+                    50% { opacity: 0.55; }
+                }
+                @media (max-width: 1120px) {
+                    .analytics-kpi-grid { grid-template-columns: repeat(3, 1fr); }
+                    .analytics-split-row { grid-template-columns: 1fr; }
+                    .analytics-ops-grid { grid-template-columns: 1fr; }
+                }
+                @media (max-width: 640px) {
+                    .analytics-kpi-grid { grid-template-columns: repeat(2, 1fr); }
+                }
+                </style>
+
+                <!-- Top Analytics Command Toolbar -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.1rem; flex-wrap: wrap; gap: 0.75rem;">
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.15rem; color: var(--text-primary); font-weight: 700; display: flex; align-items: center; gap: 0.45rem;">
+                            <svg class="icon icon-sm" style="color: var(--court-green);"><use href="#icon-bar-chart"></use></svg>
+                            Tournament Analytics &amp; Financial Command Center
+                        </h3>
+                        <p style="margin: 0.15rem 0 0; font-size: 0.8rem; color: var(--text-secondary);">
+                            Real-time P&amp;L, break-even analysis, sponsorships, academy rankings, and match execution metrics.
+                        </p>
+                    </div>
+                    <div style="display: flex; gap: 0.45rem; flex-wrap: wrap;">
+                        <a href="{{ url_for('export.export_financial_report_pdf', slug=tournament.url_slug) }}" class="btn btn-small btn-secondary" data-turbo="false" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 600;">
+                            <svg class="icon icon-xs"><use href="#icon-download"></use></svg> Executive Report (PDF)
+                        </a>
+                        <a href="{{ url_for('export.export_financial_ledger_csv', slug=tournament.url_slug) }}" class="btn btn-small btn-secondary" data-turbo="false" style="display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 600;">
+                            <svg class="icon icon-xs"><use href="#icon-file-text"></use></svg> Export Ledger (CSV)
+                        </a>
+                        <button type="button" onclick="openAddSponsorModal()" class="btn btn-small" style="background: #C9A55C; color: #FFFFFF; border: none; font-size: 0.78rem; font-weight: 700; padding: 0.38rem 0.75rem; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; align-items: center; gap: 0.3rem;">
+                            + Add Sponsor
+                        </button>
+                        <button type="button" onclick="openAddExpenseModal()" class="btn btn-small btn-primary" style="font-size: 0.78rem; font-weight: 700; padding: 0.38rem 0.8rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+                            + Record Expense
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 1. EXECUTIVE FINANCIAL KPIS (5 CARDS) -->
+                <div class="analytics-kpi-grid">
+                    <div class="analytics-kpi-card kpi-revenue">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Player Entry Revenue</div>
+                        <div class="analytics-kpi-val tabular-nums">₹{{ '{:,.0f}'.format(analytics.pnl.player_revenue) }}</div>
+                        <div style="font-size: 0.73rem; color: var(--text-secondary);">
+                            <span style="background: rgba(5, 150, 105, 0.12); color: #065F46; padding: 1px 6px; border-radius: 4px; font-weight: 600;">₹{{ '{:,.0f}'.format(analytics.pnl.online_revenue) }} UPI</span>
+                            &bull; ₹{{ '{:,.0f}'.format(analytics.pnl.cash_revenue) }} Cash
+                        </div>
+                    </div>
+
+                    <div class="analytics-kpi-card kpi-sponsors">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Sponsorship Income</div>
+                        <div class="analytics-kpi-val tabular-nums" style="color: #0284C7;">₹{{ '{:,.0f}'.format(analytics.pnl.received_sponsors) }}</div>
+                        <div style="font-size: 0.73rem; color: var(--text-secondary);">
+                            <span style="background: rgba(2, 132, 199, 0.12); color: #0369A1; padding: 1px 6px; border-radius: 4px; font-weight: 600;">₹{{ '{:,.0f}'.format(analytics.pnl.received_sponsors) }} Paid</span>
+                            &bull; ₹{{ '{:,.0f}'.format(analytics.pnl.pledged_sponsors) }} Pledged
+                        </div>
+                    </div>
+
+                    <div class="analytics-kpi-card kpi-expense">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Total Expenses</div>
+                        <div class="analytics-kpi-val tabular-nums" style="color: #B5593A;">₹{{ '{:,.0f}'.format(analytics.pnl.total_expenses) }}</div>
+                        <div style="font-size: 0.73rem; color: var(--text-muted);">
+                            {{ analytics.pnl.expenses_count }} recorded cost item{{ 's' if analytics.pnl.expenses_count != 1 else '' }}
+                        </div>
+                    </div>
+
+                    <div class="analytics-kpi-card kpi-profit">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Net Tournament Surplus</div>
+                        <div class="analytics-kpi-val tabular-nums" style="color: {% if analytics.pnl.net_surplus >= 0 %}#059669{% else %}#DC2626{% endif %};">
+                            {% if analytics.pnl.net_surplus >= 0 %}+{% else %}-{% endif %}₹{{ '{:,.0f}'.format(analytics.pnl.net_surplus|abs) }}
+                        </div>
+                        <div style="font-size: 0.73rem;">
+                            <span style="background: {% if analytics.pnl.net_surplus >= 0 %}rgba(5, 150, 105, 0.12); color: #065F46{% else %}rgba(220, 38, 38, 0.12); color: #991B1B{% endif %}; padding: 1px 6px; border-radius: 4px; font-weight: 600;">
+                                {{ analytics.pnl.profit_margin_pct }}% Net Margin
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="analytics-kpi-card kpi-pending">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Pending Receivables</div>
+                        <div class="analytics-kpi-val tabular-nums" style="color: #D97706;">₹{{ '{:,.0f}'.format(analytics.pnl.pending_receivables) }}</div>
+                        <div style="font-size: 0.73rem;">
+                            <span style="background: rgba(217, 119, 6, 0.12); color: #B45309; padding: 1px 6px; border-radius: 4px; font-weight: 600;">
+                                {{ analytics.pnl.pending_count }} pending verification
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. BREAK-EVEN & TARGET PROGRESS BANNER -->
+                <div class="analytics-breakeven">
+                    <div style="display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 240px;">
+                        <div style="width: 38px; height: 38px; border-radius: 50%; background: var(--accent-primary); color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 1rem; font-weight: 700; flex-shrink: 0;">
+                            {% if analytics.pnl.breakeven_exceeded %}&#10003;{% else %}&#9678;{% endif %}
+                        </div>
+                        <div>
+                            <div style="font-weight: 700; font-size: 0.92rem; color: var(--accent-primary);">
+                                {% if analytics.pnl.total_expenses == 0 %}
+                                    No Fixed Costs Recorded &bull; Current Surplus: +₹{{ '{:,.0f}'.format(analytics.pnl.total_income) }}
+                                {% elif analytics.pnl.breakeven_exceeded %}
+                                    Break-Even Target Exceeded &bull; {{ analytics.pnl.breakeven_target_ratio }}% of Target Achieved
+                                {% else %}
+                                    Break-Even Progress &bull; {{ analytics.pnl.breakeven_target_ratio }}% of Target Covered
+                                {% endif %}
+                            </div>
+                            <div style="font-size: 0.78rem; color: var(--text-secondary); margin-top: 0.15rem;">
+                                {% if analytics.pnl.breakeven_entries > 0 %}
+                                Break-even threshold: <strong>{{ analytics.pnl.breakeven_entries }} entries</strong> (fixed costs ₹{{ '{:,.0f}'.format(analytics.pnl.total_expenses) }}). Current: <strong>{{ analytics.pnl.total_enrolled_count }} entries</strong>.
+                                {% else %}
+                                Record venue, ball, trophy, and staff expenses to automatically track your break-even entry target.
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% if analytics.pnl.breakeven_entries > 0 %}
+                    <div style="flex: 1; max-width: 340px; min-width: 210px;">
+                        <div style="display: flex; justify-content: space-between; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
+                            <span>0 Entries</span>
+                            <span style="color: #D97706;">Target: {{ analytics.pnl.breakeven_entries }}</span>
+                            <span style="color: #059669; font-weight: 700;">Current: {{ analytics.pnl.total_enrolled_count }}</span>
+                        </div>
+                        <div style="height: 9px; background: rgba(15, 61, 46, 0.1); border-radius: 9999px; overflow: hidden;">
+                            <div style="height: 100%; border-radius: 9999px; background: linear-gradient(90deg, #0F3D2E, #059669); width: {{ analytics.pnl.breakeven_pct }}%;"></div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+
+                <!-- 3. REVENUE BREAKDOWN VS EXPENSES & SPONSORS -->
+                <div class="analytics-split-row">
+                    <!-- LEFT: Category Revenue Breakdown -->
+                    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem; min-width: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem; margin-bottom: 0.9rem;">
+                            <h4 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+                                <svg class="icon icon-xs" style="color: var(--court-green);"><use href="#icon-credit-card"></use></svg>
+                                Revenue by Category &amp; Payment Mode
+                            </h4>
+                            <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 600;">{{ analytics.pnl.total_enrolled_count }} Entries</span>
+                        </div>
+
+                        <div style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.3rem;">
+                            Income Source Distribution
+                        </div>
+                        <div style="display: flex; height: 11px; border-radius: 9999px; overflow: hidden; background: var(--bg-secondary); margin-bottom: 0.55rem;">
+                            <div style="background: #0F3D2E; width: {{ analytics.pnl.online_pct }}%;" title="Online UPI: ₹{{ '{:,.0f}'.format(analytics.pnl.online_revenue) }}"></div>
+                            <div style="background: #0284C7; width: {{ analytics.pnl.sponsor_pct }}%;" title="Sponsors: ₹{{ '{:,.0f}'.format(analytics.pnl.received_sponsors) }}"></div>
+                            <div style="background: #C9A55C; width: {{ analytics.pnl.cash_pct }}%;" title="Cash: ₹{{ '{:,.0f}'.format(analytics.pnl.cash_revenue) }}"></div>
+                        </div>
+                        <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; font-size: 0.74rem; color: var(--text-secondary); margin-bottom: 1rem;">
+                            <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #0F3D2E;"></span> Online UPI: ₹{{ '{:,.0f}'.format(analytics.pnl.online_revenue) }} ({{ analytics.pnl.online_pct }}%)</span>
+                            <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #0284C7;"></span> Sponsors: ₹{{ '{:,.0f}'.format(analytics.pnl.received_sponsors) }} ({{ analytics.pnl.sponsor_pct }}%)</span>
+                            <span style="display: inline-flex; align-items: center; gap: 5px;"><span style="width: 8px; height: 8px; border-radius: 50%; background: #C9A55C;"></span> Cash: ₹{{ '{:,.0f}'.format(analytics.pnl.cash_revenue) }} ({{ analytics.pnl.cash_pct }}%)</span>
+                        </div>
+
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.8rem;">
+                                <thead>
+                                    <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase;">
+                                        <th style="padding: 0.45rem 0.35rem; text-align: left;">Category</th>
+                                        <th style="padding: 0.45rem 0.35rem; text-align: center;">Entries</th>
+                                        <th style="padding: 0.45rem 0.35rem; text-align: right;">Fee</th>
+                                        <th style="padding: 0.45rem 0.35rem; text-align: right;">Gross (₹)</th>
+                                        <th style="padding: 0.45rem 0.35rem; text-align: right;">Share</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for cat in analytics.categories_breakdown %}
+                                    <tr style="border-bottom: 1px solid var(--border-color);">
+                                        <td style="padding: 0.55rem 0.35rem;">
+                                            <strong style="color: var(--text-primary);">{{ cat.name }}</strong>
+                                            <div style="width: 100%; height: 5px; background: var(--bg-secondary); border-radius: 9999px; overflow: hidden; margin-top: 4px;">
+                                                <div style="height: 100%; background: var(--accent-primary); width: {{ cat.share_pct }}%;"></div>
+                                            </div>
+                                        </td>
+                                        <td style="padding: 0.55rem 0.35rem; text-align: center; font-weight: 600;">{{ cat.entries_count }} {{ cat.unit_label }}</td>
+                                        <td style="padding: 0.55rem 0.35rem; text-align: right; color: var(--text-muted);">₹{{ '{:,.0f}'.format(cat.team_fee) }}</td>
+                                        <td style="padding: 0.55rem 0.35rem; text-align: right; font-weight: 700;">₹{{ '{:,.0f}'.format(cat.gross_revenue) }}</td>
+                                        <td style="padding: 0.55rem 0.35rem; text-align: right; font-weight: 700; color: var(--court-green);">{{ cat.share_pct }}%</td>
+                                    </tr>
+                                    {% else %}
+                                    <tr>
+                                        <td colspan="5" style="padding: 1.25rem; text-align: center; color: var(--text-muted);">No categories created yet.</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- RIGHT: Expenses Ledger & Sponsors Tracker -->
+                    <div style="display: flex; flex-direction: column; gap: 1.15rem; min-width: 0;">
+                        <!-- Expenses Ledger -->
+                        <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem; margin-bottom: 0.75rem;">
+                                <h4 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: var(--text-primary);">
+                                    Tournament Expenses Ledger
+                                </h4>
+                                <button type="button" onclick="openAddExpenseModal()" class="btn btn-primary btn-small" style="padding: 0.25rem 0.6rem; font-size: 0.74rem; font-weight: 700;">
+                                    + Add Cost
+                                </button>
+                            </div>
+                            {% if analytics.pnl.expenses %}
+                            <div style="overflow-x: auto;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 0.79rem;">
+                                    <thead>
+                                        <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 0.68rem; text-transform: uppercase;">
+                                            <th style="padding: 0.4rem 0.3rem; text-align: left;">Expense</th>
+                                            <th style="padding: 0.4rem 0.3rem; text-align: left;">Category</th>
+                                            <th style="padding: 0.4rem 0.3rem; text-align: right;">Amount</th>
+                                            <th style="padding: 0.4rem 0.3rem; text-align: right;"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for exp in analytics.pnl.expenses %}
+                                        {% set cat_meta = analytics.expense_meta.get(exp.category, {'label': exp.category|title, 'color': '#475569', 'bg': 'rgba(100,116,139,0.1)'}) %}
+                                        <tr style="border-bottom: 1px solid var(--border-color);">
+                                            <td style="padding: 0.5rem 0.3rem;">
+                                                <strong>{{ exp.title }}</strong>
+                                                {% if exp.notes or exp.reference_number %}
+                                                <div style="font-size: 0.7rem; color: var(--text-muted);">
+                                                    {{ exp.reference_number or '' }}{% if exp.reference_number and exp.notes %} &bull; {% endif %}{{ exp.notes or '' }}
+                                                </div>
+                                                {% endif %}
+                                            </td>
+                                            <td style="padding: 0.5rem 0.3rem;">
+                                                <span style="font-size: 0.68rem; font-weight: 700; background: {{ cat_meta.bg }}; color: {{ cat_meta.color }}; padding: 2px 6px; border-radius: 4px; white-space: nowrap;">
+                                                    {{ cat_meta.label }}
+                                                </span>
+                                            </td>
+                                            <td style="padding: 0.5rem 0.3rem; text-align: right; font-weight: 700; color: #B5593A;" class="tabular-nums">
+                                                ₹{{ '{:,.0f}'.format(exp.amount) }}
+                                            </td>
+                                            <td style="padding: 0.5rem 0.3rem; text-align: right;">
+                                                <form method="POST" style="display: inline; margin: 0;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <input type="hidden" name="action" value="delete_tournament_expense">
+                                                    <input type="hidden" name="expense_id" value="{{ exp.id }}">
+                                                    <button type="submit" onclick="return confirm('Delete expense {{ exp.title }}?');" style="background: none; border: none; color: var(--accent-danger); cursor: pointer; font-size: 1rem; line-height: 1;" title="Delete expense">&times;</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div style="padding: 1.15rem; text-align: center; color: var(--text-muted); font-size: 0.8rem; border: 1px dashed var(--border-color); border-radius: var(--radius-sm);">
+                                No expenses logged yet. Click <strong>+ Add Cost</strong> to record court rental, tennis balls, trophies, or staff costs.
+                            </div>
+                            {% endif %}
+                        </div>
+
+                        <!-- Sponsors Tracker -->
+                        <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem; margin-bottom: 0.75rem;">
+                                <h4 style="margin: 0; font-size: 0.95rem; font-weight: 700; color: #0284C7;">
+                                    Sponsorship &amp; Brand Partners
+                                </h4>
+                                <button type="button" onclick="openAddSponsorModal()" class="btn btn-small" style="background: #C9A55C; color: #FFFFFF; border: none; padding: 0.25rem 0.6rem; font-size: 0.74rem; font-weight: 700; border-radius: var(--radius-sm); cursor: pointer;">
+                                    + Add Sponsor
+                                </button>
+                            </div>
+                            {% if analytics.pnl.sponsors %}
+                            <div style="overflow-x: auto;">
+                                <table style="width: 100%; border-collapse: collapse; font-size: 0.79rem;">
+                                    <thead>
+                                        <tr style="border-bottom: 1px solid var(--border-color); color: var(--text-muted); font-size: 0.68rem; text-transform: uppercase;">
+                                            <th style="padding: 0.4rem 0.3rem; text-align: left;">Partner</th>
+                                            <th style="padding: 0.4rem 0.3rem; text-align: left;">Tier</th>
+                                            <th style="padding: 0.4rem 0.3rem; text-align: left;">Status</th>
+                                            <th style="padding: 0.4rem 0.3rem; text-align: right;">Amount</th>
+                                            <th style="padding: 0.4rem 0.3rem; text-align: right;"></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for sp in analytics.pnl.sponsors %}
+                                        {% set sp_meta = analytics.sponsor_meta.get(sp.tier, {'color': '#475569', 'bg': 'rgba(100,116,139,0.1)'}) %}
+                                        <tr style="border-bottom: 1px solid var(--border-color);">
+                                            <td style="padding: 0.5rem 0.3rem;">
+                                                <strong>{{ sp.name }}</strong>
+                                                {% if sp.deliverables %}<div style="font-size: 0.7rem; color: var(--text-muted);">{{ sp.deliverables }}</div>{% endif %}
+                                            </td>
+                                            <td style="padding: 0.5rem 0.3rem;">
+                                                <span style="font-size: 0.68rem; font-weight: 700; background: {{ sp_meta.bg }}; color: {{ sp_meta.color }}; padding: 2px 6px; border-radius: 4px; white-space: nowrap;">
+                                                    {{ sp.tier }}
+                                                </span>
+                                            </td>
+                                            <td style="padding: 0.5rem 0.3rem;">
+                                                <form method="POST" style="display: inline; margin: 0;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <input type="hidden" name="action" value="toggle_sponsor_status">
+                                                    <input type="hidden" name="sponsor_id" value="{{ sp.id }}">
+                                                    <button type="submit" title="Click to toggle Received / Pledged" style="background: none; border: none; padding: 0; cursor: pointer; font-weight: 700; font-size: 0.74rem; color: {% if sp.status == 'received' %}#059669{% else %}#D97706{% endif %};">
+                                                        {% if sp.status == 'received' %}✓ Paid{% else %}⏳ Pledged{% endif %}
+                                                    </button>
+                                                </form>
+                                            </td>
+                                            <td style="padding: 0.5rem 0.3rem; text-align: right; font-weight: 700; color: #0284C7;" class="tabular-nums">
+                                                ₹{{ '{:,.0f}'.format(sp.amount) }}
+                                            </td>
+                                            <td style="padding: 0.5rem 0.3rem; text-align: right;">
+                                                <form method="POST" style="display: inline; margin: 0;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <input type="hidden" name="action" value="delete_tournament_sponsor">
+                                                    <input type="hidden" name="sponsor_id" value="{{ sp.id }}">
+                                                    <button type="submit" onclick="return confirm('Remove sponsor {{ sp.name }}?');" style="background: none; border: none; color: var(--accent-danger); cursor: pointer; font-size: 1rem; line-height: 1;" title="Remove sponsor">&times;</button>
+                                                </form>
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {% else %}
+                            <div style="padding: 1.15rem; text-align: center; color: var(--text-muted); font-size: 0.8rem; border: 1px dashed var(--border-color); border-radius: var(--radius-sm);">
+                                No sponsors added yet. Track title sponsors, equipment partners, or pledged contributions here.
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. ACADEMY LEADERBOARD, COURT VELOCITY & MATCH QUALITY -->
+                <div class="analytics-ops-grid">
+                    <!-- Top Academies & Clubs -->
+                    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem; min-width: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.6rem; margin-bottom: 0.85rem;">
+                            <h4 style="margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--text-primary);">Top Academies &amp; Clubs</h4>
+                            <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 600;">By Entries</span>
+                        </div>
+                        {% if analytics.academy_data.leaderboard %}
+                            {% for acad in analytics.academy_data.leaderboard %}
+                            <div class="analytics-stat-box" style="{% if loop.index == 1 %}border-left: 4px solid #0F3D2E;{% elif loop.index == 2 %}border-left: 4px solid #C9A55C;{% endif %}">
+                                <div style="min-width: 0;">
+                                    <div style="font-weight: 700; font-size: 0.84rem; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        {{ loop.index }}. {{ acad.name }}
+                                    </div>
+                                    <div style="font-size: 0.71rem; color: var(--text-muted);">
+                                        {% if acad.coach_name %}Coach: {{ acad.coach_name }} &bull; {% endif %}{{ acad.top_category }}
+                                    </div>
+                                </div>
+                                <div style="text-align: right; flex-shrink: 0;">
+                                    <div style="font-weight: 800; font-size: 0.9rem; color: var(--court-green);">{{ acad.entries }} Entries</div>
+                                    <div style="font-size: 0.7rem; color: var(--text-muted); font-weight: 600;">₹{{ '{:,.0f}'.format(acad.revenue) }}</div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        {% else %}
+                            <div style="padding: 1rem; text-align: center; color: var(--text-muted); font-size: 0.8rem;">
+                                Academy participation breakdown populates as players register with club profiles.
+                            </div>
+                        {% endif %}
+                        <div style="margin-top: 0.65rem; padding-top: 0.55rem; border-top: 1px dashed var(--border-color); display: flex; justify-content: space-between; font-size: 0.76rem;">
+                            <span style="color: var(--text-secondary);">Local vs Outstation:</span>
+                            <span style="font-weight: 700; color: var(--court-green);">{{ analytics.academy_data.local_pct }}% Local / {{ analytics.academy_data.outstation_pct }}% Outstation</span>
+                        </div>
+                    </div>
+
+                    <!-- Court Schedule & Match Velocity -->
+                    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem; min-width: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.6rem; margin-bottom: 0.85rem; gap: 0.4rem;">
+                            <h4 style="margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--text-primary);">Court &amp; Match Velocity</h4>
+                            <span style="background: {% if analytics.velocity.pace_status == 'delayed' %}rgba(220, 38, 38, 0.12); color: #991B1B;{% else %}rgba(5, 150, 105, 0.12); color: #065F46;{% endif %} font-size: 0.68rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; white-space: nowrap;">
+                                &bull; {{ analytics.velocity.pace_label }}
+                            </span>
+                        </div>
+                        <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.45rem;">Court Operational Utilization</div>
+                        {% for court in analytics.velocity.court_strips %}
+                        <div style="display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.5rem; font-size: 0.78rem;">
+                            <span style="width: 68px; font-weight: 700; color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ court.name }}</span>
+                            <div class="analytics-court-bar" title="Done: {{ court.completed }}, Live: {{ court.live }}, Upcoming: {{ court.upcoming }}">
+                                {% if court.total > 0 %}
+                                <div style="background: #059669; width: {{ court.completed_pct }}%;"></div>
+                                <div style="background: #F59E0B; width: {{ court.live_pct }}%; animation: analyticsPulse 2s infinite;"></div>
+                                <div style="background: #CBD5E1; width: {{ court.upcoming_pct }}%;"></div>
+                                {% endif %}
+                            </div>
+                            <span style="font-size: 0.7rem; color: var(--text-muted); width: 28px; text-align: right;">{{ court.completed }}/{{ court.total }}</span>
+                        </div>
+                        {% endfor %}
+
+                        <div class="analytics-stat-box" style="margin-top: 0.8rem;">
+                            <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);">Total Competitive Play Time</span>
+                            <span style="font-size: 1rem; font-weight: 800; font-family: monospace;">{{ analytics.velocity.total_play_time_display }}</span>
+                        </div>
+                        <div class="analytics-stat-box">
+                            <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);">Average Match Duration</span>
+                            <span style="font-size: 1rem; font-weight: 800; font-family: monospace;">{{ analytics.velocity.avg_duration_display }}</span>
+                        </div>
+                        <div class="analytics-stat-box" style="margin-bottom: 0;">
+                            <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);">Longest Match</span>
+                            <span style="font-size: 1rem; font-weight: 800; font-family: monospace; color: #7A5F1E;">{{ analytics.velocity.longest_match_display }}</span>
+                        </div>
+                    </div>
+
+                    <!-- Match Quality & Competitiveness -->
+                    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem; min-width: 0;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.6rem; margin-bottom: 0.85rem;">
+                            <h4 style="margin: 0; font-size: 0.92rem; font-weight: 700; color: var(--text-primary);">Match Quality &amp; Competition</h4>
+                            <span style="font-size: 0.72rem; color: #059669; font-weight: 700;">{{ analytics.quality.quality_badge }}</span>
+                        </div>
+
+                        <div class="analytics-stat-box">
+                            <div>
+                                <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);">Nail-Biter / Decider Rate</div>
+                                <div style="font-size: 0.7rem; color: var(--text-muted);">3-setters or tiebreak/deuce matches</div>
+                            </div>
+                            <span style="font-size: 1rem; font-weight: 800; font-family: monospace; color: #7C3AED;">{{ analytics.quality.nail_biter_pct }}%</span>
+                        </div>
+                        <div class="analytics-stat-box">
+                            <div>
+                                <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);">Seeding Accuracy</div>
+                                <div style="font-size: 0.7rem; color: var(--text-muted);">Seeds winning expected matchups</div>
+                            </div>
+                            <span style="font-size: 1rem; font-weight: 800; font-family: monospace; color: #059669;">{{ analytics.quality.seeding_accuracy_pct }}%</span>
+                        </div>
+                        <div class="analytics-stat-box">
+                            <div>
+                                <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);">Upset Count</div>
+                                <div style="font-size: 0.7rem; color: var(--text-muted);">Lower/unseeded upsets</div>
+                            </div>
+                            <span style="font-size: 1rem; font-weight: 800; font-family: monospace; color: #B5593A;">{{ analytics.quality.upset_count }} Match{{ 'es' if analytics.quality.upset_count != 1 else '' }}</span>
+                        </div>
+                        <div class="analytics-stat-box" style="margin-bottom: 0;">
+                            <div>
+                                <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary);">Walkovers / Default Rate</div>
+                                <div style="font-size: 0.7rem; color: var(--text-muted);">No-shows &amp; retirements</div>
+                            </div>
+                            <span style="font-size: 1rem; font-weight: 800; font-family: monospace; color: {% if analytics.quality.walkover_count == 0 %}#059669{% else %}#D97706{% endif %};">{{ analytics.quality.walkover_pct }}% ({{ analytics.quality.walkover_count }} W/O)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
         </div>
 
         <!-- RIGHT COLUMN: STICKY TOURNAMENT CONTROL SIDEBAR -->
@@ -1606,7 +2127,7 @@ function copyShareLink(url, btn) {
 
         // Restore active tab from hash, default to categories
         const hash = window.location.hash.replace('#', '');
-        if (['categories', 'schedule', 'players', 'staff', 'settings', 'import'].includes(hash)) {
+        if (['categories', 'schedule', 'players', 'analytics', 'staff', 'settings', 'import'].includes(hash)) {
             switchDashboardTab(hash);
         } else {
             switchDashboardTab('categories');
@@ -1622,7 +2143,7 @@ function copyShareLink(url, btn) {
 })();
 
 function switchDashboardTab(tabName) {
-    const tabs = ['categories', 'schedule', 'players', 'staff', 'settings', 'import'];
+    const tabs = ['categories', 'schedule', 'players', 'analytics', 'staff', 'settings', 'import'];
     tabs.forEach(t => {
         const cap = t.charAt(0).toUpperCase() + t.slice(1);
         const content = document.getElementById('tabContent' + cap);
@@ -1651,7 +2172,7 @@ function switchDashboardTab(tabName) {
 
 window.addEventListener('hashchange', function() {
     const hash = window.location.hash.replace('#', '');
-    if (['categories', 'schedule', 'players', 'staff', 'settings', 'import'].includes(hash)) {
+    if (['categories', 'schedule', 'players', 'analytics', 'staff', 'settings', 'import'].includes(hash)) {
         switchDashboardTab(hash);
     }
 });
@@ -2195,6 +2716,155 @@ function closeFinalizeFormatModal() {
     const modal = document.getElementById('finalizeFormatModal');
     if (modal) modal.style.display = 'none';
 }
+
+function openAddExpenseModal() {
+    const modal = document.getElementById('addExpenseModal');
+    if (modal) {
+        modal.style.display = 'flex';
+        const titleInput = modal.querySelector('input[name="title"]');
+        if (titleInput) setTimeout(() => titleInput.focus(), 50);
+    }
+}
+
+function closeAddExpenseModal() {
+    const modal = document.getElementById('addExpenseModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function openAddSponsorModal() {
+    const modal = document.getElementById('addSponsorModal');
+    if (modal) {
+        modal.style.display = 'flex';
+        const nameInput = modal.querySelector('input[name="name"]');
+        if (nameInput) setTimeout(() => nameInput.focus(), 50);
+    }
+}
+
+function closeAddSponsorModal() {
+    const modal = document.getElementById('addSponsorModal');
+    if (modal) modal.style.display = 'none';
+}
 </script>
+
+<!-- ADD EXPENSE MODAL -->
+<div id="addExpenseModal" role="dialog" aria-modal="true" onclick="if(event.target===this) closeAddExpenseModal()" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.55); backdrop-filter: blur(4px); z-index: 10000; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-top: 4px solid #B5593A; border-radius: var(--radius-lg); width: 100%; max-width: 480px; padding: 1.5rem; box-shadow: var(--shadow-lg);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem;">
+            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-primary);">Record Tournament Expense</h3>
+            <button type="button" onclick="closeAddExpenseModal()" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.4rem; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('tournament.manage_tournament', slug=tournament.url_slug) }}" style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="add_tournament_expense">
+            <div>
+                <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Expense Description *</label>
+                <input type="text" name="title" class="form-input" required placeholder="e.g. Court Rental (3 Courts x 2 Days)" style="width: 100%;">
+            </div>
+            <div class="form-row">
+                <div>
+                    <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Category *</label>
+                    <select name="category" class="form-input" style="width: 100%;">
+                        <option value="venue">Venue / Courts</option>
+                        <option value="balls">Balls &amp; Gear</option>
+                        <option value="trophies">Trophies &amp; Medals</option>
+                        <option value="prizes">Prize Purse</option>
+                        <option value="staff">Umpires &amp; Staff</option>
+                        <option value="hospitality">Hospitality &amp; Water</option>
+                        <option value="marketing">Marketing &amp; Print</option>
+                        <option value="other">Miscellaneous</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Amount (₹) *</label>
+                    <input type="number" name="amount" class="form-input" required min="1" step="0.01" placeholder="e.g. 5000" style="width: 100%;">
+                </div>
+            </div>
+            <div class="form-row">
+                <div>
+                    <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Payment Method</label>
+                    <select name="payment_method" class="form-input" style="width: 100%;">
+                        <option value="cash">Cash</option>
+                        <option value="upi">UPI</option>
+                        <option value="bank_transfer">Bank Transfer</option>
+                        <option value="card">Card</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Date</label>
+                    <input type="date" name="incurred_date" class="form-input" style="width: 100%;">
+                </div>
+            </div>
+            <div>
+                <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Invoice / Reference / Notes (Optional)</label>
+                <input type="text" name="reference_number" class="form-input" placeholder="e.g. Invoice #402 / Sports Store" style="width: 100%;">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.65rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color);">
+                <button type="button" onclick="closeAddExpenseModal()" class="btn btn-secondary btn-small">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-small" style="font-weight: 700;">Save Expense</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ADD SPONSOR MODAL -->
+<div id="addSponsorModal" role="dialog" aria-modal="true" onclick="if(event.target===this) closeAddSponsorModal()" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.55); backdrop-filter: blur(4px); z-index: 10000; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-top: 4px solid #C9A55C; border-radius: var(--radius-lg); width: 100%; max-width: 480px; padding: 1.5rem; box-shadow: var(--shadow-lg);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem;">
+            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-primary);">Add Sponsor / Partner</h3>
+            <button type="button" onclick="closeAddSponsorModal()" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.4rem; cursor: pointer; line-height: 1;">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('tournament.manage_tournament', slug=tournament.url_slug) }}" style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="add_tournament_sponsor">
+            <div>
+                <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Sponsor / Brand Name *</label>
+                <input type="text" name="name" class="form-input" required placeholder="e.g. Babolat India" style="width: 100%;">
+            </div>
+            <div class="form-row">
+                <div>
+                    <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Sponsorship Tier *</label>
+                    <select name="tier" class="form-input" style="width: 100%;">
+                        <option value="Title Sponsor">Title Sponsor</option>
+                        <option value="Co-Sponsor" selected>Co-Sponsor</option>
+                        <option value="Equipment">Equipment</option>
+                        <option value="Nutrition">Nutrition</option>
+                        <option value="Medical">Medical</option>
+                        <option value="Associate">Associate</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Contribution Amount (₹) *</label>
+                    <input type="number" name="amount" class="form-input" required min="0" step="0.01" placeholder="e.g. 15000" style="width: 100%;">
+                </div>
+            </div>
+            <div class="form-row">
+                <div>
+                    <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Payment Status</label>
+                    <select name="status" class="form-input" style="width: 100%;">
+                        <option value="received" selected>Paid / Received</option>
+                        <option value="pledged">Pledged / Committed</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Payment Mode</label>
+                    <select name="payment_method" class="form-input" style="width: 100%;">
+                        <option value="bank_transfer">Bank Transfer</option>
+                        <option value="upi">UPI</option>
+                        <option value="cash">Cash</option>
+                        <option value="in_kind">In-Kind / Goods</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">Deliverables / Notes (Optional)</label>
+                <input type="text" name="deliverables" class="form-input" placeholder="e.g. Court 1 Banner &amp; PDF Footer Logo" style="width: 100%;">
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.65rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color);">
+                <button type="button" onclick="closeAddSponsorModal()" class="btn btn-secondary btn-small">Cancel</button>
+                <button type="submit" class="btn btn-small" style="background: #C9A55C; color: #FFFFFF; border: none; font-weight: 700; padding: 0.45rem 1rem; border-radius: var(--radius-sm); cursor: pointer;">Save Sponsor</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 {% endblock %}

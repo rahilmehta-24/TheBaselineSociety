@@ -267,3 +267,52 @@ class DrawPdfService:
 
         pdf_buffer.seek(0)
         return pdf_buffer
+
+    @classmethod
+    def render_financial_report_pdf(
+        cls, tournament, analytics_data: dict, generated_at_ist: str
+    ) -> io.BytesIO:
+        """Render the Executive Financial & Operational Report template into a validated PDF."""
+        try:
+            rendered_html = render_template(
+                "export/financial_report_pdf.html",
+                tournament=tournament,
+                analytics=analytics_data,
+                generated_at_ist=generated_at_ist,
+            )
+        except Exception as e:
+            logger.error(f"Template rendering failed for financial PDF: {e}", exc_info=True)
+            raise RuntimeError(f"Failed to render financial report template: {e}") from e
+
+        pdf_buffer = io.BytesIO()
+        try:
+            pisa_status = pisa.CreatePDF(
+                src=rendered_html,
+                dest=pdf_buffer,
+                encoding="utf-8",
+                link_callback=safe_pdf_link_callback,
+            )
+        except Exception as e:
+            logger.error(
+                f"xhtml2pdf compiler exception during financial PDF export: {e}", exc_info=True
+            )
+            raise RuntimeError(f"xhtml2pdf compilation failure: {e}") from e
+
+        if pisa_status.err:
+            logger.error(f"xhtml2pdf returned error code {pisa_status.err} during financial export")
+            raise RuntimeError(f"PDF rendering engine returned error status: {pisa_status.err}")
+
+        pdf_buffer.seek(0)
+        try:
+            reader = PdfReader(pdf_buffer)
+            if len(reader.pages) == 0:
+                raise RuntimeError("Generated financial PDF document contains no pages.")
+            _ = reader.pages[0].mediabox
+        except Exception as e:
+            logger.error(
+                f"pypdf integrity check failed on generated financial PDF: {e}", exc_info=True
+            )
+            raise RuntimeError(f"Generated financial PDF failed integrity verification: {e}") from e
+
+        pdf_buffer.seek(0)
+        return pdf_buffer

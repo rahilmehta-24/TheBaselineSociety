@@ -23,10 +23,13 @@ from app.domain.models import (
     User,
     TournamentStaff,
     ParticipantImportBatch,
+    TournamentExpense,
+    TournamentSponsor,
     determine_age_category,
     estimate_dob_from_age,
     calculate_age_from_dob,
 )
+from app.services.analytics_service import get_tournament_analytics_dashboard
 from app.services.format_engine import get_format
 from app.services.format_engine import TOURNAMENT_FORMATS
 from app.services.rbac_service import check_scoring_conflict_of_interest
@@ -1341,7 +1344,9 @@ def manage_tournament(slug):
                             db.session.flush()
 
                     display_name = f"{p1_name} / {p2_name}" if p2_name else p1_name
-                    late_payment_method = request.form.get("payment_method", "online").strip().lower()
+                    late_payment_method = (
+                        request.form.get("payment_method", "online").strip().lower()
+                    )
                     if late_payment_method not in ["online", "free"]:
                         late_payment_method = "online"
                     participant = Participant(
@@ -1906,6 +1911,142 @@ def manage_tournament(slug):
                         db.session.commit()
                         flash("Staff / PIN access removed successfully.", "info")
                 return redirect(url_for("tournament.manage_tournament", slug=slug))
+
+            elif action == "add_tournament_expense":
+                title = request.form.get("title", "").strip()
+                category = request.form.get("category", "other").strip().lower()
+                amount_raw = request.form.get("amount", "0").strip()
+                payment_method = request.form.get("payment_method", "cash").strip().lower()
+                reference_number = request.form.get("reference_number", "").strip() or None
+                notes = request.form.get("notes", "").strip() or None
+                incurred_date_str = request.form.get("incurred_date", "").strip()
+
+                if not title or len(title) < 2:
+                    flash("Expense title must be at least 2 characters.", "error")
+                    return redirect(
+                        url_for("tournament.manage_tournament", slug=slug) + "#analytics"
+                    )
+
+                try:
+                    amount = float(amount_raw)
+                except ValueError:
+                    amount = -1.0
+                if amount <= 0:
+                    flash("Expense amount must be greater than ₹0.", "error")
+                    return redirect(
+                        url_for("tournament.manage_tournament", slug=slug) + "#analytics"
+                    )
+
+                allowed_cats = {
+                    "venue",
+                    "balls",
+                    "trophies",
+                    "prizes",
+                    "staff",
+                    "hospitality",
+                    "marketing",
+                    "other",
+                }
+                if category not in allowed_cats:
+                    category = "other"
+
+                incurred_date = parse_date_safe(incurred_date_str) or datetime.utcnow().date()
+
+                expense = TournamentExpense(
+                    tournament_id=tournament.id,
+                    title=title,
+                    category=category,
+                    amount=round(amount, 2),
+                    payment_method=payment_method,
+                    reference_number=reference_number,
+                    notes=notes,
+                    incurred_date=incurred_date,
+                )
+                db.session.add(expense)
+                db.session.commit()
+                flash(f"Recorded expense: {title} (₹{amount:,.0f}).", "success")
+                return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
+
+            elif action == "delete_tournament_expense":
+                expense_id = request.form.get("expense_id", type=int)
+                if expense_id:
+                    exp = TournamentExpense.query.filter_by(
+                        id=expense_id, tournament_id=tournament.id
+                    ).first()
+                    if exp:
+                        db.session.delete(exp)
+                        db.session.commit()
+                        flash(f"Deleted expense '{exp.title}'.", "info")
+                return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
+
+            elif action == "add_tournament_sponsor":
+                name = request.form.get("name", "").strip()
+                tier = request.form.get("tier", "Co-Sponsor").strip()
+                amount_raw = request.form.get("amount", "0").strip()
+                status = request.form.get("status", "received").strip().lower()
+                payment_method = request.form.get("payment_method", "bank_transfer").strip().lower()
+                contact_person = request.form.get("contact_person", "").strip() or None
+                contact_phone = request.form.get("contact_phone", "").strip() or None
+                deliverables = request.form.get("deliverables", "").strip() or None
+
+                if not name or len(name) < 2:
+                    flash("Sponsor name must be at least 2 characters.", "error")
+                    return redirect(
+                        url_for("tournament.manage_tournament", slug=slug) + "#analytics"
+                    )
+
+                try:
+                    amount = float(amount_raw)
+                except ValueError:
+                    amount = -1.0
+                if amount < 0:
+                    flash("Sponsorship amount cannot be negative.", "error")
+                    return redirect(
+                        url_for("tournament.manage_tournament", slug=slug) + "#analytics"
+                    )
+
+                if status not in {"received", "pledged"}:
+                    status = "received"
+
+                sponsor = TournamentSponsor(
+                    tournament_id=tournament.id,
+                    name=name,
+                    tier=tier,
+                    amount=round(amount, 2),
+                    status=status,
+                    payment_method=payment_method,
+                    contact_person=contact_person,
+                    contact_phone=contact_phone,
+                    deliverables=deliverables,
+                )
+                db.session.add(sponsor)
+                db.session.commit()
+                flash(f"Added sponsor '{name}' (₹{amount:,.0f}).", "success")
+                return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
+
+            elif action == "toggle_sponsor_status":
+                sponsor_id = request.form.get("sponsor_id", type=int)
+                if sponsor_id:
+                    sp = TournamentSponsor.query.filter_by(
+                        id=sponsor_id, tournament_id=tournament.id
+                    ).first()
+                    if sp:
+                        sp.status = "received" if sp.status == "pledged" else "pledged"
+                        db.session.commit()
+                        flash(f"Updated '{sp.name}' status to {sp.status.title()}.", "success")
+                return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
+
+            elif action == "delete_tournament_sponsor":
+                sponsor_id = request.form.get("sponsor_id", type=int)
+                if sponsor_id:
+                    sp = TournamentSponsor.query.filter_by(
+                        id=sponsor_id, tournament_id=tournament.id
+                    ).first()
+                    if sp:
+                        db.session.delete(sp)
+                        db.session.commit()
+                        flash(f"Removed sponsor '{sp.name}'.", "info")
+                return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
         except Exception as e:
             db.session.rollback()
             flash(f"Failed to perform action: {str(e)}", "error")
@@ -1987,6 +2128,8 @@ def manage_tournament(slug):
         except Exception:
             active_batch_errors = []
 
+    analytics_data = get_tournament_analytics_dashboard(tournament)
+
     return render_template(
         "tournament/manage.html",
         pending_registrations=pending_registrations,
@@ -2000,6 +2143,7 @@ def manage_tournament(slug):
         active_batch=active_batch,
         active_batch_errors=active_batch_errors,
         formats=TOURNAMENT_FORMATS,
+        analytics=analytics_data,
     )
 
 

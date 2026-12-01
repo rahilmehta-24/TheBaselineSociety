@@ -23,11 +23,16 @@ from app.web.controllers.auth import (
     check_tournament_ownership,
     get_current_user,
 )
+from app.services.analytics_service import (
+    build_financial_ledger_rows,
+    get_tournament_analytics_dashboard,
+)
 from app.services.pdf.draw_adapter import DrawExportAdapter
 from app.services.pdf.order_of_play_adapter import OrderOfPlayExportAdapter
 from app.services.pdf.participants_adapter import ParticipantsExportAdapter
 from app.services.pdf.pdf_generator import DrawPdfService
 from app.services.rbac_service import can_export_draw
+from app.services.utils.time_utils import format_datetime_ist
 from app.services.utils.validation import parse_date_safe
 
 logger = logging.getLogger(__name__)
@@ -404,3 +409,83 @@ def export_participants_pdf(slug):
         return redirect(url_for("tournament.view_tournament", slug=slug))
 
     return make_pdf_response(pdf_buffer.getvalue(), filename)
+
+
+@export_bp.route("/tournaments/<slug>/export/financial-report")
+@export_bp.route("/t/<slug>/export/financial-report")
+@login_required
+@role_required("admin", "superadmin")
+def export_financial_report_pdf(slug):
+    """Export an Executive Financial & Analytics PDF debrief report."""
+    from datetime import datetime
+
+    slug = slug.strip()
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+
+    safe_tournament = slugify(tournament.name, separator="_") or f"tournament_{tournament.id}"
+    filename = f"tourneypro_{safe_tournament}_financial_report.pdf"
+
+    try:
+        analytics_data = get_tournament_analytics_dashboard(tournament)
+        generated_at_ist = format_datetime_ist(datetime.utcnow(), "%d %b %Y, %H:%M")
+        pdf_buffer = DrawPdfService.render_financial_report_pdf(
+            tournament, analytics_data, generated_at_ist=generated_at_ist
+        )
+    except Exception as e:
+        logger.error(
+            f"Error exporting financial PDF for tournament {tournament.id}: {e}", exc_info=True
+        )
+        flash("An error occurred while generating the executive financial report PDF.", "error")
+        return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
+
+    return make_pdf_response(pdf_buffer.getvalue(), filename)
+
+
+@export_bp.route("/tournaments/<slug>/export/financial-ledger-csv")
+@export_bp.route("/t/<slug>/export/financial-ledger-csv")
+@login_required
+@role_required("admin", "superadmin")
+def export_financial_ledger_csv(slug):
+    """Export itemized inflows, sponsors, and operating expenses as a CSV ledger."""
+    slug = slug.strip()
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+
+    rows = build_financial_ledger_rows(tournament)
+
+    si = io.StringIO()
+    si.write("\ufeff")  # UTF-8 BOM for clean Excel opening with INR symbols
+    writer = csv.writer(si)
+    writer.writerow(
+        [
+            "Date (IST)",
+            "Type",
+            "Category / Source",
+            "Party / Item",
+            "Payment Mode",
+            "Reference / Notes",
+            "Amount (INR)",
+        ]
+    )
+
+    for row in rows:
+        writer.writerow(
+            [
+                row["date"],
+                row["type"],
+                row["source"],
+                row["party"],
+                row["method"],
+                row["reference"],
+                f"{row['amount']:.2f}",
+            ]
+        )
+
+    safe_tournament = slugify(tournament.name, separator="_") or f"tournament_{tournament.id}"
+    filename = f"{safe_tournament}_Financial_Ledger.csv"
+
+    output = make_response(si.getvalue())
+    output.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    output.headers["Content-type"] = "text/csv; charset=utf-8"
+    return output
