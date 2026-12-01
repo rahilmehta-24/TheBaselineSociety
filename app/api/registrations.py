@@ -3,7 +3,7 @@ from flask import request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
 from . import api_bp
-from app.services.utils.validation import validate_partner_name
+from app.services.utils.validation import validate_partner_name, validate_transaction_id
 from app.domain.models import (
     db,
     Tournament,
@@ -107,8 +107,15 @@ def register_for_tournament(slug):
         )
     )
 
-    payment_method = data.get("payment_method", "online").strip().lower()
-    if payment_method not in ["online", "cash", "free"]:
+    payment_method = (data.get("payment_method") or "online").strip().lower()
+    if payment_method == "cash":
+        return jsonify(
+            {
+                "success": False,
+                "message": "Cash payment is no longer supported. Please use online payment.",
+            }
+        ), 400
+    if payment_method not in ["online", "free"]:
         payment_method = "online"
 
     if expected_fee > 0 and payment_method == "free":
@@ -116,6 +123,14 @@ def register_for_tournament(slug):
             {
                 "success": False,
                 "message": "This category requires an entry fee. Free registration is not permitted.",
+            }
+        ), 400
+
+    if expected_fee > 0 and not tournament.payment_upi_id:
+        return jsonify(
+            {
+                "success": False,
+                "message": "Online payment is not configured for this tournament yet.",
             }
         ), 400
 
@@ -152,7 +167,15 @@ def register_for_tournament(slug):
         if not player.contact_number:
             player.contact_number = clean_mobile
 
-    transaction_id = data.get("transaction_id", "").strip()
+    transaction_id = (data.get("transaction_id") or "").strip()
+    if expected_fee > 0:
+        ok, tx_res = validate_transaction_id(transaction_id, required=True)
+        if not ok:
+            return jsonify({"success": False, "message": tx_res}), 400
+        transaction_id = tx_res
+    else:
+        payment_method = "free"
+        transaction_id = None
     partner_name = data.get("partner_name", "").strip() or None
     partner_mobile = data.get("partner_mobile", "").strip() or None
     player2_id = data.get("player2_id")
@@ -263,7 +286,9 @@ def review_registration(registration_id):
         ), 400
 
     payment_status = data.get("payment_status", reg.payment_status).strip().lower()
-    payment_method = data.get("payment_method", reg.payment_method or "online").strip().lower()
+    payment_method = (data.get("payment_method") or reg.payment_method or "online").strip().lower()
+    if payment_method not in ["online", "free"]:
+        payment_method = "online"
 
     reg.status = status
     reg.payment_status = payment_status

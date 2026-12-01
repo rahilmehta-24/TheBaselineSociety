@@ -550,24 +550,21 @@ def register_for_tournament(slug):
             for cat in selected_categories
         )
 
-        # Payment method handling: 'online' or 'cash'
-        payment_method = request.form.get("payment_method", "online").strip().lower()
-        if payment_method not in ["online", "cash"]:
-            payment_method = "online"
-
+        # Payment method handling: only 'online' for paid categories (and 'free' when ₹0)
         transaction_id = request.form.get("transaction_id", "").strip()
         if total_due > 0:
-            if payment_method == "online" and tournament.payment_upi_id:
-                ok, tx_res = validate_transaction_id(transaction_id, required=True)
-                if not ok:
-                    flash(tx_res, "error")
-                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
-                transaction_id = tx_res
-            elif payment_method == "cash":
-                transaction_id = "CASH / Pay at Venue"
-            else:
-                payment_method = "cash"
-                transaction_id = "CASH / Pay at Venue"
+            if not tournament.payment_upi_id:
+                flash(
+                    "Online payment is not configured for this tournament yet. Please contact the organizer.",
+                    "error",
+                )
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+            payment_method = "online"
+            ok, tx_res = validate_transaction_id(transaction_id, required=True)
+            if not ok:
+                flash(tx_res, "error")
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+            transaction_id = tx_res
         else:
             payment_method = "free"
             transaction_id = None
@@ -945,16 +942,10 @@ def register_for_tournament(slug):
 
         is_guest = not current_u
         if total_due > 0:
-            if payment_method == "cash":
-                flash(
-                    "Registration submitted! Please pay the entry fee in cash at the tournament desk to confirm your entry.",
-                    "success",
-                )
-            else:
-                flash(
-                    "Registration submitted! Your entry will be officially confirmed once the organizer verifies your payment UTR.",
-                    "success",
-                )
+            flash(
+                "Registration submitted! Your entry will be officially confirmed once the organizer verifies your payment UTR.",
+                "success",
+            )
         else:
             flash(
                 "Registration successful! You are now officially enrolled in the tournament.",
@@ -1022,12 +1013,8 @@ def manage_tournament(slug):
                 elif reg_id:
                     reg_ids = [reg_id]
 
-                payment_method = request.form.get("payment_method", "online").strip().lower()
-                if payment_method not in ["online", "cash"]:
-                    payment_method = "online"
-
+                payment_method = "online"
                 custom_tx_id = request.form.get("transaction_id", "").strip()
-                cash_notes = request.form.get("cash_notes", "").strip()
                 modal_partner_name = request.form.get("partner_name", "").strip()
                 modal_partner_mobile = request.form.get("partner_mobile", "").strip()
 
@@ -1076,16 +1063,8 @@ def manage_tournament(slug):
                     reg.payment_status = "paid"
                     reg.payment_method = payment_method
 
-                    if payment_method == "online":
-                        if custom_tx_id:
-                            reg.transaction_id = custom_tx_id
-                    elif payment_method == "cash":
-                        if custom_tx_id:
-                            reg.transaction_id = custom_tx_id
-                        elif cash_notes:
-                            reg.transaction_id = f"CASH: {cash_notes}"
-                        elif not reg.transaction_id:
-                            reg.transaction_id = "CASH"
+                    if custom_tx_id:
+                        reg.transaction_id = custom_tx_id
 
                     # Create Participant
                     participant_name = (
@@ -1120,15 +1099,14 @@ def manage_tournament(slug):
 
                 if approved_count > 0:
                     db.session.commit()
-                    method_name = "Online" if payment_method == "online" else "Cash"
                     if approved_count == 1:
                         flash(
-                            f"Registration for {player_display_name} approved ({method_name} payment verified).",
+                            f"Registration for {player_display_name} approved (Online payment verified).",
                             "success",
                         )
                     else:
                         flash(
-                            f"Approved {approved_count} categories for {player_display_name} ({method_name} payment verified).",
+                            f"Approved {approved_count} categories for {player_display_name} (Online payment verified).",
                             "success",
                         )
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
@@ -1363,9 +1341,9 @@ def manage_tournament(slug):
                             db.session.flush()
 
                     display_name = f"{p1_name} / {p2_name}" if p2_name else p1_name
-                    late_payment_method = request.form.get("payment_method", "cash").strip().lower()
-                    if late_payment_method not in ["cash", "online", "free"]:
-                        late_payment_method = "cash"
+                    late_payment_method = request.form.get("payment_method", "online").strip().lower()
+                    if late_payment_method not in ["online", "free"]:
+                        late_payment_method = "online"
                     participant = Participant(
                         tournament_id=tournament.id,
                         category_id=category_id,

@@ -346,10 +346,10 @@
                     <input type="date" name="guest_dob" id="guest_dob" class="form-input" required min="1920-01-01" style="width: 100%;" onchange="autoCalcAgeFromDob(this.value)" oninput="autoCalcAgeFromDob(this.value)">
                     <input type="hidden" name="guest_age" id="guest_age" value="">
                     
-                    <!-- Derived Age Display directly below Date of Birth -->
+                    <!-- Actual Age Display directly below Date of Birth -->
                     <div id="derived_age_box" style="display: none; margin-top: 0.5rem; padding: 0.55rem 0.85rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--accent-primary); align-items: center; gap: 0.5rem;">
                         <svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary); flex-shrink: 0;"><use href="#icon-calendar"></use></svg>
-                        <span>Derived Age: <strong id="derived_age_value" style="font-size: 0.95rem; color: var(--text-primary);">-</strong> years old</span>
+                        <span>Actual Age: <strong id="derived_age_value" style="font-size: 0.95rem; color: var(--text-primary);">-</strong> years old</span>
                     </div>
                 </div>
             </div>
@@ -369,42 +369,25 @@
                 (Doubles team entries cover both partner slots)
             </p>
 
-            <!-- Payment Method Choice (Online vs Cash) -->
+            <!-- Online Payment Only -->
+            <input type="hidden" name="payment_method" value="online">
             <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color); text-align: left;">
                 <label style="display: block; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.65rem; text-align: center;">
-                    Select Payment Method *
+                    Payment Method
                 </label>
-                <div class="payment-method-grid">
-                    
-                    {% if tournament.payment_upi_id %}
-                    <!-- Pay Online Option -->
-                    <label id="playerPayMethodOnlineLabel" onclick="setRegPaymentMethod('online')" style="cursor: pointer; border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: 0.3rem; transition: all 0.15s ease;">
+                <div style="max-width: 420px; margin: 0 auto;">
+                    <div id="playerPayMethodOnlineLabel" style="border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
                         <div style="display: flex; align-items: center; justify-content: space-between;">
                             <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
                                 <svg class="tp-icon tp-icon-sm"><use href="#icon-credit-card"></use></svg>
-                                <span>Pay Online (UPI QR)</span>
+                                <span>Online Payment (UPI QR)</span>
                             </span>
-                            <input type="radio" name="payment_method" value="online" id="regPayMethodOnline" checked style="accent-color: var(--accent-primary);">
+                            <span style="font-size: 0.72rem; font-weight: 700; color: var(--accent-primary); text-transform: uppercase; letter-spacing: 0.4px;">Only Option</span>
                         </div>
                         <span style="font-size: 0.78rem; color: var(--text-secondary);">
                             Instant UPI scan &amp; verify via UTR
                         </span>
-                    </label>
-                    {% endif %}
-
-                    <!-- Pay Cash Option -->
-                    <label id="playerPayMethodCashLabel" onclick="setRegPaymentMethod('cash')" style="cursor: pointer; border: {% if not tournament.payment_upi_id %}2px solid var(--accent-success){% else %}1px solid var(--border-color){% endif %}; background: {% if not tournament.payment_upi_id %}rgba(16, 185, 129, 0.08){% else %}var(--bg-secondary){% endif %}; border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: 0.3rem; transition: all 0.15s ease;">
-                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
-                                <svg class="tp-icon tp-icon-sm"><use href="#icon-credit-card"></use></svg>
-                                <span>Pay in Cash</span>
-                            </span>
-                            <input type="radio" name="payment_method" value="cash" id="regPayMethodCash" {% if not tournament.payment_upi_id %}checked{% endif %} style="accent-color: var(--accent-success);">
-                        </div>
-                        <span style="font-size: 0.78rem; color: var(--text-secondary);">
-                            Pay at tournament venue desk on arrival
-                        </span>
-                    </label>
+                    </div>
                 </div>
             </div>
 
@@ -446,23 +429,19 @@
                     <small style="display: block; margin-top: 0.3rem; color: var(--text-muted); font-size: 0.75rem;">Enter 12-digit UTR from your payment confirmation screen.</small>
                 </div>
             </div>
-            {% endif %}
-
-            <!-- CASH SECTION: Venue desk instructions -->
-            <div id="cash_payment_section" style="display: {% if not tournament.payment_upi_id %}block{% else %}none{% endif %}; margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color);">
-                <div style="background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: var(--radius-md); padding: 1.25rem; max-width: 480px; margin: 0 auto; text-align: left;">
-                    <div style="display: flex; align-items: center; gap: 0.45rem; font-weight: 700; color: #065F46; font-size: 1rem; margin-bottom: 0.35rem;">
-                        <span>Pay in Cash at Tournament Desk</span>
+            {% else %}
+            <div id="upi_not_configured_notice" style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color);">
+                <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; max-width: 480px; margin: 0 auto; text-align: left;">
+                    <div style="display: flex; align-items: center; gap: 0.45rem; font-weight: 700; color: var(--accent-danger, #dc2626); font-size: 0.95rem; margin-bottom: 0.35rem;">
+                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-danger, #dc2626);"><use href="#icon-alert"></use></svg>
+                        <span>Online Payment Not Configured</span>
                     </div>
-                    <p style="margin: 0 0 0.6rem; font-size: 0.85rem; color: var(--text-primary); line-height: 1.45;">
-                        Please bring the exact entry fee of <strong id="cashDueDisplay" style="color: var(--accent-success);">₹0.00</strong> in cash to the tournament reception desk before your first scheduled match.
+                    <p style="margin: 0; font-size: 0.85rem; color: var(--text-primary); line-height: 1.45;">
+                        The tournament organizer has not configured an online UPI ID yet. Paid registration is temporarily unavailable until a Payment UPI ID is added in tournament settings.
                     </p>
-                    <div style="font-size: 0.78rem; color: var(--text-secondary); display: flex; align-items: flex-start; gap: 0.4rem;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-alert"></use></svg>
-                        <span>The tournament admin will collect your payment on arrival and officially activate your entry in the system.</span>
-                    </div>
                 </div>
             </div>
+            {% endif %}
         </div>
 
         <div style="background: var(--bg-secondary); padding: 0.85rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); font-size: 0.82rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.6rem;">
@@ -483,65 +462,38 @@
 </div>
 
 <script>
-let currentRegMethod = {% if tournament.payment_upi_id %}'online'{% else %}'cash'{% endif %};
+const hasOnlinePaymentUpi = {{ 'true' if tournament.payment_upi_id else 'false' }};
 
-function setRegPaymentMethod(method) {
-    currentRegMethod = method;
-    const radioOnline = document.getElementById('regPayMethodOnline');
-    const radioCash = document.getElementById('regPayMethodCash');
-    const labelOnline = document.getElementById('playerPayMethodOnlineLabel');
-    const labelCash = document.getElementById('playerPayMethodCashLabel');
-    const onlineSec = document.getElementById('online_payment_section');
-    const cashSec = document.getElementById('cash_payment_section');
+function configurePaidRegistrationState() {
     const txInput = document.getElementById('transaction_id');
     const submitBtn = document.getElementById('submitRegBtn');
     const infoText = document.getElementById('reg_status_info_text');
 
-    if (method === 'online') {
-        if (radioOnline) radioOnline.checked = true;
-        if (labelOnline) {
-            labelOnline.style.borderColor = 'var(--accent-primary)';
-            labelOnline.style.background = 'rgba(15, 61, 46, 0.08)';
-            labelOnline.style.boxShadow = '0 0 0 1px var(--accent-primary)';
-        }
-        if (labelCash) {
-            labelCash.style.borderColor = 'var(--border-color)';
-            labelCash.style.background = 'var(--bg-secondary)';
-            labelCash.style.boxShadow = 'none';
-        }
-        if (onlineSec) onlineSec.style.display = 'block';
-        if (cashSec) cashSec.style.display = 'none';
+    if (hasOnlinePaymentUpi) {
         if (txInput) {
             txInput.required = true;
         }
         if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = '';
+            submitBtn.style.cursor = '';
             submitBtn.textContent = 'Submit Online Registration';
         }
         if (infoText) {
             infoText.textContent = 'Online payments are approved once the organizer verifies the submitted UTR reference.';
         }
     } else {
-        if (radioCash) radioCash.checked = true;
-        if (labelCash) {
-            labelCash.style.borderColor = 'var(--accent-success)';
-            labelCash.style.background = 'rgba(16, 185, 129, 0.08)';
-            labelCash.style.boxShadow = '0 0 0 1px var(--accent-success)';
-        }
-        if (labelOnline) {
-            labelOnline.style.borderColor = 'var(--border-color)';
-            labelOnline.style.background = 'var(--bg-secondary)';
-            labelOnline.style.boxShadow = 'none';
-        }
-        if (onlineSec) onlineSec.style.display = 'none';
-        if (cashSec) cashSec.style.display = 'block';
         if (txInput) {
             txInput.required = false;
         }
         if (submitBtn) {
-            submitBtn.textContent = 'Submit Cash Registration';
+            submitBtn.disabled = true;
+            submitBtn.style.opacity = '0.6';
+            submitBtn.style.cursor = 'not-allowed';
+            submitBtn.textContent = 'Online Payment Unavailable';
         }
         if (infoText) {
-            infoText.textContent = 'Cash registrations are approved by organizers at the tournament desk upon fee collection.';
+            infoText.textContent = 'Online payment UPI ID is not configured by the organizer yet. Paid registration cannot be submitted.';
         }
     }
 }
@@ -600,7 +552,7 @@ function autoCalcAgeFromDob(dobStr, targetBoxId = 'derived_age_box') {
             ageBox.style.borderColor = 'rgba(16, 185, 129, 0.28)';
             ageBox.style.color = 'var(--accent-primary)';
             ageBox.innerHTML = `<svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary); flex-shrink: 0;"><use href="#icon-calendar"></use></svg>
-                <span>Derived Age: <strong style="font-size: 0.95rem; color: var(--text-primary);">${age} years old</strong></span>`;
+                <span>Actual Age: <strong style="font-size: 0.95rem; color: var(--text-primary);">${age} years old</strong></span>`;
         }
     } else {
         if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
@@ -705,8 +657,6 @@ function updateForm() {
     if (checkboxes.length > 0 && totalFee > 0) {
         if (paymentSummary) paymentSummary.style.display = 'block';
         if (totalAmountSpan) totalAmountSpan.innerText = '₹' + totalFee.toFixed(2);
-        const cashDueDisplay = document.getElementById('cashDueDisplay');
-        if (cashDueDisplay) cashDueDisplay.innerText = '₹' + totalFee.toFixed(2);
         
         {% if tournament.payment_upi_id %}
         const upiId = "{{ tournament.payment_upi_id }}";
@@ -724,14 +674,19 @@ function updateForm() {
             upiBtn.href = upiString;
         }
         {% endif %}
-        setRegPaymentMethod(currentRegMethod);
+        configurePaidRegistrationState();
     } else {
         if (paymentSummary) paymentSummary.style.display = 'none';
         if (totalAmountSpan) totalAmountSpan.innerText = '₹0.00';
         const tIdInput = document.getElementById('transaction_id');
         if (tIdInput) tIdInput.required = false;
         const submitBtn = document.getElementById('submitRegBtn');
-        if (submitBtn) submitBtn.textContent = 'Complete Registration';
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.style.opacity = '';
+            submitBtn.style.cursor = '';
+            submitBtn.textContent = 'Complete Registration';
+        }
         const infoText = document.getElementById('reg_status_info_text');
         if (infoText) infoText.textContent = 'Free categories are instantly confirmed. Paid registrations are activated once approved by organizers.';
     }

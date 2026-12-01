@@ -423,6 +423,11 @@ def execute_import_batch(
                 if partner:
                     participant_display_name = f"{full_name} / {partner}"
 
+                imported_payment_method = (
+                    "free" if (getattr(category, "entry_fee", 0) or 0) == 0 else "online"
+                )
+                imported_payment_status = "free" if imported_payment_method == "free" else "paid"
+
                 # Create Participant
                 participant = Participant(
                     tournament_id=tournament.id,
@@ -433,8 +438,8 @@ def execute_import_batch(
                     mobile=phone,
                     gender=player.gender,
                     partner_name=partner,
-                    payment_status="paid",
-                    payment_method="cash",
+                    payment_status=imported_payment_status,
+                    payment_method=imported_payment_method,
                 )
                 db.session.add(participant)
 
@@ -446,8 +451,8 @@ def execute_import_batch(
                     player_id=player.id,
                     partner_name=partner,
                     status="approved",
-                    payment_status="paid",
-                    payment_method="cash",
+                    payment_status=imported_payment_status,
+                    payment_method=imported_payment_method,
                     transaction_id=f"CSV_BATCH_{batch.id}",
                 )
                 db.session.add(reg)

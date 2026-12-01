@@ -265,7 +265,8 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
             "guest_email": "vatsal@example.com",
             "guest_age": "24",
             "guest_gender": "Male",
-            "payment_method": "cash",
+            "payment_method": "online",
+            "transaction_id": "UTR9876543210",
             # No partner_name_{cat.id} provided
         }
         res = self.client.post("/t/mumbai-open/register", data=payload, follow_redirects=True)
@@ -284,7 +285,8 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
             "guest_email": "vatsal@example.com",
             "guest_age": "24",
             "guest_gender": "Male",
-            "payment_method": "cash",
+            "payment_method": "online",
+            "transaction_id": "UTR9876543210",
             f"partner_name_{self.doubles_cat.id}": "TBD",
             f"partner_age_{self.doubles_cat.id}": "24",
             f"partner_mobile_{self.doubles_cat.id}": "9123456780",
@@ -305,7 +307,8 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
             "guest_email": "vatsal@example.com",
             "guest_age": "24",
             "guest_gender": "Male",
-            "payment_method": "cash",
+            "payment_method": "online",
+            "transaction_id": "UTR9876543210",
             f"partner_name_{self.doubles_cat.id}": "Rohit Sharma (TBD)",
             f"partner_age_{self.doubles_cat.id}": "25",
             f"partner_mobile_{self.doubles_cat.id}": "9123456780",

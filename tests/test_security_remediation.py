@@ -216,7 +216,8 @@ class SecurityRemediationTestCase(unittest.TestCase):
             json={
                 "category_id": self.cat_id,
                 "player_id": victim_player_id,
-                "payment_method": "cash",
+                "payment_method": "online",
+                "transaction_id": "UTR9876543210",
             },
         )
         self.assertEqual(res.status_code, 403)

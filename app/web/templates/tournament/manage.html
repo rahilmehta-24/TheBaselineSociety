@@ -978,10 +978,11 @@
                                 </div>
                                 <div>
                                     <label for="manage_payment_upi" class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-primary);">
-                                        Payment UPI ID (Optional)
+                                        Payment UPI ID (Required for paid categories)
                                     </label>
                                     <input type="text" id="manage_payment_upi" name="payment_upi_id" class="form-input"
                                         value="{{ tournament.payment_upi_id or '' }}" placeholder="e.g. yourname@okhdfcbank" style="width: 100%; padding: 0.45rem;">
+                                    <small style="display: block; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.74rem;">Optional for free tournaments; required for players to pay online.</small>
                                 </div>
                             </div>
 
@@ -1727,29 +1728,18 @@ function openApproveModal(regData) {
     const amountEl = document.getElementById('modalAmountDisplay');
     if (amountEl) amountEl.textContent = '₹' + (regData.amountDue || '0');
 
-    const cashAmountLabel = document.getElementById('modalCashAmountNote');
-    if (cashAmountLabel) cashAmountLabel.textContent = '₹' + (regData.amountDue || '0');
-
     // Submitted UTR
     const utrBanner = document.getElementById('modalSubmittedUtrBanner');
     const utrVal = document.getElementById('modalSubmittedUtrVal');
     const txInput = document.getElementById('modalTxIdInput');
-    const cashNotes = document.getElementById('modalCashNotesInput');
-    if (cashNotes) cashNotes.value = '';
 
-    if (regData.paymentMethod === 'cash') {
-        if (utrBanner) utrBanner.style.display = 'none';
-        if (txInput) txInput.value = '';
-        toggleApprovalMethod('cash');
-    } else if (regData.transactionId && !regData.transactionId.startsWith('CASH')) {
+    if (regData.transactionId && !regData.transactionId.startsWith('CASH')) {
         if (utrBanner) utrBanner.style.display = 'block';
         if (utrVal) utrVal.textContent = regData.transactionId;
         if (txInput) txInput.value = regData.transactionId;
-        toggleApprovalMethod('online');
     } else {
         if (utrBanner) utrBanner.style.display = 'none';
         if (txInput) txInput.value = '';
-        toggleApprovalMethod('online');
     }
 
     // Doubles partner inputs in approval modal
@@ -1776,56 +1766,6 @@ function openApproveModal(regData) {
 function closeApproveModal() {
     const modal = document.getElementById('approveRegistrationModal');
     if (modal) modal.style.display = 'none';
-}
-
-function toggleApprovalMethod(method) {
-    const radioOnline = document.getElementById('modalPayMethodOnline');
-    const radioCash = document.getElementById('modalPayMethodCash');
-    const labelOnline = document.getElementById('labelPayOnline');
-    const labelCash = document.getElementById('labelPayCash');
-    const onlineFields = document.getElementById('onlinePaymentFields');
-    const cashFields = document.getElementById('cashPaymentFields');
-    const confirmBtn = document.getElementById('modalConfirmApproveBtn');
-
-    if (method === 'online') {
-        if (radioOnline) radioOnline.checked = true;
-        if (labelOnline) {
-            labelOnline.style.borderColor = 'var(--accent-primary)';
-            labelOnline.style.background = 'rgba(15, 61, 46, 0.08)';
-            labelOnline.style.boxShadow = '0 0 0 1px var(--accent-primary)';
-        }
-        if (labelCash) {
-            labelCash.style.borderColor = 'var(--border-color)';
-            labelCash.style.background = 'var(--bg-secondary)';
-            labelCash.style.boxShadow = 'none';
-        }
-        if (onlineFields) onlineFields.style.display = 'block';
-        if (cashFields) cashFields.style.display = 'none';
-        if (confirmBtn) {
-            confirmBtn.style.background = 'var(--accent-primary)';
-            confirmBtn.style.borderColor = 'var(--accent-primary)';
-            confirmBtn.innerHTML = '<span style="display: inline-flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs"><use href="#icon-credit-card"></use></svg> Confirm Online Approval</span>';
-        }
-    } else {
-        if (radioCash) radioCash.checked = true;
-        if (labelCash) {
-            labelCash.style.borderColor = 'var(--accent-success)';
-            labelCash.style.background = 'rgba(16, 185, 129, 0.08)';
-            labelCash.style.boxShadow = '0 0 0 1px var(--accent-success)';
-        }
-        if (labelOnline) {
-            labelOnline.style.borderColor = 'var(--border-color)';
-            labelOnline.style.background = 'var(--bg-secondary)';
-            labelOnline.style.boxShadow = 'none';
-        }
-        if (onlineFields) onlineFields.style.display = 'none';
-        if (cashFields) cashFields.style.display = 'block';
-        if (confirmBtn) {
-            confirmBtn.style.background = 'var(--accent-success)';
-            confirmBtn.style.borderColor = 'var(--accent-success)';
-            confirmBtn.innerHTML = '<span style="display: inline-flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs"><use href="#icon-check"></use></svg> Confirm Cash Approval</span>';
-        }
-    }
 }
 
 function openEditPartnerModal(data) {
@@ -1985,8 +1925,7 @@ document.addEventListener('keydown', function(e) {
             <div class="form-group" style="margin: 0;">
                 <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-secondary);">Payment Method</label>
                 <select name="payment_method" class="form-input" style="width: 100%;">
-                    <option value="cash" selected>Cash Payment (Collected at desk)</option>
-                    <option value="online">Online Payment (UPI / Transfer verified)</option>
+                    <option value="online" selected>Online Payment (UPI / Transfer verified)</option>
                     <option value="free">Free / Waived Entry</option>
                 </select>
             </div>
@@ -2028,7 +1967,7 @@ document.addEventListener('keydown', function(e) {
     </div>
 </div>
 
-<!-- REGISTRATION APPROVAL MODAL (ONLINE & CASH APPROVAL BOX) -->
+<!-- REGISTRATION APPROVAL MODAL (ONLINE APPROVAL BOX) -->
 <div id="approveRegistrationModal" role="dialog" aria-modal="true" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.55); backdrop-filter: blur(5px); z-index: 10000; align-items: center; justify-content: center; padding: 1rem;">
     <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-secondary); border-radius: var(--radius-lg); width: 100%; max-width: 500px; padding: 1.5rem; box-shadow: var(--shadow-lg);">
         
@@ -2039,7 +1978,7 @@ document.addEventListener('keydown', function(e) {
                     <svg class="icon icon-sm" style="color: var(--accent-success);"><use href="#icon-check"></use></svg> Approve Tournament Entry
                 </h3>
                 <p style="margin: 0.25rem 0 0; font-size: 0.82rem; color: var(--text-secondary);">
-                    Select whether the entry fee was received via Online transfer or in Cash.
+                    Verify the online payment UTR reference to approve this entry.
                 </p>
             </div>
             <button type="button" onclick="closeApproveModal()" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.5rem; cursor: pointer; line-height: 1; padding: 0;">&times;</button>
@@ -2070,43 +2009,25 @@ document.addEventListener('keydown', function(e) {
             <input type="hidden" name="registration_id" id="modalRegistrationId" value="">
             <input type="hidden" name="registration_ids" id="modalRegistrationIds" value="">
 
-            <!-- Approval Method Selection Box (Online vs Cash) -->
+            <!-- Online Approval Type -->
             <div>
                 <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.5rem;">
-                    Select Approval Type *
+                    Payment Verification Type
                 </label>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
-                    
-                    <!-- Online Option Card -->
-                    <label id="labelPayOnline" onclick="toggleApprovalMethod('online')" style="cursor: pointer; border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; transition: all 0.15s ease;">
-                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <span style="font-weight: 700; font-size: 0.92rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem;">
-                                <svg class="icon icon-xs"><use href="#icon-credit-card"></use></svg> Online
-                            </span>
-                            <input type="radio" name="payment_method" value="online" id="modalPayMethodOnline" checked style="accent-color: var(--accent-primary);">
-                        </div>
-                        <span style="font-size: 0.75rem; color: var(--text-muted);">
-                            UPI / NetBanking / QR
+                <div id="labelPayOnline" style="border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.25rem;">
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        <span style="font-weight: 700; font-size: 0.92rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem;">
+                            <svg class="icon icon-xs"><use href="#icon-credit-card"></use></svg> Online Payment
                         </span>
-                    </label>
-
-                    <!-- Cash Option Card -->
-                    <label id="labelPayCash" onclick="toggleApprovalMethod('cash')" style="cursor: pointer; border: 1px solid var(--border-color); background: var(--bg-secondary); border-radius: var(--radius-md); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.3rem; transition: all 0.15s ease;">
-                        <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <span style="font-weight: 700; font-size: 0.92rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem;">
-                                Cash
-                            </span>
-                            <input type="radio" name="payment_method" value="cash" id="modalPayMethodCash" style="accent-color: var(--accent-success);">
-                        </div>
-                        <span style="font-size: 0.75rem; color: var(--text-muted);">
-                            Collected at venue desk
-                        </span>
-                    </label>
-
+                        <input type="radio" name="payment_method" value="online" id="modalPayMethodOnline" checked style="accent-color: var(--accent-primary);">
+                    </div>
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">
+                        UPI / NetBanking / QR
+                    </span>
                 </div>
             </div>
 
-            <!-- Conditional Section: Online Payment Fields -->
+            <!-- Online Payment Fields -->
             <div id="onlinePaymentFields" style="display: block; background: rgba(15, 61, 46, 0.06); border: 1px solid rgba(15, 61, 46, 0.22); border-radius: var(--radius-md); padding: 0.85rem;">
                 <label for="modalTxIdInput" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.35rem;">
                     UTR / Transaction Reference ID
@@ -2115,20 +2036,6 @@ document.addEventListener('keydown', function(e) {
                 <span style="display: block; font-size: 0.73rem; color: var(--text-muted); margin-top: 0.3rem;">
                     Admin can verify or edit the payment reference number.
                 </span>
-            </div>
-
-            <!-- Conditional Section: Cash Payment Fields -->
-            <div id="cashPaymentFields" style="display: none; background: rgba(16, 185, 129, 0.05); border: 1px solid rgba(16, 185, 129, 0.28); border-radius: var(--radius-md); padding: 0.85rem;">
-                <div style="font-size: 0.82rem; color: #065F46; font-weight: 600; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.35rem;">
-                    <svg class="icon icon-xs" style="color: #065F46;"><use href="#icon-check"></use></svg> Cash Payment Confirmation
-                </div>
-                <div style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 0.65rem;">
-                    Entry fee of <strong id="modalCashAmountNote">₹0</strong> has been received in physical cash at the tournament desk.
-                </div>
-                <label for="modalCashNotesInput" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.35rem;">
-                    Receipt Number / Collector Note (Optional)
-                </label>
-                <input type="text" name="cash_notes" id="modalCashNotesInput" class="form-input" placeholder="e.g. Desk Receipt #104 / Collected by Admin" style="width: 100%; font-size: 0.88rem;">
             </div>
 
             <!-- Optional Doubles Partner Assignment (Shown for doubles entries) -->

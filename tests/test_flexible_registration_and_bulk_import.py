@@ -789,7 +789,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             "guest_mobile": "9876543299",
             "guest_gender": "Male",
             "guest_email": "gueststar@example.com",
-            "payment_method": "cash",
+            "payment_method": "free",
             "tz_offset": "0",
         }
         resp_post = self.client.post(
@@ -821,6 +821,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
     def test_23_doubles_category_entry_fee_per_person_multiplied(self):
         tourn, _, cat_doubles = self._create_sample_tournament(reg_status="OPEN")
         tourn.status = "registration"
+        tourn.payment_upi_id = "openchamp@okhdfcbank"
         cat_doubles.entry_fee = 500.0
         db.session.commit()
 
@@ -835,7 +836,8 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             f"partner_age_{cat_doubles.id}": "26",
             f"partner_mobile_{cat_doubles.id}": "9876543212",
             f"partner_gender_{cat_doubles.id}": "Male",
-            "payment_method": "cash",
+            "payment_method": "online",
+            "transaction_id": "UTR1234567890",
             "tz_offset": "0",
         }
         resp = self.client.post(
@@ -946,7 +948,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         resp_reg = self.client.get(f"/tournaments/{tourn.url_slug}/register")
         self.assertEqual(resp_reg.status_code, 200)
 
-        # Confirm Date of Birth is mandatory and derived age box is present
+        # Confirm Date of Birth is mandatory and Actual age box is present
         self.assertIn(b"guest_dob", resp_reg.data)
         self.assertIn(b"Date of Birth *", resp_reg.data)
         self.assertIn(b"derived_age_box", resp_reg.data)
@@ -969,7 +971,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             "guest_mobile": "9876500001",
             "guest_gender": "Male",
             "guest_email": "dob_player@example.com",
-            "payment_method": "cash",
+            "payment_method": "free",
             "tz_offset": "0",
         }
         resp_post = self.client.post(
@@ -992,7 +994,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             "guest_mobile": "9876500002",
             "guest_gender": "Male",
             "guest_email": "nodob@example.com",
-            "payment_method": "cash",
+            "payment_method": "free",
             "tz_offset": "0",
         }
         resp_missing = self.client.post(
@@ -1010,7 +1012,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             "guest_mobile": "9876500003",
             "guest_gender": "Male",
             "guest_email": "future@example.com",
-            "payment_method": "cash",
+            "payment_method": "free",
             "tz_offset": "0",
         }
         resp_future = self.client.post(

@@ -75,11 +75,11 @@
             </div>
 
             <div class="form-group">
-                <label for="payment_upi_id" class="form-label">Payment UPI ID (Optional)</label>
+                <label for="payment_upi_id" class="form-label">Payment UPI ID (Required for paid categories)</label>
                 <input type="text" id="payment_upi_id" name="payment_upi_id" class="form-input"
                     pattern="[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z]{2,64}"
                     placeholder="e.g., yourname@okhdfcbank">
-                <small>If you set entry fees for categories, players will be asked to pay this UPI ID and submit their Transaction ID.</small>
+                <small>Optional for free (₹0) tournaments. Required if you set entry fees, as players can only pay online via UPI and submit their UTR / Transaction ID.</small>
             </div>
         </div>
 

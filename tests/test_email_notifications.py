@@ -67,6 +67,7 @@ class EmailNotificationsTestCase(unittest.TestCase):
             creator_name="Director Jane",
             status="registration",
             is_published=True,
+            payment_upi_id="director@okhdfcbank",
         )
         db.session.add(tournament)
         db.session.flush()
@@ -312,6 +313,8 @@ class EmailNotificationsTestCase(unittest.TestCase):
                     "player_id": bare_player.id,
                     "email": "bare@example.com",
                     "mobile": "+91 9988776655",
+                    "payment_method": "online",
+                    "transaction_id": "UTR9988776655",
                 },
             )
             self.assertEqual(resp.status_code, 201)
@@ -332,7 +335,7 @@ class EmailNotificationsTestCase(unittest.TestCase):
                 "guest_mobile": "+91 9876501234",
                 "guest_email": "",  # Empty email
                 "payment_method": "online",
-                "transaction_id": "TXN-WEB-12345",
+                "transaction_id": "TXNWEB12345",
             },
             follow_redirects=True,
         )
@@ -350,7 +353,7 @@ class EmailNotificationsTestCase(unittest.TestCase):
                 "guest_mobile": "",  # Empty mobile
                 "guest_email": "webguest@example.com",
                 "payment_method": "online",
-                "transaction_id": "TXN-WEB-12345",
+                "transaction_id": "TXNWEB12345",
             },
             follow_redirects=True,
         )
@@ -369,7 +372,7 @@ class EmailNotificationsTestCase(unittest.TestCase):
                     "guest_mobile": "+91 9876501234",
                     "guest_email": "webguest@example.com",
                     "payment_method": "online",
-                    "transaction_id": "TXN-WEB-12345",
+                    "transaction_id": "TXNWEB12345",
                 },
                 follow_redirects=True,
             )

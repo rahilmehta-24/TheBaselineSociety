@@ -3015,14 +3015,15 @@ def quick_late_entry_player(slug, category_id):
         db.session.add(player_obj)
         db.session.flush()
 
+        draft_payment_method = "free" if (getattr(category, "entry_fee", 0) or 0) == 0 else "online"
         reg = Registration(
             tournament_id=tournament.id,
             category_id=category.id,
             user_id=current_u.id,
             player_id=player_obj.id,
             status="approved",
-            payment_status="paid",
-            payment_method="cash",
+            payment_status="free" if draft_payment_method == "free" else "paid",
+            payment_method=draft_payment_method,
         )
         db.session.add(reg)
         db.session.commit()

@@ -118,6 +118,7 @@ class MobileApiTestCase(unittest.TestCase):
                 name="Baseline Championship",
                 url_slug="baseline-championship",
                 status="registration",
+                payment_upi_id="baseline@okhdfcbank",
                 start_date=date.today(),
                 end_date=date.today() + timedelta(days=2),
                 num_courts=2,
@@ -319,6 +320,19 @@ class MobileApiTestCase(unittest.TestCase):
         login_data = self._login("player1")
         token = login_data["access_token"]
 
+        # Cash payment attempt is strictly rejected with 400
+        res_cash = self.client.post(
+            f"/api/v1/tournaments/{self.tournament_slug}/register",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "category_id": self.category_id,
+                "player_id": self.player_profile_id,
+                "payment_method": "cash",
+            },
+        )
+        self.assertEqual(res_cash.status_code, 400)
+        self.assertIn("Cash payment", res_cash.get_json()["message"])
+
         # Submit registration with UPI UTR
         res_reg = self.client.post(
             f"/api/v1/tournaments/{self.tournament_slug}/register",
@@ -327,7 +341,7 @@ class MobileApiTestCase(unittest.TestCase):
                 "category_id": self.category_id,
                 "player_id": self.player_profile_id,
                 "payment_method": "online",
-                "transaction_id": "UPI_UTR_987654321012",
+                "transaction_id": "UPIUTR987654321012",
                 "amount_due": 500.0,
             },
         )
