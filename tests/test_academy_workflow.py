@@ -412,13 +412,36 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         db.session.add(cat)
         db.session.commit()
 
-        # Verify GET shows registered academy AND Other option
+        # Verify GET shows default "-- Select Academy --", required attribute, registered academy AND Other option
         res_get = self.client.get(f"/t/{tourn.url_slug}/register")
         self.assertEqual(res_get.status_code, 200)
         html = res_get.get_data(as_text=True)
+        self.assertIn('<option value="" selected>-- Select Academy --</option>', html)
+        self.assertIn('id="academy_choice_select"', html)
+        self.assertIn("required", html)
         self.assertIn("Starlight Tennis Club", html)
         self.assertIn('value="other"', html)
         self.assertIn("other_academy_name", html)
+
+        # Submitting empty academy_choice on public registration is rejected
+        res_empty_acad = self.client.post(
+            f"/t/{tourn.url_slug}/register",
+            data={
+                "category_id": [str(cat.id)],
+                "guest_name": "Guest Missing Acad",
+                "guest_mobile": "9811100099",
+                "guest_email": "guest.missing@test.com",
+                "guest_gender": "Male",
+                "guest_dob": "1999-01-10",
+                "academy_choice": "",
+            },
+            follow_redirects=True,
+        )
+        self.assertIn(
+            "Please select your Academy / Club affiliation.",
+            res_empty_acad.get_data(as_text=True),
+        )
+        self.assertIsNone(Player.query.filter_by(contact_number="9811100099").first())
 
         # Guest selects registered academy from dropdown
         self.client.post(
@@ -458,6 +481,75 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         p_custom = Player.query.filter_by(contact_number="9811144455").first()
         self.assertIsNotNone(p_custom)
         self.assertEqual(p_custom.academy, "Navrangpura Gymkhana")
+
+    def test_07_both_academy_and_director_names_and_public_academy_visibility(self):
+        """Linking an academy displays both Academy Name and Director Name everywhere and lists tournament on Academy Hub."""
+        superadmin = self._create_user("sa_both", "sa_both@test.com", role="superadmin")
+        director = self._create_user(
+            "SiDarth", "sidarth@test.com", role="admin", full_name="SiDarth"
+        )
+        acad = create_academy_directly(
+            superadmin,
+            {"name": "Navarang Sports Academy", "city": "Ahmedabad"},
+            head_coach_email="sidarth@test.com",
+        )
+        tourn = Tournament(
+            name="The Blossom Cup Synced",
+            url_slug="blossom-cup-synced",
+            user_id=director.id,
+            creator_name="SiDarth",
+            game_info="Tennis",
+            status="registration",
+            registration_status="OPEN",
+            has_categories=True,
+        )
+        db.session.add(tourn)
+        db.session.flush()
+        db.session.add(
+            Category(
+                tournament_id=tourn.id,
+                name="Open Singles",
+                gender="Male",
+                age_category="Open",
+                format="single_elimination",
+                registration_status="OPEN",
+                is_registration_open=True,
+            )
+        )
+        db.session.commit()
+
+        # Director links existing tournament to Navarang Sports Academy in /manage Settings
+        self._login("SiDarth")
+        res_link = self.client.post(
+            f"/t/{tourn.url_slug}/manage",
+            data={
+                "action": "update_description",
+                "academy_id": str(acad.id),
+                "creator_name": "SiDarth",
+                "game_info": "Tennis",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(res_link.status_code, 302)
+        db.session.refresh(tourn)
+        self.assertEqual(tourn.academy_id, acad.id)
+        self.assertFalse(tourn.is_internal)
+
+        # Both Academy Name and Director Name appear on /tournaments, /t/<slug>, and /t/<slug>/register
+        for path in ("/tournaments", f"/t/{tourn.url_slug}", f"/t/{tourn.url_slug}/register"):
+            html = self.client.get(path).get_data(as_text=True)
+            self.assertIn("Navarang Sports Academy", html)
+            self.assertIn("SiDarth", html)
+
+        # Public registration dropdown still defaults to Select (not pre-selected Navarang)
+        reg_html = self.client.get(f"/t/{tourn.url_slug}/register").get_data(as_text=True)
+        self.assertIn('<option value="" selected>-- Select Academy --</option>', reg_html)
+
+        # Even anonymous visitor on /academies/<slug> sees the public tournament under that academy
+        self.client.get("/logout", follow_redirects=True)
+        acad_html = self.client.get(f"/academies/{acad.url_slug}").get_data(as_text=True)
+        self.assertIn("The Blossom Cup Synced", acad_html)
+        self.assertIn("SiDarth", acad_html)
 
     def test_06_csrf_enabled_academy_forms_render_and_submit(self):
         """With CSRF enabled, Academy POST forms include valid tokens and succeed without 400."""

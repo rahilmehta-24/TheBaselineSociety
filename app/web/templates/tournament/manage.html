@@ -920,7 +920,8 @@
                         </h3>
                         
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 1rem;">
-                            <div><strong>Organizer:</strong> {{ tournament.creator_name or 'N/A' }}</div>
+                            <div><strong>Academy:</strong> {{ tournament.academy.name if tournament.academy else 'Independent' }}</div>
+                            <div><strong>Director:</strong> {{ tournament.creator_name or (tournament.owner.full_name or tournament.owner.username if tournament.owner else 'N/A') }}</div>
                             <div><strong>Game / Sport:</strong> {{ tournament.game_info or 'Tournament' }}</div>
                             <div><strong>Created:</strong> {{ tournament.created_at.strftime('%b %d, %Y') if tournament.created_at else 'Recent' }}</div>
                             <div><strong>URL Slug:</strong> <code>{{ tournament.url_slug }}</code></div>
@@ -971,7 +972,33 @@
                                 </small>
                             </div>
 
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                                <div>
+                                    <label for="manage_creator_name" class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-primary);">
+                                        Director Name
+                                    </label>
+                                    <input type="text" id="manage_creator_name" name="creator_name" class="form-input" maxlength="100"
+                                        value="{{ tournament.creator_name or (tournament.owner.username if tournament.owner else '') }}" placeholder="Tournament Director" style="width: 100%; padding: 0.45rem;">
+                                </div>
+                                {% if hostable_academies %}
+                                <div>
+                                    <label for="manage_academy_id" class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-primary);">
+                                        Hosting Academy
+                                    </label>
+                                    <select id="manage_academy_id" name="academy_id" class="form-input" style="width: 100%; padding: 0.45rem;">
+                                        <option value="">-- Independent / No Academy --</option>
+                                        {% for h_acad in hostable_academies %}
+                                        <option value="{{ h_acad.id }}" {{ 'selected' if tournament.academy_id == h_acad.id else '' }}>
+                                            {{ h_acad.name }}{% if h_acad.city %} ({{ h_acad.city }}){% endif %}
+                                        </option>
+                                        {% endfor %}
+                                    </select>
+                                    <label style="display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.4rem; font-size: 0.78rem; color: var(--text-secondary); cursor: pointer;">
+                                        <input type="checkbox" name="is_internal" {{ 'checked' if tournament.is_internal else '' }}>
+                                        <span>Internal academy members only</span>
+                                    </label>
+                                </div>
+                                {% endif %}
                                 <div>
                                     <label for="manage_game_info" class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-primary);">
                                         Game / Sport Activity

@@ -114,12 +114,21 @@
                     Registration Open
                 </span>
                 <h1 style="margin: 0.5rem 0 0.25rem; font-size: 1.85rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.5px;">{{ tournament.name }}</h1>
-                {% if tournament.game_info %}
-                <p style="color: var(--text-secondary); margin: 0; font-size: 0.9rem; display: flex; align-items: center; gap: 6px;">
+                {% set reg_director = (tournament.owner.full_name or tournament.owner.username) if tournament.owner else tournament.creator_name %}
+                <p style="color: var(--text-secondary); margin: 0; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    {% if tournament.game_info %}
                     <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-tennis"></use></svg>
-                    <span>{{ tournament.game_info }}{% if tournament.creator_name %} &bull; Organized by <strong>{{ tournament.creator_name }}</strong>{% endif %}</span>
+                    <span>{{ tournament.game_info }}</span>
+                    {% endif %}
+                    {% if tournament.academy %}
+                    <span>{% if tournament.game_info %}&bull; {% endif %}Academy: <strong>{{ tournament.academy.name }}</strong></span>
+                    {% elif tournament.creator_name and reg_director and tournament.creator_name|lower != reg_director|lower %}
+                    <span>{% if tournament.game_info %}&bull; {% endif %}Organized by <strong>{{ tournament.creator_name }}</strong></span>
+                    {% endif %}
+                    {% if reg_director or tournament.creator_name %}
+                    <span>{% if tournament.game_info or tournament.academy or tournament.creator_name %}&bull; {% endif %}Director: <strong>{{ reg_director or tournament.creator_name }}</strong>{% if tournament.creator_name and reg_director and tournament.creator_name|lower != reg_director|lower and (not tournament.academy or tournament.creator_name|lower != tournament.academy.name|lower) %} ({{ tournament.creator_name }}){% endif %}</span>
+                    {% endif %}
                 </p>
-                {% endif %}
             </div>
 
             <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
@@ -358,7 +367,7 @@
             <!-- ACADEMY / CLUB AFFILIATION -->
             <div style="margin-top: 1.25rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 1rem;">
                 <label for="academy_choice_select" class="form-label" style="font-size: 0.85rem; margin-bottom: 0.35rem; display: block; color: var(--text-primary); font-weight: 700;">
-                    Academy / Club Affiliation
+                    Academy / Club Affiliation *
                 </label>
 
                 {% if tournament.academy_id and tournament.is_internal and tournament.academy %}
@@ -368,10 +377,10 @@
                         Defaulted automatically for this internal tournament hosted by {{ tournament.academy.name }}.
                     </small>
                 {% else %}
-                    <select name="academy_choice" id="academy_choice_select" class="form-input" style="width: 100%; background: var(--bg-card);" onchange="toggleOtherAcademyInput(this.value)">
-                        <option value="">-- Select Registered Academy --</option>
+                    <select name="academy_choice" id="academy_choice_select" class="form-input" required style="width: 100%; background: var(--bg-card);" onchange="toggleOtherAcademyInput(this.value)">
+                        <option value="" selected>-- Select Academy --</option>
                         {% for acad in registered_academies %}
-                        <option value="{{ acad.id }}" {{ 'selected' if default_academy_choice == (acad.id|string) else '' }}>
+                        <option value="{{ acad.id }}">
                             {{ acad.name }}{% if acad.city %} ({{ acad.city }}){% endif %}
                         </option>
                         {% endfor %}
@@ -385,12 +394,6 @@
                         </label>
                         <input type="text" name="other_academy_name" id="other_academy_name_input" class="form-input" maxlength="100" placeholder="Enter your academy or club name" style="width: 100%; background: var(--bg-card);">
                     </div>
-
-                    {% if tournament.academy %}
-                    <small style="display: block; margin-top: 0.3rem; color: var(--text-muted); font-size: 0.76rem;">
-                        Defaulted to host academy ({{ tournament.academy.name }}) or select another registered academy / Other.
-                    </small>
-                    {% endif %}
                 {% endif %}
             </div>
         </div>

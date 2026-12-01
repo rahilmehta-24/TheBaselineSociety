@@ -103,6 +103,31 @@ def _resolve_academy_context(academy_id_raw, current_u):
     return acad
 
 
+def _get_hostable_academies(current_u):
+    """Returns ACTIVE academies the user is authorized to host or link tournaments under."""
+    if not current_u:
+        return []
+    if current_u.role == "superadmin":
+        return Academy.query.filter_by(status="ACTIVE").order_by(Academy.name.asc()).all()
+    managed_ids = {
+        m.academy_id
+        for m in AcademyMember.query.filter_by(
+            user_id=current_u.id, membership_status="ACTIVE"
+        ).all()
+        if m.role in ("owner", "admin", "head_coach")
+    }
+    return (
+        Academy.query.filter(
+            Academy.status == "ACTIVE",
+            db.or_(Academy.owner_id == current_u.id, Academy.id.in_(managed_ids))
+            if managed_ids
+            else (Academy.owner_id == current_u.id),
+        )
+        .order_by(Academy.name.asc())
+        .all()
+    )
+
+
 @tournament_bp.route("/tournaments/new", methods=["GET", "POST"])
 @login_required
 def create_tournament():
@@ -113,6 +138,7 @@ def create_tournament():
 
     academy_id = request.args.get("academy_id")
     academy = _resolve_academy_context(academy_id, current_u)
+    hostable_academies = _get_hostable_academies(current_u)
 
     if request.method == "POST":
         name = request.form.get("name")
@@ -144,6 +170,7 @@ def create_tournament():
                         "tournament/create.html",
                         academy_id=academy_id,
                         academy=academy,
+                        hostable_academies=hostable_academies,
                         formats=TOURNAMENT_FORMATS,
                     )
 
@@ -154,6 +181,7 @@ def create_tournament():
                 "tournament/create.html",
                 academy_id=academy_id,
                 academy=academy,
+                hostable_academies=hostable_academies,
                 formats=TOURNAMENT_FORMATS,
             )
         name = clean_name
@@ -166,6 +194,7 @@ def create_tournament():
                     "tournament/create.html",
                     academy_id=academy_id,
                     academy=academy,
+                    hostable_academies=hostable_academies,
                     formats=TOURNAMENT_FORMATS,
                 )
             payment_upi_id = clean_upi
@@ -354,6 +383,7 @@ def create_tournament():
         "tournament/create.html",
         academy_id=academy.id if academy else academy_id,
         academy=academy,
+        hostable_academies=hostable_academies,
         formats=TOURNAMENT_FORMATS,
     )
 
@@ -597,6 +627,18 @@ def register_for_tournament(slug):
             player = ensure_user_profile(current_u.id)
 
     if request.method == "POST":
+        if not (tournament.academy_id and getattr(tournament, "is_internal", False)):
+            if "academy_choice" in request.form:
+                raw_choice = (request.form.get("academy_choice") or "").strip()
+                if not raw_choice:
+                    flash("Please select your Academy / Club affiliation.", "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                if raw_choice == "other":
+                    raw_other = (request.form.get("other_academy_name") or "").strip()
+                    if len(raw_other) < 2:
+                        flash("Please enter your academy or club name.", "error")
+                        return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
         category_ids = request.form.getlist("category_id", type=int)
         if not category_ids:
             flash("Please select at least one category.", "error")
@@ -923,6 +965,9 @@ def register_for_tournament(slug):
             # Internal academy tournaments default to their host academy
             resolved_snapshot_id = tournament.academy_id
             resolved_academy_name = tournament.academy.name if tournament.academy else None
+        elif "academy_choice" in request.form and not academy_choice:
+            flash("Please select your Academy / Club affiliation.", "error")
+            return redirect(url_for("tournament.register_for_tournament", slug=slug))
         elif academy_choice:
             if academy_choice == "other":
                 if not other_academy_name or len(other_academy_name) < 2:
@@ -1084,14 +1129,8 @@ def register_for_tournament(slug):
         }
 
     default_academy_choice = ""
-    if tournament.academy_id:
+    if tournament.academy_id and getattr(tournament, "is_internal", False):
         default_academy_choice = str(tournament.academy_id)
-    elif current_u:
-        mem = AcademyMember.query.filter_by(
-            user_id=current_u.id, membership_status="ACTIVE"
-        ).first()
-        if mem:
-            default_academy_choice = str(mem.academy_id)
 
     return render_template(
         "tournament/register.html",
@@ -1925,6 +1964,22 @@ def manage_tournament(slug):
                 if "game_info" in request.form:
                     tournament.game_info = request.form.get("game_info", "").strip() or None
 
+                if "creator_name" in request.form:
+                    new_creator = request.form.get("creator_name", "").strip()
+                    if new_creator:
+                        tournament.creator_name = new_creator[:100]
+
+                if "academy_id" in request.form:
+                    raw_acad_id = request.form.get("academy_id", "").strip()
+                    if raw_acad_id:
+                        linked_acad = _resolve_academy_context(raw_acad_id, get_current_user())
+                        if linked_acad:
+                            tournament.academy_id = linked_acad.id
+                            tournament.is_internal = request.form.get("is_internal") == "on"
+                    else:
+                        tournament.academy_id = None
+                        tournament.is_internal = False
+
                 if "payment_upi_id" in request.form:
                     upi_val = request.form.get("payment_upi_id", "").strip()
                     if upi_val:
@@ -2262,6 +2317,7 @@ def manage_tournament(slug):
         active_batch_errors=active_batch_errors,
         formats=TOURNAMENT_FORMATS,
         analytics=analytics_data,
+        hostable_academies=_get_hostable_academies(get_current_user()),
     )
 
 

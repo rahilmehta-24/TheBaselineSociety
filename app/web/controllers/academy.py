@@ -203,6 +203,7 @@ def dashboard(slug):
         .order_by(Tournament.created_at.desc())
         .all()
     )
+    public_tournaments = [t for t in tournaments if not getattr(t, "is_internal", False)]
 
     active_membership_elsewhere = None
     if current_user and not is_member:
@@ -220,6 +221,7 @@ def dashboard(slug):
         total_active_members=len(active_members),
         announcements=announcements,
         tournaments=tournaments,
+        public_tournaments=public_tournaments,
         active_membership_elsewhere=active_membership_elsewhere,
     )
 

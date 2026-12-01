@@ -45,6 +45,22 @@
                 </div>
                 <small class="text-muted d-block mt-1" style="display: block; margin-top: 0.25rem; color: var(--text-secondary);">If checked, this tournament will not appear on the public browse page and only academy members can view and join it.</small>
             </div>
+            {% elif hostable_academies %}
+            <div class="form-group" style="background: rgba(15, 61, 46, 0.05); border: 1px solid rgba(15, 61, 46, 0.18); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 0.85rem 1rem; margin-bottom: 1rem;">
+                <label for="academy_host_select" class="form-label" style="font-weight: 700;">Hosting Academy (Optional)</label>
+                <select name="academy_id" id="academy_host_select" class="form-input" onchange="var wrap=document.getElementById('publicInternalToggleWrap'); if(wrap){wrap.style.display=this.value ? 'block' : 'none';}">
+                    <option value="">-- Independent / Host Without Academy --</option>
+                    {% for h_acad in hostable_academies %}
+                    <option value="{{ h_acad.id }}">{{ h_acad.name }}{% if h_acad.city %} ({{ h_acad.city }}){% endif %}</option>
+                    {% endfor %}
+                </select>
+                <div id="publicInternalToggleWrap" style="display: none; margin-top: 0.65rem;">
+                    <label style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; cursor: pointer; font-size: 0.88rem;">
+                        <input type="checkbox" name="is_internal" style="width: 16px; height: 16px; accent-color: var(--accent-primary);">
+                        <span>Make this an Internal Academy Tournament only</span>
+                    </label>
+                </div>
+            </div>
             {% endif %}
 
             <div class="form-group">

@@ -89,15 +89,26 @@
                             </div>
                         </div>
                         <h3 class="tournament-name">{{ tournament.name }}</h3>
-                        {% if tournament.owner %}
-                        <p class="tournament-creator" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
-                            Director: <strong>{{ tournament.owner.username }}</strong>
-                        </p>
-                        {% elif tournament.creator_name %}
-                        <p class="tournament-creator" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.5rem;">
-                            Director: <strong>{{ tournament.creator_name }}</strong>
-                        </p>
-                        {% endif %}
+                        {% set director_display = (tournament.owner.full_name or tournament.owner.username) if tournament.owner else tournament.creator_name %}
+                        <div style="font-size: 0.84rem; color: var(--text-muted); margin-bottom: 0.5rem; display: flex; flex-direction: column; gap: 0.15rem;">
+                            {% if tournament.academy %}
+                            <div>
+                                Academy: <a href="{{ url_for('academy.dashboard', slug=tournament.academy.url_slug) }}" style="color: var(--accent-primary); font-weight: 700; text-decoration: none;">{{ tournament.academy.name }}</a>
+                            </div>
+                            {% elif tournament.creator_name and director_display and tournament.creator_name|lower != director_display|lower %}
+                            <div>
+                                Organized by: <strong>{{ tournament.creator_name }}</strong>
+                            </div>
+                            {% endif %}
+                            {% if director_display or tournament.creator_name %}
+                            <div>
+                                Director: <strong>{{ director_display or tournament.creator_name }}</strong>
+                                {% if tournament.creator_name and director_display and tournament.creator_name|lower != director_display|lower and (not tournament.academy or tournament.creator_name|lower != tournament.academy.name|lower) %}
+                                    <span>({{ tournament.creator_name }})</span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
+                        </div>
                         {% if tournament.game_info %}
                         <p class="tournament-game">
                             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-tennis"></use></svg>

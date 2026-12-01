@@ -64,6 +64,19 @@
             <span class="live-indicator-badge" title="Live Scores: Updating automatically"><span class="live-indicator-dot"></span> Live Scores</span>
             {% endif %}
         </div>
+        {% set view_director = (tournament.owner.full_name or tournament.owner.username) if tournament.owner else tournament.creator_name %}
+        {% if tournament.academy or view_director or tournament.creator_name %}
+        <div style="margin-top: 0.45rem; font-size: 0.88rem; color: var(--text-secondary); display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+            {% if tournament.academy %}
+            <span>Academy: <a href="{{ url_for('academy.dashboard', slug=tournament.academy.url_slug) }}" style="color: var(--accent-primary); font-weight: 700; text-decoration: none;">{{ tournament.academy.name }}</a></span>
+            {% elif tournament.creator_name and view_director and tournament.creator_name|lower != view_director|lower %}
+            <span>Organized by: <strong>{{ tournament.creator_name }}</strong></span>
+            {% endif %}
+            {% if view_director or tournament.creator_name %}
+            <span>Director: <strong>{{ view_director or tournament.creator_name }}</strong>{% if tournament.creator_name and view_director and tournament.creator_name|lower != view_director|lower and (not tournament.academy or tournament.creator_name|lower != tournament.academy.name|lower) %} ({{ tournament.creator_name }}){% endif %}</span>
+            {% endif %}
+        </div>
+        {% endif %}
     </div>
 
     {% if request.args.get('registered') == 'guest' %}

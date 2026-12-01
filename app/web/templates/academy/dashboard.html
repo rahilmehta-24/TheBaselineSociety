@@ -153,6 +153,10 @@
                         {{ 'Internal Only' if t.is_internal else 'Public Event' }}
                     </span>
                 </div>
+                <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.35rem;">
+                    Academy: <strong style="color: var(--accent-primary);">{{ academy.name }}</strong>
+                    &bull; Director: <strong>{{ (t.owner.full_name or t.owner.username) if t.owner else (t.creator_name or 'Organizer') }}</strong>
+                </div>
                 <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.85rem;">
                     {{ t.start_date.strftime('%b %d, %Y') if t.start_date else 'Dates TBD' }} &bull; {{ t.status|replace('_', ' ')|title }}
                 </div>
@@ -184,6 +188,35 @@
         </div>
     </div>
     {% else %}
+    <!-- Public Events Hosted by This Academy -->
+    {% if public_tournaments %}
+    <div style="margin-bottom: 1.5rem;">
+        <h2 style="margin: 0 0 1rem; font-family: var(--font-display); font-size: 1.5rem; font-weight: 600;">Public Events Hosted by {{ academy.name }}</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem;">
+            {% for t in public_tournaments %}
+            <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.15rem;">
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.35rem;">
+                    <h4 style="margin: 0; font-size: 1rem; font-weight: 700; color: var(--text-primary);">{{ t.name }}</h4>
+                    <span style="font-size: 0.68rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 9999px; background: rgba(4,120,87,0.12); color: #065F46; white-space: nowrap;">Public Event</span>
+                </div>
+                <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.35rem;">
+                    Academy: <strong style="color: var(--accent-primary);">{{ academy.name }}</strong> &bull; Director: <strong>{{ (t.owner.full_name or t.owner.username) if t.owner else (t.creator_name or 'Organizer') }}</strong>
+                </div>
+                <div style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 0.85rem;">
+                    {{ t.start_date.strftime('%b %d, %Y') if t.start_date else 'Dates TBD' }} &bull; {{ t.status|replace('_', ' ')|title }}
+                </div>
+                <div style="display: flex; gap: 0.5rem;">
+                    <a href="{{ url_for('tournament.view_tournament', slug=t.url_slug) }}" class="btn btn-secondary" style="flex: 1; justify-content: center; text-decoration: none; font-size: 0.82rem; padding: 0.4rem 0.7rem;">View</a>
+                    {% if t.status == 'registration' %}
+                    <a href="{{ url_for('tournament.register_for_tournament', slug=t.url_slug) }}" class="btn btn-primary" style="flex: 1; justify-content: center; text-decoration: none; font-size: 0.82rem; padding: 0.4rem 0.7rem;">Register</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Non-member view -->
     <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 3rem 1.5rem; text-align: center;">
         <div style="color: var(--text-muted); opacity: 0.55; margin-bottom: 0.75rem;">

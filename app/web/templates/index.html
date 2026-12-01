@@ -64,6 +64,19 @@
                     <span class="tournament-type-pill">{{ t.tournament_type.title() if t.tournament_type else 'Tennis' }}</span>
                 </div>
                 <h3 class="tournament-card-title">{{ t.name }}</h3>
+                {% set card_director = (t.owner.full_name or t.owner.username) if t.owner else t.creator_name %}
+                {% if t.academy or card_director or t.creator_name %}
+                <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.45rem; display: flex; flex-direction: column; gap: 0.1rem;">
+                    {% if t.academy %}
+                    <span>Academy: <strong style="color: var(--accent-primary);">{{ t.academy.name }}</strong></span>
+                    {% elif t.creator_name and card_director and t.creator_name|lower != card_director|lower %}
+                    <span>Organized by: <strong>{{ t.creator_name }}</strong></span>
+                    {% endif %}
+                    {% if card_director or t.creator_name %}
+                    <span>Director: <strong>{{ card_director or t.creator_name }}</strong></span>
+                    {% endif %}
+                </div>
+                {% endif %}
                 <div class="tournament-card-meta tabular-nums">
                     {% if t.start_date %}
                     <span class="meta-item">
