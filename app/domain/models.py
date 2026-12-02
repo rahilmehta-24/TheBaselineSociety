@@ -116,6 +116,9 @@ class Category(db.Model):
         db.String(20), default="auto"
     )  # 'auto' (recommend from N) or 'manual'
     max_players_per_team = db.Column(db.Integer)
+    singles_count = db.Column(db.Integer, default=1)
+    doubles_count = db.Column(db.Integer, default=2)
+    draft_progress = db.Column(db.Text, nullable=True)  # JSON checkpoint for manual chit draw
     total_games = db.Column(db.Integer)
     scoring_format = db.Column(db.String(20), default="games")  # 'games' or 'points'
     points_to_win = db.Column(db.Integer, default=11)
@@ -184,6 +187,7 @@ class Group(db.Model):
     name = db.Column(db.String(50), nullable=False)  # "Group A", "Group B", etc.
     start_time = db.Column(db.String(10), nullable=True)  # e.g. "09:00", "11:30"
     assigned_courts = db.Column(db.String(100), nullable=True)  # e.g. "Court 1, Court 2, Court 3"
+    session_label = db.Column(db.String(80), nullable=True)  # e.g. "Day 1 • Morning"
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     # Relationships

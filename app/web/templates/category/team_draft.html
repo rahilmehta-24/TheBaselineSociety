@@ -35,7 +35,7 @@
     {% include "components/team_league_wizard.html" %}
 
     <!-- Dynamic Specs & Calculations Bar -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 1rem; margin-bottom: 2rem;">
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1rem; box-shadow: var(--shadow-sm);">
             <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">Registered Players</div>
             <div style="font-size: 1.6rem; font-weight: 800; color: var(--accent-primary-text); margin-top: 0.25rem;">
@@ -49,7 +49,7 @@
             <div style="font-size: 1.6rem; font-weight: 800; color: #065F46; margin-top: 0.25rem;">
                 {{ players_per_team }}
             </div>
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">1 Captain, 1 VC, 3 Members</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">{{ singles_count if singles_count is defined else 1 }} Singles + {{ doubles_count if doubles_count is defined else 2 }} Doubles</div>
         </div>
 
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1rem; box-shadow: var(--shadow-sm);">
@@ -168,24 +168,24 @@
     {% set structure_next_target = 'draft' %}
     {% include "components/group_structure_recommender.html" %}
 
-    <!-- Navigation Tabs Between Stages -->
-    <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem;">
+    <!-- Step 2 Sub-Section Tabs: 2A Player Roster by Tiers vs 2B Team Formation -->
+    <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap; align-items: center;">
         <button type="button" class="tab-btn active" id="tabBtnTiers" onclick="switchStage('tiers')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--primary); padding: 0.5rem 1.25rem; border-bottom: 3px solid var(--primary); cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
-            <span>1. Skill Tiers Assignment</span>
-            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">Step 1</span>
+            <span>2A. Player Roster by Tiers</span>
+            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ active_tier_letters|length }} Tiers</span>
         </button>
         <button type="button" class="tab-btn" id="tabBtnTeams" onclick="switchStage('teams')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--text-muted); padding: 0.5rem 1.25rem; border-bottom: 3px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
-            <span>2. Team Allocation (Chits / Auto)</span>
-            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">Step 2</span>
+            <span>2B. Team Formation (Chits / Auto-Fill)</span>
+            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ calculated_teams }} Teams</span>
         </button>
         <button type="button" class="tab-btn" id="tabBtnTimings" onclick="switchStage('timings')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--text-muted); padding: 0.5rem 1.25rem; border-bottom: 3px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
-            <span>3. Group Session Timings</span>
-            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">Step 3</span>
+            <span>Step 1C: Group Timings</span>
+            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ groups|length }} Groups</span>
         </button>
     </div>
 
     <!-- ========================================================================= -->
-    <!-- STAGE 1: SKILL TIERS ASSIGNMENT BOARD -->
+    <!-- STAGE 2A: PLAYER ROSTER BY TIERS (ADMIN ASSIGNED) -->
     <!-- ========================================================================= -->
     <div id="stageTiers" class="stage-section">
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
@@ -193,20 +193,23 @@
                 <div>
                     <h3 style="margin: 0; font-size: 1.25rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
                         <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-target"></use></svg>
-                        <span>Sort Players into 5 Skill Tiers</span>
+                        <span>Admin Tier Assignment — {{ active_tier_letters|length }} Skill Tiers (A–{{ active_tier_letters[-1] if active_tier_letters else 'E' }})</span>
                     </h3>
                     <p style="margin: 0.25rem 0 0 0; color: var(--text-muted); font-size: 0.85rem;">
-                        Drag and drop players or tap to assign into Tiers. Each tier should contain exactly <strong>{{ calculated_teams }} players</strong> (1 per team).
+                        Approved registrations load below. Admin assigns each player into a Tier via dropdown, tap, or drag &amp; drop (target: <strong>{{ calculated_teams }} players</strong> per tier).
                     </p>
                 </div>
-                <div style="display: flex; gap: 0.5rem;">
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button type="button" onclick="clearAllTiersBoard()" class="btn btn-secondary" style="font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                        <span>Clear Tiers</span>
+                    </button>
                     <button type="button" onclick="autoDistributeTiers()" class="btn btn-secondary" style="font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                         <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-zap"></use></svg>
-                        <span>Distribute Tiers Evenly</span>
+                        <span>Auto-Balance Tiers</span>
                     </button>
                     <button type="button" onclick="saveTierAssignments()" class="btn btn-primary" style="font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
                         <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-save"></use></svg>
-                        <span>Save Skill Tiers</span>
+                        <span>Save Progress</span>
                     </button>
                 </div>
             </div>
@@ -216,138 +219,70 @@
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
                     <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
                         <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
-                        <span>Unassigned Entrants Pool</span>
+                        <span>Unassigned Approved Registrations</span>
                         <span id="unassignedCount" style="background: var(--bg-card); padding: 0.15rem 0.6rem; border-radius: 9999px; font-size: 0.8rem; border: 1px solid var(--border-color);">
                             {{ unassigned_players|length }}
                         </span>
                     </div>
-                    <span style="font-size: 0.8rem; color: var(--text-muted);">Tap a player or drag to a tier below</span>
+                    <span style="font-size: 0.8rem; color: var(--text-muted);">Assign via dropdown, tap a player, or drag to a tier</span>
                 </div>
                 <div id="poolContainer" class="drop-target player-chips-container" data-tier="NONE" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'NONE')" style="display: flex; flex-wrap: wrap; gap: 0.5rem; min-height: 48px; align-items: center;">
                     {% for p in unassigned_players %}
-                    <div class="player-chip" id="player-chip-{{ p.id }}" draggable="true" ondragstart="handleDragStart(event, {{ p.id }}, '{{ p.name|e }}')" onclick="openTierPickerModal({{ p.id }}, '{{ p.name|e }}')" style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.4rem 0.85rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; align-items: center; gap: 0.5rem; user-select: none;">
-                        <span style="font-weight: 600; color: var(--text-primary);">{{ p.name }}</span>
-                        <span style="font-size: 0.75rem; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center;" title="Tap to assign"><svg class="tp-icon tp-icon-sm"><use href="#icon-plus"></use></svg></span>
+                    <div class="player-chip" id="player-chip-{{ p.id }}" draggable="true" ondragstart="handleDragStart(event, {{ p.id }}, '{{ p.name|e }}')" style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.35rem 0.65rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; align-items: center; gap: 0.45rem; user-select: none;">
+                        <span onclick="openTierPickerModal({{ p.id }}, '{{ p.name|e }}')" style="font-weight: 600; color: var(--text-primary); cursor: pointer;">{{ p.name }}</span>
+                        <select class="chip-tier-select" onchange="movePlayerToTier({{ p.id }}, this.value)" onclick="event.stopPropagation()" style="font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 4px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-primary);">
+                            <option value="NONE" selected>Unassigned</option>
+                            {% for let in active_tier_letters %}
+                            <option value="{{ let }}">Tier {{ let }}</option>
+                            {% endfor %}
+                        </select>
                     </div>
                     {% endfor %}
                 </div>
             </div>
 
-            <!-- 5 Skill Tiers Columns -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem;">
-                <!-- Tier A (Captains) -->
-                <div class="tier-card" style="background: var(--bg-secondary); border: 2px solid rgba(122, 95, 30, 0.42); border-radius: var(--radius-lg); padding: 1rem; display: flex; flex-direction: column;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(201, 165, 92, 0.35); padding-bottom: 0.5rem;">
+            <!-- Dynamic Skill Tiers Columns (A..K) -->
+            {% set tier_palette = {
+                'A': {'border': '#C9A55C', 'text': '#7A5F1E', 'bg': 'rgba(201,165,92,0.20)', 'role': 'Captain'},
+                'B': {'border': '#059669', 'text': '#065F46', 'bg': 'rgba(5,150,105,0.14)', 'role': 'Partner' if players_per_team == 2 else 'Vice-Captain'},
+                'C': {'border': '#0F3D2E', 'text': '#0F3D2E', 'bg': 'rgba(15,61,46,0.12)', 'role': 'Member 1'},
+                'D': {'border': '#55695E', 'text': '#2F4A3E', 'bg': 'rgba(85,105,94,0.14)', 'role': 'Member 2'},
+                'E': {'border': '#B5593A', 'text': '#9A482C', 'bg': 'rgba(181,89,58,0.14)', 'role': 'Member 3'}
+            } %}
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1rem;">
+                {% for let in active_tier_letters %}
+                {% set st = tier_palette.get(let, {'border': '#0369A1', 'text': '#0369A1', 'bg': 'rgba(3,105,161,0.12)', 'role': 'Member ' ~ (loop.index - 2)}) %}
+                <div class="tier-card" style="background: var(--bg-secondary); border: 2px solid {{ st.border }}; border-radius: var(--radius-lg); padding: 1rem; display: flex; flex-direction: column;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
                         <div>
-                            <span style="font-size: 0.75rem; text-transform: uppercase; color: #7A5F1E; font-weight: 700; letter-spacing: 0.05em; display: inline-flex; align-items: center; gap: 4px;">
-                                <svg class="tp-icon tp-icon-sm" style="color: #7A5F1E;"><use href="#icon-crown"></use></svg>
-                                <span>Tier A</span>
-                            </span>
-                            <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Captains</div>
+                            <span style="font-size: 0.75rem; text-transform: uppercase; color: {{ st.text }}; font-weight: 800; letter-spacing: 0.05em;">Tier {{ let }}</span>
+                            <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">{{ st.role }}</div>
                         </div>
-                        <span id="tierCount-A" class="tier-counter-badge" data-tier="A" data-target="{{ calculated_teams }}" style="padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; background: rgba(201, 165, 92, 0.20); color: #7A5F1E; border: 1px solid rgba(122, 95, 30, 0.40);">
-                            {{ tiers_map['A']|length }} / {{ calculated_teams }}
+                        <span id="tierCount-{{ let }}" class="tier-counter-badge" data-tier="{{ let }}" data-target="{{ calculated_teams }}" style="padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; background: {{ st.bg }}; color: {{ st.text }}; border: 1px solid {{ st.border }};">
+                            {{ tiers_map.get(let, [])|length }} / {{ calculated_teams }}
                         </span>
                     </div>
-                    <div id="tierContainer-A" class="drop-target tier-drop-box" data-tier="A" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'A')" style="display: flex; flex-direction: column; gap: 0.5rem; min-height: 160px; flex-grow: 1;">
-                        {% for t in tiers_map['A'] %}
-                        <div class="player-chip in-tier" id="player-chip-{{ t.player_id }}" draggable="true" ondragstart="handleDragStart(event, {{ t.player_id }}, '{{ t.player.name|e }}')" onclick="openTierPickerModal({{ t.player_id }}, '{{ t.player.name|e }}')" style="background: var(--bg-card); border: 1px solid #C9A55C; padding: 0.45rem 0.75rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-weight: 600; color: var(--text-primary);">{{ t.player.name }}</span>
-                            <span style="font-size: 0.7rem; color: #7A5F1E; font-weight: 700;">CAPTAIN</span>
+                    <div id="tierContainer-{{ let }}" class="drop-target tier-drop-box" data-tier="{{ let }}" ondragover="handleDragOver(event)" ondrop="handleDrop(event, '{{ let }}')" style="display: flex; flex-direction: column; gap: 0.5rem; min-height: 140px; flex-grow: 1;">
+                        {% for t in tiers_map.get(let, []) %}
+                        <div class="player-chip in-tier" id="player-chip-{{ t.player_id }}" draggable="true" ondragstart="handleDragStart(event, {{ t.player_id }}, '{{ t.player.name|e }}')" style="background: var(--bg-card); border: 1px solid {{ st.border }}; padding: 0.4rem 0.65rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; justify-content: space-between; align-items: center; gap: 0.35rem;">
+                            <span onclick="openTierPickerModal({{ t.player_id }}, '{{ t.player.name|e }}')" style="font-weight: 600; color: var(--text-primary); cursor: pointer;">{{ t.player.name }}</span>
+                            <select class="chip-tier-select" onchange="movePlayerToTier({{ t.player_id }}, this.value)" onclick="event.stopPropagation()" style="font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.3rem; border-radius: 4px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: {{ st.text }};">
+                                <option value="NONE">--</option>
+                                {% for opt_let in active_tier_letters %}
+                                <option value="{{ opt_let }}" {% if opt_let == let %}selected{% endif %}>{{ opt_let }}</option>
+                                {% endfor %}
+                            </select>
                         </div>
                         {% endfor %}
                     </div>
                 </div>
-
-                <!-- Tier B (Vice-Captains) -->
-                <div class="tier-card" style="background: var(--bg-secondary); border: 2px solid rgba(5, 150, 105, 0.40); border-radius: var(--radius-lg); padding: 1rem; display: flex; flex-direction: column;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(5, 150, 105, 0.24); padding-bottom: 0.5rem;">
-                        <div>
-                            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-success-text); font-weight: 800; letter-spacing: 0.05em;">Tier B</span>
-                            <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Vice-Captains</div>
-                        </div>
-                        <span id="tierCount-B" class="tier-counter-badge" data-tier="B" data-target="{{ calculated_teams }}" style="padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; background: rgba(5, 150, 105, 0.14); color: var(--accent-success-text); border: 1px solid rgba(5, 150, 105, 0.35);">
-                            {{ tiers_map['B']|length }} / {{ calculated_teams }}
-                        </span>
-                    </div>
-                    <div id="tierContainer-B" class="drop-target tier-drop-box" data-tier="B" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'B')" style="display: flex; flex-direction: column; gap: 0.5rem; min-height: 160px; flex-grow: 1;">
-                        {% for t in tiers_map['B'] %}
-                        <div class="player-chip in-tier" id="player-chip-{{ t.player_id }}" draggable="true" ondragstart="handleDragStart(event, {{ t.player_id }}, '{{ t.player.name|e }}')" onclick="openTierPickerModal({{ t.player_id }}, '{{ t.player.name|e }}')" style="background: var(--bg-card); border: 1px solid #059669; padding: 0.45rem 0.75rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-weight: 600; color: var(--text-primary);">{{ t.player.name }}</span>
-                            <span style="font-size: 0.7rem; color: #065F46; font-weight: 700;">VC</span>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-
-                <!-- Tier C (Squad Member 1) -->
-                <div class="tier-card" style="background: var(--bg-secondary); border: 2px solid rgba(15, 61, 46, 0.35); border-radius: var(--radius-lg); padding: 1rem; display: flex; flex-direction: column;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(15, 61, 46, 0.2); padding-bottom: 0.5rem;">
-                        <div>
-                            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-primary-text); font-weight: 800; letter-spacing: 0.05em;">Tier C</span>
-                            <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Member 1</div>
-                        </div>
-                        <span id="tierCount-C" class="tier-counter-badge" data-tier="C" data-target="{{ calculated_teams }}" style="padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; background: rgba(15, 61, 46, 0.12); color: var(--accent-primary-text); border: 1px solid rgba(15, 61, 46, 0.3);">
-                            {{ tiers_map['C']|length }} / {{ calculated_teams }}
-                        </span>
-                    </div>
-                    <div id="tierContainer-C" class="drop-target tier-drop-box" data-tier="C" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'C')" style="display: flex; flex-direction: column; gap: 0.5rem; min-height: 160px; flex-grow: 1;">
-                        {% for t in tiers_map['C'] %}
-                        <div class="player-chip in-tier" id="player-chip-{{ t.player_id }}" draggable="true" ondragstart="handleDragStart(event, {{ t.player_id }}, '{{ t.player.name|e }}')" onclick="openTierPickerModal({{ t.player_id }}, '{{ t.player.name|e }}')" style="background: var(--bg-card); border: 1px solid var(--accent-primary); padding: 0.45rem 0.75rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-weight: 600; color: var(--text-primary);">{{ t.player.name }}</span>
-                            <span style="font-size: 0.7rem; color: var(--accent-primary-text); font-weight: 700;">SLOT C</span>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-
-                <!-- Tier D (Squad Member 2) -->
-                <div class="tier-card" style="background: var(--bg-secondary); border: 2px solid rgba(85, 105, 94, 0.4); border-radius: var(--radius-lg); padding: 1rem; display: flex; flex-direction: column;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(85, 105, 94, 0.22); padding-bottom: 0.5rem;">
-                        <div>
-                            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-secondary); font-weight: 800; letter-spacing: 0.05em;">Tier D</span>
-                            <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Member 2</div>
-                        </div>
-                        <span id="tierCount-D" class="tier-counter-badge" data-tier="D" data-target="{{ calculated_teams }}" style="padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; background: rgba(85, 105, 94, 0.14); color: var(--text-secondary); border: 1px solid rgba(85, 105, 94, 0.35);">
-                            {{ tiers_map['D']|length }} / {{ calculated_teams }}
-                        </span>
-                    </div>
-                    <div id="tierContainer-D" class="drop-target tier-drop-box" data-tier="D" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'D')" style="display: flex; flex-direction: column; gap: 0.5rem; min-height: 160px; flex-grow: 1;">
-                        {% for t in tiers_map['D'] %}
-                        <div class="player-chip in-tier" id="player-chip-{{ t.player_id }}" draggable="true" ondragstart="handleDragStart(event, {{ t.player_id }}, '{{ t.player.name|e }}')" onclick="openTierPickerModal({{ t.player_id }}, '{{ t.player.name|e }}')" style="background: var(--bg-card); border: 1px solid #55695E; padding: 0.45rem 0.75rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-weight: 600; color: var(--text-primary);">{{ t.player.name }}</span>
-                            <span style="font-size: 0.7rem; color: #55695E; font-weight: 700;">SLOT D</span>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
-
-                <!-- Tier E (Squad Member 3) -->
-                <div class="tier-card" style="background: var(--bg-secondary); border: 2px solid rgba(181, 89, 58, 0.45); border-radius: var(--radius-lg); padding: 1rem; display: flex; flex-direction: column;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid rgba(181, 89, 58, 0.25); padding-bottom: 0.5rem;">
-                        <div>
-                            <span style="font-size: 0.75rem; text-transform: uppercase; color: var(--accent-tertiary-text); font-weight: 800; letter-spacing: 0.05em;">Tier E</span>
-                            <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">Member 3</div>
-                        </div>
-                        <span id="tierCount-E" class="tier-counter-badge" data-tier="E" data-target="{{ calculated_teams }}" style="padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 700; background: rgba(181, 89, 58, 0.14); color: var(--accent-tertiary-text); border: 1px solid rgba(181, 89, 58, 0.35);">
-                            {{ tiers_map['E']|length }} / {{ calculated_teams }}
-                        </span>
-                    </div>
-                    <div id="tierContainer-E" class="drop-target tier-drop-box" data-tier="E" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'E')" style="display: flex; flex-direction: column; gap: 0.5rem; min-height: 160px; flex-grow: 1;">
-                        {% for t in tiers_map['E'] %}
-                        <div class="player-chip in-tier" id="player-chip-{{ t.player_id }}" draggable="true" ondragstart="handleDragStart(event, {{ t.player_id }}, '{{ t.player.name|e }}')" onclick="openTierPickerModal({{ t.player_id }}, '{{ t.player.name|e }}')" style="background: var(--bg-card); border: 1px solid #B5593A; padding: 0.45rem 0.75rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; justify-content: space-between; align-items: center;">
-                            <span style="font-weight: 600; color: var(--text-primary);">{{ t.player.name }}</span>
-                            <span style="font-size: 0.7rem; color: #9A482C; font-weight: 700;">SLOT E</span>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
+                {% endfor %}
             </div>
 
-            <!-- Proceed to Step 2 Button -->
+            <!-- Proceed to Step 2B Button -->
             <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
                 <button type="button" onclick="saveAndProceedToTeams()" class="btn btn-primary btn-large" style="display: flex; align-items: center; gap: 0.5rem; font-weight: 700;">
-                    <span>Save Tiers & Proceed to Team Formation</span>
+                    <span>Save Tiers &amp; Go to 2B: Team Formation</span>
                     <svg class="tp-icon tp-icon-sm"><use href="#icon-arrow-right"></use></svg>
                 </button>
             </div>
@@ -355,172 +290,123 @@
     </div>
 
     <!-- ========================================================================= -->
-    <!-- STAGE 2: TEAM FORMATION (MANUAL PAPER CHIT DRAW vs AUTO-CREATE) -->
+    <!-- STAGE 2B: TEAM FORMATION (MANUAL PAPER CHIT DRAW + SAVE PROGRESS vs 1-CLICK AUTO-FILL) -->
     <!-- ========================================================================= -->
     <div id="stageTeams" class="stage-section" style="display: none;">
         <!-- Formation Mode Switcher -->
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h3 style="margin: 0; font-size: 1.3rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
                         <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
-                        <span>Squad Formation Modes</span>
+                        <span>2B. Team Formation (Manual Chits &amp; 1-Click Random Auto-Fill)</span>
                     </h3>
                     <p style="margin: 0.25rem 0 0 0; color: var(--text-muted); font-size: 0.85rem;">
-                        Choose whether to allocate squads manually as paper chits are drawn, or use automated balanced distribution.
+                        Enter chits manually with per-card <strong>Save Progress</strong> (even before all chits are drawn), or click <strong>1-Click Random Auto-Fill</strong> to create balanced teams across different groups.
                     </p>
                 </div>
-                <div style="display: flex; gap: 0.5rem; background: var(--bg-secondary); padding: 0.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                    <button type="button" id="btnModeManual" onclick="switchTeamMode('manual')" class="btn btn-primary" style="font-size: 0.85rem; font-weight: 700;">
-                        Manual Ballot Draw
-                    </button>
-                    <button type="button" id="btnModeAuto" onclick="switchTeamMode('auto')" class="btn btn-secondary" style="font-size: 0.85rem; font-weight: 700;">
-                        Automated Tier Draft
-                    </button>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
+                    <div style="display: flex; gap: 0.35rem; background: var(--bg-secondary); padding: 0.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                        <button type="button" id="btnModeManual" onclick="switchTeamMode('manual')" class="btn btn-primary" style="font-size: 0.85rem; font-weight: 700;">
+                            Manual Chits
+                        </button>
+                        <button type="button" id="btnModeAuto" onclick="switchTeamMode('auto')" class="btn btn-secondary" style="font-size: 0.85rem; font-weight: 700;">
+                            Auto-Fill Mode
+                        </button>
+                    </div>
+                    <form method="POST" action="{{ url_for('category.auto_create_teams_endpoint', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn" style="background: rgba(201, 165, 92, 0.22); color: #78350F; border: 1.5px solid #C9A55C; font-size: 0.85rem; font-weight: 800;">
+                            🎲 1-Click Auto-Fill Random Teams &amp; Groups
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Global Save Progress Checkpoint Banner -->
+            {% set saved_slots = draft_progress.get('slots', []) if draft_progress else [] %}
+            {% set card_ts_map = draft_progress.get('card_timestamps', {}) if draft_progress else {} %}
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.75rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem 1rem; margin-bottom: 1.25rem;">
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <strong style="font-size: 0.88rem; color: var(--text-primary);">Chit Draft Checkpoint</strong>
+                    <span id="globalDraftStatusBadge" style="font-size: 0.78rem; font-weight: 700; padding: 0.18rem 0.6rem; border-radius: 9999px; {% if draft_progress %}background: rgba(5,150,105,0.14); color: #065F46;{% else %}background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color);{% endif %}">
+                        {% if draft_progress %}✓ Saved ({{ draft_progress.get('filled_count', 0) }}/{{ draft_progress.get('total_count', calculated_teams * players_per_team) }} chits • {{ draft_progress.get('saved_at', '') }}){% else %}Ready to draw chits{% endif %}
+                    </span>
+                </div>
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <button type="button" onclick="clearManualChitDropdowns()" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;">Clear Chits</button>
+                    <button type="button" onclick="saveTeamDraftProgress(null)" class="btn btn-primary" style="font-size: 0.8rem; padding: 0.35rem 0.85rem; font-weight: 700;">💾 Save All Progress</button>
                 </div>
             </div>
 
             <!-- MODE A: MANUAL PAPER CHIT DRAW FORM -->
             <div id="modeManualView">
-                <div style="background: rgba(15, 61, 46, 0.08); border-left: 4px solid var(--accent-primary); padding: 1rem 1.25rem; border-radius: var(--radius-sm); margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-                    <div>
-                        <div style="font-weight: 700; color: var(--accent-primary-text); font-size: 0.95rem; display: flex; align-items: center; gap: 0.4rem;">
-                            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-clipboard"></use></svg>
-                            <span>Live Ballot Chit Protocol (By Division / Tier):</span>
-                        </div>
-                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-top: 0.25rem;">
-                            Select players for each team from their respective category:
-                            <strong>Category A</strong> (Captains), <strong>Category B</strong> (Vice-Captains), and <strong>Categories C, D, E</strong> (Squad Members). Each player can only be assigned to one team.
-                        </div>
-                    </div>
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                        <button type="button" onclick="autoDistributeAndSync()" class="btn btn-secondary" style="font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
-                            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-zap"></use></svg>
-                            <span>Auto-Fill Draw Dropdowns</span>
-                        </button>
-                        <button type="button" onclick="switchStage('tiers')" class="btn btn-secondary" style="font-size: 0.85rem;">
-                            ← Edit Categories in Step 1
-                        </button>
-                    </div>
-                </div>
-
                 <form id="manualTeamsForm" method="POST" action="{{ url_for('category.create_manual_teams', slug=tournament.url_slug, category_id=category.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="num_teams" value="{{ calculated_teams }}">
 
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
                         {% for i in range(1, calculated_teams + 1) %}
-                        {% set existing_team = teams[i - 1] if teams|length >= i else None %}
-                        {% set members = existing_team.team_members if existing_team else [] %}
-                        {% set ns = namespace(captain=None, vc=None, c=None, d=None, e=None) %}
-                        {% for m in members %}
-                            {% if m.role == 'captain' or m.tier == 'A' or m.roster_order == 1 %}{% set ns.captain = m.player_id %}{% endif %}
-                            {% if m.role == 'vice_captain' or m.tier == 'B' or m.roster_order == 2 %}{% set ns.vc = m.player_id %}{% endif %}
-                            {% if m.tier == 'C' or m.roster_order == 3 %}{% set ns.c = m.player_id %}{% endif %}
-                            {% if m.tier == 'D' or m.roster_order == 4 %}{% set ns.d = m.player_id %}{% endif %}
-                            {% if m.tier == 'E' or m.roster_order == 5 %}{% set ns.e = m.player_id %}{% endif %}
-                        {% endfor %}
-                        <div class="team-setup-card" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                                <input type="text" name="team_{{ i }}_name" value="{{ existing_team.name if existing_team else 'Team ' ~ i }}" placeholder="Team Name" style="font-weight: 800; font-size: 1.1rem; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.35rem 0.65rem; width: 70%;">
-                                <span style="font-size: 0.75rem; background: var(--bg-card); padding: 0.2rem 0.5rem; border-radius: 9999px; color: var(--text-muted); border: 1px solid var(--border-color);">
-                                    Team #{{ i }}
-                                </span>
+                        {% set card_idx = i - 1 %}
+                        {% set existing_team = teams[card_idx] if teams|length >= i else None %}
+                        {% set saved_row = saved_slots[card_idx] if saved_slots|length > card_idx else [] %}
+                        {% set card_saved_at = card_ts_map.get(card_idx|string) or (draft_progress.get('saved_at') if draft_progress else None) %}
+                        <div class="team-setup-card" data-team-idx="{{ card_idx }}" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem;">
+                            <div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; gap: 0.5rem; flex-wrap: wrap;">
+                                    <input type="text" name="team_{{ i }}_name" class="team-chit-name-input" value="{{ existing_team.name if existing_team else 'Team ' ~ i }}" placeholder="Team Name" style="font-weight: 800; font-size: 1.05rem; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.35rem 0.65rem; flex: 1; min-width: 0; width: 100%;">
+                                    <span class="card-filled-pill" id="cardFilledPill-{{ card_idx }}" style="font-size: 0.75rem; font-weight: 700; background: var(--bg-card); padding: 0.2rem 0.55rem; border-radius: 9999px; color: var(--text-muted); border: 1px solid var(--border-color);">0/{{ players_per_team }}</span>
+                                </div>
+
+                                <div style="display: flex; flex-direction: column; gap: 0.65rem;">
+                                    {% for let in active_tier_letters %}
+                                    {% set ti = loop.index0 %}
+                                    {% set pre_pid = None %}
+                                    {% if existing_team and existing_team.team_members %}
+                                        {% for m in existing_team.team_members %}
+                                            {% if m.tier == let or m.roster_order == loop.index %}{% set pre_pid = m.player_id %}{% endif %}
+                                        {% endfor %}
+                                    {% endif %}
+                                    {% if not pre_pid and saved_row|length > ti and saved_row[ti] %}
+                                        {% set pre_pid = saved_row[ti] %}
+                                    {% endif %}
+                                    <div>
+                                        <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
+                                            Tier {{ let }} {% if let == 'A' %}(Captain){% elif let == 'B' %}({{ 'Partner' if players_per_team == 2 else 'Vice-Captain' }}){% else %}(Member {{ ti - 1 }}){% endif %} *
+                                        </label>
+                                        <select name="team_{{ i }}_tier_{{ let }}" class="form-select chit-select" data-tier="{{ let }}" data-team-idx="{{ card_idx }}" data-tier-idx="{{ ti }}" onchange="onChitSelectChange({{ card_idx }})" required style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.45rem; font-size: 0.88rem;">
+                                            <option value="">-- Draw Tier {{ let }} Chit --</option>
+                                            {% for t in tiers_map.get(let, []) %}
+                                            <option value="{{ t.player_id }}" {% if pre_pid == t.player_id %}selected{% endif %}>{{ t.player.name }}</option>
+                                            {% else %}
+                                                {% for p in unassigned_players %}
+                                                <option value="{{ p.id }}" {% if pre_pid == p.id %}selected{% endif %}>{{ p.name }}</option>
+                                                {% endfor %}
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    {% endfor %}
+                                </div>
                             </div>
 
-                            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                                <!-- Captain (Category / Tier A) -->
-                                <div>
-                                    <label style="font-size: 0.78rem; font-weight: 700; color: #7A5F1E; display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.25rem;">
-                                        <span style="display: inline-flex; align-items: center; gap: 4px;"><svg class="tp-icon tp-icon-sm" style="color: #7A5F1E;"><use href="#icon-crown"></use></svg> <span>Captain (Tier A) *</span></span>
-                                    </label>
-                                    <select name="team_{{ i }}_captain" class="form-select chit-select" data-tier="A" onchange="updateChitDropdownAvailability()" required style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem; font-size: 0.9rem;">
-                                        <option value="">-- Draw Chit for Captain (Category A) --</option>
-                                        {% for t in tiers_map['A'] %}
-                                        <option value="{{ t.player_id }}" {% if ns.captain == t.player_id %}selected{% endif %}>{{ t.player.name }}</option>
-                                        {% else %}
-                                            {% for p in unassigned_players %}
-                                            <option value="{{ p.id }}" {% if ns.captain == p.id %}selected{% endif %}>{{ p.name }}</option>
-                                            {% endfor %}
-                                        {% endfor %}
-                                    </select>
-                                </div>
-
-                                <!-- Vice-Captain (Category / Tier B) -->
-                                <div>
-                                    <label style="font-size: 0.78rem; font-weight: 700; color: var(--accent-success-text); display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.25rem;">
-                                        <span>Vice-Captain (Tier B) *</span>
-                                    </label>
-                                    <select name="team_{{ i }}_vc" class="form-select chit-select" data-tier="B" onchange="updateChitDropdownAvailability()" required style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem; font-size: 0.9rem;">
-                                        <option value="">-- Draw Chit for VC (Tier B) --</option>
-                                        {% for t in tiers_map['B'] %}
-                                        <option value="{{ t.player_id }}" {% if ns.vc == t.player_id %}selected{% endif %}>{{ t.player.name }}</option>
-                                        {% else %}
-                                            {% for p in unassigned_players %}
-                                            <option value="{{ p.id }}" {% if ns.vc == p.id %}selected{% endif %}>{{ p.name }}</option>
-                                            {% endfor %}
-                                        {% endfor %}
-                                    </select>
-                                </div>
-
-                                <!-- Member C (Category / Tier C) -->
-                                <div>
-                                    <label style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary-text); display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.25rem;">
-                                        <span>Squad Member 1 (Tier C) *</span>
-                                    </label>
-                                    <select name="team_{{ i }}_c" class="form-select chit-select" data-tier="C" onchange="updateChitDropdownAvailability()" required style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem; font-size: 0.9rem;">
-                                        <option value="">-- Draw Chit for Member 1 (Tier C) --</option>
-                                        {% for t in tiers_map['C'] %}
-                                        <option value="{{ t.player_id }}" {% if ns.c == t.player_id %}selected{% endif %}>{{ t.player.name }}</option>
-                                        {% else %}
-                                            {% for p in unassigned_players %}
-                                            <option value="{{ p.id }}" {% if ns.c == p.id %}selected{% endif %}>{{ p.name }}</option>
-                                            {% endfor %}
-                                        {% endfor %}
-                                    </select>
-                                </div>
-
-                                <!-- Member D (Category / Tier D) -->
-                                <div>
-                                    <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.25rem;">
-                                        <span>Squad Member 2 (Tier D) *</span>
-                                    </label>
-                                    <select name="team_{{ i }}_d" class="form-select chit-select" data-tier="D" onchange="updateChitDropdownAvailability()" required style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem; font-size: 0.9rem;">
-                                        <option value="">-- Draw Chit for Member 2 (Tier D) --</option>
-                                        {% for t in tiers_map['D'] %}
-                                        <option value="{{ t.player_id }}" {% if ns.d == t.player_id %}selected{% endif %}>{{ t.player.name }}</option>
-                                        {% else %}
-                                            {% for p in unassigned_players %}
-                                            <option value="{{ p.id }}" {% if ns.d == p.id %}selected{% endif %}>{{ p.name }}</option>
-                                            {% endfor %}
-                                        {% endfor %}
-                                    </select>
-                                </div>
-
-                                <!-- Member E (Category / Tier E) -->
-                                <div>
-                                    <label style="font-size: 0.78rem; font-weight: 700; color: var(--accent-tertiary-text); display: flex; align-items: center; gap: 0.3rem; margin-bottom: 0.25rem;">
-                                        <span>Squad Member 3 (Tier E) *</span>
-                                    </label>
-                                    <select name="team_{{ i }}_e" class="form-select chit-select" data-tier="E" onchange="updateChitDropdownAvailability()" required style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem; font-size: 0.9rem;">
-                                        <option value="">-- Draw Chit for Member 3 (Tier E) --</option>
-                                        {% for t in tiers_map['E'] %}
-                                        <option value="{{ t.player_id }}" {% if ns.e == t.player_id %}selected{% endif %}>{{ t.player.name }}</option>
-                                        {% else %}
-                                            {% for p in unassigned_players %}
-                                            <option value="{{ p.id }}" {% if ns.e == p.id %}selected{% endif %}>{{ p.name }}</option>
-                                            {% endfor %}
-                                        {% endfor %}
-                                    </select>
-                                </div>
+                            <!-- Per-Team Chit Card Save Progress Footer -->
+                            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; padding-top: 0.65rem; border-top: 1px solid var(--border-color);">
+                                <span id="cardSaveStatus-{{ card_idx }}" style="font-size: 0.76rem; font-weight: 700; color: {% if card_saved_at %}#065F46{% else %}var(--text-muted){% endif %};">
+                                    {% if card_saved_at %}✓ Saved ({{ card_saved_at }}){% else %}Not saved yet{% endif %}
+                                </span>
+                                <button type="button" onclick="saveTeamDraftProgress({{ card_idx }})" class="btn btn-primary btn-small" style="font-size: 0.76rem; padding: 0.28rem 0.65rem; font-weight: 700;">
+                                    💾 Save Progress
+                                </button>
                             </div>
                         </div>
                         {% endfor %}
                     </div>
 
-                    <div style="display: flex; justify-content: flex-end; gap: 1rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                        <button type="button" onclick="switchStage('tiers')" class="btn btn-secondary" style="font-size: 0.88rem;">← Back to 2A: Player Roster by Tiers</button>
                         <button type="submit" class="btn btn-primary btn-large" style="font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
                             <svg class="tp-icon tp-icon-sm"><use href="#icon-save"></use></svg>
-                            <span>Save Ballot Chit Teams</span>
+                            <span>Finalize &amp; Save All Ballot Chit Teams ✓</span>
                         </button>
                     </div>
                 </form>
@@ -531,18 +417,19 @@
                 <div style="background: rgba(15, 138, 95, 0.08); border-left: 4px solid #047857; padding: 1.25rem; border-radius: var(--radius-sm); margin-bottom: 1.5rem;">
                     <div style="font-weight: 800; color: #065F46; font-size: 1.05rem; display: flex; align-items: center; gap: 0.5rem;">
                         <svg class="tp-icon" style="color: #065F46;"><use href="#icon-layers"></use></svg>
-                        <span>Instant Balanced Team Draft</span>
+                        <span>1-Click Random Balanced Team Draft</span>
                     </div>
                     <p style="font-size: 0.9rem; color: var(--text-secondary); margin: 0.5rem 0 0 0;">
-                        The system will randomly and fairly draft exactly 1 player from Tier A (Captain), 1 from Tier B (VC), 1 from Tier C, 1 from Tier D, and 1 from Tier E into each of the {{ calculated_teams }} teams.
+                        Shuffles players inside Tiers A–{{ active_tier_letters[-1] if active_tier_letters else 'E' }}, forms {{ calculated_teams }} balanced teams (1 player per tier), and randomly assigns them across different groups in one click.
                     </p>
                 </div>
 
-                <div style="text-align: center; padding: 2rem 1rem;">
+                <div style="text-align: center; padding: 1.75rem 1rem;">
                     <form method="POST" action="{{ url_for('category.auto_create_teams_endpoint', slug=tournament.url_slug, category_id=category.id) }}">
-                        <button type="submit" class="btn btn-primary btn-large" style="font-size: 1.1rem; padding: 0.85rem 2rem; border-radius: var(--radius-md); font-weight: 700; box-shadow: var(--shadow-sm); display: inline-flex; align-items: center; gap: 8px;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-primary btn-large" style="font-size: 1.05rem; padding: 0.85rem 2rem; border-radius: var(--radius-md); font-weight: 700; box-shadow: var(--shadow-sm); display: inline-flex; align-items: center; gap: 8px;">
                             <svg class="tp-icon"><use href="#icon-layers"></use></svg>
-                            <span>Draft {{ calculated_teams }} Balanced Teams Now</span>
+                            <span>🎲 1-Click Auto-Fill {{ calculated_teams }} Random Teams</span>
                         </button>
                     </form>
                 </div>
@@ -580,7 +467,7 @@
                         {{ grp_teams|length }} Team{{ 's' if grp_teams|length != 1 else '' }}
                     </span>
                 </div>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0.85rem;">
                     {% for team in grp_teams %}
                     <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.9rem;">
                         <div style="font-weight: 800; font-size: 1rem; color: var(--text-primary); margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
@@ -618,7 +505,7 @@
             {% if unassigned_teams %}
             <div style="margin-top: 1rem; padding: 1rem; border: 1px dashed var(--border-strong); border-radius: var(--radius-md);">
                 <strong style="display: block; margin-bottom: 0.5rem;">Unassigned Teams</strong>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0.85rem;">
                     {% for team in unassigned_teams %}
                     <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.9rem;">
                         <div style="font-weight: 800; font-size: 1rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between;">
@@ -659,7 +546,7 @@
             </div>
 
             <form method="POST" action="{{ url_for('category.update_group_timings', slug=tournament.url_slug, category_id=category.id) }}">
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
                     {% for g in groups %}
                     <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem;">
                         <div style="font-weight: 800; font-size: 1.1rem; color: var(--text-primary); margin-bottom: 0.75rem;">
@@ -719,21 +606,11 @@
         <h4 id="pickerPlayerName" style="margin: 0 0 0.5rem 0; font-size: 1.1rem; color: var(--text-primary);">Assign Player</h4>
         <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Select a skill tier for this player:</p>
         <div style="display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.5rem;">
-            <button type="button" onclick="assignPickedPlayerToTier('A')" class="btn" style="background: rgba(201, 165, 92, 0.20); color: var(--accent-secondary-text); border: 1px solid #C9A55C; text-align: left; font-weight: 700;">
-                Tier A (Captains)
+            {% for let in active_tier_letters %}
+            <button type="button" onclick="assignPickedPlayerToTier('{{ let }}')" class="btn" style="background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color); text-align: left; font-weight: 700;">
+                Tier {{ let }}
             </button>
-            <button type="button" onclick="assignPickedPlayerToTier('B')" class="btn" style="background: rgba(5, 150, 105, 0.12); color: var(--accent-success-text); border: 1px solid #059669; text-align: left; font-weight: 700;">
-                Tier B (Vice-Captains)
-            </button>
-            <button type="button" onclick="assignPickedPlayerToTier('C')" class="btn" style="background: rgba(15, 61, 46, 0.12); color: var(--accent-primary-text); border: 1px solid var(--accent-primary); text-align: left; font-weight: 700;">
-                Tier C (Squad Member 1)
-            </button>
-            <button type="button" onclick="assignPickedPlayerToTier('D')" class="btn" style="background: rgba(85, 105, 94, 0.14); color: var(--text-secondary); border: 1px solid #55695E; text-align: left; font-weight: 700;">
-                Tier D (Squad Member 2)
-            </button>
-            <button type="button" onclick="assignPickedPlayerToTier('E')" class="btn" style="background: rgba(181, 89, 58, 0.14); color: var(--accent-tertiary-text); border: 1px solid #B5593A; text-align: left; font-weight: 700;">
-                Tier E (Squad Member 3)
-            </button>
+            {% endfor %}
             <button type="button" onclick="assignPickedPlayerToTier('NONE')" class="btn btn-secondary" style="text-align: left;">
                 Unassign (Move back to pool)
             </button>
@@ -745,9 +622,11 @@
 </div>
 
 <script>
+const ACTIVE_TIERS = {{ active_tier_letters | tojson }};
 let draggedPlayerId = null;
 let draggedPlayerName = "";
 let selectedPlayerForModal = null;
+const cardSavedTimestamps = {{ (draft_progress.get('card_timestamps', {}) if draft_progress else {}) | tojson }};
 
 function switchStage(stage) {
     document.querySelectorAll('.stage-section').forEach(el => el.style.display = 'none');
@@ -770,6 +649,7 @@ function switchStage(stage) {
         document.getElementById('tabBtnTeams').style.borderBottomColor = 'var(--primary)';
         populateChitDropdownsFromDOM();
         updateChitDropdownAvailability();
+        updateAllCardBadges();
         window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (stage === 'timings') {
         document.getElementById('stageTimings').style.display = 'block';
@@ -815,6 +695,9 @@ function movePlayerToTier(playerId, targetTier) {
     const chip = document.getElementById(`player-chip-${playerId}`);
     if (!chip) return;
 
+    const sel = chip.querySelector('.chip-tier-select');
+    if (sel) sel.value = targetTier;
+
     if (targetTier === 'NONE') {
         document.getElementById('poolContainer').appendChild(chip);
         chip.className = 'player-chip';
@@ -824,12 +707,19 @@ function movePlayerToTier(playerId, targetTier) {
         if (targetContainer) {
             targetContainer.appendChild(chip);
             chip.className = 'player-chip in-tier';
-            const colors = { 'A': '#C9A55C', 'B': '#059669', 'C': '#0284C7', 'D': '#6D28D9', 'E': '#B5593A' };
+            const colors = { 'A': '#C9A55C', 'B': '#059669', 'C': '#0F3D2E', 'D': '#55695E', 'E': '#B5593A' };
             chip.style.borderColor = colors[targetTier] || 'var(--primary)';
         }
     }
     updateCounters();
     populateChitDropdownsFromDOM();
+}
+
+function clearAllTiersBoard() {
+    document.querySelectorAll('.player-chip').forEach(chip => {
+        const pid = chip.id.replace('player-chip-', '');
+        movePlayerToTier(pid, 'NONE');
+    });
 }
 
 function openTierPickerModal(playerId, playerName) {
@@ -851,9 +741,11 @@ function assignPickedPlayerToTier(tier) {
 }
 
 function updateCounters() {
-    ['A', 'B', 'C', 'D', 'E'].forEach(tier => {
-        const count = document.getElementById(`tierContainer-${tier}`).children.length;
+    ACTIVE_TIERS.forEach(tier => {
+        const container = document.getElementById(`tierContainer-${tier}`);
         const badge = document.getElementById(`tierCount-${tier}`);
+        if (!container || !badge) return;
+        const count = container.children.length;
         const target = parseInt(badge.getAttribute('data-target')) || 0;
         badge.textContent = `${count} / ${target}`;
         if (count === target) {
@@ -872,39 +764,35 @@ function updateCounters() {
 
 function autoDistributeTiers() {
     const chips = Array.from(document.querySelectorAll('.player-chip'));
-    const tiers = ['A', 'B', 'C', 'D', 'E'];
     const targetPerTier = {{ calculated_teams }};
-
     let chipIdx = 0;
-    tiers.forEach(tier => {
+    ACTIVE_TIERS.forEach(tier => {
         const container = document.getElementById(`tierContainer-${tier}`);
+        if (!container) return;
         while (container.children.length < targetPerTier && chipIdx < chips.length) {
             const chip = chips[chipIdx++];
-            container.appendChild(chip);
-            const colors = { 'A': '#C9A55C', 'B': '#059669', 'C': '#0284C7', 'D': '#6D28D9', 'E': '#B5593A' };
-            chip.style.borderColor = colors[tier];
+            const pid = chip.id.replace('player-chip-', '');
+            movePlayerToTier(pid, tier);
         }
     });
-    updateCounters();
-    populateChitDropdownsFromDOM();
 }
 
-function autoDistributeAndSync() {
-    autoDistributeTiers();
-    saveAndProceedToTeams();
+function collectCurrentTierAssignments() {
+    const assignments = [];
+    ACTIVE_TIERS.forEach(tier => {
+        const container = document.getElementById(`tierContainer-${tier}`);
+        if (!container) return;
+        Array.from(container.children).forEach(chip => {
+            const pid = chip.id.replace('player-chip-', '');
+            const role = tier === 'A' ? 'captain' : (tier === 'B' ? 'vice_captain' : 'player');
+            assignments.push({ player_id: parseInt(pid), tier: tier, role: role });
+        });
+    });
+    return assignments;
 }
 
 function populateChitDropdownsFromDOM() {
-    const tiers = ['A', 'B', 'C', 'D', 'E'];
-    const tierLabels = {
-        'A': 'Captain (Category A)',
-        'B': 'VC (Category B)',
-        'C': 'Member 1 (Category C)',
-        'D': 'Member 2 (Category D)',
-        'E': 'Member 3 (Category E)'
-    };
-
-    tiers.forEach(tier => {
+    ACTIVE_TIERS.forEach(tier => {
         const container = document.getElementById(`tierContainer-${tier}`);
         const domPlayers = [];
         if (container) {
@@ -926,7 +814,7 @@ function populateChitDropdownsFromDOM() {
                 const domIds = domPlayers.map(p => p.id);
                 const isMatch = existingOptionValues.length === domIds.length && existingOptionValues.every(id => domIds.includes(id));
                 if (!isMatch) {
-                    select.innerHTML = `<option value="">-- Draw Chit for ${tierLabels[tier]} --</option>`;
+                    select.innerHTML = `<option value="">-- Draw Tier ${tier} Chit --</option>`;
                     domPlayers.forEach(p => {
                         const opt = document.createElement('option');
                         opt.value = p.id;
@@ -945,57 +833,34 @@ function populateChitDropdownsFromDOM() {
 }
 
 function saveTierAssignments() {
-    const assignments = [];
-    ['A', 'B', 'C', 'D', 'E'].forEach(tier => {
-        const container = document.getElementById(`tierContainer-${tier}`);
-        Array.from(container.children).forEach(chip => {
-            const pid = chip.id.replace('player-chip-', '');
-            const role = tier === 'A' ? 'captain' : (tier === 'B' ? 'vice_captain' : 'player');
-            assignments.push({ player_id: parseInt(pid), tier: tier, role: role });
-        });
-    });
-
-    if (assignments.length === 0) {
-        alert("Please assign players to tiers before saving.");
-        return;
-    }
-
+    const assignments = collectCurrentTierAssignments();
     fetch("{{ url_for('category.assign_player_tiers', slug=tournament.url_slug, category_id=category.id) }}", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assignments: assignments })
+        body: JSON.stringify({ assignments: assignments, replace_all: true })
     })
     .then(r => r.json())
     .then(data => {
         if (data.success) {
-            alert("Skill categories and tiers saved successfully.");
+            alert("Player tier assignments saved successfully.");
             window.location.hash = 'tiers';
             location.reload();
         } else {
             alert("Error: " + (data.error || "Failed to save tiers"));
         }
     })
-    .catch(err => {
+    .catch(() => {
         alert("Network error saving tiers.");
     });
 }
 
 function saveAndProceedToTeams() {
-    const assignments = [];
-    ['A', 'B', 'C', 'D', 'E'].forEach(tier => {
-        const container = document.getElementById(`tierContainer-${tier}`);
-        Array.from(container.children).forEach(chip => {
-            const pid = chip.id.replace('player-chip-', '');
-            const role = tier === 'A' ? 'captain' : (tier === 'B' ? 'vice_captain' : 'player');
-            assignments.push({ player_id: parseInt(pid), tier: tier, role: role });
-        });
-    });
-
+    const assignments = collectCurrentTierAssignments();
     if (assignments.length > 0) {
         fetch("{{ url_for('category.assign_player_tiers', slug=tournament.url_slug, category_id=category.id) }}", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ assignments: assignments })
+            body: JSON.stringify({ assignments: assignments, replace_all: true })
         })
         .then(r => r.json())
         .then(data => {
@@ -1015,6 +880,108 @@ function saveAndProceedToTeams() {
         populateChitDropdownsFromDOM();
         switchStage('teams');
     }
+}
+
+function updateAllCardBadges() {
+    document.querySelectorAll('.team-setup-card').forEach(card => {
+        const idx = card.getAttribute('data-team-idx');
+        const sels = card.querySelectorAll('.chit-select');
+        const filled = Array.from(sels).filter(s => s.value).length;
+        const pill = document.getElementById(`cardFilledPill-${idx}`);
+        if (pill) pill.textContent = `${filled}/${sels.length}`;
+    });
+}
+
+function onChitSelectChange(cardIdx) {
+    updateChitDropdownAvailability();
+    updateAllCardBadges();
+    const stEl = document.getElementById(`cardSaveStatus-${cardIdx}`);
+    if (stEl) {
+        stEl.textContent = '● Unsaved changes';
+        stEl.style.color = '#78350F';
+    }
+    const gBadge = document.getElementById('globalDraftStatusBadge');
+    if (gBadge) {
+        gBadge.textContent = '● Unsaved draft changes';
+        gBadge.style.background = 'rgba(180,83,9,0.14)';
+        gBadge.style.color = '#78350F';
+    }
+}
+
+function clearManualChitDropdowns() {
+    document.querySelectorAll('.chit-select').forEach(s => { s.value = ''; });
+    document.querySelectorAll('.team-setup-card').forEach(card => {
+        const idx = card.getAttribute('data-team-idx');
+        onChitSelectChange(idx);
+    });
+}
+
+function collectChitSlotsPayload() {
+    const slots = [];
+    const team_names = [];
+    document.querySelectorAll('.team-setup-card').forEach(card => {
+        const nameInput = card.querySelector('.team-chit-name-input');
+        team_names.push(nameInput ? nameInput.value.trim() : '');
+        const row = [];
+        card.querySelectorAll('.chit-select').forEach(s => {
+            row.push(s.value ? parseInt(s.value, 10) : null);
+        });
+        slots.push(row);
+    });
+    return { slots, team_names };
+}
+
+function saveTeamDraftProgress(cardIdx) {
+    const { slots, team_names } = collectChitSlotsPayload();
+    const tsNow = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (cardIdx !== null && cardIdx !== undefined) {
+        cardSavedTimestamps[String(cardIdx)] = tsNow;
+    } else {
+        slots.forEach((_, idx) => { cardSavedTimestamps[String(idx)] = tsNow; });
+    }
+
+    fetch("{{ url_for('category.save_team_draft_progress', slug=tournament.url_slug, category_id=category.id) }}", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            slots: slots,
+            team_names: team_names,
+            formation_method: "chit",
+            card_idx: cardIdx,
+            card_timestamps: cardSavedTimestamps
+        })
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (!data.success) {
+            alert(data.error || "Could not save progress.");
+            return;
+        }
+        if (cardIdx !== null && cardIdx !== undefined) {
+            const stEl = document.getElementById(`cardSaveStatus-${cardIdx}`);
+            if (stEl) {
+                stEl.textContent = `✓ Saved (${data.saved_at})`;
+                stEl.style.color = '#065F46';
+            }
+        } else {
+            slots.forEach((_, idx) => {
+                const stEl = document.getElementById(`cardSaveStatus-${idx}`);
+                if (stEl) {
+                    stEl.textContent = `✓ Saved (${data.saved_at})`;
+                    stEl.style.color = '#065F46';
+                }
+            });
+        }
+        const gBadge = document.getElementById('globalDraftStatusBadge');
+        if (gBadge) {
+            gBadge.textContent = `✓ Saved (${data.filled_count}/${data.total_count} chits • ${data.saved_at})`;
+            gBadge.style.background = 'rgba(5,150,105,0.14)';
+            gBadge.style.color = '#065F46';
+        }
+    })
+    .catch(() => {
+        alert("Network error saving draft progress.");
+    });
 }
 
 // Client-side Duplicate Prevention for Manual Ballot Chit Draw
@@ -1059,6 +1026,7 @@ document.addEventListener('DOMContentLoaded', function() {
     updateCounters();
     populateChitDropdownsFromDOM();
     updateChitDropdownAvailability();
+    updateAllCardBadges();
     syncStageFromHash();
 });
 

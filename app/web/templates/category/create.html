@@ -19,73 +19,13 @@
     <p class="subtitle" style="margin-bottom: 2rem;">Add a new event or division to <strong style="color: var(--text-primary);">{{ tournament.name }}</strong></p>
 
     <form method="POST" class="form-card">
-        <!-- QUICK SPORT & SCORING PRESETS -->
-        <div style="margin-bottom: 1.75rem; background: var(--bg-secondary); padding: 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-                <label style="display: flex; align-items: center; gap: 6px; font-size: 0.95rem; font-weight: 700; color: var(--text-primary); margin: 0;">
-                    <svg class="tp-icon tp-icon-sm" style="color: var(--accent-secondary);"><use href="#icon-zap"></use></svg>
-                    <span>Quick Sport &amp; Format Presets (Optional)</span>
-                </label>
-                <span style="font-size: 0.78rem; color: var(--text-muted);">Auto-Configuration</span>
-            </div>
-            <p style="margin: 0 0 1rem; color: var(--text-secondary); font-size: 0.82rem;">Click a preset to instantly configure tournament format, sets, and points, or fill manually below.</p>
-            
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem;">
-                <!-- Preset 1: Standard Tennis -->
-                <button type="button" class="preset-btn" onclick="applyPreset('tennis_standard', this)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem; text-align: left; cursor: pointer; transition: all 0.15s;">
-                    <div style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.2rem; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-tennis"></use></svg>
-                        <span>Standard Tennis</span>
-                    </div>
-                    <div style="font-size: 0.78rem; color: var(--text-secondary);">Knockout • Best of 3 Sets • 6 Games</div>
-                </button>
-
-                <!-- Preset 2: Fast4 Tennis -->
-                <button type="button" class="preset-btn" onclick="applyPreset('tennis_fast4', this)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem; text-align: left; cursor: pointer; transition: all 0.15s;">
-                    <div style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.2rem; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-secondary);"><use href="#icon-zap"></use></svg>
-                        <span>Fast4 Tennis</span>
-                    </div>
-                    <div style="font-size: 0.78rem; color: var(--text-secondary);">Knockout • Best of 3 Sets • 4 Games</div>
-                </button>
-
-                <!-- Preset 3: Badminton 21-pt -->
-                <button type="button" class="preset-btn" onclick="applyPreset('badminton', this)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem; text-align: left; cursor: pointer; transition: all 0.15s;">
-                    <div style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.2rem; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-target"></use></svg>
-                        <span>Badminton / TT</span>
-                    </div>
-                    <div style="font-size: 0.78rem; color: var(--text-secondary);">Knockout • Points • 21 Pts</div>
-                </button>
-
-                <!-- Preset 4: Pickleball 11-pt -->
-                <button type="button" class="preset-btn" onclick="applyPreset('pickleball', this)" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem; text-align: left; cursor: pointer; transition: all 0.15s;">
-                    <div style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.2rem; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-tennis"></use></svg>
-                        <span>Pickleball</span>
-                    </div>
-                    <div style="font-size: 0.78rem; color: var(--text-secondary);">Knockout • Points • 11 Pts</div>
-                </button>
-
-                <!-- Preset 5: Group Stage + Knockout (Under Development - Coming Soon) -->
-                <button type="button" class="preset-btn" onclick="alert('Group Stage + Knockout is currently under development (Coming Soon). Please choose Knockout or Round Robin.'); return false;" style="background: var(--bg-card); border: 1px dashed var(--border-color); border-radius: var(--radius-md); padding: 0.75rem; text-align: left; cursor: not-allowed; opacity: 0.6; position: relative;">
-                    <span style="position: absolute; top: 8px; right: 8px; background: rgba(217, 119, 6, 0.15); color: #B45309; border: 1px solid rgba(217, 119, 6, 0.35); padding: 1px 6px; border-radius: 9999px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase;">Coming Soon</span>
-                    <div style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.2rem; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--text-muted);"><use href="#icon-grid"></use></svg>
-                        <span>Group Stage</span>
-                    </div>
-                    <div style="font-size: 0.78rem; color: var(--text-muted);">Under Development (Coming Soon)</div>
-                </button>
-            </div>
-        </div>
-
         <div class="form-group">
             <label for="name">Category Name *</label>
             <input type="text" id="name" name="name" class="form-input" minlength="2" maxlength="80"
                 placeholder="e.g., Men's Singles, Women's Doubles" required>
         </div>
 
-        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+        <div class="form-group" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem;">
             <div>
                 <label for="gender">Gender *</label>
                 <select id="gender" name="gender" class="form-input" required onchange="toggleAgeCategory(this, 'age_category')">
@@ -118,7 +58,11 @@
             <select id="format" name="format" class="form-input" required onchange="toggleGroupStageFields()">
                 <option value="">Select a format</option>
                 <option value="single_elimination">Knockout (Single Elimination)</option>
+                {% if current_user and current_user.role == 'superadmin' %}
+                <option value="group_stage">Group Stage + Knockout (Team League)</option>
+                {% else %}
                 <option value="group_stage" disabled style="color: var(--text-muted);">Group Stage + Knockout (Under Development — Coming Soon)</option>
+                {% endif %}
                 <option value="round_robin">Round Robin (League)</option>
             </select>
         </div>
@@ -172,11 +116,32 @@
             </div>
         </div>
 
-        <div class="form-group">
-            <label for="max_players_per_team">Max Players Per Team</label>
-            <input type="number" id="max_players_per_team" name="max_players_per_team" class="form-input" min="1"
-                placeholder="5 for Team League">
-            <small>Number of players per squad (Default: 5 - 1 Captain, 1 VC, 3 Members)</small>
+        <div class="form-group" id="team-size-and-rubbers-group" style="display: none; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.65rem;">
+                <label for="max_players_per_team" style="margin: 0; font-weight: 700; color: var(--text-primary);">Team League Size (K) &amp; Singles / Doubles Split *</label>
+                <span id="createTeamSizeBadge" style="font-size: 0.78rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 9999px; background: rgba(15, 61, 46, 0.10); color: var(--accent-primary);">K = 5 (1S + 2D)</span>
+            </div>
+            <!-- Numeric-only Team Size chips (2..8) -->
+            <div id="createTeamSizeChips" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 0.4rem; margin-bottom: 0.85rem;">
+                {% for k_opt in range(2, 9) %}
+                <button type="button" class="team-size-chip-btn" data-k="{{ k_opt }}" onclick="selectCreateTeamSize({{ k_opt }})" style="padding: 0.4rem 0; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.9rem; cursor: pointer; border: 1px solid var(--border-color); background: var(--bg-card); color: var(--text-primary);">{{ k_opt }}</button>
+                {% endfor %}
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 0.75rem; align-items: end;">
+                <div>
+                    <label for="singles_count" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Singles Matches (S)</label>
+                    <input type="number" id="singles_count" name="singles_count" class="form-input" min="0" max="12" value="1" oninput="syncCreateTeamSizeFromRubbers()">
+                </div>
+                <div>
+                    <label for="doubles_count" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Doubles Matches (D)</label>
+                    <input type="number" id="doubles_count" name="doubles_count" class="form-input" min="0" max="6" value="2" oninput="syncCreateTeamSizeFromRubbers()">
+                </div>
+                <div>
+                    <label for="max_players_per_team" style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Players / Team (K = S + 2D)</label>
+                    <input type="number" id="max_players_per_team" name="max_players_per_team" class="form-input" min="2" max="12" value="5" oninput="selectCreateTeamSize(this.value)">
+                </div>
+            </div>
+            <small style="display: block; margin-top: 0.45rem; color: var(--text-muted);">Group Stage + Knockout always uses Team League. Changing Singles (S) or Doubles (D) automatically updates Team Size (K).</small>
         </div>
 
         <div class="form-group">
@@ -205,7 +170,7 @@
                 Specify the start and end dates for this category, along with the start and end times for all dates it spans.
             </p>
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1rem; margin-bottom: 1rem;">
                 <div>
                     <label for="category_start_date" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
                         Category Start Date *
@@ -268,7 +233,7 @@
 
             <div class="form-group" id="group-structure-mode-container">
                 <label>Group Splitting &amp; Allocation Mode</label>
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.35rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 0.75rem; margin-top: 0.35rem;">
                     <label style="display: flex; align-items: flex-start; gap: 0.5rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem; cursor: pointer;">
                         <input type="radio" name="group_structure_mode" value="auto" checked onchange="toggleGroupStructureMode()" style="margin-top: 3px; accent-color: var(--primary);">
                         <div>
@@ -354,7 +319,7 @@
                     Configure stage-specific scoring rules. Knockout stage can inherit group scoring or switch formats with elevated targets (e.g. group to 21, SF to 25, Final to 31).
                 </p>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1rem; margin-bottom: 1rem;">
                     <div>
                         <label for="knockout_scoring_format" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
                             Knockout Scoring Mode
@@ -381,7 +346,7 @@
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1rem; margin-bottom: 1rem;">
                     <div>
                         <label for="semifinal_target" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
                             Semifinal Target (Points or Games)
@@ -404,7 +369,7 @@
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 0.5rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1rem; margin-bottom: 0.5rem;">
                     <div>
                         <label for="tiebreak_at" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
                             Tiebreak At (Games)
@@ -438,57 +403,6 @@
 </div>
 
 <script>
-    function applyPreset(type, btn) {
-        document.querySelectorAll('.preset-btn').forEach(b => {
-            b.style.borderColor = 'var(--border-color)';
-            b.style.background = 'var(--bg-card)';
-        });
-        if (btn) {
-            btn.style.borderColor = 'var(--accent-primary)';
-            btn.style.background = 'rgba(15, 61, 46, 0.12)';
-        }
-
-        const formatSelect = document.getElementById('format');
-        const scoringSelect = document.getElementById('scoring_format');
-        const numSets = document.getElementById('num_sets');
-        const gamesPerSet = document.getElementById('games_per_set');
-        const pointsToWin = document.getElementById('points_to_win');
-        const totalGames = document.getElementById('total_games');
-
-        if (type === 'tennis_standard') {
-            if (formatSelect) formatSelect.value = 'single_elimination';
-            if (scoringSelect) scoringSelect.value = 'games';
-            if (numSets) numSets.value = 3;
-            if (gamesPerSet) gamesPerSet.value = 6;
-        } else if (type === 'tennis_fast4') {
-            if (formatSelect) formatSelect.value = 'single_elimination';
-            if (scoringSelect) scoringSelect.value = 'games';
-            if (numSets) numSets.value = 3;
-            if (gamesPerSet) gamesPerSet.value = 4;
-        } else if (type === 'badminton') {
-            if (formatSelect) formatSelect.value = 'single_elimination';
-            if (scoringSelect) scoringSelect.value = 'points';
-            if (pointsToWin) pointsToWin.value = 21;
-        } else if (type === 'pickleball') {
-            if (formatSelect) formatSelect.value = 'single_elimination';
-            if (scoringSelect) scoringSelect.value = 'points';
-            if (pointsToWin) pointsToWin.value = 11;
-        } else if (type === 'group_stage') {
-            if (formatSelect) formatSelect.value = 'group_stage';
-            if (scoringSelect) scoringSelect.value = 'games';
-            if (totalGames) totalGames.value = 7;
-            const numGroups = document.getElementById('num_groups');
-            const teamsPerGroup = document.getElementById('teams_per_group');
-            const qualifiers = document.getElementById('qualifiers_per_group');
-            if (numGroups && !numGroups.value) numGroups.value = 2;
-            if (teamsPerGroup && !teamsPerGroup.value) teamsPerGroup.value = 4;
-            if (qualifiers && !qualifiers.value) qualifiers.value = 2;
-        }
-
-        toggleGroupStageFields();
-        toggleScoringFields();
-    }
-
     function toggleScoringFields() {
         const format = document.getElementById('format').value;
         const scoringFormat = document.getElementById('scoring_format').value;
@@ -559,7 +473,9 @@
         const teamsPerGroupContainer = document.getElementById('teams-per-group-container');
         
         const maxPlayersField = document.getElementById('max_players_per_team');
-        const maxPlayersGroup = maxPlayersField ? maxPlayersField.closest('.form-group') : null;
+        const maxPlayersGroup = document.getElementById('team-size-and-rubbers-group') || (maxPlayersField ? maxPlayersField.closest('.form-group') : null);
+        const singlesField = document.getElementById('singles_count');
+        const doublesField = document.getElementById('doubles_count');
 
         const rrKnockoutContainer = document.getElementById('rr-knockout-container');
         if (rrKnockoutContainer) rrKnockoutContainer.style.display = 'none';
@@ -581,6 +497,9 @@
                 maxPlayersField.disabled = false;
                 if (!maxPlayersField.value) maxPlayersField.value = 5;
             }
+            if (singlesField) singlesField.disabled = false;
+            if (doublesField) doublesField.disabled = false;
+            highlightCreateTeamSizeChip(parseInt(maxPlayersField?.value, 10) || 5);
 
             if (groupFields) {
                 groupFields.style.display = 'block';
@@ -618,6 +537,8 @@
             if (scoringFormatSelect) scoringFormatSelect.disabled = false;
             if (maxPlayersGroup) maxPlayersGroup.style.display = 'none';
             if (maxPlayersField) maxPlayersField.disabled = true;
+            if (singlesField) singlesField.disabled = true;
+            if (doublesField) doublesField.disabled = true;
             if (groupFields) {
                 groupFields.style.display = 'block';
                 const structModeBox = document.getElementById('group-structure-mode-container');
@@ -649,6 +570,8 @@
             if (scoringFormatSelect) scoringFormatSelect.disabled = false;
             if (maxPlayersGroup) maxPlayersGroup.style.display = 'none';
             if (maxPlayersField) maxPlayersField.disabled = true;
+            if (singlesField) singlesField.disabled = true;
+            if (doublesField) doublesField.disabled = true;
             if (groupFields) groupFields.style.display = 'none';
             const teamsPerGroupInput = document.getElementById('teams_per_group');
             const qualifiersInput = document.getElementById('qualifiers_per_group');
@@ -825,6 +748,51 @@
             header += ` <span style="color: #9A482C;">(${leftover} leftover — needs ${k - leftover} more late-entry/dummy player(s) for Team ${nTeams + 1})</span>`;
         }
         out.innerHTML = `<div style="margin-bottom: 0.35rem;">${header}</div>` + (lines.length ? lines.join('<br>') : '<span style="color: var(--text-muted);">Too few teams for multiple groups; consider adding more players or 1-group Round Robin.</span>');
+    }
+
+    function highlightCreateTeamSizeChip(k) {
+        document.querySelectorAll('.team-size-chip-btn').forEach(btn => {
+            const btnK = parseInt(btn.getAttribute('data-k'), 10);
+            if (btnK === k) {
+                btn.style.background = '#0F3D2E';
+                btn.style.color = '#FDFBF6';
+                btn.style.borderColor = '#0F3D2E';
+            } else {
+                btn.style.background = 'var(--bg-card)';
+                btn.style.color = 'var(--text-primary)';
+                btn.style.borderColor = 'var(--border-color)';
+            }
+        });
+        const s = parseInt(document.getElementById('singles_count')?.value, 10) || 0;
+        const d = parseInt(document.getElementById('doubles_count')?.value, 10) || 0;
+        const badge = document.getElementById('createTeamSizeBadge');
+        if (badge) {
+            badge.textContent = `K = ${k} (${s}S + ${d}D = ${s + d} Rubbers)`;
+        }
+    }
+
+    function selectCreateTeamSize(rawK) {
+        const k = Math.max(2, Math.min(12, parseInt(rawK, 10) || 5));
+        const d = Math.floor((k - 1) / 2);
+        const s = k - d * 2;
+        const kEl = document.getElementById('max_players_per_team');
+        const sEl = document.getElementById('singles_count');
+        const dEl = document.getElementById('doubles_count');
+        if (kEl) kEl.value = k;
+        if (sEl) sEl.value = s;
+        if (dEl) dEl.value = d;
+        highlightCreateTeamSizeChip(k);
+        updateCreateStructurePreview();
+    }
+
+    function syncCreateTeamSizeFromRubbers() {
+        const s = Math.max(0, parseInt(document.getElementById('singles_count')?.value, 10) || 0);
+        const d = Math.max(0, parseInt(document.getElementById('doubles_count')?.value, 10) || 0);
+        const k = Math.max(2, Math.min(12, s + d * 2));
+        const kEl = document.getElementById('max_players_per_team');
+        if (kEl) kEl.value = k;
+        highlightCreateTeamSizeChip(k);
+        updateCreateStructurePreview();
     }
 
     // Call once on load

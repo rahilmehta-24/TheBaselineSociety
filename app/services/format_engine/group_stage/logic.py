@@ -4,7 +4,7 @@ import random
 
 from app.services.format_engine.base import TournamentFormat
 from app.domain.models import db, Match, Participant, Group, TeamMember, PlayerCategoryTier
-from app.services.tennis_logic import calculate_team_fixture_status
+from app.services.tennis_logic import calculate_team_fixture_status, derive_team_rubber_split
 
 
 class GroupStageFormat(TournamentFormat):
@@ -387,103 +387,98 @@ class GroupStageFormat(TournamentFormat):
         auto_allot=False,
     ):
         """
-        Build 3 rubbers for a team fixture:
-        - Rubber 1: Singles
-        - Rubber 2: Doubles 1
-        - Rubber 3: Doubles 2
+        Build rubbers dynamically from Category's Singles (S) and Doubles (D) split
+        (defaults to S=1 Singles + D=2 Doubles for 5-player teams).
 
         Fair Play Guarantee:
         By default (auto_allot=False), player IDs are left unassigned (None), awaiting
-        captains' submitted nomination slips to prevent rigged or arbitrary assignments.
-        The organizer officially allots the players based on captains' slips in the draw.
+        captains' submitted nomination slips entered by Admin.
         """
-        r1_p1_1 = None
-        r1_p2_1 = None
-        r2_p1_1 = None
-        r2_p1_2 = None
-        r2_p2_1 = None
-        r2_p2_2 = None
-        r3_p1_1 = None
-        r3_p1_2 = None
-        r3_p2_1 = None
-        r3_p2_2 = None
+        s_count, d_count, k = derive_team_rubber_split(
+            category.max_players_per_team,
+            getattr(category, "singles_count", None),
+            getattr(category, "doubles_count", None),
+        )
 
-        if auto_allot:
-            p1_m = (
-                sorted(p1.team_members, key=lambda m: m.roster_order or 99)
-                if p1 and hasattr(p1, "team_members")
-                else []
+        p1_m = (
+            sorted(p1.team_members, key=lambda m: m.roster_order or 99)
+            if auto_allot and p1 and hasattr(p1, "team_members")
+            else []
+        )
+        p2_m = (
+            sorted(p2.team_members, key=lambda m: m.roster_order or 99)
+            if auto_allot and p2 and hasattr(p2, "team_members")
+            else []
+        )
+
+        rubbers = []
+        cursor = 0
+        rubber_num = 1
+
+        for s_idx in range(1, s_count + 1):
+            r_type = "singles" if s_count == 1 else f"singles_{s_idx}"
+            p1_1 = None
+            p2_1 = None
+            if auto_allot:
+                p1_1 = (
+                    p1_m[cursor].player_id
+                    if len(p1_m) > cursor
+                    else (p1.player_id if p1 and s_idx == 1 else None)
+                )
+                p2_1 = (
+                    p2_m[cursor].player_id
+                    if len(p2_m) > cursor
+                    else (p2.player_id if p2 and s_idx == 1 else None)
+                )
+            rubbers.append(
+                {
+                    "category_id": category.id,
+                    "group_id": group_id,
+                    "round": round_num,
+                    "match_number": match_number,
+                    "participant1_id": p1.id if p1 else None,
+                    "participant2_id": p2.id if p2 else None,
+                    "match_type": match_type,
+                    "rubber_type": r_type,
+                    "rubber_number": rubber_num,
+                    "p1_player1_id": p1_1,
+                    "p2_player1_id": p2_1,
+                    "status": "pending",
+                }
             )
-            p2_m = (
-                sorted(p2.team_members, key=lambda m: m.roster_order or 99)
-                if p2 and hasattr(p2, "team_members")
-                else []
+            cursor += 1
+            rubber_num += 1
+
+        for d_idx in range(1, d_count + 1):
+            r_type = f"doubles_{d_idx}"
+            p1_1 = p1_2 = p2_1 = p2_2 = None
+            if auto_allot:
+                p1_1 = p1_m[cursor].player_id if len(p1_m) > cursor else None
+                p1_2 = p1_m[cursor + 1].player_id if len(p1_m) > cursor + 1 else None
+                p2_1 = p2_m[cursor].player_id if len(p2_m) > cursor else None
+                p2_2 = p2_m[cursor + 1].player_id if len(p2_m) > cursor + 1 else None
+            rubbers.append(
+                {
+                    "category_id": category.id,
+                    "group_id": group_id,
+                    "round": round_num,
+                    "match_number": match_number,
+                    "participant1_id": p1.id if p1 else None,
+                    "participant2_id": p2.id if p2 else None,
+                    "match_type": match_type,
+                    "rubber_type": r_type,
+                    "rubber_number": rubber_num,
+                    "p1_player1_id": p1_1,
+                    "p1_player2_id": p1_2,
+                    "p2_player1_id": p2_1,
+                    "p2_player2_id": p2_2,
+                    "status": "pending",
+                }
             )
+            cursor += 2
+            rubber_num += 1
 
-            # Rubber 1: Singles
-            r1_p1_1 = p1_m[0].player_id if len(p1_m) >= 1 else (p1.player_id if p1 else None)
-            r1_p2_1 = p2_m[0].player_id if len(p2_m) >= 1 else (p2.player_id if p2 else None)
-
-            # Rubber 2: Doubles 1
-            r2_p1_1 = p1_m[1].player_id if len(p1_m) >= 2 else None
-            r2_p1_2 = p1_m[2].player_id if len(p1_m) >= 3 else None
-            r2_p2_1 = p2_m[1].player_id if len(p2_m) >= 2 else None
-            r2_p2_2 = p2_m[2].player_id if len(p2_m) >= 3 else None
-
-            # Rubber 3: Doubles 2
-            r3_p1_1 = p1_m[3].player_id if len(p1_m) >= 4 else None
-            r3_p1_2 = p1_m[4].player_id if len(p1_m) >= 5 else None
-            r3_p2_1 = p2_m[3].player_id if len(p2_m) >= 4 else None
-            r3_p2_2 = p2_m[4].player_id if len(p2_m) >= 5 else None
-
-        return [
-            {
-                "category_id": category.id,
-                "group_id": group_id,
-                "round": round_num,
-                "match_number": match_number,
-                "participant1_id": p1.id if p1 else None,
-                "participant2_id": p2.id if p2 else None,
-                "match_type": match_type,
-                "rubber_type": "singles",
-                "rubber_number": 1,
-                "p1_player1_id": r1_p1_1,
-                "p2_player1_id": r1_p2_1,
-                "status": "pending",
-            },
-            {
-                "category_id": category.id,
-                "group_id": group_id,
-                "round": round_num,
-                "match_number": match_number,
-                "participant1_id": p1.id if p1 else None,
-                "participant2_id": p2.id if p2 else None,
-                "match_type": match_type,
-                "rubber_type": "doubles_1",
-                "rubber_number": 2,
-                "p1_player1_id": r2_p1_1,
-                "p1_player2_id": r2_p1_2,
-                "p2_player1_id": r2_p2_1,
-                "p2_player2_id": r2_p2_2,
-                "status": "pending",
-            },
-            {
-                "category_id": category.id,
-                "group_id": group_id,
-                "round": round_num,
-                "match_number": match_number,
-                "participant1_id": p1.id if p1 else None,
-                "participant2_id": p2.id if p2 else None,
-                "match_type": match_type,
-                "rubber_type": "doubles_2",
-                "rubber_number": 3,
-                "p1_player1_id": r3_p1_1,
-                "p1_player2_id": r3_p1_2,
-                "p2_player1_id": r3_p2_1,
-                "p2_player2_id": r3_p2_2,
-                "status": "pending",
-            },
-        ]
+        return rubbers
 
     @classmethod
     def advance_match(cls, match, category, winner_id=None):
@@ -1482,11 +1477,11 @@ class GroupStageFormat(TournamentFormat):
         return matches
 
     @classmethod
-    def auto_create_teams(cls, category_id):
+    def auto_create_teams(cls, category_id, randomize_groups=False):
         """
-        Mode B: Automatic Team Creation.
-        Draws 1 player per Skill Tier (A..E/H based on K) into each balanced squad
-        and assigns teams to groups using balanced snake seeding.
+        Mode B: Automatic 1-Click Team Creation.
+        Draws 1 player per Skill Tier (A..L based on K) into each balanced squad
+        and assigns teams to groups using balanced snake seeding (optionally shuffled first).
         """
         from app.domain.models import Category
 
@@ -1496,8 +1491,8 @@ class GroupStageFormat(TournamentFormat):
         if not tiers:
             raise ValueError("No player tiers found. Please create player tiers first.")
 
-        k = category.max_players_per_team or 5
-        active_tiers = list("ABCDEFGH"[:k])
+        k = max(2, min(12, category.max_players_per_team or 5))
+        active_tiers = list("ABCDEFGHIJKL"[:k])
         tier_map = {letter: [] for letter in active_tiers}
         for t in tiers:
             if t.tier in tier_map:
@@ -1526,6 +1521,13 @@ class GroupStageFormat(TournamentFormat):
         db.session.flush()
 
         cat_groups = Group.query.filter_by(category_id=category_id).order_by(Group.id).all()
+        if not cat_groups and (category.has_group_stage or category.format == "group_stage"):
+            num_g = max(2, min(16, int(category.num_groups or 2)))
+            for gi in range(num_g):
+                g_obj = Group(category_id=category.id, name=f"Group {chr(65 + gi)}")
+                db.session.add(g_obj)
+            db.session.flush()
+            cat_groups = Group.query.filter_by(category_id=category_id).order_by(Group.id).all()
 
         created_teams = []
         for i in range(num_teams):
@@ -1559,10 +1561,13 @@ class GroupStageFormat(TournamentFormat):
 
             created_teams.append(team_p)
 
-        # Distribute newly created teams fairly using the unified snake-seeding order
+        # Distribute newly created teams fairly using balanced snake seeding
         if cat_groups:
+            target_order = list(created_teams)
+            if randomize_groups:
+                random.shuffle(target_order)
             cls._assign_groups_snake(
-                created_teams, cat_groups, teams_per_group=category.teams_per_group
+                target_order, cat_groups, teams_per_group=category.teams_per_group
             )
 
         db.session.commit()

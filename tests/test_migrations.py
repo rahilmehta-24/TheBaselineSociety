@@ -143,6 +143,12 @@ class MigrationTestCase(unittest.TestCase):
             self.assertIn("win_by_margin", Match.__table__.columns)
             self.assertIn("score_cap", Match.__table__.columns)
 
+            # Verify team draft progress, rubber split counts, and group session label from a1b2c3d4e5f6
+            self.assertIn("singles_count", Category.__table__.columns)
+            self.assertIn("doubles_count", Category.__table__.columns)
+            self.assertIn("draft_progress", Category.__table__.columns)
+            self.assertIn("session_label", Group.__table__.columns)
+
     def test_02_sqlite_batch_mode_enabled(self):
         """Verify that render_as_batch is enabled on the migrate extension"""
         migrate = self.app.extensions.get("migrate")
