@@ -454,3 +454,68 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
             json={"teams": [{"name": "Team 1", "member_ids": p_ids[:6]}]},
         )
         self.assertEqual(locked_manual.status_code, 400)
+
+    def test_03_remove_under_dev_tag_and_enrolled_players_grouped(self):
+        """Category view omits 'Under Development' badge and Enrolled Players groups multi-category players under Sr. No."""
+        self._login_as(self.sa_id, "superadmin")
+
+        with self.app.app_context():
+            t_obj = db.session.get(Tournament, self.tournament_id)
+            t_obj.has_categories = True
+            cat_gs = Category(
+                tournament_id=self.tournament_id,
+                name="Test League View",
+                format="group_stage",
+                has_group_stage=True,
+                max_players_per_team=5,
+                total_games=7,
+            )
+            cat_ko = Category(
+                tournament_id=self.tournament_id,
+                name="GIRLS UNDER 12 with SERVE - Knock Out",
+                format="single_elimination",
+            )
+            cat_rr = Category(
+                tournament_id=self.tournament_id,
+                name="UNDER 12 FEEDING POINT (FULL COURT) - Girls and Boys Mix - Round Robin",
+                format="round_robin",
+            )
+            db.session.add_all([cat_gs, cat_ko, cat_rr])
+            db.session.flush()
+            gs_id, ko_id, rr_id = cat_gs.id, cat_ko.id, cat_rr.id
+
+            p1 = Participant(
+                tournament_id=self.tournament_id,
+                category_id=ko_id,
+                name="Heer shah",
+                email="heer@example.com",
+                payment_method="online",
+                seed=1,
+            )
+            p2 = Participant(
+                tournament_id=self.tournament_id,
+                category_id=rr_id,
+                name="Heer shah",
+                email="heer@example.com",
+                payment_method="online",
+                seed=2,
+            )
+            db.session.add_all([p1, p2])
+            db.session.commit()
+
+        cat_view = self.client.get(f"/t/{self.slug}/categories/{gs_id}")
+        self.assertEqual(cat_view.status_code, 200)
+        cat_html = cat_view.data.decode("utf-8")
+        self.assertNotIn("Under Development", cat_html)
+
+        t_manage = self.client.get(f"/tournaments/{self.slug}/manage")
+        self.assertEqual(t_manage.status_code, 200)
+        manage_html = t_manage.data.decode("utf-8")
+        self.assertIn("Sr. No", manage_html)
+        self.assertIn("2 Categories", manage_html)
+        self.assertEqual(manage_html.count("heer@example.com"), 1)
+        self.assertIn("GIRLS UNDER 12 with SERVE - Knock Out", manage_html)
+        self.assertIn(
+            "UNDER 12 FEEDING POINT (FULL COURT) - Girls and Boys Mix - Round Robin",
+            manage_html,
+        )
