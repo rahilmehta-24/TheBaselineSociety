@@ -295,8 +295,19 @@ def _collect_draft_pool(category):
     """Return (tier_records, unassigned_players, teams, total_players) for Team Draft views."""
     from app.domain.models import Registration
 
-    tier_records = PlayerCategoryTier.query.filter_by(category_id=category.id).all()
-    tiered_player_ids = {t.player_id for t in tier_records}
+    raw_tier_records = (
+        PlayerCategoryTier.query.filter_by(category_id=category.id)
+        .order_by(PlayerCategoryTier.id.desc())
+        .all()
+    )
+    tier_records = []
+    tiered_player_ids = set()
+    for tr in raw_tier_records:
+        if tr.player_id and tr.player_id not in tiered_player_ids:
+            tiered_player_ids.add(tr.player_id)
+            tier_records.append(tr)
+    tier_records.reverse()
+
     participants = Participant.query.filter_by(category_id=category.id).all()
 
     unassigned_players = []
@@ -1035,7 +1046,11 @@ def view_category(slug, category_id):
                     {"label": "Team tie target total = 21 games (first to 11 wins)", "passed": True}
                 )
 
-    tier_records = PlayerCategoryTier.query.filter_by(category_id=category_id).all()
+    tier_records = (
+        PlayerCategoryTier.query.filter_by(category_id=category_id)
+        .order_by(PlayerCategoryTier.id.desc())
+        .all()
+    )
     from app.services.tennis_logic import derive_team_rubber_split
 
     s_count, d_count, k_val = derive_team_rubber_split(
@@ -1045,8 +1060,10 @@ def view_category(slug, category_id):
     )
     active_tier_letters = list("ABCDEFGHIJKL"[:k_val])
     tiers_map = {letter: [] for letter in active_tier_letters}
-    for tr in tier_records:
-        if tr.tier in tiers_map:
+    seen_view_tier_pids = set()
+    for tr in reversed(tier_records):
+        if tr.player_id not in seen_view_tier_pids and tr.tier in tiers_map:
+            seen_view_tier_pids.add(tr.player_id)
             tiers_map[tr.tier].append(tr)
 
     total_games_t = category.total_games or 7
@@ -2908,15 +2925,13 @@ def assign_player_tiers(slug, category_id):
         if not assignments and not replace_all:
             raise ValueError("No tier assignments provided.")
 
-        if replace_all:
-            PlayerCategoryTier.query.filter_by(category_id=category.id).delete()
-            db.session.flush()
-
+        # Normalize and deduplicate incoming assignments by player_id (last wins)
+        deduped_by_pid = {}
         for item in assignments:
             pid = int(item["player_id"])
             raw_tier = (item.get("tier") or "").strip().upper()
             if not raw_tier or raw_tier == "NONE":
-                PlayerCategoryTier.query.filter_by(category_id=category.id, player_id=pid).delete()
+                deduped_by_pid[pid] = ("NONE", None)
                 continue
             if raw_tier not in valid_tiers:
                 raise ValueError(f"Invalid tier '{raw_tier}'. Must be A–L.")
@@ -2924,18 +2939,37 @@ def assign_player_tiers(slug, category_id):
                 "role",
                 "captain" if raw_tier == "A" else ("vice_captain" if raw_tier == "B" else "player"),
             )
+            deduped_by_pid[pid] = (raw_tier, role)
 
-            tier_obj = PlayerCategoryTier.query.filter_by(
-                category_id=category.id, player_id=pid
-            ).first()
-            if not tier_obj:
+        if replace_all:
+            PlayerCategoryTier.query.filter_by(category_id=category.id).delete(
+                synchronize_session=False
+            )
+            db.session.flush()
+
+        for pid, (raw_tier, role) in deduped_by_pid.items():
+            if raw_tier == "NONE":
+                PlayerCategoryTier.query.filter_by(category_id=category.id, player_id=pid).delete(
+                    synchronize_session=False
+                )
+                continue
+
+            existing_rows = (
+                PlayerCategoryTier.query.filter_by(category_id=category.id, player_id=pid)
+                .order_by(PlayerCategoryTier.id.asc())
+                .all()
+            )
+            if existing_rows:
+                tier_obj = existing_rows[0]
+                tier_obj.tier = raw_tier
+                tier_obj.role = role
+                for dup_row in existing_rows[1:]:
+                    db.session.delete(dup_row)
+            else:
                 tier_obj = PlayerCategoryTier(
                     category_id=category.id, player_id=pid, tier=raw_tier, role=role
                 )
                 db.session.add(tier_obj)
-            else:
-                tier_obj.tier = raw_tier
-                tier_obj.role = role
 
         db.session.commit()
         if request.is_json:

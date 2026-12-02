@@ -749,12 +749,10 @@ function switchStage(stage) {
         populateChitDropdownsFromDOM();
         updateChitDropdownAvailability();
         updateAllCardBadges();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
     } else if (stage === 'timings') {
         document.getElementById('stageTimings').style.display = 'block';
         document.getElementById('tabBtnTimings').style.color = 'var(--primary)';
         document.getElementById('tabBtnTimings').style.borderBottomColor = 'var(--primary)';
-        window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 }
 
@@ -862,29 +860,44 @@ function updateCounters() {
 }
 
 function autoDistributeTiers() {
-    const chips = Array.from(document.querySelectorAll('.player-chip'));
-    const targetPerTier = {{ calculated_teams }};
+    const seenPids = new Set();
+    const uniqueChips = [];
+    document.querySelectorAll('.player-chip').forEach(chip => {
+        const pid = chip.id.replace('player-chip-', '');
+        if (pid && !seenPids.has(pid)) {
+            seenPids.add(pid);
+            uniqueChips.push(chip);
+        } else {
+            chip.remove();
+        }
+    });
+    if (uniqueChips.length === 0) return;
+
+    const k = ACTIVE_TIERS.length || 5;
+    const base = Math.floor(uniqueChips.length / k);
+    const rem = uniqueChips.length % k;
     let chipIdx = 0;
-    ACTIVE_TIERS.forEach(tier => {
-        const container = document.getElementById(`tierContainer-${tier}`);
-        if (!container) return;
-        while (container.children.length < targetPerTier && chipIdx < chips.length) {
-            const chip = chips[chipIdx++];
-            const pid = chip.id.replace('player-chip-', '');
+    ACTIVE_TIERS.forEach((tier, tierIdx) => {
+        const quota = base + (tierIdx < rem ? 1 : 0);
+        for (let i = 0; i < quota && chipIdx < uniqueChips.length; i++) {
+            const pid = uniqueChips[chipIdx++].id.replace('player-chip-', '');
             movePlayerToTier(pid, tier);
         }
     });
 }
 
 function collectCurrentTierAssignments() {
+    const seenPids = new Set();
     const assignments = [];
     ACTIVE_TIERS.forEach(tier => {
         const container = document.getElementById(`tierContainer-${tier}`);
         if (!container) return;
         Array.from(container.children).forEach(chip => {
-            const pid = chip.id.replace('player-chip-', '');
+            const pid = parseInt(chip.id.replace('player-chip-', ''), 10);
+            if (!pid || seenPids.has(pid)) return;
+            seenPids.add(pid);
             const role = tier === 'A' ? 'captain' : (tier === 'B' ? 'vice_captain' : 'player');
-            assignments.push({ player_id: parseInt(pid), tier: tier, role: role });
+            assignments.push({ player_id: pid, tier: tier, role: role });
         });
     });
     return assignments;
@@ -931,7 +944,11 @@ function populateChitDropdownsFromDOM() {
     updateChitDropdownAvailability();
 }
 
+let isSavingTierAssignments = false;
+
 function saveTierAssignments() {
+    if (isSavingTierAssignments) return;
+    isSavingTierAssignments = true;
     const assignments = collectCurrentTierAssignments();
     fetch("{{ url_for('category.assign_player_tiers', slug=tournament.url_slug, category_id=category.id) }}", {
         method: "POST",
@@ -940,6 +957,7 @@ function saveTierAssignments() {
     })
     .then(r => r.json())
     .then(data => {
+        isSavingTierAssignments = false;
         if (data.success) {
             alert("Player tier assignments saved successfully.");
             window.location.hash = 'tiers';
@@ -949,13 +967,16 @@ function saveTierAssignments() {
         }
     })
     .catch(() => {
+        isSavingTierAssignments = false;
         alert("Network error saving tiers.");
     });
 }
 
 function saveAndProceedToTeams() {
+    if (isSavingTierAssignments) return;
     const assignments = collectCurrentTierAssignments();
     if (assignments.length > 0) {
+        isSavingTierAssignments = true;
         fetch("{{ url_for('category.assign_player_tiers', slug=tournament.url_slug, category_id=category.id) }}", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -963,6 +984,7 @@ function saveAndProceedToTeams() {
         })
         .then(r => r.json())
         .then(data => {
+            isSavingTierAssignments = false;
             if (data.success) {
                 window.location.hash = 'teams';
                 window.location.reload();
@@ -972,6 +994,7 @@ function saveAndProceedToTeams() {
             }
         })
         .catch(() => {
+            isSavingTierAssignments = false;
             populateChitDropdownsFromDOM();
             switchStage('teams');
         });

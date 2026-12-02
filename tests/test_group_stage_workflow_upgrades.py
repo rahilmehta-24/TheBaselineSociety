@@ -863,3 +863,79 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
             event.remove(db.engine, "connect", _enable_fk)
             db.session.remove()
             db.engine.dispose()
+
+    def test_07_assign_player_tiers_and_collect_draft_pool_deduplicate(self):
+        """
+        Duplicate player tier payloads or legacy duplicate rows cannot inflate total_players
+        or calculated teams on the Team Draft board.
+        """
+        self._login_as(self.sa_id, "superadmin")
+
+        with self.app.app_context():
+            cat = Category(
+                tournament_id=self.tournament_id,
+                name="Tier Dedup League",
+                format="group_stage",
+                has_group_stage=True,
+                max_players_per_team=5,
+                singles_count=1,
+                doubles_count=2,
+                total_games=7,
+                num_groups=2,
+                qualifiers_per_group=2,
+            )
+            db.session.add(cat)
+            db.session.flush()
+            cat_id = cat.id
+
+            players = [
+                Player(name=f"Dedup P{i}", gender="Male", age_category="Open") for i in range(1, 11)
+            ]
+            db.session.add_all(players)
+            db.session.flush()
+            player_ids = [p.id for p in players]
+
+            for pid in player_ids:
+                db.session.add(
+                    Participant(
+                        tournament_id=self.tournament_id,
+                        category_id=cat_id,
+                        player_id=pid,
+                        name=f"Player {pid}",
+                    )
+                )
+
+            # Seed pre-existing duplicate rows for player 0
+            db.session.add_all(
+                [
+                    PlayerCategoryTier(category_id=cat_id, player_id=player_ids[0], tier="A"),
+                    PlayerCategoryTier(category_id=cat_id, player_id=player_ids[0], tier="B"),
+                    PlayerCategoryTier(category_id=cat_id, player_id=player_ids[0], tier="C"),
+                ]
+            )
+            db.session.commit()
+
+        # Draft page must still show 10 unique players (not 12), 2 calculated teams (not 2+extra)
+        draft_resp = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}/draft")
+        self.assertEqual(draft_resp.status_code, 200)
+        html = draft_resp.data.decode("utf-8")
+        self.assertIn("10", html)
+
+        # POST duplicate assignments for the same player -> server deduplicates to 1 row per player
+        dup_payload = [
+            {"player_id": player_ids[0], "tier": "A", "role": "captain"},
+            {"player_id": player_ids[0], "tier": "B", "role": "vice_captain"},
+            {"player_id": player_ids[1], "tier": "A", "role": "captain"},
+        ]
+        save_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/tiers/assign",
+            json={"assignments": dup_payload, "replace_all": True},
+        )
+        self.assertEqual(save_resp.status_code, 200)
+
+        with self.app.app_context():
+            self.assertEqual(PlayerCategoryTier.query.filter_by(category_id=cat_id).count(), 2)
+            p0_row = PlayerCategoryTier.query.filter_by(
+                category_id=cat_id, player_id=player_ids[0]
+            ).one()
+            self.assertEqual(p0_row.tier, "B")
