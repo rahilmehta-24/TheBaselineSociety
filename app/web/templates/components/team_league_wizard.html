@@ -93,7 +93,7 @@
     </div>
 
     <!-- Sequential Stepper Cards -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem; position: relative;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1rem; position: relative;">
         
         <!-- STEP 1: PLAYER REGISTRATION -->
         {% set s1_done = (has_teams or players_count >= 5) %}

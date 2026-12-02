@@ -175,8 +175,19 @@ def _extract_category_scoring_config(format_type, form):
     }
 
     if format_type == "group_stage":
+        from app.services.tennis_logic import derive_team_rubber_split
+
         raw_total = form.get("total_games", type=int)
         raw_points = form.get("points_to_win", type=int)
+        raw_k = form.get("max_players_per_team", type=int)
+        raw_s = form.get("singles_count", type=int)
+        raw_d = form.get("doubles_count", type=int)
+        s_count, d_count, derived_k = derive_team_rubber_split(raw_k or 5, raw_s, raw_d)
+        resolved_k = (
+            raw_k
+            if (raw_s is None and raw_d is None and raw_k is not None)
+            else (derived_k if (raw_s is not None or raw_d is not None or raw_k is not None) else 5)
+        )
         base.update(
             {
                 "scoring_format": scoring_format,
@@ -190,7 +201,9 @@ def _extract_category_scoring_config(format_type, form):
                 "points_to_win": raw_points
                 if raw_points is not None
                 else (21 if scoring_format == "points" else None),
-                "max_players_per_team": form.get("max_players_per_team", type=int),
+                "max_players_per_team": resolved_k,
+                "singles_count": s_count,
+                "doubles_count": d_count,
             }
         )
         return base
@@ -205,6 +218,8 @@ def _extract_category_scoring_config(format_type, form):
                 "total_games": None,
                 "points_to_win": raw_points if raw_points is not None else 11,
                 "max_players_per_team": None,
+                "singles_count": None,
+                "doubles_count": None,
             }
         )
         return base
@@ -217,6 +232,8 @@ def _extract_category_scoring_config(format_type, form):
             "total_games": None,
             "points_to_win": None,
             "max_players_per_team": None,
+            "singles_count": None,
+            "doubles_count": None,
         }
     )
     return base
@@ -507,6 +524,8 @@ def create_category(slug):
             allow_lucky_losers=allow_lucky_losers,
             group_structure_mode=group_structure_mode,
             max_players_per_team=max_players_per_team,
+            singles_count=scoring_cfg.get("singles_count"),
+            doubles_count=scoring_cfg.get("doubles_count"),
             start_date=start_date,
             end_date=end_date,
             start_time=start_time,
@@ -974,9 +993,29 @@ def view_category(slug, category_id):
                     {"label": "Team tie target total = 21 games (first to 11 wins)", "passed": True}
                 )
 
+    tier_records = PlayerCategoryTier.query.filter_by(category_id=category_id).all()
+    k_val = max(2, min(12, category.max_players_per_team or 5))
+    active_tier_letters = list("ABCDEFGHIJKL"[:k_val])
+    tiers_map = {letter: [] for letter in active_tier_letters}
+    for tr in tier_records:
+        if tr.tier in tiers_map:
+            tiers_map[tr.tier].append(tr)
+
+    view_user = get_current_user()
+    is_admin_viewer = bool(
+        view_user
+        and (
+            getattr(view_user, "role", "") in ("admin", "superadmin")
+            or tournament.user_id == getattr(view_user, "id", None)
+        )
+    )
+
     return render_template(
         "category/view.html",
         is_export=is_export,
+        is_admin_viewer=is_admin_viewer,
+        tiers_map=tiers_map,
+        active_tier_letters=active_tier_letters,
         winners=winners,
         rr_matches=rr_matches,
         rr_standings=rr_standings,
@@ -1468,6 +1507,8 @@ def manage_category(slug, category_id):
                     category.total_games = scoring_cfg["total_games"]
                     category.points_to_win = scoring_cfg["points_to_win"]
                     category.max_players_per_team = scoring_cfg["max_players_per_team"]
+                    category.singles_count = scoring_cfg.get("singles_count")
+                    category.doubles_count = scoring_cfg.get("doubles_count")
                     category.knockout_scoring_format = scoring_cfg.get(
                         "knockout_scoring_format", "same"
                     )
@@ -1658,19 +1699,43 @@ def manage_category(slug, category_id):
             return redirect(url_for("category.manage_category", slug=slug, category_id=category_id))
 
     structure_options = []
-    if category.format == "group_stage" and category.status == "setup":
+    manage_groups = []
+    manage_teams = []
+    manage_teams_by_group = {}
+    if category.format == "group_stage" or category.has_group_stage:
         from app.services.format_engine.group_stage.logic import GroupStageFormat
 
+        manage_groups = Group.query.filter_by(category_id=category.id).order_by(Group.id).all()
+        if category.status == "setup" and category.format == "group_stage" and not manage_groups:
+            manage_groups = _sync_category_groups(
+                category, category.num_groups or 2, rebalance_participants=False
+            )
+            db.session.commit()
+
+        _, _, manage_teams, total_reg_players = _collect_draft_pool(category)
+        manage_teams_by_group = {g.id: [] for g in manage_groups}
+        for tm in manage_teams:
+            if tm.group_id in manage_teams_by_group:
+                manage_teams_by_group[tm.group_id].append(tm)
+
         k = category.max_players_per_team or 1
-        if k > 1:
-            _, _, teams, total_reg_players = _collect_draft_pool(category)
-            n_for_options = len(teams) if len(teams) >= 4 else (total_reg_players // k)
-        else:
-            n_for_options = len(participants)
-        if n_for_options >= 4:
+        n_for_options = (
+            (len(manage_teams) if len(manage_teams) >= 4 else (total_reg_players // k))
+            if k > 1
+            else len(participants)
+        )
+        if category.status == "setup" and category.format == "group_stage" and n_for_options >= 4:
             structure_options = GroupStageFormat.compute_group_structure_options(
                 n_for_options, category.qualifiers_per_group or 2
             )
+
+    from app.services.tennis_logic import derive_team_rubber_split
+
+    s_cnt, d_cnt, _ = derive_team_rubber_split(
+        category.max_players_per_team or 5,
+        getattr(category, "singles_count", None),
+        getattr(category, "doubles_count", None),
+    )
 
     return render_template(
         "category/manage.html",
@@ -1678,6 +1743,11 @@ def manage_category(slug, category_id):
         category=category,
         participants=participants,
         structure_options=structure_options,
+        groups=manage_groups,
+        teams=manage_teams,
+        teams_by_group=manage_teams_by_group,
+        singles_count=s_cnt,
+        doubles_count=d_cnt,
         formats=TOURNAMENT_FORMATS,
     )
 
@@ -2240,20 +2310,7 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
     can_edit_p1 = is_admin or is_team_captain(fixture.participant1, user)
     can_edit_p2 = is_admin or is_team_captain(fixture.participant2, user)
 
-    # Read rubber submissions
-    r1_p1 = request.form.get("r1_p1_player1", type=int)
-    r1_p2 = request.form.get("r1_p2_player1", type=int)
-
-    r2_p1_1 = request.form.get("r2_p1_player1", type=int)
-    r2_p1_2 = request.form.get("r2_p1_player2", type=int)
-    r2_p2_1 = request.form.get("r2_p2_player1", type=int)
-    r2_p2_2 = request.form.get("r2_p2_player2", type=int)
-
-    r3_p1_1 = request.form.get("r3_p1_player1", type=int)
-    r3_p1_2 = request.form.get("r3_p1_player2", type=int)
-    r3_p2_1 = request.form.get("r3_p2_player1", type=int)
-    r3_p2_2 = request.form.get("r3_p2_player2", type=int)
-
+    # Read rubber submissions (supports both legacy fixed r1..r3 keys and dynamic rubber_<id> keys)
     sub_matches = sorted(fixture.sub_matches, key=lambda m: m.rubber_number or 1)
     r_singles = next(
         (r for r in sub_matches if r.rubber_type == "singles" or r.rubber_number == 1), None
@@ -2264,6 +2321,32 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
     r_doubles_2 = next(
         (r for r in sub_matches if r.rubber_type == "doubles_2" or r.rubber_number == 3), None
     )
+
+    r1_p1 = request.form.get("r1_p1_player1", type=int)
+    r1_p2 = request.form.get("r1_p2_player1", type=int)
+    r2_p1_1 = request.form.get("r2_p1_player1", type=int)
+    r2_p1_2 = request.form.get("r2_p1_player2", type=int)
+    r2_p2_1 = request.form.get("r2_p2_player1", type=int)
+    r2_p2_2 = request.form.get("r2_p2_player2", type=int)
+    r3_p1_1 = request.form.get("r3_p1_player1", type=int)
+    r3_p1_2 = request.form.get("r3_p1_player2", type=int)
+    r3_p2_1 = request.form.get("r3_p2_player1", type=int)
+    r3_p2_2 = request.form.get("r3_p2_player2", type=int)
+
+    for sub_m in sub_matches:
+        dyn_p1_1 = request.form.get(f"rubber_{sub_m.id}_p1_player1", type=int)
+        dyn_p1_2 = request.form.get(f"rubber_{sub_m.id}_p1_player2", type=int)
+        dyn_p2_1 = request.form.get(f"rubber_{sub_m.id}_p2_player1", type=int)
+        dyn_p2_2 = request.form.get(f"rubber_{sub_m.id}_p2_player2", type=int)
+        is_singles_r = str(sub_m.rubber_type or "").startswith("singles")
+        if can_edit_p1 and dyn_p1_1 is not None:
+            sub_m.p1_player1_id = dyn_p1_1
+            if not is_singles_r:
+                sub_m.p1_player2_id = dyn_p1_2
+        if can_edit_p2 and dyn_p2_1 is not None:
+            sub_m.p2_player1_id = dyn_p2_1
+            if not is_singles_r:
+                sub_m.p2_player2_id = dyn_p2_2
 
     if r_singles:
         if can_edit_p1 and r1_p1 is not None:
@@ -2466,13 +2549,28 @@ def team_draft_view(slug, category_id):
 
     tier_records, unassigned_players, teams, total_players = _collect_draft_pool(category)
 
-    # Group existing tiers into buckets (dynamic up to k)
-    k = category.max_players_per_team or 5
-    active_tier_letters = list("ABCDEFGH"[:k])
+    # Group existing tiers into buckets (dynamic up to k=12)
+    from app.services.tennis_logic import derive_team_rubber_split
+
+    s_count, d_count, k = derive_team_rubber_split(
+        category.max_players_per_team or 5,
+        getattr(category, "singles_count", None),
+        getattr(category, "doubles_count", None),
+    )
+    active_tier_letters = list("ABCDEFGHIJKL"[:k])
     tiers_map = {letter: [] for letter in active_tier_letters}
     for tr in tier_records:
         if tr.tier in tiers_map:
             tiers_map[tr.tier].append(tr)
+
+    import json
+
+    draft_progress = {}
+    if getattr(category, "draft_progress", None):
+        try:
+            draft_progress = json.loads(category.draft_progress) or {}
+        except Exception:
+            draft_progress = {}
 
     full_teams = total_players // k if total_players >= k else 0
     leftover_players = total_players % k if total_players > 0 else 0
@@ -2541,6 +2639,9 @@ def team_draft_view(slug, category_id):
         num_groups=num_groups,
         structure_options=structure_options,
         next_team_options=next_team_options,
+        draft_progress=draft_progress,
+        singles_count=s_count,
+        doubles_count=d_count,
     )
 
 
@@ -2561,23 +2662,37 @@ def assign_player_tiers(slug, category_id):
 
     try:
         assignments = []
+        valid_tiers = set("ABCDEFGHIJKL")
+        replace_all = False
         if request.is_json:
-            assignments = request.json.get("assignments", [])
+            payload = request.json or {}
+            assignments = payload.get("assignments", [])
+            replace_all = bool(payload.get("replace_all", False))
         else:
             for key, val in request.form.items():
-                if key.startswith("tier_") and val in ["A", "B", "C", "D", "E"]:
+                if key.startswith("tier_") and val in valid_tiers:
                     pid = int(key.replace("tier_", ""))
                     role = "captain" if val == "A" else ("vice_captain" if val == "B" else "player")
                     assignments.append({"player_id": pid, "tier": val, "role": role})
 
-        if not assignments:
+        if not assignments and not replace_all:
             raise ValueError("No tier assignments provided.")
+
+        if replace_all:
+            PlayerCategoryTier.query.filter_by(category_id=category.id).delete()
+            db.session.flush()
 
         for item in assignments:
             pid = int(item["player_id"])
-            tier = item["tier"].strip().upper()
+            raw_tier = (item.get("tier") or "").strip().upper()
+            if not raw_tier or raw_tier == "NONE":
+                PlayerCategoryTier.query.filter_by(category_id=category.id, player_id=pid).delete()
+                continue
+            if raw_tier not in valid_tiers:
+                raise ValueError(f"Invalid tier '{raw_tier}'. Must be A–L.")
             role = item.get(
-                "role", "captain" if tier == "A" else ("vice_captain" if tier == "B" else "player")
+                "role",
+                "captain" if raw_tier == "A" else ("vice_captain" if raw_tier == "B" else "player"),
             )
 
             tier_obj = PlayerCategoryTier.query.filter_by(
@@ -2585,11 +2700,11 @@ def assign_player_tiers(slug, category_id):
             ).first()
             if not tier_obj:
                 tier_obj = PlayerCategoryTier(
-                    category_id=category.id, player_id=pid, tier=tier, role=role
+                    category_id=category.id, player_id=pid, tier=raw_tier, role=role
                 )
                 db.session.add(tier_obj)
             else:
-                tier_obj.tier = tier
+                tier_obj.tier = raw_tier
                 tier_obj.role = role
 
         db.session.commit()
@@ -2612,8 +2727,8 @@ def assign_player_tiers(slug, category_id):
 @role_required("admin", "superadmin")
 def auto_create_teams_endpoint(slug, category_id):
     """
-    Mode B: 🎲 Automatic 1-Click Team Creation.
-    Draws 1 player from Tier A (Captain), 1 from Tier B (VC), and 1 from Tiers C, D, E per team.
+    Mode B: 1-Click Random Auto-Fill Team Creation.
+    Draws 1 player per tier (A..K) into each team and randomly distributes teams into groups.
     """
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)
@@ -2622,8 +2737,8 @@ def auto_create_teams_endpoint(slug, category_id):
     try:
         from app.services.format_engine.group_stage.logic import GroupStageFormat
 
-        created_teams = GroupStageFormat.auto_create_teams(category.id)
-        msg = f"Successfully auto-created {len(created_teams)} balanced teams from player tiers!"
+        created_teams = GroupStageFormat.auto_create_teams(category.id, randomize_groups=True)
+        msg = f"Successfully auto-filled {len(created_teams)} random teams across groups!"
         if request.is_json:
             return jsonify({"success": True, "message": msg, "team_count": len(created_teams)})
         flash(msg, "success")
@@ -2633,7 +2748,90 @@ def auto_create_teams_endpoint(slug, category_id):
             return jsonify({"success": False, "error": str(e)}), 400
         flash(f"Auto-creation failed: {str(e)}", "error")
 
-    return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
+    return redirect(
+        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+    )
+
+
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/teams/save-progress", methods=["POST"]
+)
+@login_required
+@role_required("admin", "superadmin")
+def save_team_draft_progress(slug, category_id):
+    """Save in-progress Manual Chit draft slots (global or per-team card, incomplete slots allowed)."""
+    import json
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+
+    if category.status != "setup":
+        return jsonify(
+            {"success": False, "error": "Cannot save draft once matches have started."}
+        ), 400
+
+    try:
+        data = request.get_json(silent=True) or {}
+        slots = data.get("slots", [])
+        team_names = data.get("team_names", [])
+        formation_method = data.get("formation_method", "chit")
+        card_timestamps = data.get("card_timestamps", {})
+
+        seen = set()
+        filled_count = 0
+        total_count = 0
+        normalized_slots = []
+        for row in slots:
+            norm_row = []
+            for pid in row:
+                total_count += 1
+                if pid in (None, "", "null"):
+                    norm_row.append(None)
+                else:
+                    pid_int = int(pid)
+                    if pid_int in seen:
+                        p_obj = db.session.get(Player, pid_int)
+                        p_name = p_obj.name if p_obj else f"Player #{pid_int}"
+                        return (
+                            jsonify(
+                                {
+                                    "success": False,
+                                    "error": f"Duplicate player '{p_name}' detected across chit slots.",
+                                }
+                            ),
+                            400,
+                        )
+                    seen.add(pid_int)
+                    norm_row.append(pid_int)
+                    filled_count += 1
+            normalized_slots.append(norm_row)
+
+        saved_at = datetime.utcnow().strftime("%H:%M UTC")
+        payload = {
+            "slots": normalized_slots,
+            "team_names": team_names,
+            "formation_method": formation_method,
+            "card_timestamps": card_timestamps,
+            "filled_count": filled_count,
+            "total_count": total_count,
+            "saved_at": saved_at,
+        }
+        category.draft_progress = json.dumps(payload)
+        db.session.commit()
+        return jsonify(
+            {
+                "success": True,
+                "saved_at": saved_at,
+                "filled_count": filled_count,
+                "total_count": total_count,
+                "draft_progress": payload,
+                "message": f"Saved draft progress ({filled_count}/{total_count} chit slots).",
+            }
+        )
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({"success": False, "error": str(e)}), 400
 
 
 @category_bp.route(
@@ -2644,7 +2842,7 @@ def auto_create_teams_endpoint(slug, category_id):
 def create_manual_teams(slug, category_id):
     """
     Mode A: Manual Paper Chit Draw selection.
-    Captains & VCs selected, then as paper chits are drawn, players for C, D, E are chosen.
+    Supports dynamic K (2..12) players per team across Tiers A..L.
     Prevents duplicate player assignment across teams.
     """
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -2652,29 +2850,42 @@ def create_manual_teams(slug, category_id):
     category = Category.query.get_or_404(category_id)
 
     try:
+        k = max(2, min(12, category.max_players_per_team or 5))
+        tier_letters = list("ABCDEFGHIJKL"[:k])
         data = request.get_json(silent=True) or request.form
         teams_payload = []
+
         if isinstance(data, dict) and "teams" in data:
-            teams_payload = data["teams"]
+            for item in data["teams"]:
+                if "member_ids" in item:
+                    m_ids = [int(x) if x else None for x in (item.get("member_ids") or [])]
+                else:
+                    legacy_keys = [
+                        "captain_id",
+                        "vc_id",
+                        "member_c_id",
+                        "member_d_id",
+                        "member_e_id",
+                    ]
+                    m_ids = []
+                    for idx_k, let in enumerate(tier_letters):
+                        val = item.get(f"tier_{let}_id")
+                        if val is None and idx_k < len(legacy_keys):
+                            val = item.get(legacy_keys[idx_k])
+                        m_ids.append(int(val) if val else None)
+                teams_payload.append({"name": item.get("name"), "member_ids": m_ids})
         else:
             num_teams = int(request.form.get("num_teams", 0))
+            legacy_form_keys = ["captain", "vc", "c", "d", "e"]
             for i in range(1, num_teams + 1):
                 t_name = request.form.get(f"team_{i}_name", f"Team {i}").strip() or f"Team {i}"
-                c_id = request.form.get(f"team_{i}_captain", type=int)
-                vc_id = request.form.get(f"team_{i}_vc", type=int)
-                mc_id = request.form.get(f"team_{i}_c", type=int)
-                md_id = request.form.get(f"team_{i}_d", type=int)
-                me_id = request.form.get(f"team_{i}_e", type=int)
-                teams_payload.append(
-                    {
-                        "name": t_name,
-                        "captain_id": c_id,
-                        "vc_id": vc_id,
-                        "member_c_id": mc_id,
-                        "member_d_id": md_id,
-                        "member_e_id": me_id,
-                    }
-                )
+                m_ids = []
+                for idx_k, let in enumerate(tier_letters):
+                    pid_val = request.form.get(f"team_{i}_tier_{let}", type=int)
+                    if pid_val is None and idx_k < len(legacy_form_keys):
+                        pid_val = request.form.get(f"team_{i}_{legacy_form_keys[idx_k]}", type=int)
+                    m_ids.append(pid_val)
+                teams_payload.append({"name": t_name, "member_ids": m_ids})
 
         if not teams_payload:
             raise ValueError("No teams data submitted.")
@@ -2682,14 +2893,7 @@ def create_manual_teams(slug, category_id):
         # Duplicate player validation across all teams
         all_selected_players = []
         for t in teams_payload:
-            p_ids = [
-                t.get("captain_id"),
-                t.get("vc_id"),
-                t.get("member_c_id"),
-                t.get("member_d_id"),
-                t.get("member_e_id"),
-            ]
-            p_ids = [pid for pid in p_ids if pid is not None]
+            p_ids = [pid for pid in t["member_ids"] if pid is not None]
             for pid in p_ids:
                 if pid in all_selected_players:
                     player_obj = db.session.get(Player, pid)
@@ -2715,15 +2919,16 @@ def create_manual_teams(slug, category_id):
             t.role = "player"
 
         cat_groups = Group.query.filter_by(category_id=category_id).order_by(Group.id).all()
+        if not cat_groups and category.has_group_stage:
+            cat_groups = _sync_category_groups(
+                category, category.num_groups or 2, rebalance_participants=False
+            )
 
         created_teams = []
         for idx, t in enumerate(teams_payload, start=1):
             team_name = t.get("name") or f"Team {idx}"
-            captain_id = t.get("captain_id")
-            vc_id = t.get("vc_id")
-            c_id = t.get("member_c_id")
-            d_id = t.get("member_d_id")
-            e_id = t.get("member_e_id")
+            m_ids = t["member_ids"]
+            captain_id = m_ids[0] if m_ids else None
 
             if not captain_id:
                 raise ValueError(f"'{team_name}' must have a Captain assigned.")
@@ -2740,31 +2945,29 @@ def create_manual_teams(slug, category_id):
             db.session.add(team_p)
             db.session.flush()
 
-            roster = [
-                (captain_id, "captain", "A", 1),
-                (vc_id, "vice_captain", "B", 2),
-                (c_id, "member", "C", 3),
-                (d_id, "member", "D", 4),
-                (e_id, "member", "E", 5),
-            ]
-
-            for pid, role, tier_let, order in roster:
-                if pid:
-                    db.session.add(
-                        TeamMember(
-                            participant_id=team_p.id,
-                            player_id=pid,
-                            role=role,
-                            tier=tier_let,
-                            roster_order=order,
-                        )
+            for order, pid in enumerate(m_ids, start=1):
+                if not pid:
+                    continue
+                tier_let = (
+                    tier_letters[order - 1] if (order - 1) < len(tier_letters) else f"T{order}"
+                )
+                role = "captain" if order == 1 else ("vice_captain" if order == 2 else "member")
+                tier_role = role if order <= 2 else "player"
+                db.session.add(
+                    TeamMember(
+                        participant_id=team_p.id,
+                        player_id=pid,
+                        role=role,
+                        tier=tier_let,
+                        roster_order=order,
                     )
-                    p_tier = PlayerCategoryTier.query.filter_by(
-                        category_id=category_id, player_id=pid
-                    ).first()
-                    if p_tier:
-                        p_tier.is_drafted = True
-                        p_tier.role = role
+                )
+                p_tier = PlayerCategoryTier.query.filter_by(
+                    category_id=category_id, player_id=pid
+                ).first()
+                if p_tier:
+                    p_tier.is_drafted = True
+                    p_tier.role = tier_role
 
             created_teams.append(team_p)
 
@@ -2775,12 +2978,28 @@ def create_manual_teams(slug, category_id):
                 created_teams, cat_groups, teams_per_group=category.teams_per_group
             )
 
+        import json
+
+        category.draft_progress = json.dumps(
+            {
+                "slots": [t["member_ids"] for t in teams_payload],
+                "team_names": [
+                    t.get("name") or f"Team {i + 1}" for i, t in enumerate(teams_payload)
+                ],
+                "formation_method": "chit",
+                "filled_count": sum(len([x for x in t["member_ids"] if x]) for t in teams_payload),
+                "total_count": len(teams_payload) * k,
+                "saved_at": datetime.utcnow().strftime("%H:%M UTC"),
+            }
+        )
         db.session.commit()
         msg = f"Successfully formed {len(created_teams)} teams via Ballot Chit Draw!"
         if request.is_json:
             return jsonify({"success": True, "message": msg})
         flash(msg, "success")
-        return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
+        return redirect(
+            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+        )
     except Exception as e:
         db.session.rollback()
         if request.is_json:
@@ -2827,18 +3046,22 @@ def reset_teams(slug, category_id):
 @login_required
 @role_required("admin", "superadmin")
 def update_group_timings(slug, category_id):
-    """Update group session start timings and assigned courts."""
+    """Update group session start timings, session labels, and assigned courts."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)
     category = Category.query.get_or_404(category_id)
+    next_target = request.form.get("next_target", "draft")
 
     try:
         groups = Group.query.filter_by(category_id=category_id).all()
         for g in groups:
             start_t = request.form.get(f"start_time_{g.id}", "").strip()
             courts_str = request.form.get(f"assigned_courts_{g.id}", "").strip()
+            session_str = request.form.get(f"session_label_{g.id}", "").strip()
             g.start_time = start_t or None
             g.assigned_courts = courts_str or None
+            if f"session_label_{g.id}" in request.form:
+                g.session_label = session_str or None
 
         db.session.commit()
         flash("Group session timings and court assignments saved!", "success")
@@ -2846,7 +3069,68 @@ def update_group_timings(slug, category_id):
         db.session.rollback()
         flash(f"Failed to update group timings: {str(e)}", "error")
 
-    return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
+    if next_target == "manage":
+        return redirect(
+            url_for("category.manage_category", slug=slug, category_id=category_id) + "#timings_tab"
+        )
+    return redirect(
+        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
+    )
+
+
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/swap-team-groups", methods=["POST"]
+)
+@login_required
+@role_required("admin", "superadmin")
+def swap_team_groups(slug, category_id):
+    """Swap two teams within the same group or across different groups during setup."""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+
+    payload = request.get_json(silent=True) or request.form
+    next_target = payload.get("next_target", "manage")
+
+    def _back():
+        if next_target == "draft":
+            return redirect(
+                url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+            )
+        return redirect(
+            url_for("category.manage_category", slug=slug, category_id=category_id) + "#timings_tab"
+        )
+
+    if category.status != "setup":
+        if request.is_json:
+            return jsonify(
+                {"success": False, "error": "Cannot swap teams once matches have started."}
+            ), 400
+        flash("Cannot swap teams once matches have started.", "error")
+        return _back()
+
+    try:
+        team_a_id = int(payload.get("team_a_id"))
+        team_b_id = int(payload.get("team_b_id"))
+    except (TypeError, ValueError):
+        if request.is_json:
+            return jsonify({"success": False, "error": "Select two valid teams to swap."}), 400
+        flash("Select two valid teams to swap.", "error")
+        return _back()
+
+    team_a = Participant.query.filter_by(id=team_a_id, category_id=category.id).first_or_404()
+    team_b = Participant.query.filter_by(id=team_b_id, category_id=category.id).first_or_404()
+
+    team_a.group_id, team_b.group_id = team_b.group_id, team_a.group_id
+    team_a.seed, team_b.seed = team_b.seed, team_a.seed
+    team_a.manual_seed, team_b.manual_seed = team_b.manual_seed, team_a.manual_seed
+    db.session.commit()
+
+    msg = f"Swapped {team_a.name} and {team_b.name}!"
+    if request.is_json:
+        return jsonify({"success": True, "message": msg})
+    flash(msg, "success")
+    return _back()
 
 
 @category_bp.route(

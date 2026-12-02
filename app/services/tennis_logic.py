@@ -413,13 +413,37 @@ def validate_team_rubber_score(
     return score1_str, score2_str, winner_indicator
 
 
-def calculate_team_fixture_status(rubbers, total_games=7):
+def derive_team_rubber_split(players_per_team=5, singles_count=None, doubles_count=None):
     """
-    Calculate the overall outcome of a 3-rubber team fixture.
+    Resolve valid (singles_count, doubles_count, team_size_k) for Team League ties.
+
+    Rule: 1 player plays 1 match, so K = S + 2 * D.
+    If explicit S or D counts are supplied, derive K from them; otherwise infer a balanced split from K.
+    """
+    if singles_count is not None or doubles_count is not None:
+        s = max(0, int(singles_count or 0))
+        d = max(0, int(doubles_count or 0))
+        if s + d <= 0:
+            s, d = 1, 0
+        k = max(2, s + 2 * d)
+        return s, d, k
+
+    k = max(2, min(12, int(players_per_team or 5)))
+    d = (k - 1) // 2
+    s = k - (2 * d)
+    if s + d <= 0:
+        s, d = k, 0
+    return s, d, k
+
+
+def calculate_team_fixture_status(rubbers, total_games=7, expected_rubbers=None):
+    """
+    Calculate the overall outcome of a multi-rubber team fixture.
 
     Args:
         rubbers: List of Match objects or dicts representing the rubbers
         total_games: T (default 7)
+        expected_rubbers: Optional number of rubbers in the tie (defaults to len(rubbers) or 3)
 
     Returns:
         dict: {
@@ -435,7 +459,9 @@ def calculate_team_fixture_status(rubbers, total_games=7):
         }
     """
     T = int(total_games or 7)
-    target_to_win = ((3 * T) // 2) + 1  # e.g., 11 for T=7 (21 total games)
+    rubbers_list = list(rubbers or [])
+    num_rubbers = max(1, int(expected_rubbers or len(rubbers_list) or 3))
+    target_to_win = ((num_rubbers * T) // 2) + 1  # e.g., 11 for 3 rubbers * T=7
 
     g1_total = 0
     g2_total = 0
@@ -443,7 +469,7 @@ def calculate_team_fixture_status(rubbers, total_games=7):
     rubbers_won_p2 = 0
     completed_rubbers = 0
 
-    for r in rubbers:
+    for r in rubbers_list:
         score1 = getattr(r, "score1", None) if not isinstance(r, dict) else r.get("score1")
         score2 = getattr(r, "score2", None) if not isinstance(r, dict) else r.get("score2")
         status = getattr(r, "status", None) if not isinstance(r, dict) else r.get("status")
@@ -476,12 +502,19 @@ def calculate_team_fixture_status(rubbers, total_games=7):
                 else:
                     rubbers_won_p2 += 1
 
-    is_decided = g1_total >= target_to_win or g2_total >= target_to_win or completed_rubbers >= 3
+    is_decided = (
+        g1_total >= target_to_win or g2_total >= target_to_win or completed_rubbers >= num_rubbers
+    )
     winner_ind = None
-    if g1_total >= target_to_win or (completed_rubbers >= 3 and g1_total > g2_total):
+    if g1_total >= target_to_win or (completed_rubbers >= num_rubbers and g1_total > g2_total):
         winner_ind = 1
-    elif g2_total >= target_to_win or (completed_rubbers >= 3 and g2_total > g1_total):
+    elif g2_total >= target_to_win or (completed_rubbers >= num_rubbers and g2_total > g1_total):
         winner_ind = 2
+    elif completed_rubbers >= num_rubbers and g1_total == g2_total:
+        if rubbers_won_p1 > rubbers_won_p2:
+            winner_ind = 1
+        elif rubbers_won_p2 > rubbers_won_p1:
+            winner_ind = 2
 
     return {
         "g1": g1_total,

@@ -262,6 +262,21 @@
 
     <!-- In-Page Section Subnav -->
     {% if not is_export %}
+    {% if category.format == 'group_stage' and not is_admin_viewer %}
+    <!-- Public / Player 3-Tab View: Squads & Tiers | Lineups & Score Progress | Knockouts & Finals -->
+    <div class="category-subnav-bar" id="publicGsTabBar" style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.55rem 0.85rem; border-radius: var(--radius-lg); margin-bottom: 1.25rem;">
+        <span style="font-size: 0.76rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-right: 0.35rem;">Player View:</span>
+        <button type="button" id="pubTabBtn-squads" onclick="switchPublicGsTab('squads')" class="btn btn-sm btn-secondary subnav-pill" style="cursor: pointer;">1. Squads &amp; Tiers</button>
+        <button type="button" id="pubTabBtn-lineups" onclick="switchPublicGsTab('lineups')" class="btn btn-sm btn-primary subnav-pill" style="cursor: pointer;">2. Lineups &amp; Score Progress</button>
+        <button type="button" id="pubTabBtn-knockout" onclick="switchPublicGsTab('knockout')" class="btn btn-sm btn-secondary subnav-pill" style="cursor: pointer;">3. Knockouts &amp; Finals</button>
+        <div style="margin-left: auto; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            <span style="font-size: 0.75rem; font-weight: 700; color: #0F3D2E; background: rgba(15,61,46,0.10); border: 1px solid rgba(15,61,46,0.22); padding: 0.2rem 0.65rem; border-radius: 9999px;">Read-Only • Settings Hidden</span>
+            <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
+                <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Order of Play
+            </a>
+        </div>
+    </div>
+    {% else %}
     <div class="category-subnav-bar">
         <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-right: 0.25rem;">Jump to:</span>
         {% if category.format == 'group_stage' or (category.max_players_per_team and category.max_players_per_team > 1) %}
@@ -284,8 +299,9 @@
         </div>
     </div>
     {% endif %}
+    {% endif %}
 
-    {% if not is_export and (category.format == 'group_stage' or (category.max_players_per_team and category.max_players_per_team > 1)) %}
+    {% if not is_export and is_admin_viewer and (category.format == 'group_stage' or (category.max_players_per_team and category.max_players_per_team > 1)) %}
     <details id="procedure-guide" class="team-wizard-details" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); margin-bottom: 2rem; box-shadow: var(--shadow-sm); overflow: hidden; scroll-margin-top: 80px;">
         <summary style="cursor: pointer; padding: 0.9rem 1.35rem; display: flex; justify-content: space-between; align-items: center; user-select: none; list-style: none; background: var(--bg-secondary); transition: background 0.15s ease;" onmouseover="this.style.background='var(--bg-tertiary)'" onmouseout="this.style.background='var(--bg-secondary)'">
             <div style="display: flex; align-items: center; gap: 0.75rem;">
@@ -318,6 +334,73 @@
             {% endwith %}
         </div>
     </details>
+    {% endif %}
+
+    {% if not is_export and category.format == 'group_stage' and not is_admin_viewer %}
+    <!-- PUBLIC / PLAYER TAB 1: SQUADS & CONFIRMED TIERS (READ-ONLY) -->
+    <div id="public-squads-panel" style="display: none; margin-bottom: 2rem;">
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem;">
+                <div>
+                    <h2 style="margin: 0; font-size: 1.3rem;">Confirmed Squads &amp; Group Schedules</h2>
+                    <p style="margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--text-muted);">Admin-confirmed team rosters, group timings &amp; skill tiers (Read-Only).</p>
+                </div>
+                <span style="font-size: 0.78rem; font-weight: 700; color: #065F46; background: rgba(5,150,105,0.12); padding: 0.2rem 0.65rem; border-radius: 9999px;">{{ participants|length }} Squads</span>
+            </div>
+            {% if groups_data %}
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+                {% for g_info in groups_data %}
+                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
+                        <strong style="font-size: 1.05rem; color: var(--accent-primary);">{{ g_info.group.name }}</strong>
+                        <span style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">{{ g_info.standings|length }} Squads</span>
+                    </div>
+                    {% for tm in g_info.standings %}
+                    <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 0.6rem 0.75rem;">
+                        <div style="font-weight: 750; font-size: 0.9rem; color: var(--text-primary); margin-bottom: 0.3rem;">
+                            {{ g_info.group.name }} Team {{ loop.index }} <span style="font-weight: 500; font-size: 0.82em; color: var(--text-muted);">({{ tm.name }})</span>
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: 0.78rem;">
+                            {% for m in tm.team_members|sort(attribute='roster_order') %}
+                            <span style="background: var(--bg-secondary); padding: 0.15rem 0.45rem; border-radius: 4px; border: 1px solid var(--border-color); color: var(--text-secondary);">
+                                {% if m.tier %}<strong>{{ m.tier }}:</strong> {% endif %}{{ m.player.name }}
+                            </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if g_info.group.start_time or g_info.group.assigned_courts or g_info.group.session_label %}
+                    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem 0.65rem; font-size: 0.78rem; color: var(--text-primary); font-weight: 600;">
+                        {% if g_info.group.session_label %}<div>{{ g_info.group.session_label }}</div>{% endif %}
+                        <div>{% if g_info.group.start_time %}Starts {{ g_info.group.start_time }}{% endif %}{% if g_info.group.start_time and g_info.group.assigned_courts %} &bull; {% endif %}{{ g_info.group.assigned_courts or '' }}</div>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if active_tier_letters and tiers_map %}
+            <h3 style="margin: 0 0 0.75rem; font-size: 1.05rem;">Confirmed Player Tiers (A–{{ active_tier_letters[-1] }})</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 0.75rem;">
+                {% for let in active_tier_letters %}
+                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem;">
+                    <div style="font-weight: 800; font-size: 0.85rem; color: var(--accent-primary); margin-bottom: 0.45rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.25rem;">
+                        Tier {{ let }} ({{ tiers_map.get(let, [])|length }})
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.8rem;">
+                        {% for tr in tiers_map.get(let, []) %}
+                        <div style="background: var(--bg-card); padding: 0.25rem 0.45rem; border-radius: 4px; color: var(--text-primary); font-weight: 600;">{{ loop.index }}. {{ tr.player.name }}</div>
+                        {% else %}
+                        <div style="color: var(--text-muted); font-style: italic;">No players</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
     {% endif %}
 
     {% if not is_export %}
@@ -1153,7 +1236,7 @@
                     1 Singles &amp; 2 Doubles per tie
                 </span>
             </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
                 {% for fixture in group_info.matches %}
                 <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-sm);" id="fixture-{{ fixture.id }}">
                     <!-- Tie Card Header (2 Clean, Non-Wrapping Rows) -->
@@ -1171,9 +1254,9 @@
                             <div style="display: flex; align-items: center; gap: 0.45rem;">
                                 {% set ns_lineup = namespace(complete=true) %}
                                 {% for sub_m in fixture.sub_matches %}
-                                    {% if sub_m.rubber_type == 'singles' and (not sub_m.p1_player1_id or not sub_m.p2_player1_id) %}
+                                    {% if (sub_m.rubber_type or '').startswith('singles') and (not sub_m.p1_player1_id or not sub_m.p2_player1_id) %}
                                         {% set ns_lineup.complete = false %}
-                                    {% elif sub_m.rubber_type in ['doubles_1', 'doubles_2'] and (not sub_m.p1_player1_id or not sub_m.p1_player2_id or not sub_m.p2_player1_id or not sub_m.p2_player2_id) %}
+                                    {% elif not (sub_m.rubber_type or '').startswith('singles') and (not sub_m.p1_player1_id or not sub_m.p1_player2_id or not sub_m.p2_player1_id or not sub_m.p2_player2_id) %}
                                         {% set ns_lineup.complete = false %}
                                     {% endif %}
                                 {% endfor %}
@@ -1194,7 +1277,7 @@
                         </div>
 
                         <!-- Header Row 2: Schedule (Date/Time/Court) & Admin Allot Button -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.75rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.75rem; flex-wrap: wrap;">
                             {% set tie_time = fixture.scheduled_time or (fixture.sub_matches[0].scheduled_time if fixture.sub_matches and fixture.sub_matches[0].scheduled_time else none) %}
                             {% set tie_court = fixture.court_name or (fixture.sub_matches[0].court_name if fixture.sub_matches and fixture.sub_matches[0].court_name else none) %}
                             {% if tie_time %}
@@ -1224,33 +1307,42 @@
                         </div>
                     </div>
 
-                    <!-- Team Scoreboard Strip -->
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.9rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); padding: 0.6rem 0.75rem; border-radius: var(--radius-md); min-height: 52px;">
+                    <!-- Team Scoreboard Strip (Unwrapped Names + VS Divider + Dynamic Clinch Target) -->
+                    {% set total_rubbers_count = fixture.sub_matches|length or 3 %}
+                    {% set tie_target_clinch = (((category.total_games or 7) * total_rubbers_count) // 2) + 1 %}
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); padding: 0.65rem 0.75rem; border-radius: var(--radius-md); min-height: 52px;">
                         <div style="flex: 1; text-align: left; min-width: 0;">
-                            <div style="font-weight: 750; font-size: 0.98rem; display: flex; align-items: center; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant1_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ fixture.participant1.name if fixture.participant1 else 'TBD' }}">
+                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant1_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant1.name if fixture.participant1 else 'TBD' }}">
                                 {% if fixture.winner_id == fixture.participant1_id %}<span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>{% endif %}
-                                <span style="overflow: hidden; text-overflow: ellipsis;">{{ fixture.participant1.name if fixture.participant1 else 'TBD' }}{% if fixture.participant1 and fixture.participant1.captain_name %} <span style="font-weight: normal; font-size: 0.85em; color: var(--text-muted);">(C: {{ fixture.participant1.captain_name }})</span>{% endif %}</span>
+                                <span>{{ fixture.participant1.name if fixture.participant1 else 'TBD' }}{% if fixture.participant1 and fixture.participant1.captain_name %} <span style="font-weight: normal; font-size: 0.85em; color: var(--text-muted);">(C: {{ fixture.participant1.captain_name }})</span>{% endif %}</span>
                             </div>
                         </div>
                         
-                        <div style="flex-shrink: 0; padding: 0 0.4rem; text-align: center;">
-                            <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.2rem 0.6rem; border-radius: 9999px; font-size: 1.15rem; font-weight: 800; color: var(--accent-primary); font-family: monospace; letter-spacing: 0.05em; white-space: nowrap;" class="tabular-nums">
+                        <div style="flex-shrink: 0; padding: 0 0.35rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.2rem;">
+                            <span style="font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; color: #78350F; background: rgba(201,165,92,0.25); padding: 1px 6px; border-radius: 9999px;">VS</span>
+                            <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 1.05rem; font-weight: 800; color: var(--accent-primary); font-family: monospace; letter-spacing: 0.04em; white-space: nowrap;" class="tabular-nums">
                                 {{ fixture.score1 or 0 }} – {{ fixture.score2 or 0 }}
-                                <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: normal; margin-left: 3px;" title="Target: First to 11 games wins tie">/ 11</span>
+                                <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: normal; margin-left: 2px;" title="Target: First to {{ tie_target_clinch }} games wins tie">/ {{ tie_target_clinch }}</span>
                             </div>
                         </div>
 
                         <div style="flex: 1; text-align: right; min-width: 0;">
-                            <div style="font-weight: 750; font-size: 0.98rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant2_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="{{ fixture.participant2.name if fixture.participant2 else 'TBD' }}">
-                                <span style="overflow: hidden; text-overflow: ellipsis;">{{ fixture.participant2.name if fixture.participant2 else 'TBD' }}{% if fixture.participant2 and fixture.participant2.captain_name %} <span style="font-weight: normal; font-size: 0.85em; color: var(--text-muted);">(C: {{ fixture.participant2.captain_name }})</span>{% endif %}</span>
+                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant2_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant2.name if fixture.participant2 else 'TBD' }}">
+                                <span>{{ fixture.participant2.name if fixture.participant2 else 'TBD' }}{% if fixture.participant2 and fixture.participant2.captain_name %} <span style="font-weight: normal; font-size: 0.85em; color: var(--text-muted);">(C: {{ fixture.participant2.captain_name }})</span>{% endif %}</span>
                                 {% if fixture.winner_id == fixture.participant2_id %}<span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>{% endif %}
                             </div>
                         </div>
                     </div>
 
-                    <!-- 3 Rubbers List (1 Singles + 2 Doubles) -->
+                    <!-- Rubbers List (Fair Play Locked for Public until Admin Saves Captain Lineups) -->
+                    {% if (not is_admin_viewer) and (not ns_lineup.complete or not fixture.sub_matches) %}
+                    <div style="background: rgba(15, 61, 46, 0.06); border: 1px dashed rgba(15, 61, 46, 0.28); border-radius: var(--radius-md); padding: 0.9rem 1rem; font-size: 0.82rem; color: #0F3D2E;">
+                        <div style="font-weight: 750; margin-bottom: 0.2rem;">🔒 Tie Lineups Pending Captain Nomination</div>
+                        <div style="color: var(--text-secondary);">Team Captains submit nomination slips to the organizer beforehand. Matchups and live scoring appear here once Admin enters the official lineups.</div>
+                    </div>
+                    {% else %}
                     <div style="display: flex; flex-direction: column; gap: 0.55rem;">
-                        {% set is_tie_clinched = ((fixture.score1|int if fixture.score1 else 0) >= 11 or (fixture.score2|int if fixture.score2 else 0) >= 11) %}
+                        {% set is_tie_clinched = ((fixture.score1|int if fixture.score1 else 0) >= tie_target_clinch or (fixture.score2|int if fixture.score2 else 0) >= tie_target_clinch) %}
                         {% for r in fixture.sub_matches | sort(attribute='rubber_number') %}
                         {% set is_dead_rubber = is_tie_clinched and r.status != 'completed' %}
                         
@@ -1275,9 +1367,9 @@
                             <!-- Rubber Header Bar: Type on Left, Schedule on Right -->
                             <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border-color);">
                                 <span style="font-weight: 750; color: var(--accent-secondary-text); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                    {% if r.rubber_type == 'singles' %}Singles (R1)
-                                    {% elif r.rubber_type == 'doubles_1' %}Doubles 1 (R2)
-                                    {% elif r.rubber_type == 'doubles_2' %}Doubles 2 (R3)
+                                    {% if r.rubber_type == 'singles' %}Singles (R{{ r.rubber_number or 1 }})
+                                    {% elif (r.rubber_type or '').startswith('singles_') %}Singles {{ r.rubber_type.replace('singles_', '') }} (R{{ r.rubber_number }})
+                                    {% elif (r.rubber_type or '').startswith('doubles_') %}Doubles {{ r.rubber_type.replace('doubles_', '') }} (R{{ r.rubber_number }})
                                     {% else %}Rubber {{ r.rubber_number }}
                                     {% endif %}
                                     {% if is_dead_rubber %}
@@ -1294,22 +1386,21 @@
                                 </div>
                             </div>
 
-                            <!-- Matchup & Score Rows -->
+                            <!-- Matchup & Score Rows (Unwrapped Names + VS Divider) -->
                             <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.65rem;">
-                                <!-- Player Rows (Team 1 top row, Team 2 bottom row) -->
-                                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.35rem;">
+                                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem;">
                                     <!-- Team 1 Player(s) -->
                                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 20px;">
-                                        <div style="display: flex; align-items: center; gap: 0.35rem; min-width: 0; flex: 1;" title="{% if r.p1_player1 %}{{ r.p1_player1.name }}{% if r.p1_player2 %} / {{ r.p1_player2.name }}{% endif %}{% endif %}">
+                                        <div style="display: flex; align-items: center; gap: 0.35rem; min-width: 0; flex: 1;">
                                             {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}
                                                 <span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>
                                             {% endif %}
                                             {% if r.p1_player1 %}
-                                                <span style="font-size: 0.82rem; font-weight: {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}700{% else %}500{% endif %}; color: {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}var(--text-primary){% elif r.status == 'completed' %}var(--text-secondary){% else %}var(--text-primary){% endif %}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                                <span style="font-size: 0.82rem; font-weight: {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}700{% else %}500{% endif %}; color: var(--text-primary); white-space: normal; word-break: break-word;">
                                                     {{ r.p1_player1.name }}{% if r.p1_player2 %} <span style="color: var(--text-muted); font-weight: 400;">/</span> {{ r.p1_player2.name }}{% endif %}
                                                 </span>
                                             {% else %}
-                                                <span style="color: #7A5F1E; font-style: italic; font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Nomination Pending</span>
+                                                <span style="color: #7A5F1E; font-style: italic; font-size: 0.76rem;">Nomination Pending</span>
                                             {% endif %}
                                         </div>
                                         <span style="flex-shrink: 0; font-family: monospace; font-size: 0.85rem; font-weight: 750; min-width: 24px; text-align: center; color: {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}var(--accent-success-text){% elif r.status == 'completed' %}var(--text-secondary){% else %}var(--text-muted){% endif %}; background: var(--bg-secondary); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-color);" class="tabular-nums">
@@ -1317,18 +1408,20 @@
                                         </span>
                                     </div>
 
+                                    <div style="font-size: 0.65rem; font-weight: 800; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase;">vs</div>
+
                                     <!-- Team 2 Player(s) -->
                                     <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 20px;">
-                                        <div style="display: flex; align-items: center; gap: 0.35rem; min-width: 0; flex: 1;" title="{% if r.p2_player1 %}{{ r.p2_player1.name }}{% if r.p2_player2 %} / {{ r.p2_player2.name }}{% endif %}{% endif %}">
+                                        <div style="display: flex; align-items: center; gap: 0.35rem; min-width: 0; flex: 1;">
                                             {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}
                                                 <span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>
                                             {% endif %}
                                             {% if r.p2_player1 %}
-                                                <span style="font-size: 0.82rem; font-weight: {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}700{% else %}500{% endif %}; color: {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}var(--text-primary){% elif r.status == 'completed' %}var(--text-secondary){% else %}var(--text-primary){% endif %}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                                                <span style="font-size: 0.82rem; font-weight: {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}700{% else %}500{% endif %}; color: var(--text-primary); white-space: normal; word-break: break-word;">
                                                     {{ r.p2_player1.name }}{% if r.p2_player2 %} <span style="color: var(--text-muted); font-weight: 400;">/</span> {{ r.p2_player2.name }}{% endif %}
                                                 </span>
                                             {% else %}
-                                                <span style="color: #7A5F1E; font-style: italic; font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Nomination Pending</span>
+                                                <span style="color: #7A5F1E; font-style: italic; font-size: 0.76rem;">Nomination Pending</span>
                                             {% endif %}
                                         </div>
                                         <span style="flex-shrink: 0; font-family: monospace; font-size: 0.85rem; font-weight: 750; min-width: 24px; text-align: center; color: {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}var(--accent-success-text){% elif r.status == 'completed' %}var(--text-secondary){% else %}var(--text-muted){% endif %}; background: var(--bg-secondary); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-color);" class="tabular-nums">
@@ -1338,7 +1431,7 @@
                                 </div>
 
                                 <!-- Action Button Column -->
-                                {% if current_user and current_user.role in ['admin', 'superadmin'] %}
+                                {% if is_admin_viewer %}
                                 <div style="flex-shrink: 0; border-left: 1px solid var(--border-color); padding-left: 0.65rem; display: flex; align-items: center;">
                                     <button type="button" 
                                         class="btn btn-secondary btn-small" 
@@ -1352,6 +1445,7 @@
                         </div>
                         {% endfor %}
                     </div>
+                    {% endif %}
                 </div>
                 {% endfor %}
             </div>
@@ -1363,7 +1457,7 @@
                         <svg class="icon icon-xs"><use href="#icon-tennis"></use></svg> {{ group_info.group.name }} Fixtures
                     </h4>
                 </div>
-                <div class="matches-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1rem;">
+                <div class="matches-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem;">
                     {% for match in group_info.matches %}
                     <div class="match-card {% if match.status == 'completed' %}completed{% endif %} clickable-match" 
                          id="match-card-{{ match.id }}" 
@@ -1858,7 +1952,7 @@
             <svg class="icon icon-xs" style="color: var(--court-green);"><use href="#icon-shield"></use></svg>
             Format Integrity &amp; Verification Checks
         </h4>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0.6rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0.6rem;">
             {% for check in verification_checks %}
             <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.84rem; padding: 0.45rem 0.75rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
                 {% if check.passed %}
@@ -2279,8 +2373,8 @@ async function toggleMatchStatus(matchId, checkbox) {
         </div>
 
         <form id="lineupForm" method="POST" action="">
-            <!-- Rubbers Container -->
-            <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem;">
+            <!-- Standard 3-Rubber Container (Preserves 1S+2D field IDs) -->
+            <div id="standardRubbersContainer" style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem;">
                 
                 <!-- Rubber 1: Singles -->
                 <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem;">
@@ -2290,7 +2384,7 @@ async function toggleMatchStatus(matchId, checkbox) {
                         </span>
                         <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">1 Player vs 1 Player</span>
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0.85rem;">
                         <div>
                             <label class="form-label" id="lbl_r1_p1" style="font-size: 0.78rem; font-weight: 600; margin-bottom: 0.3rem; display: block; color: var(--text-primary);">Team 1 Player</label>
                             <select name="r1_p1_player1" id="select_r1_p1" class="form-input" style="width: 100%; padding: 0.45rem; font-size: 0.82rem;" onchange="validateLineupDuplicates()">
@@ -2314,7 +2408,7 @@ async function toggleMatchStatus(matchId, checkbox) {
                         </span>
                         <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">2 Players vs 2 Players</span>
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0.85rem;">
                         <div>
                             <label class="form-label" id="lbl_r2_p1" style="font-size: 0.78rem; font-weight: 600; margin-bottom: 0.3rem; display: block; color: var(--text-primary);">Team 1 Pair</label>
                             <div style="display: flex; flex-direction: column; gap: 0.4rem;">
@@ -2348,7 +2442,7 @@ async function toggleMatchStatus(matchId, checkbox) {
                         </span>
                         <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">2 Players vs 2 Players</span>
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0.85rem;">
                         <div>
                             <label class="form-label" id="lbl_r3_p1" style="font-size: 0.78rem; font-weight: 600; margin-bottom: 0.3rem; display: block; color: var(--text-primary);">Team 1 Pair</label>
                             <div style="display: flex; flex-direction: column; gap: 0.4rem;">
@@ -2375,6 +2469,9 @@ async function toggleMatchStatus(matchId, checkbox) {
                 </div>
 
             </div>
+
+            <!-- Dynamic Custom Rubbers Container (For custom S/D counts) -->
+            <div id="dynamicRubbersContainer" style="display: none; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem;"></div>
 
             <!-- Footer Actions -->
             <div style="display: flex; justify-content: flex-end; gap: 0.75rem; border-top: 1px solid var(--border-color); padding-top: 1rem;">
@@ -2488,23 +2585,68 @@ function openLineupModal(fixtureId, t1Name, t2Name, t1Id, t2Id) {
 
         // Find existing rubber assignments
         const rubbers = (typeof fixtureRubbersLookup !== 'undefined' && fixtureRubbersLookup[fixtureId]) ? fixtureRubbersLookup[fixtureId] : [];
-        const r1 = rubbers.find(r => r.type === 'singles' || r.number === 1) || {};
-        const r2 = rubbers.find(r => r.type === 'doubles_1' || r.number === 2) || {};
-        const r3 = rubbers.find(r => r.type === 'doubles_2' || r.number === 3) || {};
+        const stdWrap = document.getElementById('standardRubbersContainer');
+        const dynWrap = document.getElementById('dynamicRubbersContainer');
+        const isDefaultThree = rubbers.length === 3 && rubbers[0].type === 'singles' && rubbers[1].type === 'doubles_1' && rubbers[2].type === 'doubles_2';
 
-        // Populate selects
-        populateSelectWithOptions(document.getElementById('select_r1_p1'), t1Players, r1.p1_1);
-        populateSelectWithOptions(document.getElementById('select_r1_p2'), t2Players, r1.p2_1);
+        if (isDefaultThree || rubbers.length === 0) {
+            if (stdWrap) stdWrap.style.display = 'flex';
+            if (dynWrap) { dynWrap.style.display = 'none'; dynWrap.innerHTML = ''; }
+            const r1 = rubbers.find(r => r.type === 'singles' || r.number === 1) || {};
+            const r2 = rubbers.find(r => r.type === 'doubles_1' || r.number === 2) || {};
+            const r3 = rubbers.find(r => r.type === 'doubles_2' || r.number === 3) || {};
 
-        populateSelectWithOptions(document.getElementById('select_r2_p1_1'), t1Players, r2.p1_1);
-        populateSelectWithOptions(document.getElementById('select_r2_p1_2'), t1Players, r2.p1_2);
-        populateSelectWithOptions(document.getElementById('select_r2_p2_1'), t2Players, r2.p2_1);
-        populateSelectWithOptions(document.getElementById('select_r2_p2_2'), t2Players, r2.p2_2);
+            populateSelectWithOptions(document.getElementById('select_r1_p1'), t1Players, r1.p1_1);
+            populateSelectWithOptions(document.getElementById('select_r1_p2'), t2Players, r1.p2_1);
 
-        populateSelectWithOptions(document.getElementById('select_r3_p1_1'), t1Players, r3.p1_1);
-        populateSelectWithOptions(document.getElementById('select_r3_p1_2'), t1Players, r3.p1_2);
-        populateSelectWithOptions(document.getElementById('select_r3_p2_1'), t2Players, r3.p2_1);
-        populateSelectWithOptions(document.getElementById('select_r3_p2_2'), t2Players, r3.p2_2);
+            populateSelectWithOptions(document.getElementById('select_r2_p1_1'), t1Players, r2.p1_1);
+            populateSelectWithOptions(document.getElementById('select_r2_p1_2'), t1Players, r2.p1_2);
+            populateSelectWithOptions(document.getElementById('select_r2_p2_1'), t2Players, r2.p2_1);
+            populateSelectWithOptions(document.getElementById('select_r2_p2_2'), t2Players, r2.p2_2);
+
+            populateSelectWithOptions(document.getElementById('select_r3_p1_1'), t1Players, r3.p1_1);
+            populateSelectWithOptions(document.getElementById('select_r3_p1_2'), t1Players, r3.p1_2);
+            populateSelectWithOptions(document.getElementById('select_r3_p2_1'), t2Players, r3.p2_1);
+            populateSelectWithOptions(document.getElementById('select_r3_p2_2'), t2Players, r3.p2_2);
+        } else {
+            if (stdWrap) stdWrap.style.display = 'none';
+            if (dynWrap) {
+                dynWrap.style.display = 'flex';
+                dynWrap.innerHTML = rubbers.map(r => {
+                    const isS = String(r.type || '').startsWith('singles');
+                    const title = isS ? `Rubber ${r.number}: Singles` : `Rubber ${r.number}: Doubles ${String(r.type || '').replace('doubles_', '')}`;
+                    return `
+                        <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
+                                <span style="font-weight: 700; color: var(--accent-primary-text); font-size: 0.85rem; text-transform: uppercase;">${title}</span>
+                                <span style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">${isS ? '1 Player vs 1 Player' : '2 Players vs 2 Players'}</span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 0.85rem;">
+                                <div>
+                                    <label class="form-label" style="font-size: 0.78rem; font-weight: 600; margin-bottom: 0.3rem; display: block; color: var(--text-primary);">${t1Name || 'Team 1'}</label>
+                                    <select name="rubber_${r.id}_p1_player1" id="dyn_r${r.id}_p1_1" class="form-input dyn-lineup-t1" style="width: 100%; padding: 0.45rem; font-size: 0.82rem; margin-bottom: 0.4rem;" onchange="validateLineupDuplicates()"><option value="">-- Select Player 1 --</option></select>
+                                    ${isS ? '' : `<select name="rubber_${r.id}_p1_player2" id="dyn_r${r.id}_p1_2" class="form-input dyn-lineup-t1" style="width: 100%; padding: 0.45rem; font-size: 0.82rem;" onchange="validateLineupDuplicates()"><option value="">-- Select Player 2 --</option></select>`}
+                                </div>
+                                <div>
+                                    <label class="form-label" style="font-size: 0.78rem; font-weight: 600; margin-bottom: 0.3rem; display: block; color: var(--text-primary);">${t2Name || 'Team 2'}</label>
+                                    <select name="rubber_${r.id}_p2_player1" id="dyn_r${r.id}_p2_1" class="form-input dyn-lineup-t2" style="width: 100%; padding: 0.45rem; font-size: 0.82rem; margin-bottom: 0.4rem;" onchange="validateLineupDuplicates()"><option value="">-- Select Player 1 --</option></select>
+                                    ${isS ? '' : `<select name="rubber_${r.id}_p2_player2" id="dyn_r${r.id}_p2_2" class="form-input dyn-lineup-t2" style="width: 100%; padding: 0.45rem; font-size: 0.82rem;" onchange="validateLineupDuplicates()"><option value="">-- Select Player 2 --</option></select>`}
+                                </div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+                rubbers.forEach(r => {
+                    const isS = String(r.type || '').startsWith('singles');
+                    populateSelectWithOptions(document.getElementById(`dyn_r${r.id}_p1_1`), t1Players, r.p1_1);
+                    populateSelectWithOptions(document.getElementById(`dyn_r${r.id}_p2_1`), t2Players, r.p2_1);
+                    if (!isS) {
+                        populateSelectWithOptions(document.getElementById(`dyn_r${r.id}_p1_2`), t1Players, r.p1_2);
+                        populateSelectWithOptions(document.getElementById(`dyn_r${r.id}_p2_2`), t2Players, r.p2_2);
+                    }
+                });
+            }
+        }
 
         // Set form action
         const form = document.getElementById('lineupForm');
@@ -2534,23 +2676,28 @@ function validateLineupDuplicates() {
     const warnBox = document.getElementById('lineupWarningBox');
     if (!warnBox) return;
 
-    // Check team 1 selections
-    const t1_picks = [
-        document.getElementById('select_r1_p1')?.value,
-        document.getElementById('select_r2_p1_1')?.value,
-        document.getElementById('select_r2_p1_2')?.value,
-        document.getElementById('select_r3_p1_1')?.value,
-        document.getElementById('select_r3_p1_2')?.value
-    ].filter(Boolean);
+    const dynWrap = document.getElementById('dynamicRubbersContainer');
+    const useDyn = dynWrap && dynWrap.style.display !== 'none';
 
-    // Check team 2 selections
-    const t2_picks = [
-        document.getElementById('select_r1_p2')?.value,
-        document.getElementById('select_r2_p2_1')?.value,
-        document.getElementById('select_r2_p2_2')?.value,
-        document.getElementById('select_r3_p2_1')?.value,
-        document.getElementById('select_r3_p2_2')?.value
-    ].filter(Boolean);
+    const t1_picks = useDyn
+        ? Array.from(document.querySelectorAll('.dyn-lineup-t1')).map(el => el.value).filter(Boolean)
+        : [
+            document.getElementById('select_r1_p1')?.value,
+            document.getElementById('select_r2_p1_1')?.value,
+            document.getElementById('select_r2_p1_2')?.value,
+            document.getElementById('select_r3_p1_1')?.value,
+            document.getElementById('select_r3_p1_2')?.value
+        ].filter(Boolean);
+
+    const t2_picks = useDyn
+        ? Array.from(document.querySelectorAll('.dyn-lineup-t2')).map(el => el.value).filter(Boolean)
+        : [
+            document.getElementById('select_r1_p2')?.value,
+            document.getElementById('select_r2_p2_1')?.value,
+            document.getElementById('select_r2_p2_2')?.value,
+            document.getElementById('select_r3_p2_1')?.value,
+            document.getElementById('select_r3_p2_2')?.value
+        ].filter(Boolean);
 
     const hasT1Dup = new Set(t1_picks).size !== t1_picks.length;
     const hasT2Dup = new Set(t2_picks).size !== t2_picks.length;
@@ -2562,6 +2709,37 @@ function validateLineupDuplicates() {
         warnBox.style.display = 'none';
     }
 }
+
+function switchPublicGsTab(tabName) {
+    const squadsPanel = document.getElementById('public-squads-panel');
+    const groupsSection = document.getElementById('groups-section');
+    const bracketSection = document.querySelector('.bracket-section');
+    const podiumSection = document.querySelector('.podium-container');
+
+    if (squadsPanel) squadsPanel.style.display = tabName === 'squads' ? 'block' : 'none';
+    if (groupsSection) groupsSection.style.display = tabName === 'lineups' ? 'block' : 'none';
+    if (bracketSection) bracketSection.style.display = tabName === 'knockout' ? 'block' : 'none';
+    if (podiumSection) podiumSection.style.display = (tabName === 'knockout') ? 'block' : 'none';
+
+    ['squads', 'lineups', 'knockout'].forEach(t => {
+        const btn = document.getElementById('pubTabBtn-' + t);
+        if (!btn) return;
+        btn.className = 'btn btn-sm subnav-pill ' + (t === tabName ? 'btn-primary' : 'btn-secondary');
+    });
+
+    if (tabName === 'knockout' && typeof layoutBracketTree === 'function') {
+        requestAnimationFrame(() => {
+            layoutBracketTree();
+            if (typeof renderBracketConnectors === 'function') renderBracketConnectors();
+        });
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    if (document.getElementById('publicGsTabBar')) {
+        switchPublicGsTab('lineups');
+    }
+});
 
 // Close on background click
 window.addEventListener('click', function(event) {

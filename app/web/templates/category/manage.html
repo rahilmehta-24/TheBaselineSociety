@@ -114,7 +114,7 @@
     <!-- TAB 1: PLAYERS & SEEDING -->
     <div id="participants" style="scroll-margin-top: 80px;"></div>
     <div id="tabContentPlayers">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.5rem; align-items: start;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 1.5rem; align-items: start;">
             
             <!-- Add Player / Late Entry Card -->
             <div class="card" style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; border: 1px solid var(--border-color);">
@@ -145,7 +145,7 @@
                         <input type="text" name="participant_name" class="form-input" minlength="2" maxlength="100" placeholder="e.g. John Doe" required style="width: 100%;">
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
                         <div class="form-group" style="margin: 0;">
                             <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Age</label>
                             <input type="number" name="participant_age" class="form-input" placeholder="e.g. 21" min="4" max="100" style="width: 100%;">
@@ -156,7 +156,7 @@
                         </div>
                     </div>
 
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
                         <div class="form-group" style="margin: 0;">
                             <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Email (Optional)</label>
                             <input type="email" name="participant_email" class="form-input" placeholder="player@email.com" style="width: 100%;">
@@ -177,7 +177,7 @@
                             <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Full Name *</label>
                             <input type="text" name="partner_name" class="form-input" minlength="2" maxlength="100" placeholder="Partner full name" required style="width: 100%;">
                         </div>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
                             <div class="form-group" style="margin: 0;">
                                 <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Age *</label>
                                 <input type="number" name="partner_age" class="form-input" placeholder="e.g. 22" min="4" max="100" required style="width: 100%;">
@@ -296,17 +296,38 @@
         </div>
     </div>
 
-    <!-- TAB 2: RULES & FORMAT -->
+    <!-- TAB 2: COMBINED STEP 1 (RULES & TEAM SIZE, GROUP STRUCTURE, TEAM SWAPS & TIMINGS) -->
     <div id="tabContentRules" style="display: none;">
-        <div class="card" style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border-color); max-width: 800px; margin: 0 auto;">
-            <h3 style="margin: 0 0 1.25rem; font-size: 1.25rem; color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem; display: flex; align-items: center; gap: 0.5rem;">
-                <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-settings"></use></svg>
-                <span>Division Rules &amp; Format Configuration</span>
-            </h3>
+        <div class="card" style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border-color); max-width: 960px; margin: 0 auto;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem;">
+                <h3 style="margin: 0; font-size: 1.25rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-settings"></use></svg>
+                    <span>{% if category.format == 'group_stage' %}Step 1 Setup — Rules, Structure, Swaps &amp; Group Timings{% else %}Division Rules &amp; Format Configuration{% endif %}</span>
+                </h3>
+                {% if category.format == 'group_stage' %}
+                <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-primary btn-small" style="font-weight: 700; padding: 0.35rem 0.85rem;">Step 2: Pool &amp; Squads →</a>
+                {% endif %}
+            </div>
 
-            <form method="POST" style="display: flex; flex-direction: column; gap: 1rem;">
+            {% if category.format == 'group_stage' %}
+            <!-- Sub-section Tabs inside Step 1 -->
+            <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; padding: 0.5rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                <button type="button" id="step1TabBtn-rules_tab" onclick="switchStep1SubTab('rules_tab')" class="step1-subtab-btn" style="padding: 0.45rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 700; cursor: pointer; background: var(--accent-primary); color: #FDFBF6; border: 1px solid var(--accent-primary);">
+                    1A. Rules &amp; Team Size (K={{ category.max_players_per_team or 5 }})
+                </button>
+                <button type="button" id="step1TabBtn-structure_tab" onclick="switchStep1SubTab('structure_tab')" class="step1-subtab-btn" style="padding: 0.45rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 700; cursor: pointer; background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border-color);">
+                    1B. Group Structure ({{ category.num_groups or 2 }} Groups)
+                </button>
+                <button type="button" id="step1TabBtn-timings_tab" onclick="switchStep1SubTab('timings_tab')" class="step1-subtab-btn" style="padding: 0.45rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 700; cursor: pointer; background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border-color);">
+                    1C. Team Swaps &amp; Group Timings ({{ groups|length if groups is defined else (category.num_groups or 2) }})
+                </button>
+            </div>
+            {% endif %}
+
+            <form method="POST" id="manageRulesSettingsForm" style="display: flex; flex-direction: column; gap: 1rem;">
                 <input type="hidden" name="action" value="update_settings">
-                
+
+                <div id="step1SubPane-rules_tab" style="display: flex; flex-direction: column; gap: 1rem;">
                 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
                     <div class="form-group" style="margin: 0;">
                         <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Category Name *</label>
@@ -329,7 +350,11 @@
                     <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Competition Format *</label>
                     <select id="format" name="format" class="form-input" required style="width: 100%;" onchange="toggleGroupStageFields()">
                         <option value="single_elimination" {% if category.format in ['single_elimination', 'doubles_elimination'] %}selected{% endif %}>Knockout (Single Elimination)</option>
-                        <option value="group_stage" {% if category.format == 'group_stage' %}selected{% else %}disabled style="color: var(--text-muted);"{% endif %}>Group Stage + Knockout {% if category.format != 'group_stage' %}(Under Development — Coming Soon){% endif %}</option>
+                        {% if category.format == 'group_stage' or (current_user and current_user.role == 'superadmin') %}
+                        <option value="group_stage" {% if category.format == 'group_stage' %}selected{% endif %}>Group Stage + Knockout (Team League)</option>
+                        {% else %}
+                        <option value="group_stage" disabled style="color: var(--text-muted);">Group Stage + Knockout (Under Development — Coming Soon)</option>
+                        {% endif %}
                         <option value="round_robin" {% if category.format in ['round_robin', 'doubles_round_robin'] %}selected{% endif %}>Round Robin (League)</option>
                     </select>
                 </div>
@@ -362,7 +387,7 @@
                     <div class="form-group" style="margin: 0;">
                         <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Total Games Per Rubber (T) *</label>
                         <input type="number" id="total_games" name="total_games" class="form-input" min="3" max="21" step="2" value="{{ category.total_games or (7 if category.format == 'group_stage' else '') }}" style="width: 100%;">
-                        <small style="display: block; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.78rem;">Total games per rubber (Default: 7). Tiebreak at 3–3, rubber decided at 4–3. Team tie clinched by first to 11 of 21 games.</small>
+                        <small style="display: block; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.78rem;">Total games per rubber (Default: 7). Tiebreak at half-mark all.</small>
                     </div>
                 </div>
 
@@ -374,7 +399,7 @@
                     </div>
                 </div>
 
-                <div id="legacy-scoring-fields" style="display: {% if category.format != 'group_stage' and category.scoring_format != 'points' %}grid{% else %}none{% endif %}; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                <div id="legacy-scoring-fields" style="display: {% if category.format != 'group_stage' and category.scoring_format != 'points' %}grid{% else %}none{% endif %}; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 1rem;">
                     <div class="form-group" style="margin: 0;">
                         <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Number of Sets</label>
                         <input type="number" id="num_sets" name="num_sets" class="form-input" min="1" max="5" value="{{ category.num_sets or 3 }}" style="width: 100%;">
@@ -385,18 +410,98 @@
                     </div>
                 </div>
 
-                <div class="form-group" id="max-players-per-team-container" style="margin: 0; display: {% if category.format == 'group_stage' %}block{% else %}none{% endif %};">
-                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Max Players Per Team</label>
-                    <input type="number" id="max_players_per_team" name="max_players_per_team" class="form-input" min="1" value="{{ category.max_players_per_team or (5 if category.format == 'group_stage' else '') }}" placeholder="5 for Team League" style="width: 100%;">
+                <div class="form-group" id="max-players-per-team-container" style="margin: 0; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; display: {% if category.format == 'group_stage' %}block{% else %}none{% endif %};">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                        <label class="form-label" style="font-size: 0.88rem; margin: 0; color: var(--text-primary); font-weight: 700;">Team League Size (K) &amp; Singles / Doubles Split</label>
+                        <span id="manageTeamSizeBadge" style="font-size: 0.78rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 9999px; background: rgba(15, 61, 46, 0.10); color: var(--accent-primary);">K = {{ category.max_players_per_team or 5 }} ({{ singles_count if singles_count is defined else 1 }}S + {{ doubles_count if doubles_count is defined else 2 }}D)</span>
+                    </div>
+                    <!-- Numeric-only Team Size quick buttons (2..8) -->
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 0.35rem; margin-bottom: 0.75rem;">
+                        {% for k_opt in range(2, 9) %}
+                        <button type="button" class="manage-k-chip-btn" data-k="{{ k_opt }}" onclick="selectManageTeamSize({{ k_opt }})" style="padding: 0.35rem 0; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.85rem; cursor: pointer; border: 1px solid {% if (category.max_players_per_team or 5) == k_opt %}#0F3D2E{% else %}var(--border-color){% endif %}; background: {% if (category.max_players_per_team or 5) == k_opt %}#0F3D2E{% else %}var(--bg-card){% endif %}; color: {% if (category.max_players_per_team or 5) == k_opt %}#FDFBF6{% else %}var(--text-primary){% endif %};">{{ k_opt }}</button>
+                        {% endfor %}
+                    </div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 0.75rem;">
+                        <div>
+                            <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Singles Matches (S)</label>
+                            <input type="number" id="manage_singles_count" name="singles_count" class="form-input" min="0" max="12" value="{{ singles_count if singles_count is defined else 1 }}" oninput="syncManageTeamSizeFromRubbers()" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Doubles Matches (D)</label>
+                            <input type="number" id="manage_doubles_count" name="doubles_count" class="form-input" min="0" max="6" value="{{ doubles_count if doubles_count is defined else 2 }}" oninput="syncManageTeamSizeFromRubbers()" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Max Players / Team (K)</label>
+                            <input type="number" id="max_players_per_team" name="max_players_per_team" class="form-input" min="2" max="12" value="{{ category.max_players_per_team or (5 if category.format == 'group_stage' else '') }}" oninput="selectManageTeamSize(this.value)" placeholder="5 for Team League" style="width: 100%;">
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Category Dates & Daily Operating Hours (Item 5) -->
+                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                        <span style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px;">
+                            <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-calendar"></use></svg>
+                            <span>Category Dates &amp; Daily Operating Hours</span>
+                        </span>
+                        <span style="font-size: 0.75rem; color: var(--text-muted); background: var(--bg-card); padding: 0.15rem 0.5rem; border-radius: 9999px;">
+                            Order of Play Scheduling
+                        </span>
+                    </div>
+
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
+                        <div>
+                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Start Date</label>
+                            <input type="date" id="manage_cat_start_date" name="start_date" class="form-input"
+                                   value="{{ category.start_date.strftime('%Y-%m-%d') if category.start_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '') }}"
+                                   onchange="onManageCatDateChange()" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">End Date</label>
+                            <input type="date" id="manage_cat_end_date" name="end_date" class="form-input"
+                                   value="{{ category.end_date.strftime('%Y-%m-%d') if category.end_date else (tournament.end_date.strftime('%Y-%m-%d') if tournament.end_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '')) }}"
+                                   onchange="onManageCatDateChange()" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily Start Time</label>
+                            <input type="time" id="manage_cat_start_time" name="start_time" class="form-input"
+                                   value="{{ category.start_time or tournament.court_operating_start or '09:00' }}"
+                                   onchange="applyManageCatDefaultTimes()" style="width: 100%;">
+                        </div>
+                        <div>
+                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily End Time</label>
+                            <input type="time" id="manage_cat_end_time" name="end_time" class="form-input"
+                                   value="{{ category.end_time or tournament.court_operating_end or '19:00' }}"
+                                   onchange="applyManageCatDefaultTimes()" style="width: 100%;">
+                        </div>
+                    </div>
+
+                    <!-- Spanned Dates Breakdown -->
+                    <div id="manageSpannedDatesContainer" style="border-top: 1px solid var(--border-color); padding-top: 0.65rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.4rem;">
+                            <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">Daily Operating Times per Date:</span>
+                            <button type="button" class="btn btn-secondary btn-small" onclick="applyManageCatDefaultTimes()" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-zap"></use></svg>
+                                <span>Sync Defaults to All Days</span>
+                            </button>
+                        </div>
+                        <div id="manageSpannedDatesList" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                            <!-- Injected by JavaScript -->
+                        </div>
+                    </div>
+                </div>
                 </div>
 
+                {% if category.status == 'setup' %}
+                <div id="step1SubPane-structure_tab" style="display: {% if category.format == 'group_stage' %}none{% else %}flex{% endif %}; flex-direction: column; gap: 1rem;">
                 <div id="group-stage-fields" style="display: {% if category.format in ['group_stage', 'round_robin', 'doubles_round_robin'] %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.85rem; background: var(--bg-secondary); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
                     {% if category.format == 'group_stage' and structure_options %}
                     {% set structure_team_count = structure_options[0].group_sizes|sum %}
                     {% set structure_next_target = 'manage' %}
                     {% include "components/group_structure_recommender.html" %}
                     {% endif %}
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0.75rem;">
                         <div class="form-group" style="margin: 0;">
                             <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Number of Groups *</label>
                             <input type="number" id="num_groups" name="num_groups" class="form-input" min="2" max="16" value="{{ category.num_groups or 2 }}" placeholder="e.g. 2, 3, 4" style="width: 100%;">
@@ -407,7 +512,7 @@
                             <input type="number" id="teams_per_group" name="teams_per_group" class="form-input" min="2" value="{{ category.teams_per_group or '' }}" placeholder="e.g. 4" style="width: 100%;">
                         </div>
                     </div>
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0.75rem;">
                         <div class="form-group" style="margin: 0;">
                             <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Matches Per Team Pair</label>
                             <input type="number" id="matches_per_team_pair" name="matches_per_team_pair" class="form-input" min="1" value="{{ category.matches_per_team_pair or 1 }}" placeholder="1" style="width: 100%;">
@@ -481,67 +586,90 @@
                         </div>
                     </div>
                 </div>
+                </div>
                 {% endif %}
 
-                <!-- Category Dates & Daily Operating Hours (Item 5) -->
-                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                        <span style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px;">
-                            <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-calendar"></use></svg>
-                            <span>Category Dates &amp; Daily Operating Hours</span>
-                        </span>
-                        <span style="font-size: 0.75rem; color: var(--text-muted); background: var(--bg-card); padding: 0.15rem 0.5rem; border-radius: 9999px;">
-                            Order of Play Scheduling
-                        </span>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
-                        <div>
-                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Start Date</label>
-                            <input type="date" id="manage_cat_start_date" name="start_date" class="form-input"
-                                   value="{{ category.start_date.strftime('%Y-%m-%d') if category.start_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '') }}"
-                                   onchange="onManageCatDateChange()" style="width: 100%;">
-                        </div>
-                        <div>
-                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">End Date</label>
-                            <input type="date" id="manage_cat_end_date" name="end_date" class="form-input"
-                                   value="{{ category.end_date.strftime('%Y-%m-%d') if category.end_date else (tournament.end_date.strftime('%Y-%m-%d') if tournament.end_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '')) }}"
-                                   onchange="onManageCatDateChange()" style="width: 100%;">
-                        </div>
-                        <div>
-                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily Start Time</label>
-                            <input type="time" id="manage_cat_start_time" name="start_time" class="form-input"
-                                   value="{{ category.start_time or tournament.court_operating_start or '09:00' }}"
-                                   onchange="applyManageCatDefaultTimes()" style="width: 100%;">
-                        </div>
-                        <div>
-                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily End Time</label>
-                            <input type="time" id="manage_cat_end_time" name="end_time" class="form-input"
-                                   value="{{ category.end_time or tournament.court_operating_end or '19:00' }}"
-                                   onchange="applyManageCatDefaultTimes()" style="width: 100%;">
-                        </div>
-                    </div>
-
-                    <!-- Spanned Dates Breakdown -->
-                    <div id="manageSpannedDatesContainer" style="border-top: 1px solid var(--border-color); padding-top: 0.65rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.4rem;">
-                            <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">Daily Operating Times per Date:</span>
-                            <button type="button" class="btn btn-secondary btn-small" onclick="applyManageCatDefaultTimes()" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-zap"></use></svg>
-                                <span>Sync Defaults to All Days</span>
-                            </button>
-                        </div>
-                        <div id="manageSpannedDatesList" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                            <!-- Injected by JavaScript -->
-                        </div>
-                    </div>
-                </div>
-
-                <button type="submit" class="btn btn-primary" style="margin-top: 0.75rem; padding: 0.75rem; font-weight: 600; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;">
+                <button type="submit" id="saveDivisionSettingsBtn" class="btn btn-primary" style="margin-top: 0.75rem; padding: 0.75rem; font-weight: 600; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;">
                     <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-save"></use></svg>
                     <span>Save Division Settings</span>
                 </button>
             </form>
+
+            {% if category.format == 'group_stage' %}
+            <!-- 1C. Team Swaps & Separate Group Timings -->
+            <div id="step1SubPane-timings_tab" style="display: none; margin-top: 1rem;">
+                {% if teams and category.status == 'setup' %}
+                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; margin-bottom: 1rem;">
+                    <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); margin-bottom: 0.35rem;">Swap Any Two Teams (Within or Across Groups)</div>
+                    <p style="margin: 0 0 0.75rem; font-size: 0.8rem; color: var(--text-muted);">Exchange two squads' positions within the same group or across Group A / B / C before generating fixtures.</p>
+                    <form method="POST" action="{{ url_for('category.swap_team_groups', slug=tournament.url_slug, category_id=category.id) }}" style="display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="next_target" value="manage">
+                        <select name="team_a_id" class="form-input" required style="flex: 1; min-width: 170px;">
+                            <option value="">-- Select Team A --</option>
+                            {% for tm in teams %}
+                            <option value="{{ tm.id }}">{{ tm.name }} ({{ tm.group.name if tm.group else 'Unassigned' }})</option>
+                            {% endfor %}
+                        </select>
+                        <span style="font-weight: 800; color: var(--accent-primary);">⇄</span>
+                        <select name="team_b_id" class="form-input" required style="flex: 1; min-width: 170px;">
+                            <option value="">-- Select Team B --</option>
+                            {% for tm in teams %}
+                            <option value="{{ tm.id }}">{{ tm.name }} ({{ tm.group.name if tm.group else 'Unassigned' }})</option>
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary" style="font-weight: 700; padding: 0.45rem 1rem;">Swap Teams</button>
+                    </form>
+                </div>
+                {% endif %}
+
+                {% if groups %}
+                <form method="POST" action="{{ url_for('category.update_group_timings', slug=tournament.url_slug, category_id=category.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="next_target" value="manage">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                        {% for g in groups %}
+                        {% set g_teams = teams_by_group.get(g.id, []) if teams_by_group is defined else [] %}
+                        <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
+                                <span style="font-weight: 800; font-size: 1rem; color: var(--accent-primary);">{{ g.name }}</span>
+                                <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-secondary);">{{ g_teams|length }} Squads</span>
+                            </div>
+                            {% if g_teams %}
+                            <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+                                {% for tm in g_teams %}
+                                <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 0.4rem 0.6rem; font-size: 0.82rem;">
+                                    <div style="font-weight: 700; color: var(--text-primary);">{{ g.name }} Team {{ loop.index }} <span style="font-weight: 500; color: var(--text-muted);">({{ tm.name }})</span></div>
+                                    <div style="font-size: 0.76rem; color: var(--text-secondary);">{% for m in tm.team_members|sort(attribute='roster_order') %}{{ m.player.name }}{% if not loop.last %}, {% endif %}{% endfor %}</div>
+                                </div>
+                                {% endfor %}
+                            </div>
+                            {% else %}
+                            <div style="font-size: 0.8rem; color: var(--text-muted); font-style: italic;">No squads drafted yet — configure timings now and form teams in Step 2.</div>
+                            {% endif %}
+                            <div>
+                                <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Start Time</label>
+                                <input type="time" name="start_time_{{ g.id }}" value="{{ g.start_time or '09:00' }}" class="form-input" style="width: 100%; padding: 0.35rem 0.5rem;">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Assigned Courts</label>
+                                <input type="text" name="assigned_courts_{{ g.id }}" value="{{ g.assigned_courts or '' }}" placeholder="Court 1, Court 2" class="form-input" style="width: 100%; padding: 0.35rem 0.5rem;">
+                            </div>
+                            <div>
+                                <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Date / Session Label</label>
+                                <input type="text" name="session_label_{{ g.id }}" value="{{ g.session_label or '' }}" placeholder="Day 1 • Morning" class="form-input" style="width: 100%; padding: 0.35rem 0.5rem;">
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                        <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary" style="font-weight: 700;">Continue to Step 2: Pool &amp; Squads →</a>
+                        <button type="submit" class="btn btn-primary" style="font-weight: 700;">Save Group Timings &amp; Courts ✓</button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
         </div>
     </div>
 
@@ -724,6 +852,59 @@
         }
     }
 
+    function switchStep1SubTab(tabId) {
+        const panes = ['rules_tab', 'structure_tab', 'timings_tab'];
+        panes.forEach(p => {
+            const paneEl = document.getElementById('step1SubPane-' + p);
+            const btnEl = document.getElementById('step1TabBtn-' + p);
+            if (paneEl) paneEl.style.display = (p === tabId) ? 'flex' : 'none';
+            if (btnEl) {
+                btnEl.style.background = (p === tabId) ? 'var(--accent-primary)' : 'var(--bg-card)';
+                btnEl.style.color = (p === tabId) ? '#FDFBF6' : 'var(--text-secondary)';
+                btnEl.style.borderColor = (p === tabId) ? 'var(--accent-primary)' : 'var(--border-color)';
+            }
+        });
+        const timingsEl = document.getElementById('step1SubPane-timings_tab');
+        if (timingsEl) timingsEl.style.display = (tabId === 'timings_tab') ? 'block' : 'none';
+        const saveBtn = document.getElementById('saveDivisionSettingsBtn');
+        if (saveBtn) saveBtn.style.display = (tabId === 'timings_tab') ? 'none' : 'inline-flex';
+    }
+
+    function highlightManageTeamSizeChip(k) {
+        document.querySelectorAll('.manage-k-chip-btn').forEach(btn => {
+            const btnK = parseInt(btn.getAttribute('data-k'), 10);
+            btn.style.background = btnK === k ? '#0F3D2E' : 'var(--bg-card)';
+            btn.style.color = btnK === k ? '#FDFBF6' : 'var(--text-primary)';
+            btn.style.borderColor = btnK === k ? '#0F3D2E' : 'var(--border-color)';
+        });
+        const s = parseInt(document.getElementById('manage_singles_count')?.value, 10) || 0;
+        const d = parseInt(document.getElementById('manage_doubles_count')?.value, 10) || 0;
+        const badge = document.getElementById('manageTeamSizeBadge');
+        if (badge) badge.textContent = `K = ${k} (${s}S + ${d}D = ${s + d} Rubbers)`;
+    }
+
+    function selectManageTeamSize(rawK) {
+        const k = Math.max(2, Math.min(12, parseInt(rawK, 10) || 5));
+        const d = Math.floor((k - 1) / 2);
+        const s = k - d * 2;
+        const kEl = document.getElementById('max_players_per_team');
+        const sEl = document.getElementById('manage_singles_count');
+        const dEl = document.getElementById('manage_doubles_count');
+        if (kEl) kEl.value = k;
+        if (sEl) sEl.value = s;
+        if (dEl) dEl.value = d;
+        highlightManageTeamSizeChip(k);
+    }
+
+    function syncManageTeamSizeFromRubbers() {
+        const s = Math.max(0, parseInt(document.getElementById('manage_singles_count')?.value, 10) || 0);
+        const d = Math.max(0, parseInt(document.getElementById('manage_doubles_count')?.value, 10) || 0);
+        const k = Math.max(2, Math.min(12, s + d * 2));
+        const kEl = document.getElementById('max_players_per_team');
+        if (kEl) kEl.value = k;
+        highlightManageTeamSizeChip(k);
+    }
+
     function toggleGroupStageFields() {
         const formatSelect = document.getElementById('format');
         const format = formatSelect ? formatSelect.value : '{{ category.format }}';
@@ -735,6 +916,8 @@
         const knockoutSubformatFields = document.getElementById('knockout-subformat-fields');
         const maxPlayersContainer = document.getElementById('max-players-per-team-container');
         const maxPlayersInput = document.getElementById('max_players_per_team');
+        const singlesInput = document.getElementById('manage_singles_count');
+        const doublesInput = document.getElementById('manage_doubles_count');
         const numGroups = document.getElementById('num_groups');
         const teamsPerGroup = document.getElementById('teams_per_group');
         const qualifiersInput = document.getElementById('qualifiers_per_group');
@@ -751,18 +934,23 @@
                 maxPlayersInput.disabled = false;
                 if (!maxPlayersInput.value) maxPlayersInput.value = 5;
             }
+            if (singlesInput) singlesInput.disabled = false;
+            if (doublesInput) doublesInput.disabled = false;
             if (teamsPerGroupContainer) teamsPerGroupContainer.style.display = 'none';
             if (teamsPerGroup) teamsPerGroup.required = false;
             if (groupFields) groupFields.style.display = 'flex';
             if (numGroups) numGroups.required = true;
             if (qualifiersInput) qualifiersInput.required = true;
             if (totalGamesFields) totalGamesFields.style.display = 'block';
+            highlightManageTeamSizeChip(parseInt(maxPlayersInput?.value, 10) || 5);
             toggleScoringFields();
         } else if (format === 'round_robin') {
             if (scoringFormatContainer) scoringFormatContainer.style.display = 'block';
             if (scoringFormat) scoringFormat.disabled = false;
             if (maxPlayersContainer) maxPlayersContainer.style.display = 'none';
             if (maxPlayersInput) maxPlayersInput.disabled = true;
+            if (singlesInput) singlesInput.disabled = true;
+            if (doublesInput) doublesInput.disabled = true;
             if (teamsPerGroupContainer) teamsPerGroupContainer.style.display = 'block';
             if (teamsPerGroup) teamsPerGroup.required = true;
             if (groupFields) groupFields.style.display = 'flex';
@@ -775,6 +963,8 @@
             if (scoringFormat) scoringFormat.disabled = false;
             if (maxPlayersContainer) maxPlayersContainer.style.display = 'none';
             if (maxPlayersInput) maxPlayersInput.disabled = true;
+            if (singlesInput) singlesInput.disabled = true;
+            if (doublesInput) doublesInput.disabled = true;
             if (groupFields) groupFields.style.display = 'none';
             if (numGroups) numGroups.required = false;
             if (teamsPerGroup) teamsPerGroup.required = false;
@@ -789,8 +979,11 @@
         if (hash === '#participants' || hash === '#players') {
             switchCategoryTab('players');
             document.getElementById('participants')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else if (hash === '#rules') {
+        } else if (hash === '#rules' || hash === '#rules_tab' || hash === '#structure_tab' || hash === '#timings_tab') {
             switchCategoryTab('rules');
+            if (hash === '#structure_tab') switchStep1SubTab('structure_tab');
+            else if (hash === '#timings_tab') switchStep1SubTab('timings_tab');
+            else switchStep1SubTab('rules_tab');
             document.getElementById('tabContentRules')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
     }
