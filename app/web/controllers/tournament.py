@@ -2225,16 +2225,85 @@ def manage_tournament(slug):
             flash(f"Failed to perform action: {str(e)}", "error")
             return redirect(url_for("tournament.manage_tournament", slug=slug))
 
-    # Calculate total unique players
-    if tournament.has_categories:
-        unique_players = set()
-        for category in tournament.categories:
-            for participant in category.participants:
-                unique_players.add(participant.name)
-        total_players = len(unique_players)
-    else:
-        # For non-category tournaments, participants are directly under the tournament
-        total_players = len(participants)
+    # Calculate total unique players and group enrolled entries by player
+    enrolled_players_grouped = []
+    player_group_index = {}
+    player_id_alias = {}
+
+    for participant in participants:
+        p_name = (
+            participant.player.name
+            if (participant.player and participant.player.name)
+            else (
+                participant.name.split("/")[0].strip()
+                if "/" in (participant.name or "")
+                else (participant.name or "")
+            )
+        )
+        raw_email = (participant.email or "").strip()
+        norm_name = p_name.strip().lower()
+        name_key = ("name", norm_name, raw_email.lower())
+
+        grp = None
+        if participant.player_id and participant.player_id in player_id_alias:
+            grp = player_id_alias[participant.player_id]
+        elif name_key in player_group_index:
+            grp = player_group_index[name_key]
+
+        if grp is None:
+            grp = {
+                "display_name": p_name or participant.name,
+                "email": raw_email or None,
+                "entries": [],
+                "payment_methods": [],
+                "has_editable_entry": False,
+            }
+            enrolled_players_grouped.append(grp)
+            player_group_index[name_key] = grp
+            if participant.player_id:
+                player_id_alias[participant.player_id] = grp
+        else:
+            if not grp["email"] and raw_email:
+                grp["email"] = raw_email
+            if participant.player_id:
+                player_id_alias[participant.player_id] = grp
+
+        is_doubles = bool(
+            (participant.category and participant.category.is_doubles)
+            or participant.partner_name
+            or (" / " in (participant.name or ""))
+        )
+        p2_display = participant.partner_name or (
+            participant.name.split("/")[1].strip() if "/" in (participant.name or "") else ""
+        )
+        can_delete = bool(
+            (not tournament.has_categories and tournament.status in ("setup", "registration"))
+            or (
+                tournament.has_categories
+                and participant.category
+                and participant.category.status in ("setup", "registration")
+            )
+        )
+        if can_delete:
+            grp["has_editable_entry"] = True
+
+        pm = participant.payment_method or ""
+        if pm and pm not in grp["payment_methods"]:
+            grp["payment_methods"].append(pm)
+
+        grp["entries"].append(
+            {
+                "participant": participant,
+                "category": participant.category,
+                "is_doubles": is_doubles,
+                "p1_display": p_name,
+                "p2_display": p2_display,
+                "payment_method": pm,
+                "can_delete": can_delete,
+            }
+        )
+
+    total_players = len(enrolled_players_grouped)
 
     parsed_daily_hours = {}
     if tournament.daily_operating_hours:
@@ -2309,6 +2378,7 @@ def manage_tournament(slug):
         grouped_pending_registrations=grouped_pending,
         tournament=tournament,
         participants=participants,
+        enrolled_players_grouped=enrolled_players_grouped,
         total_players=total_players,
         parsed_daily_hours=parsed_daily_hours,
         staff_members=staff_members,

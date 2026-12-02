@@ -624,126 +624,168 @@
                         </button>
                     </div>
 
-                    {% if participants %}
-                    <!-- Compact scrollable table to avoid infinite scrolling -->
-                    <div style="max-height: 480px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
-                        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+                    {% if enrolled_players_grouped %}
+                    <!-- Compact scrollable table grouped by player with clear category visibility -->
+                    <div style="max-height: 520px; overflow-y: auto; overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem; min-width: 680px;">
                             <thead style="position: sticky; top: 0; background: var(--bg-secondary); z-index: 10;">
                                 <tr style="border-bottom: 2px solid var(--border-color); background: var(--bg-secondary); text-align: left;">
-                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; width: 60px;">Seed</th>
-                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;">Player Name</th>
+                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; width: 72px; white-space: nowrap;">Sr. No</th>
+                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; min-width: 150px;">Player Name</th>
                                     {% if tournament.has_categories %}
-                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;">Category</th>
+                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; min-width: 280px;">Categories</th>
                                     {% endif %}
-                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;">Email</th>
-                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; width: 100px;">Payment</th>
-                                    {% if tournament.status in ['setup', 'registration'] %}
+                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; min-width: 170px;">Email</th>
+                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; width: 110px;">Payment</th>
+                                    {% if not tournament.has_categories and tournament.status in ['setup', 'registration'] %}
                                     <th style="padding: 0.75rem; text-align: right; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; width: 85px;">Action</th>
                                     {% endif %}
                                 </tr>
                             </thead>
                             <tbody>
-                                {% for participant in participants %}
-                                {% set is_doubles_participant = (participant.category and participant.category.is_doubles) or participant.partner_name or (' / ' in (participant.name or '')) %}
-                                {% set p1_display = participant.player.name if (participant.player and participant.player.name) else (participant.name.split('/')[0].strip() if '/' in participant.name else participant.name) %}
-                                {% set p2_display = participant.partner_name or (participant.name.split('/')[1].strip() if '/' in participant.name else '') %}
-                                <tr style="border-bottom: 1px solid var(--border-subtle);">
-                                    <td style="padding: 0.6rem 0.75rem; font-weight: 700; color: var(--text-secondary);" class="tabular-nums">
-                                        #{{ participant.seed or loop.index }}
+                                {% for player_row in enrolled_players_grouped %}
+                                <tr style="border-bottom: 1px solid var(--border-subtle); vertical-align: top;">
+                                    <td style="padding: 0.75rem; font-weight: 700; color: var(--text-secondary);" class="tabular-nums">
+                                        {{ loop.index }}
                                     </td>
-                                    <td style="padding: 0.6rem 0.75rem; font-weight: 600; color: var(--text-primary);">
-                                        <div>{{ participant.name }}</div>
-                                        {% if is_doubles_participant %}
-                                            {% if p2_display %}
-                                            <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400; margin-top: 0.2rem; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
-                                                <span>Partner: <strong style="color: var(--text-primary); font-weight: 600;">{{ p2_display }}</strong></span>
-                                                {% if participant.partner_mobile %}
-                                                <span style="color: var(--text-muted); font-size: 0.72rem;">({{ participant.partner_mobile }})</span>
+                                    <td style="padding: 0.75rem; font-weight: 700; color: var(--text-primary);">
+                                        <div>{{ player_row.display_name }}</div>
+                                        {% if tournament.has_categories and player_row.entries|length > 1 %}
+                                        <span style="display: inline-block; margin-top: 0.25rem; font-size: 0.7rem; font-weight: 700; color: #0F3D2E; background: rgba(15, 61, 46, 0.08); border: 1px solid rgba(15, 61, 46, 0.22); padding: 1px 7px; border-radius: 9999px;">
+                                            {{ player_row.entries|length }} Categories
+                                        </span>
+                                        {% endif %}
+                                        {% if not tournament.has_categories %}
+                                            {% for entry in player_row.entries %}
+                                                {% if entry.is_doubles %}
+                                                    {% if entry.p2_display %}
+                                                    <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 400; margin-top: 0.2rem; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                                                        <span>Partner: <strong style="color: var(--text-primary); font-weight: 600;">{{ entry.p2_display }}</strong></span>
+                                                        {% if entry.participant.partner_mobile %}
+                                                        <span style="color: var(--text-muted); font-size: 0.72rem;">({{ entry.participant.partner_mobile }})</span>
+                                                        {% endif %}
+                                                        <button type="button"
+                                                            class="open-edit-partner-btn"
+                                                            data-participant-id="{{ entry.participant.id }}"
+                                                            data-player-name="{{ entry.p1_display }}"
+                                                            data-partner-name="{{ entry.p2_display }}"
+                                                            data-partner-mobile="{{ entry.participant.partner_mobile or '' }}"
+                                                            data-category-name="{{ entry.category.name if entry.category else 'Doubles' }}"
+                                                            style="background: transparent; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 1px 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.2rem; line-height: 1.2;"
+                                                            title="Change Doubles Partner">
+                                                            <svg class="icon icon-xs" style="width: 10px; height: 10px;"><use href="#icon-edit-2"></use></svg> Change
+                                                        </button>
+                                                    </div>
+                                                    {% else %}
+                                                    <div style="margin-top: 0.25rem;">
+                                                        <button type="button"
+                                                            class="open-edit-partner-btn"
+                                                            data-participant-id="{{ entry.participant.id }}"
+                                                            data-player-name="{{ entry.p1_display }}"
+                                                            data-partner-name=""
+                                                            data-partner-mobile=""
+                                                            data-category-name="{{ entry.category.name if entry.category else 'Doubles' }}"
+                                                            style="background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.35); color: #854D0E; padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem; line-height: 1.3;"
+                                                            title="Add Doubles Partner">
+                                                            <svg class="icon icon-xs" style="width: 11px; height: 11px;"><use href="#icon-user-plus"></use></svg> + Add Partner
+                                                        </button>
+                                                    </div>
+                                                    {% endif %}
                                                 {% endif %}
-                                                <button type="button" 
-                                                    class="open-edit-partner-btn"
-                                                    data-participant-id="{{ participant.id }}"
-                                                    data-player-name="{{ p1_display }}"
-                                                    data-partner-name="{{ p2_display }}"
-                                                    data-partner-mobile="{{ participant.partner_mobile or '' }}"
-                                                    data-category-name="{{ participant.category.name if participant.category else 'Doubles' }}"
-                                                    style="background: transparent; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 1px 6px; border-radius: 4px; font-size: 0.7rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.2rem; line-height: 1.2;"
-                                                    title="Change Doubles Partner">
-                                                    <svg class="icon icon-xs" style="width: 10px; height: 10px;"><use href="#icon-edit-2"></use></svg> Change
-                                                </button>
-                                            </div>
-                                            {% else %}
-                                            <div style="margin-top: 0.25rem;">
-                                                <button type="button" 
-                                                    class="open-edit-partner-btn"
-                                                    data-participant-id="{{ participant.id }}"
-                                                    data-player-name="{{ p1_display }}"
-                                                    data-partner-name=""
-                                                    data-partner-mobile=""
-                                                    data-category-name="{{ participant.category.name if participant.category else 'Doubles' }}"
-                                                    style="background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.35); color: #854D0E; padding: 2px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.25rem; line-height: 1.3;"
-                                                    title="Add Doubles Partner">
-                                                    <svg class="icon icon-xs" style="width: 11px; height: 11px;"><use href="#icon-user-plus"></use></svg> + Add Partner
-                                                </button>
-                                            </div>
-                                            {% endif %}
+                                            {% endfor %}
                                         {% endif %}
                                     </td>
                                     {% if tournament.has_categories %}
-                                    <td style="padding: 0.6rem 0.75rem;">
-                                        {% if participant.category %}
-                                        <span style="font-size: 0.75rem; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-secondary); padding: 2px 7px; border-radius: 12px; font-weight: 500;">
-                                            {{ participant.category.name }}
-                                        </span>
-                                        {% else %}
-                                        <span style="color: var(--text-muted);">-</span>
-                                        {% endif %}
+                                    <td style="padding: 0.65rem 0.75rem;">
+                                        <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+                                            {% for entry in player_row.entries %}
+                                            <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.6rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 3px solid var(--court-green); border-radius: 8px; padding: 0.45rem 0.65rem;">
+                                                <div style="min-width: 0; flex: 1;">
+                                                    <div style="font-size: 0.8rem; font-weight: 600; color: var(--text-primary); line-height: 1.35; word-break: break-word;">
+                                                        {{ entry.category.name if entry.category else '-' }}
+                                                    </div>
+                                                    {% if entry.is_doubles %}
+                                                    <div style="font-size: 0.73rem; color: var(--text-muted); margin-top: 0.25rem; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
+                                                        {% if entry.p2_display %}
+                                                        <span>Partner: <strong style="color: var(--text-primary);">{{ entry.p2_display }}</strong>{% if entry.participant.partner_mobile %} ({{ entry.participant.partner_mobile }}){% endif %}</span>
+                                                        <button type="button"
+                                                            class="open-edit-partner-btn"
+                                                            data-participant-id="{{ entry.participant.id }}"
+                                                            data-player-name="{{ entry.p1_display }}"
+                                                            data-partner-name="{{ entry.p2_display }}"
+                                                            data-partner-mobile="{{ entry.participant.partner_mobile or '' }}"
+                                                            data-category-name="{{ entry.category.name if entry.category else 'Doubles' }}"
+                                                            style="background: var(--bg-card); border: 1px solid var(--border-color); color: var(--text-secondary); padding: 1px 6px; border-radius: 4px; font-size: 0.68rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.2rem;"
+                                                            title="Change Doubles Partner">
+                                                            <svg class="icon icon-xs" style="width: 10px; height: 10px;"><use href="#icon-edit-2"></use></svg> Change
+                                                        </button>
+                                                        {% else %}
+                                                        <button type="button"
+                                                            class="open-edit-partner-btn"
+                                                            data-participant-id="{{ entry.participant.id }}"
+                                                            data-player-name="{{ entry.p1_display }}"
+                                                            data-partner-name=""
+                                                            data-partner-mobile=""
+                                                            data-category-name="{{ entry.category.name if entry.category else 'Doubles' }}"
+                                                            style="background: rgba(234, 179, 8, 0.12); border: 1px solid rgba(234, 179, 8, 0.35); color: #854D0E; padding: 1px 7px; border-radius: 9999px; font-size: 0.7rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 0.2rem;"
+                                                            title="Add Doubles Partner">
+                                                            <svg class="icon icon-xs" style="width: 10px; height: 10px;"><use href="#icon-user-plus"></use></svg> + Add Partner
+                                                        </button>
+                                                        {% endif %}
+                                                    </div>
+                                                    {% endif %}
+                                                </div>
+                                                {% if entry.can_delete %}
+                                                <form method="POST" style="margin: 0; display: inline-flex; flex-shrink: 0;" class="requires-audit" data-audit-action="Delete Participant">
+                                                    <input type="hidden" name="action" value="delete_participant">
+                                                    <input type="hidden" name="participant_id" value="{{ entry.participant.id }}">
+                                                    <button type="submit" style="background: none; border: none; color: var(--accent-danger); cursor: pointer; padding: 0.15rem; display: inline-flex; align-items: center;" title="Remove from {{ entry.category.name if entry.category else 'Category' }}">
+                                                        <svg class="icon icon-xs"><use href="#icon-trash-2"></use></svg>
+                                                    </button>
+                                                </form>
+                                                {% endif %}
+                                            </div>
+                                            {% endfor %}
+                                        </div>
                                     </td>
                                     {% endif %}
-                                    <td style="padding: 0.6rem 0.75rem; color: var(--text-secondary); font-size: 0.8rem;">
-                                        {{ participant.email or '-' }}
+                                    <td style="padding: 0.75rem; color: var(--text-secondary); font-size: 0.8rem; word-break: break-word;">
+                                        {{ player_row.email or '-' }}
                                     </td>
-                                    <td style="padding: 0.6rem 0.75rem;">
-                                        {% if participant.payment_method == 'online' %}
-                                        <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.73rem; background: rgba(15, 61, 46, 0.10); color: #0F3D2E; border: 1px solid rgba(15, 61, 46, 0.28); padding: 2px 7px; border-radius: 9999px; font-weight: 600;">
-                                            <svg class="icon icon-xs"><use href="#icon-credit-card"></use></svg> Online
-                                        </span>
-                                        {% elif participant.payment_method == 'cash' %}
-                                        <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.73rem; background: rgba(16, 185, 129, 0.12); color: #065F46; border: 1px solid rgba(16, 185, 129, 0.3); padding: 2px 7px; border-radius: 9999px; font-weight: 600;">
-                                            💵 Cash
-                                        </span>
-                                        {% elif participant.payment_method == 'free' %}
-                                        <span style="font-size: 0.73rem; background: var(--bg-secondary); color: var(--text-muted); border: 1px solid var(--border-color); padding: 2px 7px; border-radius: 9999px;">
-                                            Free
-                                        </span>
-                                        {% else %}
-                                        <span style="font-size: 0.73rem; color: var(--text-muted);">-</span>
-                                        {% endif %}
+                                    <td style="padding: 0.75rem;">
+                                        <div style="display: flex; flex-wrap: wrap; gap: 0.3rem;">
+                                            {% for pm in player_row.payment_methods %}
+                                                {% if pm == 'online' %}
+                                                <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.73rem; background: rgba(15, 61, 46, 0.10); color: #0F3D2E; border: 1px solid rgba(15, 61, 46, 0.28); padding: 2px 7px; border-radius: 9999px; font-weight: 600; white-space: nowrap;">
+                                                    <svg class="icon icon-xs"><use href="#icon-credit-card"></use></svg> Online
+                                                </span>
+                                                {% elif pm == 'cash' %}
+                                                <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.73rem; background: rgba(16, 185, 129, 0.12); color: #065F46; border: 1px solid rgba(16, 185, 129, 0.3); padding: 2px 7px; border-radius: 9999px; font-weight: 600; white-space: nowrap;">
+                                                    💵 Cash
+                                                </span>
+                                                {% elif pm == 'free' %}
+                                                <span style="font-size: 0.73rem; background: var(--bg-secondary); color: var(--text-muted); border: 1px solid var(--border-color); padding: 2px 7px; border-radius: 9999px; white-space: nowrap;">
+                                                    Free
+                                                </span>
+                                                {% endif %}
+                                            {% else %}
+                                                <span style="font-size: 0.73rem; color: var(--text-muted);">-</span>
+                                            {% endfor %}
+                                        </div>
                                     </td>
-                                    {% if tournament.status in ['setup', 'registration'] %}
-                                    <td style="padding: 0.6rem 0.75rem; text-align: right; white-space: nowrap;">
-                                        {% if is_doubles_participant %}
-                                        <button type="button"
-                                            class="open-edit-partner-btn"
-                                            data-participant-id="{{ participant.id }}"
-                                            data-player-name="{{ p1_display }}"
-                                            data-partner-name="{{ p2_display }}"
-                                            data-partner-mobile="{{ participant.partner_mobile or '' }}"
-                                            data-category-name="{{ participant.category.name if participant.category else 'Doubles' }}"
-                                            style="background: none; border: none; color: var(--text-secondary); cursor: pointer; font-size: 0.78rem; padding: 0.2rem; margin-right: 0.35rem;"
-                                            title="{{ 'Change Doubles Partner' if p2_display else 'Add Doubles Partner' }}">
-                                            <svg class="icon icon-xs"><use href="#icon-users"></use></svg>
-                                        </button>
-                                        {% endif %}
-                                        {% if (not tournament.has_categories and tournament.status in ['setup', 'registration']) or (tournament.has_categories and participant.category and participant.category.status in ['setup', 'registration']) %}
-                                        <form method="POST" style="margin: 0; display: inline;" class="requires-audit" data-audit-action="Delete Participant">
-                                            <input type="hidden" name="action" value="delete_participant">
-                                            <input type="hidden" name="participant_id" value="{{ participant.id }}">
-                                            <button type="submit" style="background: none; border: none; color: var(--accent-danger); cursor: pointer; font-size: 0.78rem; font-weight: 600; padding: 0;" title="Delete Participant">
-                                                <svg class="icon icon-xs"><use href="#icon-trash-2"></use></svg>
-                                            </button>
-                                        </form>
-                                        {% endif %}
+                                    {% if not tournament.has_categories and tournament.status in ['setup', 'registration'] %}
+                                    <td style="padding: 0.75rem; text-align: right; white-space: nowrap;">
+                                        {% for entry in player_row.entries %}
+                                            {% if entry.can_delete %}
+                                            <form method="POST" style="margin: 0; display: inline;" class="requires-audit" data-audit-action="Delete Participant">
+                                                <input type="hidden" name="action" value="delete_participant">
+                                                <input type="hidden" name="participant_id" value="{{ entry.participant.id }}">
+                                                <button type="submit" style="background: none; border: none; color: var(--accent-danger); cursor: pointer; font-size: 0.78rem; font-weight: 600; padding: 0;" title="Delete Participant">
+                                                    <svg class="icon icon-xs"><use href="#icon-trash-2"></use></svg>
+                                                </button>
+                                            </form>
+                                            {% endif %}
+                                        {% endfor %}
                                     </td>
                                     {% endif %}
                                 </tr>
