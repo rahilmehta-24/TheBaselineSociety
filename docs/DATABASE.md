@@ -114,8 +114,11 @@ Sub-events within a tournament (e.g., Men's Singles, Under-14, Team League).
 | `name` | `VARCHAR(200)` | NOT NULL | - | Category title (e.g. "Men's Singles 45+"). |
 | `gender` | `VARCHAR(50)` | Nullable | `'Unspecified'`| Gender eligibility (Men, Women, Mixed, Open). |
 | `age_category` | `VARCHAR(50)` | Nullable | `'Unspecified'`| Age division (U10, U12, U14, U16, U18, Open, 35+, 45+). |
-| `format` | `VARCHAR(50)` | NOT NULL | - | `single_elimination`, `double_elimination`, `round_robin`, `group_stage`. |
+| `format` | `VARCHAR(50)` | Nullable | NULL | `single_elimination`, `double_elimination`, `round_robin`, `group_stage`, or NULL if undecided (`TBA`). |
+| `format_status` | `VARCHAR(20)` | NOT NULL | `'NOT_DECIDED'` | Format selection lock: `NOT_DECIDED` or `FINALIZED`. |
 | `status` | `VARCHAR(20)` | Nullable | `'setup'` | Category lifecycle: `setup`, `in_progress`, `completed`. |
+| `registration_status` | `VARCHAR(20)` | NOT NULL | `'OPEN'` | Registration toggle: `OPEN` or `CLOSED`. |
+| `is_registration_open` | `BOOLEAN` | NOT NULL | `TRUE` | Boolean registration open flag. |
 | `max_participants` | `INTEGER` | Nullable | NULL | Entry cap for this specific event. |
 | `created_at` | `DATETIME` | Nullable | `utcnow` | Creation timestamp. |
 | `started_at` | `DATETIME` | Nullable | NULL | Bracket generation timestamp. |
@@ -129,10 +132,16 @@ Sub-events within a tournament (e.g., Men's Singles, Under-14, Team League).
 | `matches_per_team_pair`| `INTEGER`| Nullable | `1` | Round-robin meetings between teams in group. |
 | `qualifiers_per_group` | `INTEGER`| Nullable | NULL | Number of top teams advancing to knockout. |
 | `allow_lucky_losers` | `BOOLEAN` | Nullable | `FALSE` | Knockout wildcard qualification flag. |
-| `max_players_per_team` | `INTEGER`| Nullable | NULL | Maximum roster size per team. |
-| `total_games` | `INTEGER` | Nullable | NULL | Target game cap per match. |
+| `group_structure_mode` | `VARCHAR(20)` | Nullable | `'auto'` | Group selection mode (`'auto'` or `'manual'`). |
+| `max_players_per_team` | `INTEGER`| Nullable | NULL | Roster size $K = S + 2D$ per team (2–12; default 5). |
+| `singles_count` | `INTEGER` | Nullable | `1` | Singles rubbers ($S$) per team tie. |
+| `doubles_count` | `INTEGER` | Nullable | `2` | Doubles rubbers ($D$) per team tie. |
+| `draft_progress` | `TEXT` | Nullable | NULL | JSON checkpoint storing manual chit selections and card timestamps. |
+| `total_games` | `INTEGER` | Nullable | NULL | Target game cap $T$ per rubber (default 7). |
 | `scoring_format` | `VARCHAR(20)`| Nullable | `'games'` | `'games'` (cumulative points) or `'points'`. |
 | `points_to_win` | `INTEGER` | Nullable | `11` | Win threshold (e.g., first to 11 in 21-game tie). |
+| `tiebreak_at` | `INTEGER` | Nullable | `6` | Games score triggering tiebreak (e.g. `6`, `4`, or `3`). |
+| `tiebreak_points` | `INTEGER` | Nullable | `7` | Tiebreak point target (`7` or `10`). |
 | `start_date` | `DATE` | Nullable | NULL | Category opening date. |
 | `end_date` | `DATE` | Nullable | NULL | Category concluding date. |
 | `start_time` | `VARCHAR(5)` | Nullable | `'09:00'` | Daily start time (`HH:MM`). |
@@ -337,7 +346,7 @@ Player skill ratings and roles for Team League drafts within a category.
 | `id` | `INTEGER` | Primary Key | Auto | Tier record identifier. |
 | `category_id` | `INTEGER` | FK (`categories.id`), NOT NULL | - | Category event context. |
 | `player_id` | `INTEGER` | FK (`players.id`), NOT NULL | - | Athlete reference. |
-| `tier` | `VARCHAR(10)` | NOT NULL | - | Skill tier classification: `'A'`, `'B'`, `'C'`, `'D'`, `'E'`. |
+| `tier` | `VARCHAR(10)` | NOT NULL | - | Skill tier classification: `'A'` through `'L'` (`'A'`–`'E'` default for $K=5$). |
 | `role` | `VARCHAR(20)` | Nullable | `'player'` | Role: `'captain'`, `'vice_captain'`, `'player'`. |
 | `is_drafted` | `BOOLEAN` | Nullable | `FALSE` | Draft status flag. |
 | `created_at` | `DATETIME` | Nullable | `utcnow` | Creation timestamp. |
@@ -353,8 +362,8 @@ Association table linking drafted players into team rosters.
 | `participant_id` | `INTEGER` | FK (`participants.id`), NOT NULL | - | Team entry reference. |
 | `player_id` | `INTEGER` | FK (`players.id`), NOT NULL | - | Athlete reference. |
 | `role` | `VARCHAR(20)` | Nullable | `'member'` | `'captain'`, `'vice_captain'`, `'member'`. |
-| `tier` | `VARCHAR(10)` | Nullable | NULL | Player's tier in this team (`A` through `E`). |
-| `roster_order` | `INTEGER` | Nullable | `1` | Playing slot order (1 to 5). |
+| `tier` | `VARCHAR(10)` | Nullable | NULL | Player's tier in this team (`A` through `L`). |
+| `roster_order` | `INTEGER` | Nullable | `1` | Playing slot order (`1` to $K$, max 12). |
 | `created_at` | `DATETIME` | Nullable | `utcnow` | Draft timestamp. |
 
 ---

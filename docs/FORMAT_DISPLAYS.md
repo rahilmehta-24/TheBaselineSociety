@@ -13,7 +13,7 @@ This document visualizes and describes how each of the **6 tournament formats** 
 | **`double_elimination`** | **Dual Split Bracket** (Winners + Losers + Grand Finals) | Losers drop-in indicators (⇄ mirrored rounds), Reset Match, Rankings bands | Winners/Losers bracket toggle, Grand Finals Reset |
 | **`round_robin`** | **League Table + Cross Matrix Grid** | Fixture Cards list, Standings table, Tiebreak notes | Inline score editing grid, Report modal |
 | **`doubles_round_robin`** | **Pairs League Table + Cross Matrix** | Fixture Cards list, Standings table | Team pair stats, Dual-player sync |
-| **`group_stage`** | **Group Cards (A–D) + Knockout Tree** | 3-Rubber Team ties, Standings tables | Expandable rubbers accordion, Qualification badges |
+| **`group_stage`** | **Unified 3-Tab Group & Knockout Workspace** | `1. Squads & Tiers`, `2. Lineups & Score Progress`, `3. Knockouts & Finals` | Dynamic $S + D$ rubbers, Captain lineup allotment, inline `Save Score Progress ✓`, LL badges |
 
 ---
 
@@ -264,21 +264,26 @@ In team league formats (`max_players_per_team > 1`), group cards and standings d
 
 - **🟢 Qualifier Indicators**: Highlights top $q$ finishers who advance directly into the Knockout Stage.
 
-### 6.2 Team League Mode (3-Rubber Accordion Tie View: 1 Singles + 2 Doubles)
-When `max_players_per_team > 1`, match fixtures render as composite ties featuring **3 distinct rubbers (1 Singles and 2 Doubles)** with the $T=7$ summation scoreline:
+### 6.2 Unified 3-Tab Team League View (`view_category`)
+Both admins and public/player viewers share the 3-tab Group Stage workspace:
+- **`1. Squads & Tiers`**: Team cards showing captains, vice-captains, tier assignments, and quick jumps back to Step 1 (`Rules & Groups`) or Step 2 (`Tiers & Teams`).
+- **`2. Lineups & Score Progress`**: Keeps group standings and tie cards visible together across all groups (no hidden fixtures on `All Groups`). Each tie displays dynamic **`{{ S + D }} Rubbers`** (`{{ S }} Singles & {{ D }} Doubles per tie`), Captain `Allot Lineup`, inline per-rubber game score inputs with automatic 7-point tiebreak fields on trigger ties (`3–3` for $T=7$), and a **`Save Score Progress ✓`** button (`save_tie_score_progress`).
+- **`3. Knockouts & Finals`**: Displays qualification progress, Lucky Loser selection, and elimination ties.
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
-│ Fixture #2: Baseline Warriors vs Net Aces                           [Court 1] [12 - 9] │
+│ Tie #1 (Round 1): Baseline Warriors vs Net Aces         [Lineup Allotted] [In Progress]│
 ├────────────────────────────────────────────────────────────────────────────────────────┤
-│ ▼ Rubber 1 (Singles):   Rohan Bopanna (Tier A)        def.  Sumit Nagal (Tier A)        4–3 │
-│ ▼ Rubber 2 (Doubles 1): M. Ebden / S. Myneni (B+C)    def.  Y. Bhambri / R. Ramanathan  4–3 │
-│ ▼ Rubber 3 (Doubles 2): M. Dhamne / D. Prasad (D+E)   def.  A. Shah / R. Khosla (D+E)   4–3 │
+│ R1 Singles   (Tier A):     Rohan Bopanna    vs Sumit Nagal          [ 3 ] [ 3 ] TB[7][4]│
+│ R2 Doubles 1 (Tier B + C): M. Ebden / Myneni vs Bhambri / Ramanathan [ 5 ] [ 2 ]        │
+│ R3 Doubles 2 (Tier D + E): M. Dhamne / Prasad vs Shah / Khosla       [ - ] [ - ]        │
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│ Total: 9–5 (Clinch at 11)                 [Detailed Score]   [Save Score Progress ✓]   │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Running tie total**: The header shows games won against the target of **11**. Once a team reaches 11, any remaining rubbers are greyed out as dead rubbers.
-- **Match tiebreak**: A `3–3` rubber shows `4–3 (TB 7-5)` for the deciding 7-point tiebreak.
+- **Dynamic clinch target**: A tie automatically completes once a team reaches $\lfloor (R \times T) / 2 \rfloor + 1$ games (**11** for 3 rubbers $\times$ 7 games).
+- **Match tiebreak**: Reaching `(T - 1) // 2` each (`3–3` for $T=7$) automatically reveals 7-point tiebreak inputs and records e.g. `4(7)` vs `3(4)`.
 
 ### 6.3 Knockout Stage (Playoff Bracket)
 Once group matches complete, the top qualifiers are seeded into the binary bracket below the groups. Group winners and runners-up from the same group sit in opposite halves. Any **Lucky Loser** is tagged **LL** with its ranking metrics on hover.
@@ -343,7 +348,7 @@ Every category page ends with computed checks, shown as ✓/✗:
 | Single / Doubles Elim | Matches $= N-1$, byes held by top seeds, seeds 1 and 2 in opposite halves, seeds 1–4 in different quarters |
 | Double Elim | Losers matches $= B-2$, fixtures $2N-2$ or $2N-1$, no drop-in rematch (for $B \ge 16$) |
 | Round Robin / Doubles RR | Fixtures $= N(N-1)/2$, each player plays $N-1$, ranking starts with wins |
-| Group Stage | Group sizes sum to $N$, $B$ is a power of 2, $L = B - Gq$, tie total $= 21$ games |
+| Group Stage | Group sizes sum to $N$, $B$ is a power of 2, $L = B - Gq$, tie total $= (S + D) \times T$ games |
 
 ### 8.4 Responsive Behavior
 - Brackets scroll horizontally inside their own container, so the page body never scrolls sideways.
