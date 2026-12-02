@@ -6,9 +6,12 @@ from app.domain.models import (
     Category,
     Participant,
     Match,
+    MatchAttachment,
+    MatchScoreRevision,
     Group,
     Player,
     PlayerCategoryTier,
+    Registration,
     TeamMember,
     determine_age_category,
     estimate_dob_from_age,
@@ -326,6 +329,45 @@ def _collect_draft_pool(category):
     teams = [p for p in participants if p.team_members]
     total_players = len(tier_records) + len(unassigned_players)
     return tier_records, unassigned_players, teams, total_players
+
+
+def _cleanup_category_matches_and_groups(category_id):
+    """Safely clear matches, groups, and FK references on participants for a category."""
+    match_ids = [
+        row[0] for row in db.session.query(Match.id).filter_by(category_id=category_id).all()
+    ]
+    if match_ids:
+        MatchAttachment.query.filter(MatchAttachment.match_id.in_(match_ids)).delete(
+            synchronize_session=False
+        )
+        MatchScoreRevision.query.filter(MatchScoreRevision.match_id.in_(match_ids)).delete(
+            synchronize_session=False
+        )
+        db.session.flush()
+
+    # Delete child rubbers first before parent fixtures
+    Match.query.filter_by(category_id=category_id).filter(Match.parent_match_id.isnot(None)).delete(
+        synchronize_session=False
+    )
+    db.session.flush()
+    Match.query.filter_by(category_id=category_id).delete(synchronize_session=False)
+    db.session.flush()
+
+    # Clear participant FK references to groups before deleting Group rows (required on Postgres)
+    Participant.query.filter_by(category_id=category_id).update(
+        {
+            "group_id": None,
+            "group_wins": 0,
+            "group_losses": 0,
+            "group_points": 0,
+            "final_rank": None,
+        },
+        synchronize_session="fetch",
+    )
+    db.session.flush()
+
+    Group.query.filter_by(category_id=category_id).delete(synchronize_session="fetch")
+    db.session.flush()
 
 
 @category_bp.route("/t/<slug>/categories/new", methods=["GET", "POST"])
@@ -1648,26 +1690,7 @@ def manage_category(slug, category_id):
                         explanation=explanation,
                     )
 
-                    # Delete child rubbers first to satisfy foreign key integrity
-                    Match.query.filter_by(category_id=category_id).filter(
-                        Match.parent_match_id.isnot(None)
-                    ).delete()
-                    # Delete parent matches
-                    Match.query.filter_by(category_id=category_id).delete()
-
-                    # Delete groups
-                    Group.query.filter_by(category_id=category_id).delete()
-
-                    # Reset participants stats and group assignments
-                    category_participants = Participant.query.filter_by(
-                        category_id=category_id
-                    ).all()
-                    for p in category_participants:
-                        p.group_id = None
-                        p.group_wins = 0
-                        p.group_losses = 0
-                        p.group_points = 0
-                        p.final_rank = None
+                    _cleanup_category_matches_and_groups(category_id)
 
                     category.status = "setup"
                     category.started_at = None
@@ -1949,8 +1972,6 @@ def delete_category(slug, category_id):
         return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
 
     try:
-        from app.domain.models import Match, Group, Participant
-
         # Log Audit
         log_audit(
             action_type="delete_category",
@@ -1960,12 +1981,26 @@ def delete_category(slug, category_id):
             explanation=explanation,
         )
 
-        # Delete all matches
-        Match.query.filter_by(category_id=category.id).delete()
-        # Delete all participants
-        Participant.query.filter_by(category_id=category.id).delete()
-        # Delete all groups
-        Group.query.filter_by(category_id=category.id).delete()
+        _cleanup_category_matches_and_groups(category.id)
+
+        participant_ids = [
+            row[0]
+            for row in db.session.query(Participant.id).filter_by(category_id=category.id).all()
+        ]
+        if participant_ids:
+            TeamMember.query.filter(TeamMember.participant_id.in_(participant_ids)).delete(
+                synchronize_session=False
+            )
+            MatchAttachment.query.filter(
+                MatchAttachment.participant_id.in_(participant_ids)
+            ).delete(synchronize_session=False)
+            db.session.flush()
+
+        PlayerCategoryTier.query.filter_by(category_id=category.id).delete(
+            synchronize_session=False
+        )
+        Registration.query.filter_by(category_id=category.id).delete(synchronize_session=False)
+        Participant.query.filter_by(category_id=category.id).delete(synchronize_session=False)
 
         db.session.delete(category)
         db.session.commit()
