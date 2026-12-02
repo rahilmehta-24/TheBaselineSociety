@@ -3022,7 +3022,7 @@ def auto_create_teams_endpoint(slug, category_id):
         flash(f"Auto-creation failed: {str(e)}", "error")
 
     return redirect(
-        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
     )
 
 
@@ -3280,7 +3280,7 @@ def create_manual_teams(slug, category_id):
             return jsonify({"success": True, "message": msg})
         flash(msg, "success")
         return redirect(
-            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
         )
     except Exception as e:
         db.session.rollback()
@@ -3386,6 +3386,10 @@ def swap_team_groups(slug, category_id):
     next_target = payload.get("next_target", "manage")
 
     def _back():
+        if next_target == "draft_timings":
+            return redirect(
+                url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
+            )
         if next_target == "draft":
             return redirect(
                 url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
@@ -3519,7 +3523,7 @@ def assign_team_group(slug, category_id):
         return jsonify({"success": True, "message": f"Moved {team.name} to {grp.name}."})
     flash(f"Moved {team.name} to {grp.name}.", "success")
     return redirect(
-        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
     )
 
 

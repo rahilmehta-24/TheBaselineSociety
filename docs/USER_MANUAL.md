@@ -142,14 +142,15 @@ Organizers can onboard large groups of players via spreadsheet upload in seconds
 ### 2.8 Group Stage + Knockout (Team League) Workflow
 TourneyPro provides a guided 4-step pipeline for Team Leagues where all setup steps remain freely jumpable back and forth until competition matches are launched (`Generate Fixtures & Order of Play`):
 
-1. **Division Rules & Team Formula (`1A` / Create Category):**
-   - Pick a quick Team Size chip (`2`–`8`) or adjust **Singles Matches ($S$)** and **Doubles Matches ($D$)** directly. Team Size auto-calculates as $K = S + 2D$ (default $K=5$: `1S + 2D = 3 Rubbers`), with a live **1-Player-Per-Match (Zero Repeats)** preview.
-2. **Group Structure (`1B`) & Swaps/Timings (`1C`):**
+1. **Division Rules (`1A`), Group Structure (`1B`) & Group Timings (`1C`):**
+   - Pick a quick Team Size chip (`2`–`8`) or adjust **Singles Matches ($S$)** and **Doubles Matches ($D$)** directly (`1A`). Team Size auto-calculates as $K = S + 2D$ (default $K=5$: `1S + 2D = 3 Rubbers`), with a live **1-Player-Per-Match (Zero Repeats)** preview.
    - Choose your recommended Group Count ($G$), Qualifiers per Group ($q$), and **Lucky Losers** option in `1B`.
+   - Set staggered **Group Session Start Timings**, **Assigned Courts**, and **Session Labels** per group in `1C`.
    - Manage **Enrolled Players** cleanly in your Tournament Dashboard (grouped 1 row per player with `Sr. No` and readable category pills).
-3. **Player Skill Tiers (`2A`) & Team Formation (`2B`):**
+3. **Player Skill Tiers (`2A`), Team Formation (`2B`) & View Teams / Group Swaps (`2C`):**
    - Open **Team Draft & Skill Tiers** (`/t/<slug>/categories/<id>/draft`) to organize registered athletes into **Tiers A–L** (based on $K$). If leftover players remain, add genuine late entries using the **Add Late Entrant** card (dummy placeholders are disabled).
-   - Form teams using either **Mode A (Manual Ballot Chit Draw)** with per-card `💾 Save Progress` checkpoints or **Mode B (1-Click Auto-Fill Random Balanced Teams)**, then assign group start timings & courts.
+   - Form teams in **2B** using either **Mode A (Manual Ballot Chit Draw)** with per-card `💾 Save Progress` checkpoints or **Mode B (1-Click Auto-Fill Random Balanced Teams)**.
+   - In **2C (View Teams & Swap Groups)**, inspect all finalized teams organized group-by-group (`Group A`, `Group B`, …), swap any two teams (`A ⇄ B`) or move individual teams between groups, and launch fixtures.
 4. **Live Competition Workspace (`1. Squads & Tiers` | `2. Lineups & Score Progress` | `3. Knockouts & Finals`):**
    - Once matches launch, Steps 1–4 lock automatically (use *Reset Division to Setup* in Division Settings if you must re-draft).
    - Open `/t/<slug>/categories/<id>` to inspect squads (**Tab 1**), enter Captain lineups (`Allot Lineup`) and type inline rubber scores + automatic 7-point tiebreak scores on `3–3` followed by **`Save Score Progress ✓`** (**Tab 2**), and track Qualifier/Lucky Loser advancement into the playoff bracket (**Tab 3**).

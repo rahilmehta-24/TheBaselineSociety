@@ -358,7 +358,8 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         manage_html = manage_resp.data.decode("utf-8")
         self.assertIn("1A. Rules &amp; Team Size", manage_html)
         self.assertIn("1B. Group Structure", manage_html)
-        self.assertIn("1C. Team Swaps &amp; Group Timings", manage_html)
+        self.assertIn("1C. Group Timings", manage_html)
+        self.assertNotIn("Swap Any Two Teams", manage_html)
         self.assertIn("minmax(min(100%, 280px), 1fr)", manage_html)
 
         draft_resp = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}/draft")
@@ -366,6 +367,9 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         draft_html = draft_resp.data.decode("utf-8")
         self.assertIn("2A. Player Roster by Tiers", draft_html)
         self.assertIn("2B. Team Formation (Chits / Auto-Fill)", draft_html)
+        self.assertIn("2C. View Teams &amp; Swap Groups", draft_html)
+        self.assertIn("2C. View Teams by Group", draft_html)
+        self.assertIn("Swap Any Two Teams", draft_html)
         self.assertIn("minmax(min(100%, 270px), 1fr)", draft_html)
         # Even after teams are created, previous steps stay unlocked & navigable until matches start
         self.assertIn("Setup Editable", draft_html)

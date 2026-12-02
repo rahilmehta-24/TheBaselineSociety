@@ -122,7 +122,7 @@ Specially engineered for club, corporate, and inter-team tennis/badminton league
   * **Mode A (Manual Ballot Chit Draw):** Organizers draft players card-by-card with per-card checkpoint persistence (`save_team_draft_progress`) and duplicate prevention.
   * **Mode B (Auto-Balanced Tier Draft):** System assigns 1 player from each active skill tier into each team and balances groups.
   * **Zero Dummy Data Policy:** When registered players do not divide evenly by $K$, organizers add genuine late entrants (`quick_late_entry_player`) or proceed with $\lfloor N / K \rfloor$ full teams; dummy placeholder generation is disabled.
-  * Setup steps (`1A`–`1C`, `2A`–`2B`) remain editable and jumpable in both directions until competition matches start (`start_category`).
+  * Setup steps (`1A`–`1C`, `2A`–`2C`) remain editable and jumpable in both directions until competition matches start (`start_category`).
 * **Fixture Composition (Default 3 Rubbers per Tie = 1 Singles + 2 Doubles):**
   * Default $K = 5$: Rubber 1 Singles (`Tier A`), Rubber 2 Doubles 1 (`Tier B + C`), Rubber 3 Doubles 2 (`Tier D + E`), enforcing 1-player-per-match with zero repeats.
   * Custom ($S, D$) configurations automatically scale the rubber slots (`R1..Rm`) per tie.

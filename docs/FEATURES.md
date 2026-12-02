@@ -91,7 +91,7 @@
   * Organizers assign registered athletes into Skill Tiers `A`–`L` (`A` = highest through the $K$-th tier letter).
   * System distributes 1 player from each tier into every team and balances group assignments automatically (`auto_create_teams_endpoint`).
 * **Reversible Setup & Match-Start Lock:**
-  * Organizers can freely jump backward and forward across Players, `1A`–`1C`, and `2A`–`2B` while `status == 'setup'`. Steps 1–4 lock automatically only once fixtures launch (`start_category`).
+  * Organizers can freely jump backward and forward across Players, `1A`–`1C`, and `2A`–`2C` while `status == 'setup'`. Steps 1–4 lock automatically only once fixtures launch (`start_category`).
 
 #### 2.4.2 Dynamic Rubber Composition ($K = S + 2D$, Zero Repeats)
 Team size $K$ (2–12 players) automatically syncs with Singles ($S$) and Doubles ($D$) matches via $K = S + 2D$ (`derive_team_rubber_split`), enforcing a **1-Player-Per-Match** rule. Default $K = 5$ configures **1 Singles + 2 Doubles = 3 Rubbers**:

@@ -45,7 +45,7 @@ Phase 1 established the stable operational foundation of The Baseline Society, r
    * Single Elimination & Doubles Elimination with automatic power-of-2 ($2^k$) Bye distribution for top seeds.
    * Round Robin leagues with cumulative game point ranking and optional 1-click knockout phase transitions.
    * Group Stage Team Leagues featuring dynamic $K = S + 2D$ multi-rubber ties (default $K=5$: 1 Singles + 2 Doubles = 3 Rubbers), the $T=7$ summation rule, dynamic tie clinch target (`11` by default), unified 3-tab live UI (`1. Squads & Tiers`, `2. Lineups & Score Progress`, `3. Knockouts & Finals`), and mid-match walkover remainder scoring.
-   * Team draft wizards: Mode A (Manual Ballot Chit Draw with duplicate prevention & per-card checkpoints) and Mode B (Auto-balanced Tier `A`–`L` draft), editable across Steps `1A`–`1C` and `2A`–`2B` until matches launch.
+   * Team draft wizards: Mode A (Manual Ballot Chit Draw with duplicate prevention & per-card checkpoints) and Mode B (Auto-balanced Tier `A`–`L` draft), editable across Steps `1A`–`1C` and `2A`–`2C` until matches launch.
 2. **Order of Play & Court Logistics Engine:**
    * Multi-day tournament calendars with daily operating hours (`08:00` to `20:00`) and individual court rosters.
    * **Progression Locks:** Downstream matches are locked until upstream feeder matches conclude.
