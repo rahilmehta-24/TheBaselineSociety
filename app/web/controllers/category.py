@@ -994,12 +994,21 @@ def view_category(slug, category_id):
                 )
 
     tier_records = PlayerCategoryTier.query.filter_by(category_id=category_id).all()
-    k_val = max(2, min(12, category.max_players_per_team or 5))
+    from app.services.tennis_logic import derive_team_rubber_split
+
+    s_count, d_count, k_val = derive_team_rubber_split(
+        category.max_players_per_team or 5,
+        getattr(category, "singles_count", None),
+        getattr(category, "doubles_count", None),
+    )
     active_tier_letters = list("ABCDEFGHIJKL"[:k_val])
     tiers_map = {letter: [] for letter in active_tier_letters}
     for tr in tier_records:
         if tr.tier in tiers_map:
             tiers_map[tr.tier].append(tr)
+
+    total_games_t = category.total_games or 7
+    tiebreak_trigger = (total_games_t - 1) // 2
 
     view_user = get_current_user()
     is_admin_viewer = bool(
@@ -1016,6 +1025,10 @@ def view_category(slug, category_id):
         is_admin_viewer=is_admin_viewer,
         tiers_map=tiers_map,
         active_tier_letters=active_tier_letters,
+        singles_count=s_count,
+        doubles_count=d_count,
+        players_per_team=k_val,
+        tiebreak_trigger=tiebreak_trigger,
         winners=winners,
         rr_matches=rr_matches,
         rr_standings=rr_standings,
@@ -2391,6 +2404,181 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
     except Exception as e:
         db.session.rollback()
         flash(f"Error saving lineup: {str(e)}", "error")
+
+    return redirect(
+        url_for("category.view_category", slug=slug, category_id=category_id)
+        + f"#fixture-{fixture.id}"
+    )
+
+
+@category_bp.route(
+    "/t/<slug>/categories/<int:category_id>/ties/<int:fixture_id>/save-score-progress",
+    methods=["POST"],
+)
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/ties/<int:fixture_id>/save-score-progress",
+    methods=["POST"],
+)
+@login_required
+@role_required("admin", "superadmin")
+def save_tie_score_progress(slug, category_id, fixture_id):
+    """
+    Save partial or complete rubber scores for an entire team tie in one action,
+    automatically deciding rubber winners and overall tie winner when clinch target is reached.
+    """
+    from app.services.format_engine.group_stage.logic import GroupStageFormat
+    from app.services.leaderboard import recalculate_all_group_stats, update_live_player_stats
+    from app.services.tennis_logic import calculate_team_fixture_status, validate_team_rubber_score
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+    fixture = Match.query.get_or_404(fixture_id)
+
+    if fixture.tournament_id != tournament.id or fixture.category_id != category.id:
+        if request.is_json:
+            return jsonify({"success": False, "error": "Invalid fixture or category."}), 400
+        flash("Invalid fixture or category.", "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    total_games_t = category.total_games or 7
+    tb_trigger = (total_games_t - 1) // 2
+    sub_matches_by_id = {m.id: m for m in fixture.sub_matches}
+
+    rubber_entries = []
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+        rubber_entries = payload.get("rubbers", [])
+    else:
+        for sub_m in sorted(fixture.sub_matches, key=lambda m: m.rubber_number or 1):
+            rubber_entries.append(
+                {
+                    "rubber_id": sub_m.id,
+                    "score1": request.form.get(f"r_{sub_m.id}_p1", "").strip(),
+                    "score2": request.form.get(f"r_{sub_m.id}_p2", "").strip(),
+                    "tb1": request.form.get(f"r_{sub_m.id}_tb1", "").strip(),
+                    "tb2": request.form.get(f"r_{sub_m.id}_tb2", "").strip(),
+                }
+            )
+
+    try:
+        updated_count = 0
+        for item in rubber_entries:
+            rid = int(item.get("rubber_id", 0))
+            rubber = sub_matches_by_id.get(rid)
+            if not rubber:
+                continue
+
+            raw_s1 = "" if item.get("score1") is None else str(item.get("score1")).strip()
+            raw_s2 = "" if item.get("score2") is None else str(item.get("score2")).strip()
+            raw_tb1 = "" if item.get("tb1") is None else str(item.get("tb1")).strip()
+            raw_tb2 = "" if item.get("tb2") is None else str(item.get("tb2")).strip()
+
+            if raw_s1 == "" and raw_s2 == "":
+                continue
+            if raw_s1 == "" or raw_s2 == "":
+                raise ValueError(
+                    f"Rubber {rubber.rubber_number or rid}: enter scores for both sides or leave both empty."
+                )
+
+            g1 = int(raw_s1)
+            g2 = int(raw_s2)
+            has_tb = raw_tb1 != "" and raw_tb2 != ""
+
+            if g1 == tb_trigger and g2 == tb_trigger and not has_tb:
+                raise ValueError(
+                    f"Rubber {rubber.rubber_number or rid}: score reached {tb_trigger}–{tb_trigger}. Enter 7-point tiebreak scores."
+                )
+
+            is_complete_candidate = (g1 + g2 == total_games_t) or (
+                g1 == tb_trigger and g2 == tb_trigger and has_tb
+            )
+
+            score1_fmt, score2_fmt, winner_ind = validate_team_rubber_score(
+                p1_games=g1,
+                p2_games=g2,
+                p1_tb_pts=raw_tb1 or None,
+                p2_tb_pts=raw_tb2 or None,
+                total_games=total_games_t,
+                is_live_update=not is_complete_candidate,
+            )
+
+            rubber.score1 = score1_fmt
+            rubber.score2 = score2_fmt
+            if is_complete_candidate and winner_ind in (1, 2):
+                rubber.winner_id = (
+                    rubber.participant1_id if winner_ind == 1 else rubber.participant2_id
+                )
+                rubber.status = "completed"
+                rubber.completed_at = datetime.utcnow()
+                db.session.flush()
+                update_live_player_stats(rubber)
+            else:
+                rubber.winner_id = None
+                rubber.status = "in_progress"
+                rubber.completed_at = None
+
+            updated_count += 1
+
+        if updated_count == 0:
+            raise ValueError("Enter at least one rubber score before saving progress.")
+
+        status_res = calculate_team_fixture_status(fixture.sub_matches, total_games=total_games_t)
+        fixture.score1 = status_res["summary_score1"]
+        fixture.score2 = status_res["summary_score2"]
+
+        if status_res["is_decided"]:
+            fixture.status = "completed"
+            fixture.winner_id = (
+                fixture.participant1_id
+                if status_res["winner_indicator"] == 1
+                else fixture.participant2_id
+            )
+            fixture.completed_at = datetime.utcnow()
+            if fixture.match_type == "knockout":
+                GroupStageFormat.advance_match(fixture, category, fixture.winner_id)
+        else:
+            fixture.status = "in_progress"
+            fixture.winner_id = None
+            fixture.completed_at = None
+
+        recalculate_all_group_stats(category.id)
+        db.session.commit()
+
+        winner_name = None
+        if fixture.status == "completed" and fixture.winner_id:
+            winner_name = (
+                fixture.participant1.name
+                if fixture.winner_id == fixture.participant1_id and fixture.participant1
+                else (
+                    fixture.participant2.name
+                    if fixture.winner_id == fixture.participant2_id and fixture.participant2
+                    else "Winner"
+                )
+            )
+        msg = (
+            f"Score progress saved! Auto-winner: {winner_name} ({fixture.score1}–{fixture.score2} games)."
+            if winner_name
+            else f"Score progress saved ({fixture.score1 or 0}–{fixture.score2 or 0} games)."
+        )
+        if request.is_json:
+            return jsonify(
+                {
+                    "success": True,
+                    "message": msg,
+                    "fixture_status": fixture.status,
+                    "score1": fixture.score1,
+                    "score2": fixture.score2,
+                    "winner_id": fixture.winner_id,
+                    "winner_name": winner_name,
+                }
+            )
+        flash(msg, "success")
+    except Exception as e:
+        db.session.rollback()
+        if request.is_json:
+            return jsonify({"success": False, "error": str(e)}), 400
+        flash(f"Failed to save tie score progress: {str(e)}", "error")
 
     return redirect(
         url_for("category.view_category", slug=slug, category_id=category_id)

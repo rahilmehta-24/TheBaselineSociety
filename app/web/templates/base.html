@@ -552,8 +552,8 @@
                     const active = document.activeElement;
                     if (active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName)) return true;
 
-                    // Don't refresh while user has modified unsaved scores in the grid matrix
-                    const matrixInputs = document.querySelectorAll('#group-matrix-form input[type="number"]');
+                    // Don't refresh while user has modified unsaved scores in the grid matrix or inline tie rubbers
+                    const matrixInputs = document.querySelectorAll('#group-matrix-form input[type="number"], .tie-inline-score-input');
                     for (let i = 0; i < matrixInputs.length; i++) {
                         if (matrixInputs[i].value !== matrixInputs[i].defaultValue) return true;
                     }

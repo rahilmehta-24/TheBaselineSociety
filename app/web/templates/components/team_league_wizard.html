@@ -34,8 +34,8 @@
 <div class="team-wizard-container" {% if not hide_wizard_outer %}style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; margin-bottom: 2rem; box-shadow: var(--shadow-sm);"{% endif %}>
     {% if not hide_wizard_header %}
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
-        <div style="display: flex; align-items: center; gap: 0.6rem;">
-            <div class="format-icon-badge" style="width: 34px; height: 34px; background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center;">
+        <div style="display: flex; align-items: center; gap: 0.65rem; min-width: 0;">
+            <div class="format-icon-badge" style="margin: 0; flex-shrink: 0; width: 34px; height: 34px; background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-sm); display: inline-flex; align-items: center; justify-content: center;">
                 <svg class="tp-icon" style="color: var(--accent-primary);"><use href="#icon-clipboard"></use></svg>
             </div>
             <div>
@@ -71,7 +71,7 @@
             ('2', 'Skill Tiers', url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) ~ '#stageTiers', 'tiers'),
             ('3', 'Formation', url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) ~ '#stageTeams', 'teams'),
             ('4', 'Groups & Times', url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) ~ '#stageTimings', 'timings'),
-            ('5', 'Lineup Slips', url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) ~ '#fixtures', ''),
+            ('5', 'Lineup Slips', url_for('category.view_category', slug=tournament.url_slug, category_id=category.id, tab='lineups') ~ '#groups-section', ''),
             ('6', 'Play & Score', url_for('tournament.order_of_play', slug=tournament.url_slug), '')
         ] %}
         {% for num_str, title, step_url, draft_stage in step_meta %}
@@ -329,7 +329,7 @@
             </div>
             <div>
                 {% if s5_active %}
-                    <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}#fixtures" class="btn btn-primary btn-small" style="width: 100%; text-align: center; font-size: 0.78rem; padding: 0.4rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" onclick="if(window.location.pathname.endsWith('/categories/{{ category.id }}')) { event.preventDefault(); if (typeof handleCategorySectionNav === 'function') { handleCategorySectionNav('fixtures'); } else { document.getElementById('fixtures')?.scrollIntoView({behavior: 'smooth'}); } }">
+                    <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id, tab='lineups') }}#groups-section" class="btn btn-primary btn-small" style="width: 100%; text-align: center; font-size: 0.78rem; padding: 0.4rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" onclick="if(window.location.pathname.endsWith('/categories/{{ category.id }}') && typeof switchPublicGsTab === 'function') { event.preventDefault(); switchPublicGsTab('lineups'); document.getElementById('groups-section')?.scrollIntoView({behavior: 'smooth'}); }">
                         <svg class="tp-icon tp-icon-sm"><use href="#icon-clipboard"></use></svg> Allot Slips
                     </a>
                 {% elif s5_done %}

@@ -519,3 +519,197 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
             "UNDER 12 FEEDING POINT (FULL COURT) - Girls and Boys Mix - Round Robin",
             manage_html,
         )
+
+    def test_04_unified_tabs_fixtures_visible_and_tie_score_progress(self):
+        """
+        Admin & public share the 3-tab group stage view (Squads, Lineups & Score Progress, Knockouts),
+        group fixtures stay visible on All Groups, rubber labels respect custom S/D counts,
+        and tie-level save-score-progress auto-decides 3-3+TB and tie winners.
+        """
+        self._login_as(self.sa_id, "superadmin")
+
+        with self.app.app_context():
+            cat = Category(
+                tournament_id=self.tournament_id,
+                name="Custom 6-Player League",
+                format="group_stage",
+                has_group_stage=True,
+                max_players_per_team=6,
+                singles_count=2,
+                doubles_count=2,
+                total_games=7,
+                num_groups=1,
+                qualifiers_per_group=2,
+                status="in_progress",
+            )
+            db.session.add(cat)
+            db.session.flush()
+            cat_id = cat.id
+
+            grp = Group(category_id=cat_id, name="Group A")
+            db.session.add(grp)
+            db.session.flush()
+
+            team1 = Participant(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=grp.id,
+                name="Alpha Warriors",
+                seed=1,
+            )
+            team2 = Participant(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=grp.id,
+                name="Bravo Aces",
+                seed=2,
+            )
+            db.session.add_all([team1, team2])
+            db.session.flush()
+
+            # Create parent tie + 4 rubbers (2S + 2D)
+            tie = Match(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=grp.id,
+                round=1,
+                match_number=1,
+                match_type="group_stage",
+                participant1_id=team1.id,
+                participant2_id=team2.id,
+                status="scheduled",
+            )
+            db.session.add(tie)
+            db.session.flush()
+            tie_id = tie.id
+
+            rubbers = []
+            for idx, rtype in enumerate(["singles", "singles", "doubles", "doubles"], start=1):
+                m = Match(
+                    tournament_id=self.tournament_id,
+                    category_id=cat_id,
+                    group_id=grp.id,
+                    round=1,
+                    match_number=idx,
+                    parent_match_id=tie_id,
+                    match_type="rubber",
+                    rubber_number=idx,
+                    rubber_type=rtype,
+                    participant1_id=team1.id,
+                    participant2_id=team2.id,
+                    status="scheduled",
+                )
+                rubbers.append(m)
+            db.session.add_all(rubbers)
+            db.session.commit()
+            rubber_ids = [r.id for r in rubbers]
+
+        # Admin GET /categories/<id> shows all 3 tabs + inline tie scoring + dynamic 2 Singles & 2 Doubles
+        resp = self.client.get(f"/t/{self.slug}/categories/{cat_id}")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.data.decode("utf-8")
+        self.assertIn("publicGsTabBar", html)
+        self.assertIn("1. Squads &amp; Tiers", html)
+        self.assertIn("2. Lineups &amp; Score Progress", html)
+        self.assertIn("3. Knockouts &amp; Finals", html)
+        self.assertIn("4 Rubbers", html)
+        self.assertIn("2 Singles &amp; 2 Doubles per tie", html)
+        self.assertIn("Save Score Progress ✓", html)
+        # Ensure .group-fixtures-container is NOT hidden with display: none on All Groups
+        self.assertNotIn('class="group-fixtures-container" style="display: none;', html)
+
+        # Partial live progress update (R1 = 3-2) keeps tie in_progress
+        partial_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/ties/{tie_id}/save-score-progress",
+            json={
+                "rubbers": [
+                    {"rubber_id": rubber_ids[0], "score1": "3", "score2": "2", "tb1": "", "tb2": ""}
+                ]
+            },
+        )
+        self.assertEqual(partial_resp.status_code, 200)
+        p_json = partial_resp.get_json()
+        self.assertTrue(p_json["success"])
+        self.assertEqual(p_json["fixture_status"], "in_progress")
+        self.assertEqual(p_json["score1"], "3")
+        self.assertEqual(p_json["score2"], "2")
+
+        # 3-3 without tiebreak points is rejected (400)
+        bad_tb_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/ties/{tie_id}/save-score-progress",
+            json={
+                "rubbers": [
+                    {"rubber_id": rubber_ids[0], "score1": "3", "score2": "3", "tb1": "", "tb2": ""}
+                ]
+            },
+        )
+        self.assertEqual(bad_tb_resp.status_code, 400)
+
+        # Complete tie: R1 3-3 (7-4 TB -> 4-3), R2 5-2, R3 6-1 -> Total 15-6 (>= 15 clinch target -> Alpha Warriors wins)
+        win_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/ties/{tie_id}/save-score-progress",
+            json={
+                "rubbers": [
+                    {
+                        "rubber_id": rubber_ids[0],
+                        "score1": "3",
+                        "score2": "3",
+                        "tb1": "7",
+                        "tb2": "4",
+                    },
+                    {
+                        "rubber_id": rubber_ids[1],
+                        "score1": "5",
+                        "score2": "2",
+                        "tb1": "",
+                        "tb2": "",
+                    },
+                    {
+                        "rubber_id": rubber_ids[2],
+                        "score1": "6",
+                        "score2": "1",
+                        "tb1": "",
+                        "tb2": "",
+                    },
+                ]
+            },
+        )
+        self.assertEqual(win_resp.status_code, 200)
+        w_json = win_resp.get_json()
+        self.assertTrue(w_json["success"])
+        self.assertEqual(w_json["fixture_status"], "completed")
+        self.assertEqual(w_json["winner_name"], "Alpha Warriors")
+        self.assertEqual(w_json["score1"], "15")
+        self.assertEqual(w_json["score2"], "6")
+
+    def test_05_create_and_manage_live_formula_preview(self):
+        """Category create and manage pages render the live K = S + 2D formula bar and 1-player-per-match preview."""
+        self._login_as(self.sa_id, "superadmin")
+
+        create_page = self.client.get(f"/tournaments/{self.slug}/categories/new")
+        self.assertEqual(create_page.status_code, 200)
+        c_html = create_page.data.decode("utf-8")
+        self.assertIn("createLiveFormulaBox", c_html)
+        self.assertIn("createRubberBreakdownBox", c_html)
+
+        with self.app.app_context():
+            cat = Category(
+                tournament_id=self.tournament_id,
+                name="Formula Manage League",
+                format="group_stage",
+                has_group_stage=True,
+                max_players_per_team=5,
+                singles_count=1,
+                doubles_count=2,
+                total_games=7,
+            )
+            db.session.add(cat)
+            db.session.commit()
+            cat_id = cat.id
+
+        manage_page = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}/manage")
+        self.assertEqual(manage_page.status_code, 200)
+        m_html = manage_page.data.decode("utf-8")
+        self.assertIn("manageLiveFormulaBox", m_html)
+        self.assertIn("manageRubberBreakdownBox", m_html)
+        self.assertIn("Lineups &amp; Score Progress", m_html)
