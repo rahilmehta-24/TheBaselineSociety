@@ -2660,6 +2660,13 @@ def assign_player_tiers(slug, category_id):
     check_tournament_ownership(tournament)
     category = Category.query.get_or_404(category_id)
 
+    if category.status != "setup":
+        msg = "Cannot modify player tiers once category matches have started."
+        if request.is_json:
+            return jsonify({"success": False, "error": msg}), 400
+        flash(msg, "error")
+        return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
+
     try:
         assignments = []
         valid_tiers = set("ABCDEFGHIJKL")
@@ -2733,6 +2740,15 @@ def auto_create_teams_endpoint(slug, category_id):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)
     category = Category.query.get_or_404(category_id)
+
+    if category.status != "setup":
+        msg = "Cannot auto-create teams once category matches have started."
+        if request.is_json:
+            return jsonify({"success": False, "error": msg}), 400
+        flash(msg, "error")
+        return redirect(
+            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+        )
 
     try:
         from app.services.format_engine.group_stage.logic import GroupStageFormat
@@ -2848,6 +2864,15 @@ def create_manual_teams(slug, category_id):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)
     category = Category.query.get_or_404(category_id)
+
+    if category.status != "setup":
+        msg = "Cannot modify teams once category matches have started."
+        if request.is_json:
+            return jsonify({"success": False, "error": msg}), 400
+        flash(msg, "error")
+        return redirect(
+            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+        )
 
     try:
         k = max(2, min(12, category.max_players_per_team or 5))
@@ -3051,6 +3076,17 @@ def update_group_timings(slug, category_id):
     check_tournament_ownership(tournament)
     category = Category.query.get_or_404(category_id)
     next_target = request.form.get("next_target", "draft")
+
+    if category.status != "setup":
+        flash("Cannot modify group session timings once category matches have started.", "error")
+        if next_target == "manage":
+            return redirect(
+                url_for("category.manage_category", slug=slug, category_id=category_id)
+                + "#timings_tab"
+            )
+        return redirect(
+            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
+        )
 
     try:
         groups = Group.query.filter_by(category_id=category_id).all()
