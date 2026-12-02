@@ -6,7 +6,7 @@ from io import BytesIO
 from pypdf import PdfReader
 
 from app import create_app
-from app.domain.models import db, User, Tournament, Category, Match, Participant
+from app.domain.models import db, User, Tournament, Category, Match, Participant, Player, TeamMember
 from app.services.format_engine import get_format
 
 
@@ -545,3 +545,169 @@ class DrawPdfExportTestCase(unittest.TestCase):
             with self.app.test_request_context():
                 pdf_buf = DrawPdfService.render_draw_pdf(data)
                 self.assertGreater(len(pdf_buf.getvalue()), 5000)
+
+    def test_21_export_live_group_stage_and_round_robin_draws(self):
+        """Export Draw PDF works for live Group Stage and Round Robin categories before Knockouts begin."""
+        from app.domain.models import Group
+
+        with self.app.app_context():
+            tourn = Tournament.query.filter_by(url_slug=self.tournament_slug).first()
+
+            cat_gs = Category(
+                tournament_id=tourn.id,
+                name="Live Team League Pools",
+                format="group_stage",
+                has_group_stage=True,
+                max_players_per_team=5,
+                total_games=7,
+                num_groups=2,
+                qualifiers_per_group=2,
+                status="in_progress",
+                draw_published=True,
+            )
+            cat_rr = Category(
+                tournament_id=tourn.id,
+                name="Live Round Robin Pool",
+                format="round_robin",
+                num_sets=3,
+                games_per_set=6,
+                status="in_progress",
+                draw_published=True,
+            )
+            db.session.add_all([cat_gs, cat_rr])
+            db.session.flush()
+
+            grp_a = Group(
+                category_id=cat_gs.id, name="Group A", start_time="09:00", assigned_courts="Court 1"
+            )
+            grp_b = Group(
+                category_id=cat_gs.id, name="Group B", start_time="10:30", assigned_courts="Court 2"
+            )
+            grp_c = Group(
+                category_id=cat_gs.id, name="Group C", start_time="12:00", assigned_courts="Court 3"
+            )
+            grp_d = Group(
+                category_id=cat_gs.id, name="Group D", start_time="13:30", assigned_courts="Court 4"
+            )
+            db.session.add_all([grp_a, grp_b, grp_c, grp_d])
+            db.session.flush()
+
+            team1 = Participant(
+                tournament_id=tourn.id,
+                category_id=cat_gs.id,
+                group_id=grp_a.id,
+                name="Warriors",
+                seed=1,
+                group_wins=1,
+                group_points=12,
+            )
+            team1_alt = Participant(
+                tournament_id=tourn.id,
+                category_id=cat_gs.id,
+                group_id=grp_a.id,
+                name="Titans",
+                seed=5,
+            )
+            team2 = Participant(
+                tournament_id=tourn.id,
+                category_id=cat_gs.id,
+                group_id=grp_b.id,
+                name="Aces",
+                seed=2,
+                group_losses=1,
+                group_points=9,
+            )
+            team3 = Participant(
+                tournament_id=tourn.id,
+                category_id=cat_gs.id,
+                group_id=grp_c.id,
+                name="Strikers",
+                seed=3,
+            )
+            team4 = Participant(
+                tournament_id=tourn.id,
+                category_id=cat_gs.id,
+                group_id=grp_d.id,
+                name="Falcons",
+                seed=4,
+            )
+            rr1 = Participant(
+                tournament_id=tourn.id, category_id=cat_rr.id, name="RR Player 1", seed=1
+            )
+            rr2 = Participant(
+                tournament_id=tourn.id, category_id=cat_rr.id, name="RR Player 2", seed=2
+            )
+            pl1 = Player(name="Arjun Mehta")
+            pl2 = Player(name="Kabir Verma")
+            db.session.add_all([team1, team1_alt, team2, team3, team4, rr1, rr2, pl1, pl2])
+            db.session.flush()
+            db.session.add_all(
+                [
+                    TeamMember(
+                        participant_id=team1.id, player_id=pl1.id, role="captain", roster_order=1
+                    ),
+                    TeamMember(
+                        participant_id=team1.id, player_id=pl2.id, role="member", roster_order=2
+                    ),
+                ]
+            )
+            db.session.flush()
+
+            gs_match = Match(
+                tournament_id=tourn.id,
+                category_id=cat_gs.id,
+                group_id=grp_a.id,
+                round=1,
+                match_number=1,
+                match_type="group_stage",
+                participant1_id=team1.id,
+                participant2_id=team2.id,
+                score1="12",
+                score2="9",
+                winner_id=team1.id,
+                status="completed",
+            )
+            rr_match = Match(
+                tournament_id=tourn.id,
+                category_id=cat_rr.id,
+                round=1,
+                match_number=1,
+                match_type="round_robin",
+                participant1_id=rr1.id,
+                participant2_id=rr2.id,
+                status="scheduled",
+            )
+            db.session.add_all([gs_match, rr_match])
+            db.session.commit()
+            gs_id, rr_id = cat_gs.id, cat_rr.id
+
+        # Group Stage PDF: 3 groups on Page 1 (Group A, B, C), 4th group on Page 2 (Teams only)
+        gs_res = self.client.get(f"/t/{self.tournament_slug}/categories/{gs_id}/export_draw_pdf")
+        self.assertEqual(gs_res.status_code, 200)
+        self.assertEqual(gs_res.headers.get("Content-Type"), "application/pdf")
+        gs_reader = PdfReader(BytesIO(gs_res.data))
+        self.assertEqual(len(gs_reader.pages), 2)
+        gs_page1 = gs_reader.pages[0].extract_text() or ""
+        gs_page2 = gs_reader.pages[1].extract_text() or ""
+        self.assertIn("Group A", gs_page1)
+        self.assertIn("Group B", gs_page1)
+        self.assertIn("Group C", gs_page1)
+        self.assertIn("Warriors", gs_page1)
+        self.assertIn("Titans", gs_page1)
+        self.assertIn("Arjun Mehta (C)", gs_page1)
+        self.assertIn("Kabir Verma", gs_page1)
+        self.assertIn("Aces", gs_page1)
+        self.assertIn("Strikers", gs_page1)
+        self.assertNotIn("Group D", gs_page1)
+        self.assertIn("Group D", gs_page2)
+        self.assertIn("Falcons", gs_page2)
+        self.assertNotIn("Matchup", gs_page1)
+
+        # Round Robin PDF still exports pool table + fixtures cleanly
+        rr_res = self.client.get(f"/t/{self.tournament_slug}/categories/{rr_id}/export_draw_pdf")
+        self.assertEqual(rr_res.status_code, 200)
+        self.assertEqual(rr_res.headers.get("Content-Type"), "application/pdf")
+        rr_reader = PdfReader(BytesIO(rr_res.data))
+        self.assertEqual(len(rr_reader.pages), 1)
+        rr_text = rr_reader.pages[0].extract_text() or ""
+        self.assertIn("RR Player 1", rr_text)
