@@ -7,7 +7,7 @@ Never generates, reseeds, shuffles, mutates, advances, or recalculates tournamen
 """
 
 from typing import Any, Dict, List, Optional
-from app.domain.models import db, Tournament, Category, Match, Participant, Player
+from app.domain.models import db, Tournament, Category, Group, Match, Participant, Player
 from app.services.utils.scheduler import extract_participant_players
 
 
@@ -269,12 +269,229 @@ class DrawExportAdapter:
         return rows_cells
 
     @classmethod
+    def _build_pool_pages(
+        cls,
+        category: Category,
+        pool_matches: List[Match],
+        player_cache: Optional[Dict[str, Any]] = None,
+    ) -> List[Dict[str, Any]]:
+        """Build read-only PDF pages for Group Stage pools or Round Robin leagues."""
+        groups = Group.query.filter_by(category_id=category.id).order_by(Group.id).all()
+        all_participants = Participant.query.filter_by(category_id=category.id).all()
+        is_team_league = bool(category.max_players_per_team and category.max_players_per_team > 1)
+
+        # Bucket matches and standings by group (or single pool for round_robin)
+        group_blocks: List[Dict[str, Any]] = []
+        if groups:
+            for g in groups:
+                g_matches = [m for m in pool_matches if m.group_id == g.id]
+                g_parts = [p for p in all_participants if p.group_id == g.id]
+                group_blocks.append(
+                    cls._format_single_group_block(
+                        title=g.name,
+                        start_time=getattr(g, "start_time", None),
+                        assigned_courts=getattr(g, "assigned_courts", None),
+                        participants=g_parts,
+                        matches=g_matches,
+                        is_team_league=is_team_league,
+                        player_cache=player_cache,
+                    )
+                )
+        else:
+            group_blocks.append(
+                cls._format_single_group_block(
+                    title=f"{category.name} — Pool Standings & Fixtures",
+                    start_time=category.start_time,
+                    assigned_courts=category.court_names,
+                    participants=all_participants,
+                    matches=pool_matches,
+                    is_team_league=is_team_league,
+                    player_cache=player_cache,
+                )
+            )
+
+        # 3 groups per page for Group Stage (teams-per-group sheet); 1 pool per page for Round Robin
+        chunk_size = 3 if groups else 1
+        layout_name = "groups_teams_only" if groups else "groups"
+        pages: List[Dict[str, Any]] = []
+        chunks = [group_blocks[i : i + chunk_size] for i in range(0, len(group_blocks), chunk_size)]
+        for idx, chunk in enumerate(chunks):
+            pages.append(
+                {
+                    "layout": layout_name,
+                    "page_num": idx + 1,
+                    "total_pages": len(chunks),
+                    "section_badge": "Group Stage Draw" if groups else "Round Robin Draw",
+                    "section_title": (
+                        f"Groups {idx * chunk_size + 1}–{idx * chunk_size + len(chunk)} of {len(group_blocks)} (Teams per Group)"
+                        if groups
+                        else "Official Pool Table & Fixtures"
+                    ),
+                    "section_subtitle": (
+                        "Official Teams Assigned per Group"
+                        if groups
+                        else "Official Standings & Scheduled Ties"
+                    ),
+                    "group_blocks": chunk,
+                    "is_final_page": idx == len(chunks) - 1,
+                }
+            )
+        return pages
+
+    @classmethod
+    def _format_single_group_block(
+        cls,
+        title: str,
+        start_time: Optional[str],
+        assigned_courts: Optional[str],
+        participants: List[Participant],
+        matches: List[Match],
+        is_team_league: bool,
+        player_cache: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Serialize one group's standings table and fixtures for read-only PDF display."""
+        sorted_parts = sorted(
+            participants,
+            key=lambda p: (
+                -(p.group_wins or 0),
+                -((p.group_points or 0) - (getattr(p, "group_points_conceded", 0) or 0)),
+                -(p.group_points or 0),
+                (p.group_losses or 0),
+                p.seed if p.seed is not None else 9999,
+                p.id,
+            ),
+        )
+        standings_rows = []
+        roster_by_participant_id: Dict[int, List[str]] = {}
+        for idx, p in enumerate(sorted_parts, start=1):
+            roster_names = []
+            if is_team_league and getattr(p, "team_members", None):
+                for tm in sorted(p.team_members, key=lambda x: x.roster_order or 99):
+                    if tm.player:
+                        suffix = " (C)" if tm.role == "captain" else ""
+                        roster_names.append(f"{tm.player.name}{suffix}")
+            roster_by_participant_id[p.id] = roster_names
+            pts_for = p.group_points or 0
+            pts_against = getattr(p, "group_points_conceded", 0) or 0
+            standings_rows.append(
+                {
+                    "rank": idx,
+                    "name": cls.format_participant_name(p, player_cache=player_cache)
+                    if not is_team_league
+                    else (p.name or "TBD"),
+                    "roster": ", ".join(roster_names),
+                    "players": roster_names,
+                    "wins": p.group_wins or 0,
+                    "losses": p.group_losses or 0,
+                    "points": pts_for,
+                    "diff": pts_for - pts_against,
+                }
+            )
+
+        # Build spreadsheet-style Team -> Player grid bands (ordered by seed, id)
+        draw_ordered_parts = sorted(
+            participants,
+            key=lambda p: (p.seed if p.seed is not None else 9999, p.id),
+        )
+        team_columns = []
+        for p in draw_ordered_parts:
+            display_name = (
+                (p.name or "TBD")
+                if is_team_league
+                else cls.format_participant_name(p, player_cache=player_cache)
+            )
+            players = list(roster_by_participant_id.get(p.id, []))
+            if not players and not is_team_league and " / " in display_name:
+                players = [part.strip() for part in display_name.split(" / ") if part.strip()]
+            team_columns.append({"name": display_name, "players": players})
+
+        num_teams = len(team_columns)
+        if num_teams == 0:
+            col_count = 1
+            team_bands = []
+        else:
+            num_bands = (num_teams + 5) // 6 if num_teams > 6 else 1
+            col_count = (num_teams + num_bands - 1) // num_bands
+            col_width_pct = f"{100.0 / col_count:.2f}%"
+            team_bands = []
+            for start in range(0, num_teams, col_count):
+                band_cols = team_columns[start : start + col_count]
+                while len(band_cols) < col_count:
+                    band_cols.append({"name": "", "players": []})
+                max_players = max((len(c["players"]) for c in band_cols), default=0)
+                player_rows = [
+                    [c["players"][r_idx] if r_idx < len(c["players"]) else "" for c in band_cols]
+                    for r_idx in range(max_players)
+                ]
+                team_bands.append(
+                    {
+                        "teams": [c["name"] for c in band_cols],
+                        "col_width_pct": col_width_pct,
+                        "rows": player_rows,
+                    }
+                )
+
+        fixture_rows = []
+        for m in sorted(matches, key=lambda x: (x.round or 0, x.match_number or 0, x.id)):
+            p1_name = (
+                (m.participant1.name or "TBD")
+                if is_team_league and m.participant1
+                else cls.format_participant_name(m.participant1, player_cache=player_cache)
+            )
+            p2_name = (
+                (m.participant2.name or "TBD")
+                if is_team_league and m.participant2
+                else cls.format_participant_name(m.participant2, player_cache=player_cache)
+            )
+            if m.score1 and m.score2:
+                score_text = f"{m.score1} – {m.score2}"
+            elif m.score1:
+                score_text = m.score1
+            else:
+                score_text = "—"
+            time_parts = []
+            if m.scheduled_time:
+                time_parts.append(m.scheduled_time.strftime("%d %b %H:%M"))
+            if m.court_name:
+                time_parts.append(m.court_name)
+            fixture_rows.append(
+                {
+                    "match_number": m.match_number or m.id,
+                    "round": m.round or 1,
+                    "p1_name": p1_name,
+                    "p2_name": p2_name,
+                    "winner_side": 1
+                    if m.winner_id and m.winner_id == m.participant1_id
+                    else (2 if m.winner_id and m.winner_id == m.participant2_id else 0),
+                    "score": score_text,
+                    "status": (m.status or "scheduled").replace("_", " ").title(),
+                    "schedule": " • ".join(time_parts) if time_parts else "TBD",
+                }
+            )
+
+        meta_parts = []
+        if start_time:
+            meta_parts.append(f"Start: {start_time}")
+        if assigned_courts:
+            meta_parts.append(f"Courts: {assigned_courts}")
+        return {
+            "title": title,
+            "meta": " | ".join(meta_parts),
+            "is_team_league": is_team_league,
+            "col_count": col_count,
+            "team_bands": team_bands,
+            "standings": standings_rows,
+            "fixtures": fixture_rows,
+        }
+
+    @classmethod
     def adapt(cls, tournament: Tournament, category: Category) -> Dict[str, Any]:
         """
         Load authoritative persisted draw and adapt it into presentation pages.
+        Supports Knockout brackets, Group Stage pools, Round Robin leagues, or combined stages.
         Does NOT alter or regenerate any records.
         """
-        matches = (
+        all_top_matches = (
             Match.query.options(
                 db.joinedload(Match.participant1),
                 db.joinedload(Match.participant2),
@@ -282,20 +499,29 @@ class DrawExportAdapter:
             )
             .filter(
                 Match.category_id == category.id,
-                Match.match_type == "knockout",
                 Match.parent_match_id.is_(None),
             )
             .order_by(Match.round, Match.match_number)
             .all()
         )
 
-        if not matches:
+        knockout_matches = [m for m in all_top_matches if m.match_type == "knockout"]
+        pool_matches = [
+            m
+            for m in all_top_matches
+            if m.match_type in ("group_stage", "round_robin", "doubles_round_robin")
+        ]
+        # Fallback if a format stored top-level matches with another match_type
+        if not knockout_matches and not pool_matches and all_top_matches:
+            knockout_matches = all_top_matches
+
+        if not knockout_matches and not pool_matches:
             raise ValueError(
-                f"No saved knockout draw exists for category '{category.name}' (ID {category.id}). "
+                f"No saved draw exists for category '{category.name}' (ID {category.id}). "
                 "Draw must be generated through the application workflow first."
             )
 
-        # Organize matches by round
+        matches = knockout_matches
         rounds_dict: Dict[int, List[Match]] = {}
         for m in matches:
             rounds_dict.setdefault(m.round, []).append(m)
@@ -303,10 +529,10 @@ class DrawExportAdapter:
         for r in rounds_dict:
             rounds_dict[r].sort(key=lambda x: x.match_number)
 
-        total_rounds = max(rounds_dict.keys())
+        total_rounds = max(rounds_dict.keys()) if rounds_dict else 0
         r1_matches = rounds_dict.get(1, [])
         num_r1_matches = len(r1_matches)
-        bracket_size = num_r1_matches * 2
+        bracket_size = num_r1_matches * 2 if num_r1_matches else len(category.participants or [])
 
         # Tournament metadata
         venue = None
@@ -390,10 +616,14 @@ class DrawExportAdapter:
                 for m in m_list
             ]
 
-        # Multi-page layout generation based on draw size
         pages: List[Dict[str, Any]] = []
+        if pool_matches:
+            pages.extend(cls._build_pool_pages(category, pool_matches, player_cache=player_cache))
 
-        if num_r1_matches <= 16:
+        # Group Stage PDF shows teams per group (3 groups per page) without fixture/KO clutter
+        include_knockout_pages = bool(knockout_matches) and category.format != "group_stage"
+
+        if include_knockout_pages and num_r1_matches <= 16:
             # CASE 1: 8, 16, or 32 participants -> Single Comprehensive Bracket Page
             round_matches_list = [formatted_rounds[r] for r in range(1, total_rounds + 1)]
             champ_target = {
@@ -420,7 +650,7 @@ class DrawExportAdapter:
                 }
             )
 
-        elif num_r1_matches <= 32 and total_rounds >= 6:
+        elif include_knockout_pages and num_r1_matches <= 32 and total_rounds >= 6:
             # CASE 2: 64 participants with 6 rounds -> 5 Pages (4 Quarters + Finals Stage)
             total_pages = 5
             # Quarters 1 to 4
@@ -498,7 +728,7 @@ class DrawExportAdapter:
                 }
             )
 
-        elif num_r1_matches <= 32 and total_rounds == 5:
+        elif include_knockout_pages and num_r1_matches <= 32 and total_rounds == 5:
             # CASE 3: 58-64 participants with 5 rounds -> 3 Pages (Top Half, Bottom Half, Finals Stage)
             total_pages = 3
             # Top Half: R1 1..16, R2 1..8, R3 1..4, R4 1..2
@@ -587,7 +817,7 @@ class DrawExportAdapter:
                 }
             )
 
-        elif num_r1_matches == 64:
+        elif include_knockout_pages and num_r1_matches == 64:
             # CASE 4: 128 participants -> 9 Pages (8 Sections + Finals Stage)
             total_pages = 9
             for s in range(8):
@@ -654,31 +884,39 @@ class DrawExportAdapter:
             )
 
         else:
-            # Fallback for arbitrary size: render all rounds on single scalable page
-            round_matches_list = [formatted_rounds[r] for r in range(1, total_rounds + 1)]
-            champ_target = {
-                "type": "champion",
-                "title": "CHAMPION",
-                "name": champion_name,
-                "seed": champion_seed,
-            }
-            grid_cells = cls.build_grid_cells(round_matches_list, champ_target)
-            round_headers = [
-                cls.get_round_name(r, total_rounds) for r in range(1, total_rounds + 1)
-            ]
-
-            pages.append(
-                {
-                    "page_num": 1,
-                    "total_pages": 1,
-                    "section_badge": "Official Championship Draw",
-                    "section_title": f"{bracket_size}-Player Draw",
-                    "section_subtitle": "Complete Bracket Progression",
-                    "round_headers": round_headers,
-                    "grid_cells": grid_cells,
-                    "is_final_page": True,
+            if include_knockout_pages:
+                # Fallback for arbitrary size: render all rounds on single scalable page
+                round_matches_list = [formatted_rounds[r] for r in range(1, total_rounds + 1)]
+                champ_target = {
+                    "type": "champion",
+                    "title": "CHAMPION",
+                    "name": champion_name,
+                    "seed": champion_seed,
                 }
-            )
+                grid_cells = cls.build_grid_cells(round_matches_list, champ_target)
+                round_headers = [
+                    cls.get_round_name(r, total_rounds) for r in range(1, total_rounds + 1)
+                ]
+
+                pages.append(
+                    {
+                        "page_num": 1,
+                        "total_pages": 1,
+                        "section_badge": "Official Championship Draw",
+                        "section_title": f"{bracket_size}-Player Draw",
+                        "section_subtitle": "Complete Bracket Progression",
+                        "round_headers": round_headers,
+                        "grid_cells": grid_cells,
+                        "is_final_page": True,
+                    }
+                )
+
+        total_out_pages = len(pages)
+        for p_idx, page_dict in enumerate(pages, start=1):
+            page_dict.setdefault("layout", "bracket")
+            page_dict["page_num"] = p_idx
+            page_dict["total_pages"] = total_out_pages
+            page_dict["is_final_page"] = p_idx == total_out_pages
 
         return {
             "tournament_name": tournament.name,

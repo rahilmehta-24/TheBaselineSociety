@@ -2,9 +2,9 @@
 
 **Document Status:** Approved  
 **Source of Truth:** Inherits from [`INTEGRATIONS.md`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/INTEGRATIONS.md), [`ARCHITECTURE.md`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/ARCHITECTURE.md), and [`FEATURES.md`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/FEATURES.md)  
-**Test Framework:** Python Standard Library `unittest` (compatible with `pytest`)  
-**Active Test Suite:** 82 Automated Unit & Integration Tests Passing (14.5s execution time)  
-**Last Updated:** November 2026  
+**Test Framework:** `pytest` / Python Standard Library `unittest`  
+**Active Test Suite:** 254 Automated Tests Collected Across 28 Modules  
+**Last Updated:** December 2026  
 
 ---
 
@@ -20,21 +20,35 @@ To guarantee enterprise-grade stability during high-stakes tournament finals, To
 
 ## 2. Test Suite Inventory
 
-The automated test suite spans 8 specialized test modules covering 82 distinct test scenarios:
+The automated test suite spans **28 test modules** (`254` collected tests) including core Group Stage, PDF, Security, and RBAC suites:
 
 ```
 tests/
-├── test_team_league.py              # 18 tests (49 KB) - Group stage, rubber math, drafts, schedulers
-├── test_security_remediation.py     # 4 tests (5 KB)   - BOLA / IDOR protection, JWT tokens
-├── test_migrations.py               # 6 tests (3.4 KB) - Alembic migration integrity, SQLite batch mode
-├── test_draw_pdf_export.py          # 12 tests (23 KB) - Bracket PDF rendering, ETag caching
-├── test_order_of_play_pdf_export.py # 10 tests (16 KB) - Daily court schedule PDF generation
-├── test_participants_pdf_export.py  # 10 tests (16.5 KB)- Player rosters & check-in PDF exports
-├── test_admin_approval_box.py       # 12 tests (16 KB) - Registration verification & payment transitions
-└── test_rbac.py                     # 10 tests (18 KB) - RBAC roles, staff delegation, PIN, anti-conflict, locking
+├── test_group_stage_workflow_upgrades.py # Dynamic K=S+2D splits, ballot chit checkpoints, setup lock, 3-tab UI & save-score-progress
+├── test_group_structure_and_lucky_losers.py # Group split recommendation & Lucky Loser normalization
+├── test_team_league.py                   # Group stage, rubber math, drafts, schedulers
+├── test_round_robin_tournament_design.py # Round robin matrix scoring & standings
+├── test_format_rules_alignment.py        # Role-gated format options & rulebook alignment
+├── test_format_scoring_isolation.py      # Per-format scoring rule isolation
+├── test_security_remediation.py          # BOLA / IDOR protection, JWT tokens
+├── test_migrations.py                    # Alembic migration integrity, SQLite batch mode
+├── test_draw_pdf_export.py               # Bracket PDF rendering, ETag caching
+├── test_order_of_play_pdf_export.py      # Daily court schedule PDF generation
+├── test_participants_pdf_export.py       # Player rosters & check-in PDF exports
+├── test_admin_approval_box.py            # Registration verification & payment transitions
+├── test_rbac.py                          # RBAC roles, staff delegation, PIN, anti-conflict, locking
+└── ... (15 additional integration, academy, registration, mobile API & analytics suites)
 ```
 
 ### 2.1 Detailed Module Breakdown
+
+#### 2.1.0 `test_group_stage_workflow_upgrades.py`
+End-to-end verification of the streamlined Group Stage + Knockout workflow:
+* `test_01_dynamic_singles_doubles_split_and_rubbers`: Verifies `derive_team_rubber_split` ($K = S + 2D$), custom tie clinch target calculation, dynamic rubber generation, and zero-dummy-data enforcement.
+* `test_02_save_draft_progress_per_card_and_group_swaps_and_public_lock`: Verifies per-card ballot chit draft saving (`save_team_draft_progress`), reversible setup jumps while in `setup`, automatic setup locking upon `start_category`, and non-admin hiding on public views.
+* `test_03_remove_under_dev_tag_and_enrolled_players_grouped`: Confirms removal of placeholder tags and verifies `Enrolled Players` grouping by athlete with `Sr. No`.
+* `test_04_unified_tabs_fixtures_visible_and_tie_score_progress`: Verifies unified 3-tab Group Stage layout for admins (`1. Squads & Tiers`, `2. Lineups & Score Progress`, `3. Knockouts & Finals`), visible fixtures on `All Groups`, custom `2S + 2D` rubber labels, and JSON tie `save-score-progress` (partial progress, 3–3 tiebreak requirement, and tie clinch auto-winner).
+* `test_05_create_and_manage_live_formula_preview`: Confirms `createLiveFormulaBox` / `manageLiveFormulaBox` and 1-player-per-match slot previews render properly.
 
 #### 2.1.1 `test_team_league.py`
 Comprehensive verification of the Group Stage Team League engine:
@@ -119,12 +133,11 @@ class IsolatedTestCase(unittest.TestCase):
 
 ### 4.1 Run Entire Test Suite
 ```bash
-python -m unittest discover tests -v
+./venv/bin/python -m pytest -q
 ```
-*Expected Output:*
-```text
-Ran 82 tests in 14.520s
-OK
+Or run the Group Stage / Category regression subset (`63 passed`):
+```bash
+./venv/bin/python -m pytest tests/test_group_stage_workflow_upgrades.py tests/test_migrations.py tests/test_group_structure_and_lucky_losers.py tests/test_team_league.py tests/test_format_rules_alignment.py tests/test_format_scoring_isolation.py tests/test_rbac.py tests/test_round_robin_tournament_design.py -q
 ```
 
 ### 4.2 Run Specific Test File

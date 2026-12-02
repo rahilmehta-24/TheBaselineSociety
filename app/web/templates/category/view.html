@@ -259,15 +259,26 @@
 
     <!-- In-Page Section Subnav -->
     {% if not is_export %}
-    {% if category.format == 'group_stage' and not is_admin_viewer %}
-    <!-- Public / Player 3-Tab View: Squads & Tiers | Lineups & Score Progress | Knockouts & Finals -->
+    {% if category.format == 'group_stage' %}
+    <!-- Unified 3-Tab Workspace: Teams & Squads | Lineups & Score Progress | Knockouts & Finals -->
     <div class="category-subnav-bar" id="publicGsTabBar" style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.55rem 0.85rem; border-radius: var(--radius-lg); margin-bottom: 1.25rem;">
-        <span style="font-size: 0.76rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-right: 0.35rem;">Player View:</span>
+        <span style="font-size: 0.76rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-right: 0.35rem;">
+            {% if is_admin_viewer %}Admin View:{% else %}Player View:{% endif %}
+        </span>
         <button type="button" id="pubTabBtn-squads" onclick="switchPublicGsTab('squads')" class="btn btn-sm btn-secondary subnav-pill" style="cursor: pointer;">1. Squads &amp; Tiers</button>
         <button type="button" id="pubTabBtn-lineups" onclick="switchPublicGsTab('lineups')" class="btn btn-sm btn-primary subnav-pill" style="cursor: pointer;">2. Lineups &amp; Score Progress</button>
         <button type="button" id="pubTabBtn-knockout" onclick="switchPublicGsTab('knockout')" class="btn btn-sm btn-secondary subnav-pill" style="cursor: pointer;">3. Knockouts &amp; Finals</button>
         <div style="margin-left: auto; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+            {% if is_admin_viewer %}
+            <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#rules" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.32rem 0.75rem; font-size: 0.8rem;">
+                Step 1: Rules &amp; Groups
+            </a>
+            <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-sm btn-secondary" style="font-weight: 700; border-radius: 9999px; padding: 0.32rem 0.75rem; font-size: 0.8rem; background: rgba(201,165,92,0.18); color: #7A5F1E; border: 1px solid rgba(122,95,30,0.35);">
+                Step 2: Tiers &amp; Teams
+            </a>
+            {% else %}
             <span style="font-size: 0.75rem; font-weight: 700; color: #0F3D2E; background: rgba(15,61,46,0.10); border: 1px solid rgba(15,61,46,0.22); padding: 0.2rem 0.65rem; border-radius: 9999px;">Read-Only • Settings Hidden</span>
+            {% endif %}
             <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
                 <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Order of Play
             </a>
@@ -333,16 +344,25 @@
     </details>
     {% endif %}
 
-    {% if not is_export and category.format == 'group_stage' and not is_admin_viewer %}
-    <!-- PUBLIC / PLAYER TAB 1: SQUADS & CONFIRMED TIERS (READ-ONLY) -->
+    {% if not is_export and category.format == 'group_stage' %}
+    <!-- TAB 1: TEAMS, SQUADS & CONFIRMED TIERS (ADMIN + PUBLIC/PLAYER) -->
     <div id="public-squads-panel" style="display: none; margin-bottom: 2rem;">
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem;">
                 <div>
-                    <h2 style="margin: 0; font-size: 1.3rem;">Confirmed Squads &amp; Group Schedules</h2>
-                    <p style="margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--text-muted);">Admin-confirmed team rosters, group timings &amp; skill tiers (Read-Only).</p>
+                    <h2 style="margin: 0; font-size: 1.3rem;">Confirmed Teams, Squads &amp; Group Schedules</h2>
+                    <p style="margin: 0.2rem 0 0; font-size: 0.82rem; color: var(--text-muted);">
+                        {% if is_admin_viewer %}Review all formed teams, group allocations, session timings &amp; player tiers ({{ singles_count }}S + {{ doubles_count }}D, K={{ players_per_team }}).{% else %}Admin-confirmed team rosters, group timings &amp; skill tiers (Read-Only).{% endif %}
+                    </p>
                 </div>
-                <span style="font-size: 0.78rem; font-weight: 700; color: #065F46; background: rgba(5,150,105,0.12); padding: 0.2rem 0.65rem; border-radius: 9999px;">{{ participants|length }} Squads</span>
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    <span style="font-size: 0.78rem; font-weight: 700; color: #065F46; background: rgba(5,150,105,0.12); padding: 0.2rem 0.65rem; border-radius: 9999px;">{{ participants|length }} Teams</span>
+                    {% if is_admin_viewer and category.status == 'setup' %}
+                    <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}#stageTeams" class="btn btn-sm btn-secondary" style="font-weight: 700;">
+                        {% if participants %}Edit Teams &amp; Tiers →{% else %}Form Teams Now →{% endif %}
+                    </a>
+                    {% endif %}
+                </div>
             </div>
             {% if groups_data %}
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
@@ -350,7 +370,7 @@
                 <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem;">
                     <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.4rem;">
                         <strong style="font-size: 1.05rem; color: var(--accent-primary);">{{ g_info.group.name }}</strong>
-                        <span style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">{{ g_info.standings|length }} Squads</span>
+                        <span style="font-size: 0.75rem; font-weight: 700; color: var(--text-secondary);">{{ g_info.standings|length }} Teams</span>
                     </div>
                     {% for tm in g_info.standings %}
                     <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 0.6rem 0.75rem;">
@@ -365,6 +385,8 @@
                             {% endfor %}
                         </div>
                     </div>
+                    {% else %}
+                    <div style="font-size: 0.82rem; color: var(--text-muted); font-style: italic; padding: 0.5rem 0;">No teams assigned to this group yet.</div>
                     {% endfor %}
                     {% if g_info.group.start_time or g_info.group.assigned_courts or g_info.group.session_label %}
                     <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.5rem 0.65rem; font-size: 0.78rem; color: var(--text-primary); font-weight: 600;">
@@ -374,6 +396,33 @@
                     {% endif %}
                 </div>
                 {% endfor %}
+            </div>
+            {% elif participants %}
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0.85rem; margin-bottom: 1.5rem;">
+                {% for tm in participants %}
+                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem;">
+                    <div style="font-weight: 750; font-size: 0.95rem; color: var(--text-primary); margin-bottom: 0.4rem;">
+                        {{ tm.name }}{% if tm.captain_name %} <span style="font-weight: 500; font-size: 0.82em; color: var(--text-muted);">(C: {{ tm.captain_name }})</span>{% endif %}
+                    </div>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: 0.78rem;">
+                        {% for m in tm.team_members|sort(attribute='roster_order') %}
+                        <span style="background: var(--bg-card); padding: 0.15rem 0.45rem; border-radius: 4px; border: 1px solid var(--border-color); color: var(--text-secondary);">
+                            {% if m.tier %}<strong>{{ m.tier }}:</strong> {% endif %}{{ m.player.name }}
+                        </span>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div style="background: var(--bg-secondary); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); padding: 1.5rem; text-align: center; margin-bottom: 1.5rem;">
+                <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">No Teams Formed Yet</div>
+                <p style="margin: 0 0 0.85rem; font-size: 0.84rem; color: var(--text-muted);">
+                    Assign approved players into Skill Tiers and draw chits (or 1-Click Auto-Fill) to build teams.
+                </p>
+                {% if is_admin_viewer %}
+                <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-primary btn-small" style="font-weight: 700;">Go to Step 2: Assign Tiers &amp; Form Teams →</a>
+                {% endif %}
             </div>
             {% endif %}
 
@@ -1213,7 +1262,7 @@
             </div>
             {% endif %}
 
-            <div class="group-fixtures-container" style="{% if (active_group_param == 'all' or not active_group_param) and groups_data and groups_data|length > 1 %}display: none;{% endif %}">
+            <div class="group-fixtures-container" style="{% if category.format != 'group_stage' and (active_group_param == 'all' or not active_group_param) and groups_data and groups_data|length > 1 %}display: none;{% endif %}">
             {% set ns_team = namespace(has_rubbers=false) %}
             {% for m in group_info.matches %}
                 {% if m.sub_matches and m.sub_matches|length > 0 %}
@@ -1227,10 +1276,10 @@
             {% endif %}
             <div class="group-fixtures-header" style="margin-top: 1.5rem; margin-bottom: 0.75rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
                 <h4 style="margin: 0; font-size: 1.15rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
-                    <span><svg class="icon icon-xs" style="margin-right: 4px;"><use href="#icon-tennis"></use></svg>{{ group_info.group.name }} Team Fixtures &amp; 3 Rubbers</span>
+                    <span><svg class="icon icon-xs" style="margin-right: 4px;"><use href="#icon-tennis"></use></svg>{{ group_info.group.name }} Ties — Lineups &amp; Score Progress ({{ (singles_count or 1) + (doubles_count or 2) }} Rubbers)</span>
                 </h4>
                 <span style="font-size: 0.8rem; color: var(--text-muted); background: var(--bg-card); padding: 0.25rem 0.65rem; border-radius: 9999px; border: 1px solid var(--border-color);">
-                    1 Singles &amp; 2 Doubles per tie
+                    {{ singles_count or 1 }} Singles &amp; {{ doubles_count or 2 }} Doubles per tie
                 </span>
             </div>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
@@ -1427,24 +1476,87 @@
                                     </div>
                                 </div>
 
-                                <!-- Action Button Column -->
+                                <!-- Inline Score Progress / Details Column -->
                                 {% if is_admin_viewer %}
-                                <div style="flex-shrink: 0; border-left: 1px solid var(--border-color); padding-left: 0.65rem; display: flex; align-items: center;">
-                                    <button type="button" 
-                                        class="btn btn-secondary btn-small" 
-                                        style="padding: 0.35rem 0.55rem; font-size: 0.75rem; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.25rem;" 
-                                        onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ (r.p1_player1.name if r.p1_player1 else (fixture.participant1.name if fixture.participant1 else 'P1'))|escape }}', {{ r.participant1_id or 'null' }}, '{{ (r.p2_player1.name if r.p2_player1 else (fixture.participant2.name if fixture.participant2 else 'P2'))|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'games', 1, {{ category.total_games or 7 }}, null, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'rubber')">
-                                        <svg class="icon icon-xs"><use href="#icon-edit"></use></svg> Score
-                                    </button>
+                                <div style="flex-shrink: 0; border-left: 1px solid var(--border-color); padding-left: 0.6rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
+                                    <div style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                                        <input type="number" min="0" max="30"
+                                            id="tie-r-{{ r.id }}-p1"
+                                            data-fixture-id="{{ fixture.id }}"
+                                            data-rubber-id="{{ r.id }}"
+                                            class="form-input tie-inline-score-input"
+                                            value="{{ s1 if s1 != '-' and (s1|string).isdigit() else '' }}"
+                                            placeholder="0"
+                                            oninput="onInlineTieScoreChange({{ fixture.id }}, {{ r.id }}, {{ tiebreak_trigger or 3 }})"
+                                            style="width: 44px; padding: 0.22rem 0.25rem; text-align: center; font-weight: 800; font-size: 0.82rem;"
+                                            title="P1 Games">
+                                        <span style="font-weight: 800; color: var(--text-muted);">–</span>
+                                        <input type="number" min="0" max="30"
+                                            id="tie-r-{{ r.id }}-p2"
+                                            data-fixture-id="{{ fixture.id }}"
+                                            data-rubber-id="{{ r.id }}"
+                                            class="form-input tie-inline-score-input"
+                                            value="{{ s2 if s2 != '-' and (s2|string).isdigit() else '' }}"
+                                            placeholder="0"
+                                            oninput="onInlineTieScoreChange({{ fixture.id }}, {{ r.id }}, {{ tiebreak_trigger or 3 }})"
+                                            style="width: 44px; padding: 0.22rem 0.25rem; text-align: center; font-weight: 800; font-size: 0.82rem;"
+                                            title="P2 Games">
+                                        <button type="button"
+                                            class="btn btn-secondary btn-small"
+                                            style="padding: 0.25rem 0.45rem; font-size: 0.72rem; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.2rem;"
+                                            title="Open detailed score modal (walkover, retirement, schedule)"
+                                            onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ (r.p1_player1.name if r.p1_player1 else (fixture.participant1.name if fixture.participant1 else 'P1'))|escape }}', {{ r.participant1_id or 'null' }}, '{{ (r.p2_player1.name if r.p2_player1 else (fixture.participant2.name if fixture.participant2 else 'P2'))|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'games', 1, {{ category.total_games or 7 }}, null, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'rubber')">
+                                            <svg class="icon icon-xs"><use href="#icon-edit"></use></svg>
+                                        </button>
+                                    </div>
+                                    <div id="tie-r-{{ r.id }}-tb-wrap" style="display: none; align-items: center; gap: 0.2rem; background: rgba(201,165,92,0.18); border: 1px solid rgba(122,95,30,0.35); padding: 0.18rem 0.35rem; border-radius: 6px; font-size: 0.7rem; font-weight: 700; color: #78350F;">
+                                        <span>7-pt TB:</span>
+                                        <input type="number" min="0" max="30" id="tie-r-{{ r.id }}-tb1" class="form-input" placeholder="7" style="width: 38px; padding: 0.12rem; text-align: center; font-size: 0.75rem; font-weight: 700;">
+                                        <span>–</span>
+                                        <input type="number" min="0" max="30" id="tie-r-{{ r.id }}-tb2" class="form-input" placeholder="4" style="width: 38px; padding: 0.12rem; text-align: center; font-size: 0.75rem; font-weight: 700;">
+                                    </div>
                                 </div>
                                 {% endif %}
                             </div>
                         </div>
                         {% endfor %}
+
+                        {% if is_admin_viewer and fixture.sub_matches %}
+                        <div class="tie-inline-score-form" style="margin-top: 0.35rem; padding-top: 0.6rem; border-top: 1px dashed var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                            <span id="tie-progress-status-{{ fixture.id }}" style="font-size: 0.74rem; color: var(--text-muted); font-weight: 600;">
+                                Sum = {{ category.total_games or 7 }} games ({{ tiebreak_trigger or 3 }}–{{ tiebreak_trigger or 3 }} triggers 7-pt TB) or partial live score
+                            </span>
+                            <button type="button" onclick="saveInlineTieScoreProgress({{ fixture.id }}, this)" class="btn btn-primary btn-small" style="font-weight: 700; white-space: nowrap;">
+                                Save Score Progress ✓
+                            </button>
+                        </div>
+                        {% endif %}
                     </div>
                     {% endif %}
                 </div>
                 {% endfor %}
+            </div>
+            {% else %}
+            {% if category.format == 'group_stage' %}
+            <!-- Group Stage Pre-Start Call-To-Action when no matches exist yet -->
+            <div style="margin-top: 1.25rem; margin-bottom: 1.5rem; background: var(--bg-secondary); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); padding: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                <div>
+                    <div style="font-weight: 750; font-size: 0.95rem; color: var(--text-primary);">{{ group_info.group.name }} Lineups &amp; Ties Pending Fixture Generation</div>
+                    <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.2rem;">
+                        {% if is_admin_viewer %}Form teams in Step 2 and click Launch Fixtures &amp; Order of Play so team ties, Captain Lineup slips, and Rubber Scoring appear here.{% else %}Ties and lineups will appear once the organizer starts the category matches.{% endif %}
+                    </div>
+                </div>
+                {% if is_admin_viewer %}
+                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" style="font-weight: 700;">Go to Step 2: Tiers &amp; Teams</a>
+                    {% if participants|length >= 2 and category.status == 'setup' %}
+                    <form method="POST" action="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
+                        <input type="hidden" name="action" value="start_category">
+                        <button type="submit" class="btn btn-primary btn-small" style="font-weight: 700;">Launch Ties &amp; Start →</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endif %}
             </div>
             {% else %}
             <!-- Non-Team Group Matches List -->
@@ -1491,6 +1603,7 @@
                     {% endfor %}
                 </div>
             </div>
+            {% endif %}
             {% endif %}
             </div><!-- /.group-fixtures-container -->
         </div>
@@ -1687,7 +1800,78 @@
     </div>
     {% endif %}
 
-    
+    {% if not groups_data and category.format == 'group_stage' %}
+    <!-- GROUP STAGE PRE-FIXTURES WORKSPACE (When teams/groups not launched yet) -->
+    <div id="groups-section" class="groups-section">
+        <div id="fixtures" style="scroll-margin-top: 80px;"></div>
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.75rem; text-align: center; margin-bottom: 1.5rem;">
+            <h3 style="margin: 0 0 0.5rem 0; font-size: 1.25rem; color: var(--text-primary);">Lineups &amp; Score Progress — Ready Once Teams &amp; Ties Launch</h3>
+            <p style="margin: 0 0 1.1rem; font-size: 0.88rem; color: var(--text-muted); max-width: 620px; margin-left: auto; margin-right: auto;">
+                {% if participants|length >= 2 %}
+                    {{ participants|length }} teams are formed. Generate the group fixtures to unlock Captain Lineup slips and rubber scoring here.
+                {% else %}
+                    Step 1 (Rules &amp; Players) and Step 2 (Skill Tiers &amp; Team Formation) create the squads before generating group ties.
+                {% endif %}
+            </p>
+            {% if is_admin_viewer %}
+            <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+                <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-primary" style="font-weight: 700;">
+                    Open Step 2: Tiers &amp; Team Formation →
+                </a>
+                {% if participants|length >= 2 and category.status == 'setup' %}
+                <form method="POST" action="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
+                    <input type="hidden" name="action" value="start_category">
+                    <button type="submit" class="btn btn-success" style="font-weight: 700;">Launch Ties &amp; Order of Play →</button>
+                </form>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if category.format == 'group_stage' and not rounds %}
+    <!-- KNOCKOUTS & FINALS PLACEHOLDER PANEL (Shown in Tab 3 before Knockout Bracket Starts) -->
+    <div id="gs-knockout-empty-panel" style="display: none; margin-bottom: 2rem;">
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem;">
+                <div>
+                    <h2 style="margin: 0; font-size: 1.3rem;">Knockouts &amp; Finals Stage</h2>
+                    <p style="margin: 0.25rem 0 0; font-size: 0.84rem; color: var(--text-muted);">
+                        Top qualifiers (plus Lucky Losers if configured) advance into the Single-Elimination bracket once all group ties finish.
+                    </p>
+                </div>
+                {% if knockout_preview %}
+                <span style="font-size: 0.78rem; font-weight: 700; color: #0F3D2E; background: rgba(15,61,46,0.08); border: 1px solid rgba(15,61,46,0.22); padding: 0.25rem 0.7rem; border-radius: 9999px;">
+                    {{ knockout_preview.target_bracket }}-Team Bracket
+                </span>
+                {% endif %}
+            </div>
+            {% if groups_data and pending_group_count is defined and pending_group_count == 0 and is_admin_viewer %}
+                <div style="padding: 1rem; background: rgba(5,150,105,0.08); border: 1px solid rgba(5,150,105,0.28); border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                    <strong style="color: #065F46;">All group ties are complete — ready to generate Knockout Stage!</strong>
+                    {% if knockout_preview and knockout_preview.slots_to_fill > 0 %}
+                    <button type="button" onclick="openLuckyLoserModal()" class="btn btn-success btn-small" style="font-weight: 700;">Select Lucky Losers &amp; Start Knockout →</button>
+                    {% else %}
+                    <form method="POST" action="{{ url_for('category.start_knockout_stage', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-success btn-small" style="font-weight: 700;">Start Knockout Stage →</button>
+                    </form>
+                    {% endif %}
+                </div>
+            {% else %}
+                <div style="padding: 1rem; background: var(--bg-secondary); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); font-size: 0.85rem; color: var(--text-secondary);">
+                    {% if total_group_matches %}
+                        {{ pending_group_count }} of {{ total_group_matches }} group stage tie(s) still remaining before Knockouts unlock.
+                    {% else %}
+                        Complete Step 2 (Team Formation) and Group Stage ties first to seed the Knockout Bracket.
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
     {% if not groups_data and category.format in ['round_robin', 'doubles_round_robin'] %}
     <div id="groups-section" class="groups-section">
         <div id="fixtures" style="scroll-margin-top: 80px;"></div>
@@ -2208,22 +2392,23 @@ function switchGroupView(groupId, btnElement, saveToStorage = true) {
 
     const panes = document.querySelectorAll('.group-view-pane');
 
+    const isGroupStageTeamView = {{ 'true' if category.format == 'group_stage' else 'false' }};
     if (groupId === 'all') {
-        // Show all group panes with their standings tables (leaderboards), hide all fixtures
+        // Show all group panes with their standings tables; for group_stage keep fixtures visible too!
         panes.forEach(pane => {
             pane.style.display = '';
             const sc = pane.querySelector('.group-standings-container');
             if (sc) sc.style.display = '';
             const fc = pane.querySelector('.group-fixtures-container');
-            if (fc) fc.style.display = 'none';
+            if (fc) fc.style.display = isGroupStageTeamView ? '' : 'none';
         });
     } else {
-        // Show only the selected group pane, show its fixtures, hide its standings table
+        // Show only the selected group pane; for group_stage keep both standings and fixtures visible!
         panes.forEach(pane => {
             if (pane.getAttribute('data-group-id') === String(groupId)) {
                 pane.style.display = '';
                 const sc = pane.querySelector('.group-standings-container');
-                if (sc) sc.style.display = 'none';
+                if (sc) sc.style.display = isGroupStageTeamView ? '' : 'none';
                 const fc = pane.querySelector('.group-fixtures-container');
                 if (fc) fc.style.display = '';
             } else {
@@ -2711,11 +2896,13 @@ function switchPublicGsTab(tabName) {
     const squadsPanel = document.getElementById('public-squads-panel');
     const groupsSection = document.getElementById('groups-section');
     const bracketSection = document.querySelector('.bracket-section');
+    const knockoutEmptyPanel = document.getElementById('gs-knockout-empty-panel');
     const podiumSection = document.querySelector('.podium-container');
 
     if (squadsPanel) squadsPanel.style.display = tabName === 'squads' ? 'block' : 'none';
     if (groupsSection) groupsSection.style.display = tabName === 'lineups' ? 'block' : 'none';
     if (bracketSection) bracketSection.style.display = tabName === 'knockout' ? 'block' : 'none';
+    if (knockoutEmptyPanel) knockoutEmptyPanel.style.display = tabName === 'knockout' ? 'block' : 'none';
     if (podiumSection) podiumSection.style.display = (tabName === 'knockout') ? 'block' : 'none';
 
     ['squads', 'lineups', 'knockout'].forEach(t => {
@@ -2723,6 +2910,12 @@ function switchPublicGsTab(tabName) {
         if (!btn) return;
         btn.className = 'btn btn-sm subnav-pill ' + (t === tabName ? 'btn-primary' : 'btn-secondary');
     });
+
+    try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('tab', tabName);
+        window.history.replaceState({}, '', u.toString());
+    } catch (e) {}
 
     if (tabName === 'knockout' && typeof layoutBracketTree === 'function') {
         requestAnimationFrame(() => {
@@ -2732,9 +2925,84 @@ function switchPublicGsTab(tabName) {
     }
 }
 
+function onInlineTieScoreChange(fixtureId, rubberId, tbTrigger) {
+    const p1 = document.getElementById(`tie-r-${rubberId}-p1`);
+    const p2 = document.getElementById(`tie-r-${rubberId}-p2`);
+    const tbWrap = document.getElementById(`tie-r-${rubberId}-tb-wrap`);
+    if (!p1 || !p2 || !tbWrap) return;
+    const v1 = parseInt(p1.value, 10);
+    const v2 = parseInt(p2.value, 10);
+    if (!isNaN(v1) && !isNaN(v2) && v1 === tbTrigger && v2 === tbTrigger) {
+        tbWrap.style.display = 'inline-flex';
+    } else {
+        tbWrap.style.display = 'none';
+    }
+}
+
+async function saveInlineTieScoreProgress(fixtureId, btnEl) {
+    const fixtureEl = document.getElementById(`fixture-${fixtureId}`);
+    if (!fixtureEl) return;
+    const p1Inputs = fixtureEl.querySelectorAll('.tie-inline-score-input[id$="-p1"]');
+    const rubbers = [];
+    p1Inputs.forEach(inp => {
+        const rId = parseInt(inp.dataset.rubberId, 10);
+        const p2Inp = document.getElementById(`tie-r-${rId}-p2`);
+        const tb1Inp = document.getElementById(`tie-r-${rId}-tb1`);
+        const tb2Inp = document.getElementById(`tie-r-${rId}-tb2`);
+        rubbers.push({
+            rubber_id: rId,
+            score1: inp.value,
+            score2: p2Inp ? p2Inp.value : '',
+            tb1: tb1Inp ? tb1Inp.value : '',
+            tb2: tb2Inp ? tb2Inp.value : ''
+        });
+    });
+
+    const stEl = document.getElementById(`tie-progress-status-${fixtureId}`);
+    const origBtn = btnEl ? btnEl.textContent : '';
+    if (btnEl) { btnEl.disabled = true; btnEl.textContent = 'Saving...'; }
+
+    try {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const resp = await fetch(`/tournaments/{{ tournament.url_slug }}/categories/{{ category.id }}/ties/${fixtureId}/save-score-progress`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ rubbers })
+        });
+        const data = await resp.json();
+        if (!data.success) {
+            if (stEl) {
+                stEl.textContent = data.error || 'Error saving score progress.';
+                stEl.style.color = '#DC2626';
+            } else {
+                alert(data.error || 'Error saving score progress.');
+            }
+            if (btnEl) { btnEl.disabled = false; btnEl.textContent = origBtn; }
+            return;
+        }
+        if (stEl) {
+            stEl.textContent = '✓ ' + (data.message || 'Score progress saved!');
+            stEl.style.color = '#065F46';
+        }
+        window.location.reload();
+    } catch (err) {
+        if (stEl) {
+            stEl.textContent = 'Network error saving score progress.';
+            stEl.style.color = '#DC2626';
+        }
+        if (btnEl) { btnEl.disabled = false; btnEl.textContent = origBtn; }
+    }
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     if (document.getElementById('publicGsTabBar')) {
-        switchPublicGsTab('lineups');
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = (urlParams.get('tab') || '').toLowerCase();
+        const initialTab = ['squads', 'lineups', 'knockout'].includes(tabParam) ? tabParam : 'lineups';
+        switchPublicGsTab(initialTab);
     }
 });
 

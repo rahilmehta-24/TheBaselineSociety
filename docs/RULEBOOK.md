@@ -38,15 +38,16 @@ In this format, every participant plays exactly one match against every other pa
 - **Rankings:** At any time during the Round Robin phase, the leaderboard ranks players based on `total points`.
 - **Knockout Stage Transition:** Round Robin categories allow organizers to click "Start Knockout Stage" after the matches conclude. The system will pull the top-ranked players directly into a Knockout bracket (e.g. Top 4 advance to Semi-Finals). The knockout stage points continue to be added to the cumulative total.
 
-### 2.3 Group Stage Team League (Multi-Rubber Ties)
+### 2.3 Group Stage Team League (Dynamic $K = S + 2D$ Multi-Rubber Ties)
 Specially engineered for club, corporate, and inter-team racquet sports leagues:
-- **Team Structure & Drafting:** Teams consist of 5 tiered players (Tiers A through E). Tiers A, B, C, and D fill the three rubbers; Tier E is the reserve/substitute slot. Supports **Mode A** (manual chit draw with duplicate prevention) and **Mode B** (auto-balanced tier draft distributing 1 player from each tier into each team).
-- **3-Rubber Fixture Structure:** Each team tie consists of 3 distinct rubbers:
-  - *Rubber 1:* Singles 1 (Tier A vs Tier A)
-  - *Rubber 2:* Doubles (Tier B + Tier C vs Tier B + Tier C)
-  - *Rubber 3:* Singles 2 / Decider (Tier D vs Tier D)
-- **Summation Scoring Rule ($T=7$):** Every rubber is played to exactly 7 total games ($G_1 + G_2 = 7$). At 3–3, an automatic tiebreak decides the 7th game (winning score 4–3). Walkovers and mid-match retirements award all remaining unplayed games to the non-retiring team.
-- **Tie Win Condition:** Exactly 21 games are contested across the 3 rubbers ($3 \times 7 = 21$). The first team to accumulate 11 games wins the tie.
+- **Team Structure & Drafting:** Team size $K$ (2–12, default $K=5$) syncs dynamically with Singles ($S$) and Doubles ($D$) matches ($K = S + 2D$, guaranteeing 1 player per match with zero repeats). Players are placed into skill tiers `A` through the $K$-th letter (up to `L`), supporting **Mode A** (manual ballot chit draw with duplicate prevention and per-card draft checkpoints) and **Mode B** (1-click auto-balanced tier draft). Setup steps remain freely editable and jumpable until matches launch (`start_category`), when Steps 1–4 lock automatically.
+- **Default 3-Rubber Composition ($K=5$: 1 Singles + 2 Doubles):**
+  - *Rubber 1:* Singles (Tier A vs Tier A)
+  - *Rubber 2:* Doubles 1 (Tier B + Tier C)
+  - *Rubber 3:* Doubles 2 (Tier D + Tier E)
+  - Custom configurations ($S, D$) generate $S + D$ rubbers proportionally with live slot previews.
+- **Summation Scoring Rule ($T=7$ default):** Every rubber is played to exactly $T$ total games ($G_1 + G_2 = T$). At $(T-1)/2$ each (e.g., `3–3`), an automatic 7-point tiebreak decides the final game (winning score `4–3`). Walkovers and mid-match retirements award all remaining unplayed games to the non-retiring team.
+- **Tie Win Condition:** For $R = S + D$ rubbers, a total of $R \times T$ games are contested (default $3 \times 7 = 21$), and the first team to accumulate $\lfloor (R \times T) / 2 \rfloor + 1$ games (11 by default) wins the tie. Organizers can save partial live rubber progress or auto-complete ties directly via the inline `Save Score Progress ✓` control.
 - **Standings Tiebreakers:** 1) Total Team Match Wins, 2) Head-to-Head between tied teams, 3) Total Games Differential, 4) Total Games Won.
 
 ## 3. Match Scoring Modes

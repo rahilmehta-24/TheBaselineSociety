@@ -15,6 +15,7 @@ Welcome to **TourneyPro**! This user guide walks you through every action you ca
    - [2.5 Downloading Matches and Standings Sheets](#25-downloading-matches-and-standings-sheets)
    - [2.6 Flexible Tournament Registration (Decoupled Formats)](#26-flexible-tournament-registration-decoupled-formats)
    - [2.7 Bulk CSV Participant Import](#27-bulk-csv-participant-import)
+   - [2.8 Group Stage + Knockout (Team League) Workflow](#28-group-stage--knockout-team-league-workflow)
 3. [For Court Scorers & Chair Umpires](#3-for-court-scorers--chair-umpires)
    - [3.1 Logging in with a 6-Digit Court PIN](#31-logging-in-with-a-6-digit-court-pin)
    - [3.2 Entering Live Tennis Match Scores](#32-entering-live-tennis-match-scores)
@@ -138,6 +139,24 @@ Organizers can onboard large groups of players via spreadsheet upload in seconds
 
 ---
 
+### 2.8 Group Stage + Knockout (Team League) Workflow
+TourneyPro provides a guided 4-step pipeline for Team Leagues where all setup steps remain freely jumpable back and forth until competition matches are launched (`Generate Fixtures & Order of Play`):
+
+1. **Division Rules (`1A`), Group Structure (`1B`) & Group Timings (`1C`):**
+   - Pick a quick Team Size chip (`2`–`8`) or adjust **Singles Matches ($S$)** and **Doubles Matches ($D$)** directly (`1A`). Team Size auto-calculates as $K = S + 2D$ (default $K=5$: `1S + 2D = 3 Rubbers`), with a live **1-Player-Per-Match (Zero Repeats)** preview.
+   - Choose your recommended Group Count ($G$), Qualifiers per Group ($q$), and **Lucky Losers** option in `1B`.
+   - Set staggered **Group Session Start Timings**, **Assigned Courts**, and **Session Labels** per group in `1C`.
+   - Manage **Enrolled Players** cleanly in your Tournament Dashboard (grouped 1 row per player with `Sr. No` and readable category pills).
+3. **Player Skill Tiers (`2A`), Team Formation (`2B`) & View Teams / Group Swaps (`2C`):**
+   - Open **Team Draft & Skill Tiers** (`/t/<slug>/categories/<id>/draft`) to organize registered athletes into **Tiers A–L** (based on $K$). If leftover players remain, add genuine late entries using the **Add Late Entrant** card (dummy placeholders are disabled).
+   - Form teams in **2B** using either **Mode A (Manual Ballot Chit Draw)** with per-card `💾 Save Progress` checkpoints or **Mode B (1-Click Auto-Fill Random Balanced Teams)**.
+   - In **2C (View Teams & Swap Groups)**, inspect all finalized teams organized group-by-group (`Group A`, `Group B`, …), swap any two teams (`A ⇄ B`) or move individual teams between groups, and launch fixtures.
+4. **Live Competition Workspace (`1. Squads & Tiers` | `2. Lineups & Score Progress` | `3. Knockouts & Finals`):**
+   - Once matches launch, Steps 1–4 lock automatically (use *Reset Division to Setup* in Division Settings if you must re-draft).
+   - Open `/t/<slug>/categories/<id>` to inspect squads (**Tab 1**), enter Captain lineups (`Allot Lineup`) and type inline rubber scores + automatic 7-point tiebreak scores on `3–3` followed by **`Save Score Progress ✓`** (**Tab 2**), and track Qualifier/Lucky Loser advancement into the playoff bracket (**Tab 3**).
+
+---
+
 ## 3. For Court Scorers & Chair Umpires
 
 ### 3.1 Logging in with a 6-Digit Court PIN
@@ -180,8 +199,8 @@ In team championships, captains nominate which squad players will play in each i
 #### Steps to Submit Lineups:
 1. Log in with your player account.
 2. Open your team category page (`/t/<slug>/categories/<id>`).
-3. Find your upcoming tie and click **Allot Lineup**.
-4. Select Player 1 (and Player 2 for doubles) for each rubber. *(Opponent fields are protected and cannot be edited by your team)*.
+3. Switch to **2. Lineups & Score Progress**, find your upcoming tie, and click **Allot Lineup**.
+4. Select Player 1 (and Player 2 for doubles) from your rostered squad for each rubber (`R1..Rm` — each athlete plays once per tie). *(Opponent fields are protected and cannot be edited by your team)*.
 5. Click **Save Lineups**.
 
 ---

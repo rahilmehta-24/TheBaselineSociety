@@ -268,7 +268,7 @@ Defined in [`app/domain/schemas.py`](app/domain/schemas.py). Schemas are split b
      ```json
      { "success": false, "message": "Conflict of interest: Active participants cannot officiate or score their own matches." }
      ```
-  4. **Input validation:** `action_type` must be one of the three allowed values; `winner_id` must equal `participant1_id` or `participant2_id`; scoreline must satisfy the format rules (tennis sets, or $G_1 + G_2 = 7$ for rubbers); an already `completed` match cannot be completed again (prevents double advancement).
+  4. **Input validation:** `action_type` must be one of the three allowed values; `winner_id` must equal `participant1_id` or `participant2_id`; scoreline must satisfy the format rules (tennis sets, or $G_1 + G_2 = T$ for rubbers); an already `completed` match cannot be completed again (prevents double advancement).
   5. **Optimistic Concurrency Control:** `lock_version` is required and compared atomically. Mismatch returns `409`:
      ```json
      { "success": false, "message": "Conflict: Match was updated by another official. Please refresh and try again." }
@@ -549,6 +549,25 @@ Defined in [`app/domain/schemas.py`](app/domain/schemas.py). Schemas are split b
     ]
   }
   ```
+
+---
+
+### 4.7 Group Stage & Team League Web/JSON Endpoints
+
+Session-authenticated organizer/captain routes exposed by `app/web/controllers/category.py` (all protected by Flask-WTF CSRF, tournament ownership checks, and `status == 'setup'` lock guards for pre-competition setup mutations):
+
+| Action | Route | Access | Purpose |
+| :--- | :--- | :--- | :--- |
+| **Save Tier Assignments (2A)** | `POST /tournaments/<slug>/categories/<category_id>/tiers/save` | `owner`, `admin`, `superadmin` | Persists `PlayerCategoryTier` (`A`–`L`) assignments while category is in `setup`. |
+| **Auto-Create Balanced Teams (2B)** | `POST /tournaments/<slug>/categories/<category_id>/teams/auto` | `owner`, `admin`, `superadmin` | Shuffles active skill tiers and creates $N$ balanced teams across groups. |
+| **Save Ballot Chit Draft Card** | `POST /tournaments/<slug>/categories/<category_id>/teams/save-draft-progress` | `owner`, `admin`, `superadmin` | JSON checkpoint saving partial ballot chit slots and card save timestamps (`draft_progress`). |
+| **Finalize Manual Chit Teams (2B)** | `POST /tournaments/<slug>/categories/<category_id>/teams/manual` | `owner`, `admin`, `superadmin` | Commits validated zero-duplicate ballot chit rosters and Captain/Vice-Captain assignments. |
+| **Configure Group Structure (1B)** | `POST /tournaments/<slug>/categories/<category_id>/configure-group-structure` | `owner`, `admin`, `superadmin` | Sets `num_groups`, `qualifiers_per_group`, `allow_lucky_losers`, and `group_structure_mode`. |
+| **Update Group Timings (1C)** | `POST /tournaments/<slug>/categories/<category_id>/groups/timings` | `owner`, `admin`, `superadmin` | Saves staggered `start_time`, `session_label`, and `assigned_courts` per group in Step 1C (`manage.html`). |
+| **Swap Team Groups (2C)** | `POST /tournaments/<slug>/categories/<category_id>/teams/swap-groups` | `owner`, `admin`, `superadmin` | Swaps/updates group assignments between two finalized teams in Step 2C (`team_draft.html`) before fixtures launch. |
+| **Add Genuine Late Entrant** | `POST /tournaments/<slug>/categories/<category_id>/quick-late-entry` | `owner`, `admin`, `superadmin` | Registers an authentic late-entry player (`add_dummy_players` is disabled under Zero Dummy Data policy). |
+| **Submit Captain Lineup Slip** | `POST /tournaments/<slug>/categories/<category_id>/ties/<fixture_id>/allot-lineup` | `captain` / `owner` / `superadmin` | Assigns rostered players to each `R1..Rm` rubber slot with zero-repeat validation and 15-min cutoff lock for captains. |
+| **Save Tie Score Progress (Inline)** | `POST /tournaments/<slug>/categories/<category_id>/ties/<fixture_id>/save-score-progress` | `owner`, `admin`, `superadmin` | Accepts JSON (`rubbers: [{rubber_id, score1, score2, tb1, tb2}]`) or form inputs; validates partial/complete scores, enforces 7-pt TB at `(T-1)//2` ties, updates live player stats, auto-clinches tie & KO advancement when target games reached, and recalculates group standings. |
 
 ---
 

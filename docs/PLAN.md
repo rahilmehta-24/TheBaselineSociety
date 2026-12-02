@@ -44,8 +44,8 @@ Phase 1 established the stable operational foundation of The Baseline Society, r
 1. **Mathematical Tournament Formats:**
    * Single Elimination & Doubles Elimination with automatic power-of-2 ($2^k$) Bye distribution for top seeds.
    * Round Robin leagues with cumulative game point ranking and optional 1-click knockout phase transitions.
-   * Group Stage Team Leagues featuring 3-rubber fixtures (Singles 1, Doubles, Singles 2), the $T=7$ summation rule, first-to-11 tie victories, and mid-match walkover remainder scoring.
-   * Team draft wizards: Mode A (Manual Chit Draw with duplicate prevention) and Mode B (Auto-balanced Tier A-E draft).
+   * Group Stage Team Leagues featuring dynamic $K = S + 2D$ multi-rubber ties (default $K=5$: 1 Singles + 2 Doubles = 3 Rubbers), the $T=7$ summation rule, dynamic tie clinch target (`11` by default), unified 3-tab live UI (`1. Squads & Tiers`, `2. Lineups & Score Progress`, `3. Knockouts & Finals`), and mid-match walkover remainder scoring.
+   * Team draft wizards: Mode A (Manual Ballot Chit Draw with duplicate prevention & per-card checkpoints) and Mode B (Auto-balanced Tier `A`–`L` draft), editable across Steps `1A`–`1C` and `2A`–`2C` until matches launch.
 2. **Order of Play & Court Logistics Engine:**
    * Multi-day tournament calendars with daily operating hours (`08:00` to `20:00`) and individual court rosters.
    * **Progression Locks:** Downstream matches are locked until upstream feeder matches conclude.
@@ -217,7 +217,7 @@ Phase 2 focuses on modernizing tournament venues with real-time score feeds and 
   * The registration form dynamically displays *only* the categories the player is eligible for based on their verified DOB.
   * Team Events are exempt from single-age restrictions (supporting mixed-age team rosters across rubbers).
 * **3. Incomplete Team League Rosters (No Dummy Players):**
-  * Eliminates `/add-dummy-players`. If a team cannot field a player for a rubber (Singles 1, Doubles, Singles 2):
+  * Eliminates `/add-dummy-players`. If a team cannot field a player for a rubber (Singles or Doubles):
     * The Team Captain can nominate an unrostered registered player from their academy as a late-entry substitute before match lock-in, subject to **mandatory tournament organizer approval**.
     * If no substitute is approved, the opponent is awarded a Walkover (WO) for that specific rubber, and the rest of the tie proceeds normally.
 * **4. Academy Transfers During Active Events:**

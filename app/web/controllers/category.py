@@ -6,9 +6,12 @@ from app.domain.models import (
     Category,
     Participant,
     Match,
+    MatchAttachment,
+    MatchScoreRevision,
     Group,
     Player,
     PlayerCategoryTier,
+    Registration,
     TeamMember,
     determine_age_category,
     estimate_dob_from_age,
@@ -292,8 +295,19 @@ def _collect_draft_pool(category):
     """Return (tier_records, unassigned_players, teams, total_players) for Team Draft views."""
     from app.domain.models import Registration
 
-    tier_records = PlayerCategoryTier.query.filter_by(category_id=category.id).all()
-    tiered_player_ids = {t.player_id for t in tier_records}
+    raw_tier_records = (
+        PlayerCategoryTier.query.filter_by(category_id=category.id)
+        .order_by(PlayerCategoryTier.id.desc())
+        .all()
+    )
+    tier_records = []
+    tiered_player_ids = set()
+    for tr in raw_tier_records:
+        if tr.player_id and tr.player_id not in tiered_player_ids:
+            tiered_player_ids.add(tr.player_id)
+            tier_records.append(tr)
+    tier_records.reverse()
+
     participants = Participant.query.filter_by(category_id=category.id).all()
 
     unassigned_players = []
@@ -326,6 +340,45 @@ def _collect_draft_pool(category):
     teams = [p for p in participants if p.team_members]
     total_players = len(tier_records) + len(unassigned_players)
     return tier_records, unassigned_players, teams, total_players
+
+
+def _cleanup_category_matches_and_groups(category_id):
+    """Safely clear matches, groups, and FK references on participants for a category."""
+    match_ids = [
+        row[0] for row in db.session.query(Match.id).filter_by(category_id=category_id).all()
+    ]
+    if match_ids:
+        MatchAttachment.query.filter(MatchAttachment.match_id.in_(match_ids)).delete(
+            synchronize_session=False
+        )
+        MatchScoreRevision.query.filter(MatchScoreRevision.match_id.in_(match_ids)).delete(
+            synchronize_session=False
+        )
+        db.session.flush()
+
+    # Delete child rubbers first before parent fixtures
+    Match.query.filter_by(category_id=category_id).filter(Match.parent_match_id.isnot(None)).delete(
+        synchronize_session=False
+    )
+    db.session.flush()
+    Match.query.filter_by(category_id=category_id).delete(synchronize_session=False)
+    db.session.flush()
+
+    # Clear participant FK references to groups before deleting Group rows (required on Postgres)
+    Participant.query.filter_by(category_id=category_id).update(
+        {
+            "group_id": None,
+            "group_wins": 0,
+            "group_losses": 0,
+            "group_points": 0,
+            "final_rank": None,
+        },
+        synchronize_session="fetch",
+    )
+    db.session.flush()
+
+    Group.query.filter_by(category_id=category_id).delete(synchronize_session="fetch")
+    db.session.flush()
 
 
 @category_bp.route("/t/<slug>/categories/new", methods=["GET", "POST"])
@@ -993,13 +1046,28 @@ def view_category(slug, category_id):
                     {"label": "Team tie target total = 21 games (first to 11 wins)", "passed": True}
                 )
 
-    tier_records = PlayerCategoryTier.query.filter_by(category_id=category_id).all()
-    k_val = max(2, min(12, category.max_players_per_team or 5))
+    tier_records = (
+        PlayerCategoryTier.query.filter_by(category_id=category_id)
+        .order_by(PlayerCategoryTier.id.desc())
+        .all()
+    )
+    from app.services.tennis_logic import derive_team_rubber_split
+
+    s_count, d_count, k_val = derive_team_rubber_split(
+        category.max_players_per_team or 5,
+        getattr(category, "singles_count", None),
+        getattr(category, "doubles_count", None),
+    )
     active_tier_letters = list("ABCDEFGHIJKL"[:k_val])
     tiers_map = {letter: [] for letter in active_tier_letters}
-    for tr in tier_records:
-        if tr.tier in tiers_map:
+    seen_view_tier_pids = set()
+    for tr in reversed(tier_records):
+        if tr.player_id not in seen_view_tier_pids and tr.tier in tiers_map:
+            seen_view_tier_pids.add(tr.player_id)
             tiers_map[tr.tier].append(tr)
+
+    total_games_t = category.total_games or 7
+    tiebreak_trigger = (total_games_t - 1) // 2
 
     view_user = get_current_user()
     is_admin_viewer = bool(
@@ -1016,6 +1084,10 @@ def view_category(slug, category_id):
         is_admin_viewer=is_admin_viewer,
         tiers_map=tiers_map,
         active_tier_letters=active_tier_letters,
+        singles_count=s_count,
+        doubles_count=d_count,
+        players_per_team=k_val,
+        tiebreak_trigger=tiebreak_trigger,
         winners=winners,
         rr_matches=rr_matches,
         rr_standings=rr_standings,
@@ -1635,26 +1707,7 @@ def manage_category(slug, category_id):
                         explanation=explanation,
                     )
 
-                    # Delete child rubbers first to satisfy foreign key integrity
-                    Match.query.filter_by(category_id=category_id).filter(
-                        Match.parent_match_id.isnot(None)
-                    ).delete()
-                    # Delete parent matches
-                    Match.query.filter_by(category_id=category_id).delete()
-
-                    # Delete groups
-                    Group.query.filter_by(category_id=category_id).delete()
-
-                    # Reset participants stats and group assignments
-                    category_participants = Participant.query.filter_by(
-                        category_id=category_id
-                    ).all()
-                    for p in category_participants:
-                        p.group_id = None
-                        p.group_wins = 0
-                        p.group_losses = 0
-                        p.group_points = 0
-                        p.final_rank = None
+                    _cleanup_category_matches_and_groups(category_id)
 
                     category.status = "setup"
                     category.started_at = None
@@ -1936,8 +1989,6 @@ def delete_category(slug, category_id):
         return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
 
     try:
-        from app.domain.models import Match, Group, Participant
-
         # Log Audit
         log_audit(
             action_type="delete_category",
@@ -1947,12 +1998,26 @@ def delete_category(slug, category_id):
             explanation=explanation,
         )
 
-        # Delete all matches
-        Match.query.filter_by(category_id=category.id).delete()
-        # Delete all participants
-        Participant.query.filter_by(category_id=category.id).delete()
-        # Delete all groups
-        Group.query.filter_by(category_id=category.id).delete()
+        _cleanup_category_matches_and_groups(category.id)
+
+        participant_ids = [
+            row[0]
+            for row in db.session.query(Participant.id).filter_by(category_id=category.id).all()
+        ]
+        if participant_ids:
+            TeamMember.query.filter(TeamMember.participant_id.in_(participant_ids)).delete(
+                synchronize_session=False
+            )
+            MatchAttachment.query.filter(
+                MatchAttachment.participant_id.in_(participant_ids)
+            ).delete(synchronize_session=False)
+            db.session.flush()
+
+        PlayerCategoryTier.query.filter_by(category_id=category.id).delete(
+            synchronize_session=False
+        )
+        Registration.query.filter_by(category_id=category.id).delete(synchronize_session=False)
+        Participant.query.filter_by(category_id=category.id).delete(synchronize_session=False)
 
         db.session.delete(category)
         db.session.commit()
@@ -2398,6 +2463,181 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
     )
 
 
+@category_bp.route(
+    "/t/<slug>/categories/<int:category_id>/ties/<int:fixture_id>/save-score-progress",
+    methods=["POST"],
+)
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/ties/<int:fixture_id>/save-score-progress",
+    methods=["POST"],
+)
+@login_required
+@role_required("admin", "superadmin")
+def save_tie_score_progress(slug, category_id, fixture_id):
+    """
+    Save partial or complete rubber scores for an entire team tie in one action,
+    automatically deciding rubber winners and overall tie winner when clinch target is reached.
+    """
+    from app.services.format_engine.group_stage.logic import GroupStageFormat
+    from app.services.leaderboard import recalculate_all_group_stats, update_live_player_stats
+    from app.services.tennis_logic import calculate_team_fixture_status, validate_team_rubber_score
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+    fixture = Match.query.get_or_404(fixture_id)
+
+    if fixture.tournament_id != tournament.id or fixture.category_id != category.id:
+        if request.is_json:
+            return jsonify({"success": False, "error": "Invalid fixture or category."}), 400
+        flash("Invalid fixture or category.", "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    total_games_t = category.total_games or 7
+    tb_trigger = (total_games_t - 1) // 2
+    sub_matches_by_id = {m.id: m for m in fixture.sub_matches}
+
+    rubber_entries = []
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+        rubber_entries = payload.get("rubbers", [])
+    else:
+        for sub_m in sorted(fixture.sub_matches, key=lambda m: m.rubber_number or 1):
+            rubber_entries.append(
+                {
+                    "rubber_id": sub_m.id,
+                    "score1": request.form.get(f"r_{sub_m.id}_p1", "").strip(),
+                    "score2": request.form.get(f"r_{sub_m.id}_p2", "").strip(),
+                    "tb1": request.form.get(f"r_{sub_m.id}_tb1", "").strip(),
+                    "tb2": request.form.get(f"r_{sub_m.id}_tb2", "").strip(),
+                }
+            )
+
+    try:
+        updated_count = 0
+        for item in rubber_entries:
+            rid = int(item.get("rubber_id", 0))
+            rubber = sub_matches_by_id.get(rid)
+            if not rubber:
+                continue
+
+            raw_s1 = "" if item.get("score1") is None else str(item.get("score1")).strip()
+            raw_s2 = "" if item.get("score2") is None else str(item.get("score2")).strip()
+            raw_tb1 = "" if item.get("tb1") is None else str(item.get("tb1")).strip()
+            raw_tb2 = "" if item.get("tb2") is None else str(item.get("tb2")).strip()
+
+            if raw_s1 == "" and raw_s2 == "":
+                continue
+            if raw_s1 == "" or raw_s2 == "":
+                raise ValueError(
+                    f"Rubber {rubber.rubber_number or rid}: enter scores for both sides or leave both empty."
+                )
+
+            g1 = int(raw_s1)
+            g2 = int(raw_s2)
+            has_tb = raw_tb1 != "" and raw_tb2 != ""
+
+            if g1 == tb_trigger and g2 == tb_trigger and not has_tb:
+                raise ValueError(
+                    f"Rubber {rubber.rubber_number or rid}: score reached {tb_trigger}–{tb_trigger}. Enter 7-point tiebreak scores."
+                )
+
+            is_complete_candidate = (g1 + g2 == total_games_t) or (
+                g1 == tb_trigger and g2 == tb_trigger and has_tb
+            )
+
+            score1_fmt, score2_fmt, winner_ind = validate_team_rubber_score(
+                p1_games=g1,
+                p2_games=g2,
+                p1_tb_pts=raw_tb1 or None,
+                p2_tb_pts=raw_tb2 or None,
+                total_games=total_games_t,
+                is_live_update=not is_complete_candidate,
+            )
+
+            rubber.score1 = score1_fmt
+            rubber.score2 = score2_fmt
+            if is_complete_candidate and winner_ind in (1, 2):
+                rubber.winner_id = (
+                    rubber.participant1_id if winner_ind == 1 else rubber.participant2_id
+                )
+                rubber.status = "completed"
+                rubber.completed_at = datetime.utcnow()
+                db.session.flush()
+                update_live_player_stats(rubber)
+            else:
+                rubber.winner_id = None
+                rubber.status = "in_progress"
+                rubber.completed_at = None
+
+            updated_count += 1
+
+        if updated_count == 0:
+            raise ValueError("Enter at least one rubber score before saving progress.")
+
+        status_res = calculate_team_fixture_status(fixture.sub_matches, total_games=total_games_t)
+        fixture.score1 = status_res["summary_score1"]
+        fixture.score2 = status_res["summary_score2"]
+
+        if status_res["is_decided"]:
+            fixture.status = "completed"
+            fixture.winner_id = (
+                fixture.participant1_id
+                if status_res["winner_indicator"] == 1
+                else fixture.participant2_id
+            )
+            fixture.completed_at = datetime.utcnow()
+            if fixture.match_type == "knockout":
+                GroupStageFormat.advance_match(fixture, category, fixture.winner_id)
+        else:
+            fixture.status = "in_progress"
+            fixture.winner_id = None
+            fixture.completed_at = None
+
+        recalculate_all_group_stats(category.id)
+        db.session.commit()
+
+        winner_name = None
+        if fixture.status == "completed" and fixture.winner_id:
+            winner_name = (
+                fixture.participant1.name
+                if fixture.winner_id == fixture.participant1_id and fixture.participant1
+                else (
+                    fixture.participant2.name
+                    if fixture.winner_id == fixture.participant2_id and fixture.participant2
+                    else "Winner"
+                )
+            )
+        msg = (
+            f"Score progress saved! Auto-winner: {winner_name} ({fixture.score1}–{fixture.score2} games)."
+            if winner_name
+            else f"Score progress saved ({fixture.score1 or 0}–{fixture.score2 or 0} games)."
+        )
+        if request.is_json:
+            return jsonify(
+                {
+                    "success": True,
+                    "message": msg,
+                    "fixture_status": fixture.status,
+                    "score1": fixture.score1,
+                    "score2": fixture.score2,
+                    "winner_id": fixture.winner_id,
+                    "winner_name": winner_name,
+                }
+            )
+        flash(msg, "success")
+    except Exception as e:
+        db.session.rollback()
+        if request.is_json:
+            return jsonify({"success": False, "error": str(e)}), 400
+        flash(f"Failed to save tie score progress: {str(e)}", "error")
+
+    return redirect(
+        url_for("category.view_category", slug=slug, category_id=category_id)
+        + f"#fixture-{fixture.id}"
+    )
+
+
 @category_bp.route("/tournaments/<slug>/categories/<int:category_id>/update_grid", methods=["POST"])
 @login_required
 @role_required("admin", "superadmin")
@@ -2685,15 +2925,13 @@ def assign_player_tiers(slug, category_id):
         if not assignments and not replace_all:
             raise ValueError("No tier assignments provided.")
 
-        if replace_all:
-            PlayerCategoryTier.query.filter_by(category_id=category.id).delete()
-            db.session.flush()
-
+        # Normalize and deduplicate incoming assignments by player_id (last wins)
+        deduped_by_pid = {}
         for item in assignments:
             pid = int(item["player_id"])
             raw_tier = (item.get("tier") or "").strip().upper()
             if not raw_tier or raw_tier == "NONE":
-                PlayerCategoryTier.query.filter_by(category_id=category.id, player_id=pid).delete()
+                deduped_by_pid[pid] = ("NONE", None)
                 continue
             if raw_tier not in valid_tiers:
                 raise ValueError(f"Invalid tier '{raw_tier}'. Must be A–L.")
@@ -2701,18 +2939,37 @@ def assign_player_tiers(slug, category_id):
                 "role",
                 "captain" if raw_tier == "A" else ("vice_captain" if raw_tier == "B" else "player"),
             )
+            deduped_by_pid[pid] = (raw_tier, role)
 
-            tier_obj = PlayerCategoryTier.query.filter_by(
-                category_id=category.id, player_id=pid
-            ).first()
-            if not tier_obj:
+        if replace_all:
+            PlayerCategoryTier.query.filter_by(category_id=category.id).delete(
+                synchronize_session=False
+            )
+            db.session.flush()
+
+        for pid, (raw_tier, role) in deduped_by_pid.items():
+            if raw_tier == "NONE":
+                PlayerCategoryTier.query.filter_by(category_id=category.id, player_id=pid).delete(
+                    synchronize_session=False
+                )
+                continue
+
+            existing_rows = (
+                PlayerCategoryTier.query.filter_by(category_id=category.id, player_id=pid)
+                .order_by(PlayerCategoryTier.id.asc())
+                .all()
+            )
+            if existing_rows:
+                tier_obj = existing_rows[0]
+                tier_obj.tier = raw_tier
+                tier_obj.role = role
+                for dup_row in existing_rows[1:]:
+                    db.session.delete(dup_row)
+            else:
                 tier_obj = PlayerCategoryTier(
                     category_id=category.id, player_id=pid, tier=raw_tier, role=role
                 )
                 db.session.add(tier_obj)
-            else:
-                tier_obj.tier = raw_tier
-                tier_obj.role = role
 
         db.session.commit()
         if request.is_json:
@@ -2765,7 +3022,7 @@ def auto_create_teams_endpoint(slug, category_id):
         flash(f"Auto-creation failed: {str(e)}", "error")
 
     return redirect(
-        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
     )
 
 
@@ -3023,7 +3280,7 @@ def create_manual_teams(slug, category_id):
             return jsonify({"success": True, "message": msg})
         flash(msg, "success")
         return redirect(
-            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
         )
     except Exception as e:
         db.session.rollback()
@@ -3129,6 +3386,10 @@ def swap_team_groups(slug, category_id):
     next_target = payload.get("next_target", "manage")
 
     def _back():
+        if next_target == "draft_timings":
+            return redirect(
+                url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
+            )
         if next_target == "draft":
             return redirect(
                 url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
@@ -3262,7 +3523,7 @@ def assign_team_group(slug, category_id):
         return jsonify({"success": True, "message": f"Moved {team.name} to {grp.name}."})
     flash(f"Moved {team.name} to {grp.name}.", "success")
     return redirect(
-        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
+        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
     )
 
 

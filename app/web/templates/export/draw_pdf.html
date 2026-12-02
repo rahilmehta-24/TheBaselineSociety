@@ -28,32 +28,28 @@
         }
 
         /* Tournament & Category Header */
-        .tourney-header {
+        .tourney-header-table {
             width: 100%;
+            border-collapse: collapse;
             border-bottom: 2px solid #C9A55C;
-            padding-bottom: 4px;
             margin-bottom: 4px;
         }
 
-        .header-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        .header-table td {
-            vertical-align: middle;
-            padding: 0;
+        .tourney-header-table td {
+            vertical-align: top;
+            padding: 0 0 4px 0;
+            border: none;
         }
 
         .tourney-name {
             font-size: 15pt;
             font-weight: bold;
             color: #0B2B20;
-            letter-spacing: -0.3px;
+            line-height: 1.1;
         }
 
         .category-name {
-            font-size: 11pt;
+            font-size: 10.5pt;
             font-weight: bold;
             color: #0F3D2E;
             margin-top: 1px;
@@ -63,81 +59,75 @@
             font-size: 7pt;
             color: #2F4A3E;
             margin-top: 2px;
+            line-height: 1.25;
         }
 
-        .meta-pill {
-            display: inline-block;
-            background: #F4EFE3;
-            border: 1px solid #C9A55C;
-            padding: 1px 5px;
-            border-radius: 3px;
+        .meta-label {
             font-weight: bold;
             color: #0B2B20;
-            margin-right: 4px;
         }
 
-        .badge-official {
+        .meta-sep {
+            color: #C9A55C;
+            font-weight: bold;
+        }
+
+        .badge-official-table {
+            border-collapse: collapse;
+            width: 185px;
+        }
+
+        .badge-official-cell {
             background-color: #0F3D2E;
             color: #FDFBF6;
             border-bottom: 2px solid #C9A55C;
             font-size: 8pt;
             font-weight: bold;
-            padding: 4px 10px;
+            padding: 4px 8px;
             text-align: center;
-            border-radius: 3px;
-            display: inline-block;
-            letter-spacing: 0.5px;
         }
 
         /* Section Banner */
-        .section-banner {
-            width: 100%;
-            background-color: #F4EFE3;
-            border: 1px solid #C9A55C;
-            padding: 3px 8px;
-            margin-bottom: 4px;
-            border-radius: 3px;
-        }
-
         .section-banner-table {
             width: 100%;
             border-collapse: collapse;
+            background-color: #F4EFE3;
+            border: 1px solid #C9A55C;
+            margin-bottom: 5px;
         }
 
         .section-banner-table td {
             vertical-align: middle;
-            padding: 0;
+            border: none;
+            padding: 3px 8px;
         }
 
-        .section-badge {
+        .section-badge-pill {
+            background-color: #0F3D2E;
+            color: #FDFBF6;
             font-size: 7.5pt;
             font-weight: bold;
-            color: #FDFBF6;
-            background-color: #0F3D2E;
             padding: 2px 6px;
-            border-radius: 2px;
-            display: inline-block;
         }
 
         .section-title {
             font-size: 8.5pt;
             font-weight: bold;
             color: #0B2B20;
-            margin-left: 6px;
         }
 
         .section-sub {
             font-size: 7pt;
             color: #55695E;
             font-style: italic;
-            margin-left: 8px;
         }
 
         .page-counter {
             font-size: 7.5pt;
             font-weight: bold;
-            color: #2F4A3E;
+            color: #0F3D2E;
             text-align: right;
+            white-space: nowrap;
         }
 
         /* Column Headers for Rounds */
@@ -337,54 +327,173 @@
 {% for page in draw_data.pages %}
 <div class="pdf-page">
     <!-- Header -->
-    <div class="tourney-header">
-        <table class="header-table">
-            <tr>
-                <td style="width: 70%;">
-                    <div class="tourney-name">{{ draw_data.tournament_name }}</div>
-                    <div class="category-name">{{ draw_data.category_name }} &bull; {{ draw_data.format_name }}</div>
-                    <div class="meta-text">
-                        {% if draw_data.dates %}
-                        <span class="meta-pill">Date: {{ draw_data.dates }}</span>
-                        {% endif %}
-                        {% if draw_data.venue %}
-                        <span class="meta-pill">Venue: {{ draw_data.venue }}</span>
-                        {% endif %}
-                        <span class="meta-pill">Draw Size: {{ draw_data.bracket_size }} Participants</span>
-                        {% if draw_data.scoring_summary %}
-                        <span class="meta-pill">Scoring: {{ draw_data.scoring_summary }}</span>
-                        {% endif %}
-                        <span class="meta-pill">Status: {{ draw_data.status.replace('_', ' ').title() }}</span>
-                    </div>
-                </td>
-                <td style="width: 30%; text-align: right;">
-                    <div class="badge-official">OFFICIAL BRACKET DRAW</div>
-                    <div style="font-size: 6.5pt; color: #55695E; margin-top: 3px;">
-                        The Baseline Society &bull; Immutable Match Records
-                    </div>
-                </td>
-            </tr>
-        </table>
-    </div>
+    <table class="tourney-header-table">
+        <tr>
+            <td style="width: 78%;">
+                <div class="tourney-name">{{ draw_data.tournament_name }}</div>
+                <div class="category-name">{{ draw_data.category_name }} &bull; {{ draw_data.format_name }}</div>
+                <div class="meta-text">
+                    {% if draw_data.dates %}
+                    <span class="meta-label">Date:</span> {{ draw_data.dates }}
+                    <span class="meta-sep">&nbsp;&bull;&nbsp;</span>
+                    {% endif %}
+                    {% if draw_data.venue %}
+                    <span class="meta-label">Venue:</span> {{ draw_data.venue }}
+                    <span class="meta-sep">&nbsp;&bull;&nbsp;</span>
+                    {% endif %}
+                    <span class="meta-label">Draw Size:</span> {{ draw_data.bracket_size }} Participants
+                    {% if draw_data.scoring_summary %}
+                    <span class="meta-sep">&nbsp;&bull;&nbsp;</span>
+                    <span class="meta-label">Scoring:</span> {{ draw_data.scoring_summary }}
+                    {% endif %}
+                    <span class="meta-sep">&nbsp;&bull;&nbsp;</span>
+                    <span class="meta-label">Status:</span> {{ draw_data.status.replace('_', ' ').title() }}
+                </div>
+            </td>
+            <td style="width: 22%; text-align: right;">
+                <table class="badge-official-table" align="right">
+                    <tr>
+                        <td class="badge-official-cell">
+                            {% if page.layout == 'groups_teams_only' %}OFFICIAL GROUP DRAW{% elif page.layout == 'groups' %}OFFICIAL POOL DRAW{% else %}OFFICIAL BRACKET DRAW{% endif %}
+                        </td>
+                    </tr>
+                </table>
+                <div style="font-size: 6.5pt; color: #55695E; margin-top: 4px; text-align: right;">
+                    {% if page.layout == 'groups_teams_only' %}The Baseline Society &bull; Official Teams per Group{% else %}The Baseline Society &bull; Immutable Match Records{% endif %}
+                </div>
+            </td>
+        </tr>
+    </table>
 
     <!-- Section Banner -->
-    <div class="section-banner">
-        <table class="section-banner-table">
+    <table class="section-banner-table">
+        <tr>
+            <td style="width: 85%; text-align: left;">
+                <span class="section-badge-pill">&nbsp;{{ page.section_badge }}&nbsp;</span>
+                &nbsp;&nbsp;<span class="section-title">{{ page.section_title }}</span>{% if page.section_subtitle %}<span class="section-sub">&nbsp;&mdash;&nbsp;{{ page.section_subtitle }}</span>{% endif %}
+            </td>
+            <td class="page-counter" style="width: 15%;">
+                Page {{ page.page_num }} of {{ page.total_pages }}
+            </td>
+        </tr>
+    </table>
+
+    {% if page.layout == 'groups_teams_only' %}
+    <!-- Group Stage Teams-Per-Group Spreadsheet Grid (Max 3 Groups per Page) -->
+    {% for gblock in page.group_blocks %}
+    <table style="width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.5px solid #0F3D2E; margin-bottom: 10px; background-color: #FFFFFF;">
+        <tbody>
             <tr>
-                <td style="width: 70%;">
-                    <span class="section-badge">{{ page.section_badge }}</span>
-                    <span class="section-title">{{ page.section_title }}</span>
-                    {% if page.section_subtitle %}
-                    <span class="section-sub">{{ page.section_subtitle }}</span>
-                    {% endif %}
+                <td colspan="{{ gblock.col_count or 1 }}" style="background-color: #0F3D2E; color: #FDFBF6; text-align: center; padding: 5px 10px; font-size: 10.5pt; font-weight: bold; border: 1px solid #0F3D2E;">
+                    {{ gblock.title }}{% if gblock.meta %}<span style="font-size: 8pt; font-weight: normal; color: #E2DDD2;"> &nbsp;|&nbsp; {{ gblock.meta }}</span>{% endif %}
                 </td>
-                <td style="width: 30%;" class="page-counter">
-                    Page {{ page.page_num }} of {{ page.total_pages }}
+            </tr>
+            {% for band in gblock.team_bands %}
+            <tr>
+                {% for team_name in band.teams %}
+                <td style="width: {{ band.col_width_pct }}; background-color: #F4EFE3; color: #0B2B20; font-size: 9pt; font-weight: bold; text-align: left; padding: 5px 10px; border: 1px solid #B8B2A6; vertical-align: middle;">
+                    {{ team_name if team_name else '&nbsp;' }}
+                </td>
+                {% endfor %}
+            </tr>
+            {% for player_row in band.rows %}
+            <tr>
+                {% for player_name in player_row %}
+                <td style="width: {{ band.col_width_pct }}; background-color: #FFFFFF; color: #1E293B; font-size: 8.2pt; text-align: left; padding: 4px 10px; border: 1px solid #CBD5E1; vertical-align: middle;">
+                    {{ player_name if player_name else '&nbsp;' }}
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+            {% else %}
+            <tr>
+                <td style="padding: 8px; color: #64748b; text-align: center; font-size: 8.5pt; border: 1px solid #CBD5E1;">No teams assigned to this group.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endfor %}
+    {% elif page.layout == 'groups' %}
+    <!-- Group Stage / Round Robin Pool Draw Layout -->
+    {% for gblock in page.group_blocks %}
+    <div style="border: 1px solid #C9A55C; border-radius: 4px; margin-bottom: 10px; padding: 6px 8px; background-color: #FFFFFF;">
+        <table style="width: 100%; border-collapse: collapse; margin-bottom: 5px; background-color: #0F3D2E; color: #FDFBF6;">
+            <tr>
+                <td style="padding: 4px 8px; font-size: 9.5pt; font-weight: bold;">{{ gblock.title }}</td>
+                <td style="padding: 4px 8px; text-align: right; font-size: 7.5pt; color: #F4EFE3;">{{ gblock.meta }}</td>
+            </tr>
+        </table>
+
+        <table style="width: 100%; border-collapse: collapse;">
+            <tr>
+                <td style="width: 44%; vertical-align: top; padding-right: 6px;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 7pt;">
+                        <thead>
+                            <tr style="background-color: #F4EFE3; border-bottom: 1px solid #C9A55C;">
+                                <th style="padding: 3px 4px; text-align: center; width: 22px;">#</th>
+                                <th style="padding: 3px 4px; text-align: left;">{% if gblock.is_team_league %}Team &amp; Squad{% else %}Participant{% endif %}</th>
+                                <th style="padding: 3px 4px; text-align: center; width: 22px;">W</th>
+                                <th style="padding: 3px 4px; text-align: center; width: 22px;">L</th>
+                                <th style="padding: 3px 4px; text-align: center; width: 28px;">Pts</th>
+                                <th style="padding: 3px 4px; text-align: center; width: 28px;">Diff</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in gblock.standings %}
+                            <tr style="border-bottom: 1px solid #E2DDD2;">
+                                <td style="padding: 3px 4px; text-align: center; font-weight: bold;">{{ row.rank }}</td>
+                                <td style="padding: 3px 4px;">
+                                    <strong>{{ row.name }}</strong>
+                                    {% if row.roster %}<div style="font-size: 6pt; color: #55695E;">{{ row.roster }}</div>{% endif %}
+                                </td>
+                                <td style="padding: 3px 4px; text-align: center;">{{ row.wins }}</td>
+                                <td style="padding: 3px 4px; text-align: center;">{{ row.losses }}</td>
+                                <td style="padding: 3px 4px; text-align: center; font-weight: bold;">{{ row.points }}</td>
+                                <td style="padding: 3px 4px; text-align: center;">{% if row.diff > 0 %}+{{ row.diff }}{% else %}{{ row.diff }}{% endif %}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6" style="padding: 4px; color: #64748b;">No standings rows yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </td>
+                <td style="width: 56%; vertical-align: top; padding-left: 6px;">
+                    <table style="width: 100%; border-collapse: collapse; font-size: 7pt;">
+                        <thead>
+                            <tr style="background-color: #F4EFE3; border-bottom: 1px solid #C9A55C;">
+                                <th style="padding: 3px 4px; text-align: center; width: 28px;">Tie</th>
+                                <th style="padding: 3px 4px; text-align: center; width: 22px;">Rd</th>
+                                <th style="padding: 3px 4px; text-align: left;">Matchup</th>
+                                <th style="padding: 3px 4px; text-align: center; width: 58px;">Score</th>
+                                <th style="padding: 3px 4px; text-align: center; width: 56px;">Status</th>
+                                <th style="padding: 3px 4px; text-align: left; width: 85px;">Schedule</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for f in gblock.fixtures %}
+                            <tr style="border-bottom: 1px solid #E2DDD2;">
+                                <td style="padding: 3px 4px; text-align: center; font-weight: bold;">#{{ f.match_number }}</td>
+                                <td style="padding: 3px 4px; text-align: center;">{{ f.round }}</td>
+                                <td style="padding: 3px 4px;">
+                                    <span style="{% if f.winner_side == 1 %}font-weight: bold; color: #065F46;{% endif %}">{{ f.p1_name }}</span>
+                                    <span style="color: #64748b;"> vs </span>
+                                    <span style="{% if f.winner_side == 2 %}font-weight: bold; color: #065F46;{% endif %}">{{ f.p2_name }}</span>
+                                </td>
+                                <td style="padding: 3px 4px; text-align: center; font-weight: bold;">{{ f.score }}</td>
+                                <td style="padding: 3px 4px; text-align: center;">{{ f.status }}</td>
+                                <td style="padding: 3px 4px; font-size: 6.2pt; color: #2F4A3E;">{{ f.schedule }}</td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="6" style="padding: 4px; color: #64748b;">No ties generated yet.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </td>
             </tr>
         </table>
     </div>
-
+    {% endfor %}
+    {% else %}
     <!-- Column Headers -->
     <table class="round-headers-table">
         <tr>
@@ -477,6 +586,7 @@
         </tr>
         {% endfor %}
     </table>
+    {% endif %}
 
     <!-- Footer -->
     <div class="page-footer">

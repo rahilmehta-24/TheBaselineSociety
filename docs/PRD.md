@@ -115,24 +115,23 @@ The Baseline Society natively supports four primary competition formats:
 * **Cumulative Points Ranking:** Players are ranked based on total cumulative points/games won across all matches, incentivizing competitive effort in every game.
 * **Knockout Transition:** Organizers can trigger "Start Knockout Stage" to advance the top $K$ ranked players (e.g., Top 4 into Semi-Finals). Points accumulated in the league phase carry forward.
 
-### 4.4 Group Stage Team League with 3-Rubber Fixtures
+### 4.4 Group Stage Team League with Dynamic $K = S + 2D$ Rubbers
 Specially engineered for club, corporate, and inter-team tennis/badminton leagues:
-* **Team Structure:** Teams consist of 5 tiered players (Tiers A, B, C, D, E) or a designated captain and team members.
-* **Drafting Modes:**
-  * **Mode A (Manual Chit Draw):** Organizers conduct a physical draw; UI validates and blocks duplicate player selections across teams.
-  * **Mode B (Auto-Balanced Tier Draft):** System automatically distributes 1 player from each of the 5 skill tiers (A through E) into each team.
-* **Fixture Composition (3 Rubbers per Team Tie):**
-  * Rubber 1: Singles (e.g., Tier A vs Tier A)
-  * Rubber 2: Doubles (e.g., Tier B + Tier C vs Tier B + Tier C)
-  * Rubber 3: Singles / Decider (e.g., Tier D vs Tier D)
-  * Tier E is the reserve/substitute slot and plays only when replacing an unavailable team member.
-* **Rubber Scoring (Summation Rule $T=7$):**
-  * Each rubber is played up to 7 total games ($G_1 + G_2 = 7$).
-  * If a rubber reaches 3–3, an automatic tiebreaker is played to decide the 7th game (winning score is 4–3).
-  * Mid-match retirements / walkovers: The non-retiring team is automatically awarded all remaining games required to reach 7.
-* **Team Fixture Win Rule (First to 11 / 21 Total Games):**
-  * A team tie consists of exactly 21 games across the 3 rubbers ($3 \times 7 = 21$).
-  * The first team to accumulate 11 games secures the tie victory.
+* **Team Structure:** Teams use a configurable size $K$ (2–12, default $K=5$) auto-synced to Singles ($S$) and Doubles ($D$) matches via $K = S + 2D$, mapped into active skill tiers `A`–`L` (`A`–`E` for $K=5$) with Captain and Vice-Captain designations.
+* **Drafting Modes & Reversible Setup:**
+  * **Mode A (Manual Ballot Chit Draw):** Organizers draft players card-by-card with per-card checkpoint persistence (`save_team_draft_progress`) and duplicate prevention.
+  * **Mode B (Auto-Balanced Tier Draft):** System assigns 1 player from each active skill tier into each team and balances groups.
+  * **Zero Dummy Data Policy:** When registered players do not divide evenly by $K$, organizers add genuine late entrants (`quick_late_entry_player`) or proceed with $\lfloor N / K \rfloor$ full teams; dummy placeholder generation is disabled.
+  * Setup steps (`1A`–`1C`, `2A`–`2C`) remain editable and jumpable in both directions until competition matches start (`start_category`).
+* **Fixture Composition (Default 3 Rubbers per Tie = 1 Singles + 2 Doubles):**
+  * Default $K = 5$: Rubber 1 Singles (`Tier A`), Rubber 2 Doubles 1 (`Tier B + C`), Rubber 3 Doubles 2 (`Tier D + E`), enforcing 1-player-per-match with zero repeats.
+  * Custom ($S, D$) configurations automatically scale the rubber slots (`R1..Rm`) per tie.
+* **Rubber Scoring (Summation Rule $T=7$ default):**
+  * Each rubber is played up to $T$ total games ($G_1 + G_2 = T$).
+  * If a rubber reaches $(T-1)/2$ all (e.g. `3–3`), a 7-point tiebreaker decides the final game (recorded as `4–3`).
+  * Mid-match retirements / walkovers award all remaining unplayed games required to reach $T$ to the non-retiring team.
+* **Team Fixture Win Rule & Inline Progress Saving:**
+  * A tie contests $R \times T$ total games ($3 \times 7 = 21$ by default); reaching $\lfloor (R \times T)/2 \rfloor + 1$ games (**11** by default) clinches the tie automatically via inline `Save Score Progress ✓` (`save_tie_score_progress`) or modal score entry.
 * **Tiebreakers for Group Standings:**
   1. Total Team Match Wins
   2. Head-to-Head result between tied teams

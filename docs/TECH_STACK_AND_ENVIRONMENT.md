@@ -208,7 +208,7 @@ Both `main` and `uat` include all features introduced during the Phase 1 Group S
 
 1. **Group Stage Team League Engine:**
    * Models: `groups`, `player_category_tiers`, `team_members`, rubber fields in `matches`.
-   * Multi-rubber scoring logic (Singles 1, Doubles, Singles 2 or custom sets/points).
+   * Dynamic multi-rubber scoring logic ($K = S + 2D$, default 1 Singles + 2 Doubles = 3 Rubbers, or custom sets/points) and inline `save_tie_score_progress`.
    * Live team draft wizard UI with role allocation and tier designations.
 2. **Order of Play Progression Engine:**
    * Strict progression locking: Downstream matches on court schedules remain locked until prerequisite matches finish.

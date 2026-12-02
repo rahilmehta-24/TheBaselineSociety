@@ -4,7 +4,7 @@
 [![Framework](https://img.shields.io/badge/Framework-Flask%203.1-black.svg)](https://flask.palletsprojects.com/)
 [![ORM](https://img.shields.io/badge/ORM-SQLAlchemy%202.0-red.svg)](https://www.sqlalchemy.org/)
 [![Database](https://img.shields.io/badge/Database-SQLite%20%7C%20PostgreSQL-green.svg)](https://supabase.com/)
-[![Tests](https://img.shields.io/badge/Tests-82%20Passing-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-254%20Collected-brightgreen.svg)](tests/)
 [![Code Style](https://img.shields.io/badge/Code%20Style-Ruff-purple.svg)](https://docs.astral.sh/ruff/)
 
 **The Baseline Society** is an enterprise-grade, full-lifecycle tournament management web platform engineered for racquet sports (Lawn Tennis, Pickleball, Badminton, Padel, Table Tennis) and competitive esports. It replaces paper draw sheets, complex spreadsheets, and manual WhatsApp group coordination with an automated, mathematical tournament operating system.
@@ -28,11 +28,11 @@ The Baseline Society features an exhaustive, interconnected documentation suite.
 | **[`AGENTS.md`](AGENTS.md)** | **AI & Developer Agent Operating Manual:** Rules of engagement, coding guidelines, security guardrails, and automated checks for AI agents. |
 | **[`PLAN.md`](PLAN.md)** | **Phased Delivery Roadmap:** Milestones, completed Phase 1 capabilities, active Phase 2 items, and upcoming Phase 3 features. |
 | **[`SETUP.md`](SETUP.md)** | **Installation & Environment Guide:** Local macOS/Linux/Windows setup, virtual environments, environment variables, and initial database bootstrapping. |
-| **[`FEATURES.md`](FEATURES.md)** | **Functional Feature Matrix:** Detailed algorithmic breakdown of byes, seeding, 3-rubber team ties, and court scheduling. |
+| **[`FEATURES.md`](FEATURES.md)** | **Functional Feature Matrix:** Detailed algorithmic breakdown of byes, seeding, dynamic $K=S+2D$ team ties, and court scheduling. |
 | **[`AUTH.md`](AUTH.md)** | **Authentication & Security Architecture:** Session cookies, CSRF defense, JWT API tokens, RBAC roles, and BOLA/IDOR protection. |
 | **[`MCP.md`](MCP.md)** | **Model Context Protocol Specification:** MCP tools, resources, and server integration for AI developer agents. |
 | **[`INTEGRATIONS.md`](INTEGRATIONS.md)** | **External Services & Infrastructure:** Supabase PostgreSQL, Vercel serverless, xhtml2pdf vector generation, and future Stripe/Twilio integrations. |
-| **[`TESTING.md`](TESTING.md)** | **Quality Assurance & Testing Strategy:** 82-test automated suite inventory, SQLite test fixtures, and GitHub Actions CI gates. |
+| **[`TESTING.md`](TESTING.md)** | **Quality Assurance & Testing Strategy:** 254-test automated suite inventory across 28 modules, SQLite test fixtures, and CI gates. |
 | **[`SECURITY_REVIEW.md`](SECURITY_REVIEW.md)** | **Security & Consistency Review:** findings, severity, fixes, resolution coverage matrix, and open items that need source-code verification. |
 | **[`DEBUGGING.md`](DEBUGGING.md)** | **Troubleshooting & Diagnostics Playbook:** Runbooks for database connection pooling, Alembic batch desync, and court scheduling conflicts. |
 
@@ -43,7 +43,7 @@ The Baseline Society features an exhaustive, interconnected documentation suite.
 ### 1. Mathematical Tournament Formats
 * **Single & Doubles Elimination:** Automatic bracket balancing for non-power-of-2 entries ($2^{\lceil \log_2 N \rceil}$), intelligent Bye placement for top seeds, and explicit seed overrides.
 * **Round Robin Leagues:** Exhaustive fixture matrices with cumulative game/point tracking. Supports 1-click promotion of top finishers into Knockout stages.
-* **Group Stage Team Leagues:** Multi-rubber tie format (3 rubbers per match: Singles 1, Doubles, Singles 2) with the $T=7$ summation rule, 21-game tie caps, first-to-11 win conditions, and Mode A (manual chit draw) / Mode B (auto-balanced tier draft) team assembly.
+* **Group Stage Team Leagues:** Dynamic $K = S + 2D$ multi-rubber tie format (default $K=5$: 1 Singles + 2 Doubles with 1-player-per-match zero-repeat validation), $T=7$ summation rule, dynamic clinch threshold (`11` for $3 \times 7 = 21$), Mode A (manual ballot chit draw with per-card progress checkpoints) / Mode B (1-click auto-balanced tier draft), unified 3-tab live workspace (`1. Squads & Tiers`, `2. Lineups & Score Progress`, `3. Knockouts & Finals`), and inline tie `Save Score Progress ✓`.
 
 ### 2. Intelligent Court Scheduling & Order of Play
 * Constraint-satisfaction scheduling engine respecting multi-day tournament calendars and daily operating hours (`08:00` to `20:00`).
@@ -94,7 +94,7 @@ The Baseline Society features an exhaustive, interconnected documentation suite.
 * **API & Security:** Flask-JWT-Extended 4.7.4, Flask-WTF 1.3.0, WTForms 3.2.2
 * **Frontend:** Vanilla HTML5, CSS3 (Design Tokens & Glassmorphism), Vanilla JavaScript
 * **PDF Engine:** xhtml2pdf 0.2.17, ReportLab 4.5.1
-* **Linter & Tests:** Ruff 0.15+, Python `unittest` (82 automated tests)
+* **Linter & Tests:** Ruff 0.15+, `pytest` / Python `unittest` (254 tests collected across 28 modules)
 * **Security tooling (required by `AGENTS.md`):** bandit, pip-audit; recommended runtime libraries: Flask-Limiter, Flask-Talisman
 
 ---
@@ -169,7 +169,7 @@ TourneyPro/
 ├── instance/                    # Local SQLite database files (git-ignored)
 ├── migrations/                  # Alembic database migration revisions
 ├── scripts/                     # Operational scripts (sync_db_schema.py, init_uat_db.py)
-├── tests/                       # 82 automated unit and integration tests
+├── tests/                       # 254 automated unit & integration tests across 28 modules
 ├── config.py                    # Application configuration and connection pooling
 ├── requirements.txt             # Python dependencies
 ├── ruff.toml                    # Ruff linter rules and formatting configuration

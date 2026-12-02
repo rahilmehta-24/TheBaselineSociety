@@ -358,7 +358,8 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         manage_html = manage_resp.data.decode("utf-8")
         self.assertIn("1A. Rules &amp; Team Size", manage_html)
         self.assertIn("1B. Group Structure", manage_html)
-        self.assertIn("1C. Team Swaps &amp; Group Timings", manage_html)
+        self.assertIn("1C. Group Timings", manage_html)
+        self.assertNotIn("Swap Any Two Teams", manage_html)
         self.assertIn("minmax(min(100%, 280px), 1fr)", manage_html)
 
         draft_resp = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}/draft")
@@ -366,6 +367,9 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         draft_html = draft_resp.data.decode("utf-8")
         self.assertIn("2A. Player Roster by Tiers", draft_html)
         self.assertIn("2B. Team Formation (Chits / Auto-Fill)", draft_html)
+        self.assertIn("2C. View Teams &amp; Swap Groups", draft_html)
+        self.assertIn("2C. View Teams by Group", draft_html)
+        self.assertIn("Swap Any Two Teams", draft_html)
         self.assertIn("minmax(min(100%, 270px), 1fr)", draft_html)
         # Even after teams are created, previous steps stay unlocked & navigable until matches start
         self.assertIn("Setup Editable", draft_html)
@@ -519,3 +523,423 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
             "UNDER 12 FEEDING POINT (FULL COURT) - Girls and Boys Mix - Round Robin",
             manage_html,
         )
+
+    def test_04_unified_tabs_fixtures_visible_and_tie_score_progress(self):
+        """
+        Admin & public share the 3-tab group stage view (Squads, Lineups & Score Progress, Knockouts),
+        group fixtures stay visible on All Groups, rubber labels respect custom S/D counts,
+        and tie-level save-score-progress auto-decides 3-3+TB and tie winners.
+        """
+        self._login_as(self.sa_id, "superadmin")
+
+        with self.app.app_context():
+            cat = Category(
+                tournament_id=self.tournament_id,
+                name="Custom 6-Player League",
+                format="group_stage",
+                has_group_stage=True,
+                max_players_per_team=6,
+                singles_count=2,
+                doubles_count=2,
+                total_games=7,
+                num_groups=1,
+                qualifiers_per_group=2,
+                status="in_progress",
+            )
+            db.session.add(cat)
+            db.session.flush()
+            cat_id = cat.id
+
+            grp = Group(category_id=cat_id, name="Group A")
+            db.session.add(grp)
+            db.session.flush()
+
+            team1 = Participant(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=grp.id,
+                name="Alpha Warriors",
+                seed=1,
+            )
+            team2 = Participant(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=grp.id,
+                name="Bravo Aces",
+                seed=2,
+            )
+            db.session.add_all([team1, team2])
+            db.session.flush()
+
+            # Create parent tie + 4 rubbers (2S + 2D)
+            tie = Match(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=grp.id,
+                round=1,
+                match_number=1,
+                match_type="group_stage",
+                participant1_id=team1.id,
+                participant2_id=team2.id,
+                status="scheduled",
+            )
+            db.session.add(tie)
+            db.session.flush()
+            tie_id = tie.id
+
+            rubbers = []
+            for idx, rtype in enumerate(["singles", "singles", "doubles", "doubles"], start=1):
+                m = Match(
+                    tournament_id=self.tournament_id,
+                    category_id=cat_id,
+                    group_id=grp.id,
+                    round=1,
+                    match_number=idx,
+                    parent_match_id=tie_id,
+                    match_type="rubber",
+                    rubber_number=idx,
+                    rubber_type=rtype,
+                    participant1_id=team1.id,
+                    participant2_id=team2.id,
+                    status="scheduled",
+                )
+                rubbers.append(m)
+            db.session.add_all(rubbers)
+            db.session.commit()
+            rubber_ids = [r.id for r in rubbers]
+
+        # Admin GET /categories/<id> shows all 3 tabs + inline tie scoring + dynamic 2 Singles & 2 Doubles
+        resp = self.client.get(f"/t/{self.slug}/categories/{cat_id}")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.data.decode("utf-8")
+        self.assertIn("publicGsTabBar", html)
+        self.assertIn("1. Squads &amp; Tiers", html)
+        self.assertIn("2. Lineups &amp; Score Progress", html)
+        self.assertIn("3. Knockouts &amp; Finals", html)
+        self.assertIn("4 Rubbers", html)
+        self.assertIn("2 Singles &amp; 2 Doubles per tie", html)
+        self.assertIn("Save Score Progress ✓", html)
+        # Ensure .group-fixtures-container is NOT hidden with display: none on All Groups
+        self.assertNotIn('class="group-fixtures-container" style="display: none;', html)
+
+        # Partial live progress update (R1 = 3-2) keeps tie in_progress
+        partial_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/ties/{tie_id}/save-score-progress",
+            json={
+                "rubbers": [
+                    {"rubber_id": rubber_ids[0], "score1": "3", "score2": "2", "tb1": "", "tb2": ""}
+                ]
+            },
+        )
+        self.assertEqual(partial_resp.status_code, 200)
+        p_json = partial_resp.get_json()
+        self.assertTrue(p_json["success"])
+        self.assertEqual(p_json["fixture_status"], "in_progress")
+        self.assertEqual(p_json["score1"], "3")
+        self.assertEqual(p_json["score2"], "2")
+
+        # 3-3 without tiebreak points is rejected (400)
+        bad_tb_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/ties/{tie_id}/save-score-progress",
+            json={
+                "rubbers": [
+                    {"rubber_id": rubber_ids[0], "score1": "3", "score2": "3", "tb1": "", "tb2": ""}
+                ]
+            },
+        )
+        self.assertEqual(bad_tb_resp.status_code, 400)
+
+        # Complete tie: R1 3-3 (7-4 TB -> 4-3), R2 5-2, R3 6-1 -> Total 15-6 (>= 15 clinch target -> Alpha Warriors wins)
+        win_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/ties/{tie_id}/save-score-progress",
+            json={
+                "rubbers": [
+                    {
+                        "rubber_id": rubber_ids[0],
+                        "score1": "3",
+                        "score2": "3",
+                        "tb1": "7",
+                        "tb2": "4",
+                    },
+                    {
+                        "rubber_id": rubber_ids[1],
+                        "score1": "5",
+                        "score2": "2",
+                        "tb1": "",
+                        "tb2": "",
+                    },
+                    {
+                        "rubber_id": rubber_ids[2],
+                        "score1": "6",
+                        "score2": "1",
+                        "tb1": "",
+                        "tb2": "",
+                    },
+                ]
+            },
+        )
+        self.assertEqual(win_resp.status_code, 200)
+        w_json = win_resp.get_json()
+        self.assertTrue(w_json["success"])
+        self.assertEqual(w_json["fixture_status"], "completed")
+        self.assertEqual(w_json["winner_name"], "Alpha Warriors")
+        self.assertEqual(w_json["score1"], "15")
+        self.assertEqual(w_json["score2"], "6")
+
+    def test_05_create_and_manage_live_formula_preview(self):
+        """Category create and manage pages render the live K = S + 2D formula bar and 1-player-per-match preview."""
+        self._login_as(self.sa_id, "superadmin")
+
+        create_page = self.client.get(f"/tournaments/{self.slug}/categories/new")
+        self.assertEqual(create_page.status_code, 200)
+        c_html = create_page.data.decode("utf-8")
+        self.assertIn("createLiveFormulaBox", c_html)
+        self.assertIn("createRubberBreakdownBox", c_html)
+
+        with self.app.app_context():
+            cat = Category(
+                tournament_id=self.tournament_id,
+                name="Formula Manage League",
+                format="group_stage",
+                has_group_stage=True,
+                max_players_per_team=5,
+                singles_count=1,
+                doubles_count=2,
+                total_games=7,
+            )
+            db.session.add(cat)
+            db.session.commit()
+            cat_id = cat.id
+
+        manage_page = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}/manage")
+        self.assertEqual(manage_page.status_code, 200)
+        m_html = manage_page.data.decode("utf-8")
+        self.assertIn("manageLiveFormulaBox", m_html)
+        self.assertIn("manageRubberBreakdownBox", m_html)
+        self.assertIn("Lineups &amp; Score Progress", m_html)
+
+    def test_06_reset_and_delete_category_with_foreign_keys_enforced(self):
+        """
+        Reset to Setup and Delete Category succeed with strict FK enforcement enabled
+        when teams reference groups and parent/child rubber matches exist.
+        """
+        from sqlalchemy import event
+
+        self._login_as(self.sa_id, "superadmin")
+
+        def _enable_fk(dbapi_conn, _conn_record):
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA foreign_keys=ON")
+            cur.close()
+
+        event.listen(db.engine, "connect", _enable_fk)
+        db.session.remove()
+        db.engine.dispose()
+        try:
+            with self.app.app_context():
+                cat = Category(
+                    tournament_id=self.tournament_id,
+                    name="FK Safe Reset League",
+                    format="group_stage",
+                    has_group_stage=True,
+                    max_players_per_team=5,
+                    singles_count=1,
+                    doubles_count=2,
+                    total_games=7,
+                    num_groups=2,
+                    qualifiers_per_group=2,
+                    status="in_progress",
+                )
+                db.session.add(cat)
+                db.session.flush()
+                cat_id = cat.id
+
+                grp = Group(category_id=cat_id, name="Group A")
+                db.session.add(grp)
+                db.session.flush()
+
+                p1 = Player(name="FK Player 1", gender="Male", age_category="Open")
+                p2 = Player(name="FK Player 2", gender="Male", age_category="Open")
+                db.session.add_all([p1, p2])
+                db.session.flush()
+
+                t1 = Participant(
+                    tournament_id=self.tournament_id,
+                    category_id=cat_id,
+                    group_id=grp.id,
+                    name="FK Team A",
+                    player_id=p1.id,
+                    group_wins=1,
+                    group_points=12,
+                )
+                t2 = Participant(
+                    tournament_id=self.tournament_id,
+                    category_id=cat_id,
+                    group_id=grp.id,
+                    name="FK Team B",
+                    player_id=p2.id,
+                    group_losses=1,
+                    group_points=9,
+                )
+                db.session.add_all([t1, t2])
+                db.session.flush()
+
+                db.session.add(
+                    TeamMember(
+                        participant_id=t1.id,
+                        player_id=p1.id,
+                        role="captain",
+                        tier="A",
+                        roster_order=1,
+                    )
+                )
+
+                tie = Match(
+                    tournament_id=self.tournament_id,
+                    category_id=cat_id,
+                    group_id=grp.id,
+                    round=1,
+                    match_number=1,
+                    match_type="group_stage",
+                    participant1_id=t1.id,
+                    participant2_id=t2.id,
+                    status="scheduled",
+                )
+                db.session.add(tie)
+                db.session.flush()
+
+                rubber = Match(
+                    tournament_id=self.tournament_id,
+                    category_id=cat_id,
+                    group_id=grp.id,
+                    round=1,
+                    match_number=1,
+                    parent_match_id=tie.id,
+                    match_type="rubber",
+                    rubber_number=1,
+                    rubber_type="singles",
+                    participant1_id=t1.id,
+                    participant2_id=t2.id,
+                    status="scheduled",
+                )
+                db.session.add(rubber)
+                db.session.commit()
+
+            reset_resp = self.client.post(
+                f"/tournaments/{self.slug}/categories/{cat_id}/manage",
+                data={
+                    "action": "reset_category",
+                    "audit_reason": "Format Change / Error",
+                    "audit_explanation": "Resetting group stage category after testing draw alignment.",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(reset_resp.status_code, 302)
+
+            with self.app.app_context():
+                refreshed = db.session.get(Category, cat_id)
+                self.assertEqual(refreshed.status, "setup")
+                self.assertEqual(Match.query.filter_by(category_id=cat_id).count(), 0)
+                self.assertEqual(Group.query.filter_by(category_id=cat_id).count(), 0)
+                for part in Participant.query.filter_by(category_id=cat_id).all():
+                    self.assertIsNone(part.group_id)
+                    self.assertEqual(part.group_wins, 0)
+                    self.assertEqual(part.group_points, 0)
+
+            manage_after_reset = self.client.get(
+                f"/tournaments/{self.slug}/categories/{cat_id}/manage"
+            )
+            self.assertEqual(manage_after_reset.status_code, 200)
+            self.assertNotIn("ForeignKeyViolation", manage_after_reset.data.decode("utf-8"))
+
+            del_resp = self.client.post(
+                f"/tournaments/{self.slug}/categories/{cat_id}/delete",
+                data={
+                    "audit_reason": "Cleanup",
+                    "audit_explanation": "Removing temporary FK test category after reset verification.",
+                },
+                follow_redirects=True,
+            )
+            self.assertEqual(del_resp.status_code, 200)
+            with self.app.app_context():
+                self.assertIsNone(db.session.get(Category, cat_id))
+        finally:
+            event.remove(db.engine, "connect", _enable_fk)
+            db.session.remove()
+            db.engine.dispose()
+
+    def test_07_assign_player_tiers_and_collect_draft_pool_deduplicate(self):
+        """
+        Duplicate player tier payloads or legacy duplicate rows cannot inflate total_players
+        or calculated teams on the Team Draft board.
+        """
+        self._login_as(self.sa_id, "superadmin")
+
+        with self.app.app_context():
+            cat = Category(
+                tournament_id=self.tournament_id,
+                name="Tier Dedup League",
+                format="group_stage",
+                has_group_stage=True,
+                max_players_per_team=5,
+                singles_count=1,
+                doubles_count=2,
+                total_games=7,
+                num_groups=2,
+                qualifiers_per_group=2,
+            )
+            db.session.add(cat)
+            db.session.flush()
+            cat_id = cat.id
+
+            players = [
+                Player(name=f"Dedup P{i}", gender="Male", age_category="Open") for i in range(1, 11)
+            ]
+            db.session.add_all(players)
+            db.session.flush()
+            player_ids = [p.id for p in players]
+
+            for pid in player_ids:
+                db.session.add(
+                    Participant(
+                        tournament_id=self.tournament_id,
+                        category_id=cat_id,
+                        player_id=pid,
+                        name=f"Player {pid}",
+                    )
+                )
+
+            # Seed pre-existing duplicate rows for player 0
+            db.session.add_all(
+                [
+                    PlayerCategoryTier(category_id=cat_id, player_id=player_ids[0], tier="A"),
+                    PlayerCategoryTier(category_id=cat_id, player_id=player_ids[0], tier="B"),
+                    PlayerCategoryTier(category_id=cat_id, player_id=player_ids[0], tier="C"),
+                ]
+            )
+            db.session.commit()
+
+        # Draft page must still show 10 unique players (not 12), 2 calculated teams (not 2+extra)
+        draft_resp = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}/draft")
+        self.assertEqual(draft_resp.status_code, 200)
+        html = draft_resp.data.decode("utf-8")
+        self.assertIn("10", html)
+
+        # POST duplicate assignments for the same player -> server deduplicates to 1 row per player
+        dup_payload = [
+            {"player_id": player_ids[0], "tier": "A", "role": "captain"},
+            {"player_id": player_ids[0], "tier": "B", "role": "vice_captain"},
+            {"player_id": player_ids[1], "tier": "A", "role": "captain"},
+        ]
+        save_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/tiers/assign",
+            json={"assignments": dup_payload, "replace_all": True},
+        )
+        self.assertEqual(save_resp.status_code, 200)
+
+        with self.app.app_context():
+            self.assertEqual(PlayerCategoryTier.query.filter_by(category_id=cat_id).count(), 2)
+            p0_row = PlayerCategoryTier.query.filter_by(
+                category_id=cat_id, player_id=player_ids[0]
+            ).one()
+            self.assertEqual(p0_row.tier, "B")

@@ -3,7 +3,7 @@
 **Document Status:** Approved  
 **Source of Truth:** Inherits from [`PRD.md`](PRD.md), [`DESIGN.md`](DESIGN.md), and [`ARCHITECTURE.md`](ARCHITECTURE.md)  
 **Feature Set Version:** 2.0  
-**Last Updated:** November 2026  
+**Last Updated:** December 2026  
 
 ---
 
@@ -15,8 +15,8 @@
 | **Doubles Elimination** | ✅ Production | `app/services/format_engine/doubles_elimination/` | `Tournament`, `Category`, `Match`, `Participant`, `Player` |
 | **Round Robin League** | ✅ Production | `app/services/format_engine/round_robin/` | `Category`, `Match`, `Participant` |
 | **Group Stage Team League** | ✅ Production | `app/services/format_engine/group_stage/` | `Category`, `Group`, `Match`, `PlayerCategoryTier`, `TeamMember` |
-| **Team Draft (Modes A & B)** | ✅ Production | `app/web/controllers/category.py` | `PlayerCategoryTier`, `TeamMember`, `Participant` |
-| **3-Rubber Tie Scoring ($T=7$)** | ✅ Production | `app/services/format_engine/group_stage/` | `Match` (sub-fixtures & rubbers) |
+| **Team Draft (Modes A & B + Live $K=S+2D$)** | ✅ Production | `app/web/controllers/category.py` | `PlayerCategoryTier`, `TeamMember`, `Participant` |
+| **Multi-Rubber Tie Scoring ($T=7$ / Inline Progress)** | ✅ Production | `app/services/format_engine/group_stage/`, `tennis_logic.py` | `Match` (sub-fixtures & rubbers) |
 | **Constraint Court Scheduler** | ✅ Production | `app/services/utils/scheduler.py` | `Tournament`, `Category`, `Match` |
 | **Match Progression Locking** | ✅ Production | `app/services/utils/scheduler.py` | `Match` |
 | **Smart Guest Registration** | ✅ Production | `app/web/controllers/tournament.py` | `Registration`, `Player`, `Participant` |
@@ -80,33 +80,37 @@
 
 ---
 
-### 2.4 Group Stage Team League with 3-Rubber Fixtures
+### 2.4 Group Stage Team League with Dynamic $K = S + 2D$ Rubbers
 
-#### 2.4.1 Team Drafting Models
-* **Mode A (Manual Chit Draw):**
-  * Physical drawing replicated in digital UI.
-  * Organizers select players from available roster.
-  * Dynamic validation validates that no player is drafted into more than one team.
-* **Mode B (Auto-Balanced Tier Draft):**
-  * System ranks registered players into 5 skill tiers: Tier A (Elite), Tier B (Advanced), Tier C (Intermediate), Tier D (Developing), Tier E (Novice).
-  * System distributes exactly 1 player from each of the 5 tiers into each team, ensuring equal skill distribution across all teams.
+#### 2.4.1 Team Drafting Models & Lock Lifecycle
+* **Mode A (Manual Ballot Chit Draw):**
+  * Physical chit drawing replicated in digital UI (`team_draft.html` Stage 2B) with per-card draft progress checkpoints (`save_team_draft_progress`).
+  * Organizers select 1 player per active tier slot (`A`–`L`, depending on $K$) and assign Captain & Vice-Captain roles.
+  * Dynamic validation prevents any player from being drafted into more than one team.
+* **Mode B (1-Click Auto-Balanced Tier Draft):**
+  * Organizers assign registered athletes into Skill Tiers `A`–`L` (`A` = highest through the $K$-th tier letter).
+  * System distributes 1 player from each tier into every team and balances group assignments automatically (`auto_create_teams_endpoint`).
+* **Reversible Setup & Match-Start Lock:**
+  * Organizers can freely jump backward and forward across Players, `1A`–`1C`, and `2A`–`2C` while `status == 'setup'`. Steps 1–4 lock automatically only once fixtures launch (`start_category`).
 
-#### 2.4.2 3-Rubber Match Composition
-Each team tie between Team Alpha and Team Beta consists of 3 distinct rubber fixtures:
-* **Rubber 1:** Tier A Singles
-* **Rubber 2:** Doubles (Tier B + Tier C)
-* **Rubber 3:** Tier D Singles
-* **Tier E** is the reserve/substitute slot: the fifth player of each team does not play a fixed rubber but may replace an injured or absent player when the lineup rules allow it. (If the tournament uses a different rule, state it in the category settings.)
+#### 2.4.2 Dynamic Rubber Composition ($K = S + 2D$, Zero Repeats)
+Team size $K$ (2–12 players) automatically syncs with Singles ($S$) and Doubles ($D$) matches via $K = S + 2D$ (`derive_team_rubber_split`), enforcing a **1-Player-Per-Match** rule. Default $K = 5$ configures **1 Singles + 2 Doubles = 3 Rubbers**:
+* **Rubber 1:** Singles (`Tier A vs Tier A`)
+* **Rubber 2:** Doubles 1 (`Tier B + Tier C`)
+* **Rubber 3:** Doubles 2 (`Tier D + Tier E`)
+
+For custom sizes (e.g., $K = 6$ with $S = 2, D = 2$), four rubbers (`R1..R4`) are generated with matching tier slot mapping.
 
 #### 2.4.3 Rubber Scoring ($T=7$ Summation Rule)
-* Every rubber is played up to exactly 7 total games:
-  $$G_1 + G_2 = 7$$
-* **Tiebreak at 3–3:** If a rubber reaches 3–3, a 7-point tiebreak is played to decide the 7th game. The winning scoreline is recorded as `4-3`.
-* **Retirement & Walkover Remainder Rule:** If a player retires mid-match (e.g. at 2–1), all remaining unplayed games required to reach 7 are automatically awarded to the opposition. Example: Score `2-1` becomes `2-5` (total games = 7).
+* Every rubber is played up to exactly $T$ total games (default $T = 7$):
+  $$G_1 + G_2 = T$$
+* **Tiebreak at $\lfloor (T - 1) / 2 \rfloor$ (default `3–3`):** A 7-point tiebreak decides the 7th game; the winning scoreline is recorded as `4-3`.
+* **Retirement & Walkover Remainder Rule:** If a player retires mid-match (e.g. at `2-1`), all remaining unplayed games required to reach $T$ are automatically awarded to the opposition (e.g. `2-5` for $T=7$).
 
-#### 2.4.4 Team Fixture Win Condition (First to 11 / 21 Total Games)
-* Total possible games across 3 rubbers: $3 \times 7 = 21$ games.
-* **First-to-11 Principle:** The first team to accumulate 11 games across the rubbers is officially declared the tie winner.
+#### 2.4.4 Dynamic Team Fixture Win Condition & Inline Tie Progress
+* Total possible games across $R = S + D$ rubbers: $R \times T$ games (default $3 \times 7 = 21$).
+* **Clinch Threshold:** The tie is automatically decided once a team reaches $\lfloor (R \times T) / 2 \rfloor + 1$ games (first to **11** for 3 rubbers $\times$ 7 games).
+* **Unified 3-Tab View (`view.html`):** Both Admin and Public share `1. Squads & Tiers`, `2. Lineups & Score Progress`, and `3. Knockouts & Finals`, with inline per-tie rubber score inputs and 1-click **`Save Score Progress ✓`** (`save_tie_score_progress`).
 
 #### 2.4.5 Group Standings Tiebreakers
 In pool play, teams are ranked by:

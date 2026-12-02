@@ -131,10 +131,9 @@ def export_category_pdf(slug, category_id):
             return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
         abort(403)
 
-    # Verify that a saved draw exists in the database
+    # Verify that a saved draw (knockout, group stage, or round robin) exists in the database
     matches = Match.query.filter(
         Match.category_id == category.id,
-        Match.match_type == "knockout",
         Match.parent_match_id.is_(None),
     ).all()
 
@@ -159,7 +158,7 @@ def export_category_pdf(slug, category_id):
             db.func.max(Match.completed_at),
             db.func.max(Match.winner_id),
         )
-        .filter(Match.category_id == category.id, Match.match_type == "knockout")
+        .filter(Match.category_id == category.id, Match.parent_match_id.is_(None))
         .first()
     )
     safe_cat_name = slugify(category.name or "", separator="_")
