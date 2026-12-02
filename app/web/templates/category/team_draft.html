@@ -20,16 +20,35 @@
             </p>
         </div>
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.35rem;">
+            <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#participants" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 700;">
+                <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-chevron-left"></use></svg>
+                <span>Previous: Step 1 (Players)</span>
+            </a>
+            <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#rules" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.35rem;">
                 <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-settings"></use></svg>
-                <span>Division Settings</span>
+                <span>Rules &amp; Structure</span>
             </a>
             <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.35rem;">
-                <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-chevron-left"></use></svg>
-                <span>Back to Division</span>
+                <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-bracket"></use></svg>
+                <span>Division View</span>
             </a>
         </div>
     </div>
+
+    {% if category.status != 'setup' %}
+    <div style="background: rgba(201, 165, 92, 0.16); border: 1px solid rgba(122, 95, 30, 0.4); border-left: 5px solid #B45309; border-radius: var(--radius-lg); padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+        <div>
+            <div style="font-weight: 800; font-size: 0.98rem; color: #78350F; display: flex; align-items: center; gap: 0.45rem;">
+                <svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg>
+                <span>Matches Have Started — Previous Setup Steps Locked</span>
+            </div>
+            <div style="font-size: 0.84rem; color: var(--text-secondary); margin-top: 0.2rem;">
+                Player tiers, ballot chit teams, group allocations, and session timings are locked while matches are {{ category.status.replace('_', ' ') }}. Use "Reset Division to Setup" in Division Settings if you must re-draft.
+            </div>
+        </div>
+        <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-primary btn-small" style="font-weight: 700;">Go to Live Fixtures →</a>
+    </div>
+    {% endif %}
 
     <!-- Step-by-Step Procedure Wizard -->
     {% include "components/team_league_wizard.html" %}
@@ -168,8 +187,12 @@
     {% set structure_next_target = 'draft' %}
     {% include "components/group_structure_recommender.html" %}
 
-    <!-- Step 2 Sub-Section Tabs: 2A Player Roster by Tiers vs 2B Team Formation -->
+    <!-- Step 2 Sub-Section Tabs: Step 1 Link | 2A Player Roster by Tiers | 2B Team Formation | Timings -->
     <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap; align-items: center;">
+        <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#rules" style="text-decoration: none; font-size: 0.88rem; font-weight: 700; color: var(--text-secondary); padding: 0.45rem 0.9rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); display: inline-flex; align-items: center; gap: 0.35rem;">
+            <span>← Step 1: Players &amp; Rules</span>
+            {% if category.status != 'setup' %}<svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg>{% endif %}
+        </a>
         <button type="button" class="tab-btn active" id="tabBtnTiers" onclick="switchStage('tiers')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--primary); padding: 0.5rem 1.25rem; border-bottom: 3px solid var(--primary); cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
             <span>2A. Player Roster by Tiers</span>
             <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ active_tier_letters|length }} Tiers</span>
@@ -200,6 +223,7 @@
                     </p>
                 </div>
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    {% if category.status == 'setup' %}
                     <button type="button" onclick="clearAllTiersBoard()" class="btn btn-secondary" style="font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                         <span>Clear Tiers</span>
                     </button>
@@ -211,6 +235,11 @@
                         <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-save"></use></svg>
                         <span>Save Progress</span>
                     </button>
+                    {% else %}
+                    <span style="font-size: 0.82rem; font-weight: 700; color: #7A5F1E; background: rgba(201, 165, 92, 0.16); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.35rem;">
+                        <svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg> Tiers Locked (Matches Started)
+                    </span>
+                    {% endif %}
                 </div>
             </div>
 
@@ -228,9 +257,9 @@
                 </div>
                 <div id="poolContainer" class="drop-target player-chips-container" data-tier="NONE" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'NONE')" style="display: flex; flex-wrap: wrap; gap: 0.5rem; min-height: 48px; align-items: center;">
                     {% for p in unassigned_players %}
-                    <div class="player-chip" id="player-chip-{{ p.id }}" draggable="true" ondragstart="handleDragStart(event, {{ p.id }}, '{{ p.name|e }}')" style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.35rem 0.65rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; align-items: center; gap: 0.45rem; user-select: none;">
-                        <span onclick="openTierPickerModal({{ p.id }}, '{{ p.name|e }}')" style="font-weight: 600; color: var(--text-primary); cursor: pointer;">{{ p.name }}</span>
-                        <select class="chip-tier-select" onchange="movePlayerToTier({{ p.id }}, this.value)" onclick="event.stopPropagation()" style="font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 4px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-primary);">
+                    <div class="player-chip" id="player-chip-{{ p.id }}" {% if category.status == 'setup' %}draggable="true" ondragstart="handleDragStart(event, {{ p.id }}, '{{ p.name|e }}')"{% endif %} style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.35rem 0.65rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: {% if category.status == 'setup' %}grab{% else %}default{% endif %}; display: flex; align-items: center; gap: 0.45rem; user-select: none;">
+                        <span {% if category.status == 'setup' %}onclick="openTierPickerModal({{ p.id }}, '{{ p.name|e }}')"{% endif %} style="font-weight: 600; color: var(--text-primary); cursor: {% if category.status == 'setup' %}pointer{% else %}default{% endif %};">{{ p.name }}</span>
+                        <select class="chip-tier-select" {% if category.status != 'setup' %}disabled{% endif %} onchange="movePlayerToTier({{ p.id }}, this.value)" onclick="event.stopPropagation()" style="font-size: 0.75rem; font-weight: 700; padding: 0.1rem 0.35rem; border-radius: 4px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-primary);">
                             <option value="NONE" selected>Unassigned</option>
                             {% for let in active_tier_letters %}
                             <option value="{{ let }}">Tier {{ let }}</option>
@@ -264,9 +293,9 @@
                     </div>
                     <div id="tierContainer-{{ let }}" class="drop-target tier-drop-box" data-tier="{{ let }}" ondragover="handleDragOver(event)" ondrop="handleDrop(event, '{{ let }}')" style="display: flex; flex-direction: column; gap: 0.5rem; min-height: 140px; flex-grow: 1;">
                         {% for t in tiers_map.get(let, []) %}
-                        <div class="player-chip in-tier" id="player-chip-{{ t.player_id }}" draggable="true" ondragstart="handleDragStart(event, {{ t.player_id }}, '{{ t.player.name|e }}')" style="background: var(--bg-card); border: 1px solid {{ st.border }}; padding: 0.4rem 0.65rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: grab; display: flex; justify-content: space-between; align-items: center; gap: 0.35rem;">
-                            <span onclick="openTierPickerModal({{ t.player_id }}, '{{ t.player.name|e }}')" style="font-weight: 600; color: var(--text-primary); cursor: pointer;">{{ t.player.name }}</span>
-                            <select class="chip-tier-select" onchange="movePlayerToTier({{ t.player_id }}, this.value)" onclick="event.stopPropagation()" style="font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.3rem; border-radius: 4px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: {{ st.text }};">
+                        <div class="player-chip in-tier" id="player-chip-{{ t.player_id }}" {% if category.status == 'setup' %}draggable="true" ondragstart="handleDragStart(event, {{ t.player_id }}, '{{ t.player.name|e }}')"{% endif %} style="background: var(--bg-card); border: 1px solid {{ st.border }}; padding: 0.4rem 0.65rem; border-radius: var(--radius-md); font-size: 0.85rem; cursor: {% if category.status == 'setup' %}grab{% else %}default{% endif %}; display: flex; justify-content: space-between; align-items: center; gap: 0.35rem;">
+                            <span {% if category.status == 'setup' %}onclick="openTierPickerModal({{ t.player_id }}, '{{ t.player.name|e }}')"{% endif %} style="font-weight: 600; color: var(--text-primary); cursor: {% if category.status == 'setup' %}pointer{% else %}default{% endif %};">{{ t.player.name }}</span>
+                            <select class="chip-tier-select" {% if category.status != 'setup' %}disabled{% endif %} onchange="movePlayerToTier({{ t.player_id }}, this.value)" onclick="event.stopPropagation()" style="font-size: 0.72rem; font-weight: 700; padding: 0.1rem 0.3rem; border-radius: 4px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: {{ st.text }};">
                                 <option value="NONE">--</option>
                                 {% for opt_let in active_tier_letters %}
                                 <option value="{{ opt_let }}" {% if opt_let == let %}selected{% endif %}>{{ opt_let }}</option>
@@ -279,12 +308,21 @@
                 {% endfor %}
             </div>
 
-            <!-- Proceed to Step 2B Button -->
-            <div style="margin-top: 2rem; display: flex; justify-content: flex-end; gap: 1rem;">
+            <!-- Proceed / Previous Navigation for Step 2A -->
+            <div style="margin-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#participants" class="btn btn-secondary" style="font-weight: 600;">
+                    ← Back to Step 1: Players &amp; Rules
+                </a>
+                {% if category.status == 'setup' %}
                 <button type="button" onclick="saveAndProceedToTeams()" class="btn btn-primary btn-large" style="display: flex; align-items: center; gap: 0.5rem; font-weight: 700;">
                     <span>Save Tiers &amp; Go to 2B: Team Formation</span>
                     <svg class="tp-icon tp-icon-sm"><use href="#icon-arrow-right"></use></svg>
                 </button>
+                {% else %}
+                <button type="button" onclick="switchStage('teams')" class="btn btn-secondary" style="font-weight: 700;">
+                    View 2B: Formed Teams →
+                </button>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -305,6 +343,7 @@
                         Enter chits manually with per-card <strong>Save Progress</strong> (even before all chits are drawn), or click <strong>1-Click Random Auto-Fill</strong> to create balanced teams across different groups.
                     </p>
                 </div>
+                {% if category.status == 'setup' %}
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
                     <div style="display: flex; gap: 0.35rem; background: var(--bg-secondary); padding: 0.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                         <button type="button" id="btnModeManual" onclick="switchTeamMode('manual')" class="btn btn-primary" style="font-size: 0.85rem; font-weight: 700;">
@@ -321,6 +360,11 @@
                         </button>
                     </form>
                 </div>
+                {% else %}
+                <span style="font-size: 0.82rem; font-weight: 700; color: #7A5F1E; background: rgba(201, 165, 92, 0.16); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg> Team Formation Locked (Matches Started)
+                </span>
+                {% endif %}
             </div>
 
             <!-- Global Save Progress Checkpoint Banner -->
@@ -333,10 +377,12 @@
                         {% if draft_progress %}✓ Saved ({{ draft_progress.get('filled_count', 0) }}/{{ draft_progress.get('total_count', calculated_teams * players_per_team) }} chits • {{ draft_progress.get('saved_at', '') }}){% else %}Ready to draw chits{% endif %}
                     </span>
                 </div>
+                {% if category.status == 'setup' %}
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                     <button type="button" onclick="clearManualChitDropdowns()" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.35rem 0.75rem;">Clear Chits</button>
                     <button type="button" onclick="saveTeamDraftProgress(null)" class="btn btn-primary" style="font-size: 0.8rem; padding: 0.35rem 0.85rem; font-weight: 700;">💾 Save All Progress</button>
                 </div>
+                {% endif %}
             </div>
 
             <!-- MODE A: MANUAL PAPER CHIT DRAW FORM -->
@@ -354,7 +400,7 @@
                         <div class="team-setup-card" data-team-idx="{{ card_idx }}" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem;">
                             <div>
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; gap: 0.5rem; flex-wrap: wrap;">
-                                    <input type="text" name="team_{{ i }}_name" class="team-chit-name-input" value="{{ existing_team.name if existing_team else 'Team ' ~ i }}" placeholder="Team Name" style="font-weight: 800; font-size: 1.05rem; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.35rem 0.65rem; flex: 1; min-width: 0; width: 100%;">
+                                    <input type="text" name="team_{{ i }}_name" class="team-chit-name-input" {% if category.status != 'setup' %}readonly{% endif %} value="{{ existing_team.name if existing_team else 'Team ' ~ i }}" placeholder="Team Name" style="font-weight: 800; font-size: 1.05rem; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.35rem 0.65rem; flex: 1; min-width: 0; width: 100%;">
                                     <span class="card-filled-pill" id="cardFilledPill-{{ card_idx }}" style="font-size: 0.75rem; font-weight: 700; background: var(--bg-card); padding: 0.2rem 0.55rem; border-radius: 9999px; color: var(--text-muted); border: 1px solid var(--border-color);">0/{{ players_per_team }}</span>
                                 </div>
 
@@ -374,7 +420,7 @@
                                         <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
                                             Tier {{ let }} {% if let == 'A' %}(Captain){% elif let == 'B' %}({{ 'Partner' if players_per_team == 2 else 'Vice-Captain' }}){% else %}(Member {{ ti - 1 }}){% endif %} *
                                         </label>
-                                        <select name="team_{{ i }}_tier_{{ let }}" class="form-select chit-select" data-tier="{{ let }}" data-team-idx="{{ card_idx }}" data-tier-idx="{{ ti }}" onchange="onChitSelectChange({{ card_idx }})" required style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.45rem; font-size: 0.88rem;">
+                                        <select name="team_{{ i }}_tier_{{ let }}" class="form-select chit-select" data-tier="{{ let }}" data-team-idx="{{ card_idx }}" data-tier-idx="{{ ti }}" {% if category.status != 'setup' %}disabled{% endif %} onchange="onChitSelectChange({{ card_idx }})" required style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.45rem; font-size: 0.88rem;">
                                             <option value="">-- Draw Tier {{ let }} Chit --</option>
                                             {% for t in tiers_map.get(let, []) %}
                                             <option value="{{ t.player_id }}" {% if pre_pid == t.player_id %}selected{% endif %}>{{ t.player.name }}</option>
@@ -394,9 +440,13 @@
                                 <span id="cardSaveStatus-{{ card_idx }}" style="font-size: 0.76rem; font-weight: 700; color: {% if card_saved_at %}#065F46{% else %}var(--text-muted){% endif %};">
                                     {% if card_saved_at %}✓ Saved ({{ card_saved_at }}){% else %}Not saved yet{% endif %}
                                 </span>
+                                {% if category.status == 'setup' %}
                                 <button type="button" onclick="saveTeamDraftProgress({{ card_idx }})" class="btn btn-primary btn-small" style="font-size: 0.76rem; padding: 0.28rem 0.65rem; font-weight: 700;">
                                     💾 Save Progress
                                 </button>
+                                {% else %}
+                                <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-muted);">Locked</span>
+                                {% endif %}
                             </div>
                         </div>
                         {% endfor %}
@@ -404,10 +454,16 @@
 
                     <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
                         <button type="button" onclick="switchStage('tiers')" class="btn btn-secondary" style="font-size: 0.88rem;">← Back to 2A: Player Roster by Tiers</button>
+                        {% if category.status == 'setup' %}
                         <button type="submit" class="btn btn-primary btn-large" style="font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
                             <svg class="tp-icon tp-icon-sm"><use href="#icon-save"></use></svg>
                             <span>Finalize &amp; Save All Ballot Chit Teams ✓</span>
                         </button>
+                        {% else %}
+                        <button type="button" onclick="switchStage('timings')" class="btn btn-secondary" style="font-weight: 700;">
+                            View Step 1C: Group Timings →
+                        </button>
+                        {% endif %}
                     </div>
                 </form>
             </div>
@@ -447,12 +503,14 @@
                     </h4>
                     <small style="color: var(--text-muted);">Teams are balanced automatically using snake seeding. Use the group selector on any team card to manually swap groups before starting.</small>
                 </div>
+                {% if category.status == 'setup' %}
                 <form method="POST" action="{{ url_for('category.reset_teams', slug=tournament.url_slug, category_id=category.id) }}" onsubmit="return confirm('Reset all teams? This will clear team allocations.');">
                     <button type="submit" class="btn btn-secondary" style="font-size: 0.8rem; color: var(--accent-danger); display: inline-flex; align-items: center; gap: 4px;">
                         <svg class="tp-icon tp-icon-sm"><use href="#icon-refresh"></use></svg>
                         <span>Reset Teams</span>
                     </button>
                 </form>
+                {% endif %}
             </div>
 
             {% for g in groups %}
@@ -568,11 +626,18 @@
                     {% endfor %}
                 </div>
 
-                <div style="display: flex; justify-content: flex-end;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                    <button type="button" onclick="switchStage('teams')" class="btn btn-secondary" style="font-size: 0.88rem;">← Back to 2B: Team Formation</button>
+                    {% if category.status == 'setup' %}
                     <button type="submit" class="btn btn-primary" style="font-weight: 700; display: inline-flex; align-items: center; gap: 6px;">
                         <svg class="tp-icon tp-icon-sm"><use href="#icon-save"></use></svg>
                         <span>Save Group Session Timings</span>
                     </button>
+                    {% else %}
+                    <span style="font-size: 0.82rem; font-weight: 700; color: #7A5F1E; background: rgba(201, 165, 92, 0.16); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.35rem;">
+                        <svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg> Group Timings Locked (Matches Started)
+                    </span>
+                    {% endif %}
                 </div>
             </form>
         </div>

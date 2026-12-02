@@ -17,7 +17,7 @@
         </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(265px, 1fr)); gap: 1rem;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem;">
         {% for opt in structure_options %}
         {% set is_active = (category.num_groups or 2) == opt.num_groups and ((category.allow_lucky_losers or false) == opt.allow_lucky_losers) %}
         <div style="background: {% if is_active %}rgba(15, 138, 95, 0.08){% else %}var(--bg-secondary){% endif %}; border: 2px solid {% if is_active %}#047857{% elif opt.is_recommended %}rgba(201, 165, 92, 0.7){% else %}var(--border-color){% endif %}; border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.75rem;">
@@ -59,8 +59,8 @@
                 <input type="hidden" name="allow_lucky_losers" value="{{ 'true' if opt.allow_lucky_losers else 'false' }}">
                 <input type="hidden" name="qualifiers_per_group" value="{{ opt.qualifiers_per_group }}">
                 <input type="hidden" name="next_target" value="{{ structure_next_target or 'draft' }}">
-                <button type="submit" class="btn {% if is_active %}btn-secondary{% else %}btn-primary{% endif %}" style="width: 100%; font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" {% if is_active %}disabled{% endif %}>
-                    {% if is_active %}<svg class="tp-icon tp-icon-sm"><use href="#icon-check"></use></svg> Currently Active{% else %}Apply This Structure{% endif %}
+                <button type="submit" class="btn {% if is_active %}btn-secondary{% else %}btn-primary{% endif %}" style="width: 100%; font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 4px;" {% if is_active or category.status != 'setup' %}disabled{% endif %}>
+                    {% if is_active %}<svg class="tp-icon tp-icon-sm"><use href="#icon-check"></use></svg> Currently Active{% elif category.status != 'setup' %}<svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg> Locked (Matches Started){% else %}Apply This Structure{% endif %}
                 </button>
             </form>
         </div>

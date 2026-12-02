@@ -367,6 +367,17 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         self.assertIn("2A. Player Roster by Tiers", draft_html)
         self.assertIn("2B. Team Formation (Chits / Auto-Fill)", draft_html)
         self.assertIn("minmax(min(100%, 270px), 1fr)", draft_html)
+        # Even after teams are created, previous steps stay unlocked & navigable until matches start
+        self.assertIn("Setup Editable", draft_html)
+        self.assertIn("Previous: Step 1", draft_html)
+        self.assertNotIn("Matches Have Started", draft_html)
+
+        # Going back to edit tiers before matches start must still be allowed
+        pre_start_tier = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/tiers/assign",
+            json={"assignments": [{"player_id": p_ids[0], "tier": "A", "role": "captain"}]},
+        )
+        self.assertEqual(pre_start_tier.status_code, 200)
 
         # 3. Test Team Swap and Group Session Timings
         with self.app.app_context():
@@ -418,3 +429,28 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         self.assertNotIn("Allot Lineup", pub_html)
         self.assertNotIn("Manage Category", pub_html)
         self.assertNotIn("Team Draft Board", pub_html)
+
+        # 5. Once actual category matches start, previous setup steps are locked in UI + backend
+        self._login_as(self.sa_id, "superadmin")
+        started_draft = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}/draft")
+        started_html = started_draft.data.decode("utf-8")
+        self.assertIn("Matches Have Started", started_html)
+        self.assertIn("Previous Setup Steps Locked", started_html)
+
+        locked_tier = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/tiers/assign",
+            json={"assignments": [{"player_id": p_ids[0], "tier": "B"}]},
+        )
+        self.assertEqual(locked_tier.status_code, 400)
+
+        locked_auto = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/teams/auto-create",
+            json={},
+        )
+        self.assertEqual(locked_auto.status_code, 400)
+
+        locked_manual = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/teams/create-manual",
+            json={"teams": [{"name": "Team 1", "member_ids": p_ids[:6]}]},
+        )
+        self.assertEqual(locked_manual.status_code, 400)
