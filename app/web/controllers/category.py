@@ -3759,3 +3759,41 @@ def toggle_category_registration(slug, category_id):
     state_str = "opened" if new_state else "closed"
     flash(f"Registration for category '{category.name}' is now {state_str}.", "success")
     return redirect(url_for("tournament.manage_tournament", slug=slug) + "#categories")
+
+
+@category_bp.route("/tournaments/<slug>/categories/<int:category_id>/order-of-play", methods=["GET", "POST"])
+@category_bp.route("/t/<slug>/categories/<int:category_id>/order-of-play", methods=["GET", "POST"])
+def category_order_of_play(slug, category_id):
+    """Bracket-wise / Round-wise Order of Play for a specific category."""
+    from app.services.utils.scheduler import auto_schedule_tournament, get_category_order_of_play
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
+
+    if request.method == "POST":
+        action = request.form.get("action")
+        user = get_current_user()
+        if (
+            not user
+            or user.role not in ("admin", "superadmin")
+            or (user.role != "superadmin" and tournament.user_id != user.id)
+        ):
+            flash("Unauthorized to manage schedule.", "error")
+            return redirect(url_for("category.category_order_of_play", slug=slug, category_id=category_id))
+
+        if action == "reschedule_all":
+            res = auto_schedule_tournament(tournament.id)
+            flash(res.get("message", "Schedule recalculated!"), "success" if res.get("feasible") else "warning")
+            return redirect(url_for("category.category_order_of_play", slug=slug, category_id=category_id))
+
+    data = get_category_order_of_play(slug, category_id)
+    return render_template(
+        "category/order_of_play.html",
+        tournament=data["tournament"],
+        category=data["category"],
+        sections=data["sections"],
+        total_matches=data["total_matches"],
+        unscheduled_count=data["unscheduled_count"],
+        category_window=data["category_window"],
+        profile_label=data["profile_label"],
+    )

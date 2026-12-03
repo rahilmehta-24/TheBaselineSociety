@@ -7,13 +7,14 @@ import unittest
 from datetime import date, datetime, time, timedelta
 
 from app import create_app
-from app.domain.models import Category, Match, Participant, Tournament, User, db
+from app.domain.models import Category, Group, Match, Participant, Tournament, User, db
 from app.services.utils.scheduler import (
     apply_weather_delay,
     auto_schedule_tournament,
     check_match_progression_allowed,
     detect_progression_violations,
     enforce_order_of_play_day_progression,
+    get_category_order_of_play,
     get_court_names_list,
     get_court_windows,
     get_order_of_play,
@@ -611,3 +612,68 @@ class SchedulerV9TestCase(unittest.TestCase):
             resp = client.get(f"/tournaments/{t.url_slug}/order-of-play")
             self.assertEqual(resp.status_code, 200)
             self.assertIn("TBD Lock", resp.get_data(as_text=True))
+
+    # T106: Category-wise Order of Play for Singles Elimination (ordered by Round -> Match #)
+    def test_106_category_oop_knockout_bracket_wise(self):
+        t = self._new_tournament("v9-t106", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
+        cat = self._new_cat(t, "Singles Elimination", format="single_elimination")
+        ps = self._new_players(t, cat, 8)
+        qf1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
+        qf2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=1, match_number=2, match_type="knockout")
+        sf1 = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout")
+        fin = Match(tournament_id=t.id, category_id=cat.id, round=3, match_number=1, match_type="knockout")
+        db.session.add_all([qf1, qf2, sf1, fin])
+        db.session.commit()
+        data = get_category_order_of_play(t.url_slug, cat.id)
+        titles = [s["title"] for s in data["sections"]]
+        self.assertEqual(titles, ["Quarter-Final", "Semi-Final", "Final"])
+        self.assertEqual([r["num"] for r in data["sections"][0]["rows"]], ["QF #1", "QF #2"])
+        self.assertEqual(data["sections"][1]["rows"][0]["status"], "locked")
+        self.assertEqual(data["sections"][1]["rows"][0]["lock_label"], "TBD Lock")
+
+    # T107: Category-wise Order of Play for Group Stage + Knockout projects 4 QF -> 2 SF -> 1 Final
+    def test_107_category_oop_group_stage_projects_4qf_2sf_1f(self):
+        t = self._new_tournament("v9-t107", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
+        cat = self._new_cat(t, "Group Stage + KO", format="group_stage")
+        gA = Group(category_id=cat.id, name="Group A")
+        db.session.add(gA)
+        db.session.flush()
+        ps = self._new_players(t, cat, 2)
+        db.session.add(Match(tournament_id=t.id, category_id=cat.id, group_id=gA.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="group_stage"))
+        db.session.commit()
+        data = get_category_order_of_play(t.url_slug, cat.id)
+        self.assertEqual(len(data["sections"]), 2)
+        ko_sec = data["sections"][1]
+        self.assertEqual([r["num"] for r in ko_sec["rows"]], ["QF #1", "QF #2", "QF #3", "QF #4", "SF #1", "SF #2", "Final #1"])
+        self.assertTrue(all(r["p1"] == "TBD" and r["status"] == "locked" for r in ko_sec["rows"]))
+
+    # T108: Category-wise Order of Play for Round Robin projects 4 QF -> 2 SF -> 1 Final
+    def test_108_category_oop_round_robin_projects_4qf_2sf_1f(self):
+        t = self._new_tournament("v9-t108", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
+        cat = self._new_cat(t, "Round Robin", format="round_robin")
+        ps = self._new_players(t, cat, 4)
+        db.session.add(Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="round_robin"))
+        db.session.add(Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=2, match_number=1, match_type="round_robin"))
+        db.session.commit()
+        data = get_category_order_of_play(t.url_slug, cat.id)
+        self.assertEqual([s["title"] for s in data["sections"][:2]], ["Round 1", "Round 2"])
+        ko_sec = data["sections"][2]
+        self.assertEqual([r["num"] for r in ko_sec["rows"]], ["QF #1", "QF #2", "QF #3", "QF #4", "SF #1", "SF #2", "Final #1"])
+
+    # T109: Category view button links to category Order of Play route & GET returns 200
+    def test_109_category_oop_route_and_view_link(self):
+        t = self._new_tournament("v9-t109", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=2)
+        cat = self._new_cat(t, "Singles Elimination", format="single_elimination")
+        ps = self._new_players(t, cat, 2)
+        db.session.add(Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout"))
+        db.session.commit()
+        with self.app.test_client() as client:
+            view_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}")
+            self.assertEqual(view_resp.status_code, 200)
+            self.assertIn(f"/categories/{cat.id}/order-of-play", view_resp.get_data(as_text=True))
+
+            oop_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/order-of-play")
+            self.assertEqual(oop_resp.status_code, 200)
+            html = oop_resp.get_data(as_text=True)
+            self.assertIn("Bracket Order of Play", html)
+            self.assertIn("Final #1", html)

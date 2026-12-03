@@ -2167,3 +2167,313 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         "detected_violations": detected_violations,
         "next_unpublished_day": next_unpublished,
     }
+
+
+def _ko_round_title(round_num: int, max_round: int, match_type: str, bracket_type: str | None) -> str:
+    """Return human-readable bracket round title (Round of 32, R16, QF, SF, Final)."""
+    if match_type == "third_place" or bracket_type == "third_place":
+        return "3rd Place Playoff"
+    diff = max_round - round_num
+    if diff == 0:
+        return "Final"
+    if diff == 1:
+        return "Semi-Final"
+    if diff == 2:
+        return "Quarter-Final"
+    if diff == 3:
+        return "Round of 16"
+    if diff == 4:
+        return "Round of 32"
+    if diff == 5:
+        return "Round of 64"
+    return f"Round {round_num}"
+
+
+def _ko_match_prefix(round_num: int, max_round: int, match_type: str, bracket_type: str | None) -> str:
+    """Return concise match label prefix (QF #1, SF #1, Final #1, Match #1)."""
+    if match_type == "third_place" or bracket_type == "third_place":
+        return "3rd Place"
+    diff = max_round - round_num
+    if diff == 0:
+        return "Final"
+    if diff == 1:
+        return "SF"
+    if diff == 2:
+        return "QF"
+    return "Match"
+
+
+def get_category_order_of_play(tournament_slug: str, category_id: int) -> dict[str, Any]:
+    """
+    Strictly read-only bracket-wise / round-wise Order of Play for a single Category.
+    Orders matches by Group/Round -> Match #, includes simultaneous child rubbers for team ties,
+    and projects 4 QF -> 2 SF -> 1 Final as TBD when group/round-robin knockouts are not yet generated.
+    """
+    tournament = Tournament.query.filter_by(url_slug=tournament_slug).first_or_404()
+    category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
+
+    evening_cutoff = parse_time_str(getattr(tournament, "evening_session_start", None) or "15:00", default=time(15, 0)) or time(15, 0)
+    top_matches = (
+        Match.query.filter(
+            Match.tournament_id == tournament.id,
+            Match.category_id == category.id,
+            Match.parent_match_id.is_(None),
+        )
+        .order_by(Match.round, Match.match_number, Match.id)
+        .all()
+    )
+    top_matches = [m for m in top_matches if not getattr(m, "is_bye", False)]
+
+    # Load child rubbers if any
+    parent_ids = [m.id for m in top_matches]
+    rubbers_by_parent: dict[int, list[Match]] = {}
+    if parent_ids:
+        child_rows = (
+            Match.query.filter(Match.parent_match_id.in_(parent_ids))
+            .order_by(Match.match_number, Match.id)
+            .all()
+        )
+        for rb in child_rows:
+            rubbers_by_parent.setdefault(rb.parent_match_id, []).append(rb)
+
+    groups_by_id = {
+        g.id: g for g in Group.query.filter_by(category_id=category.id).order_by(Group.name, Group.id).all()
+    }
+
+    league_matches = [m for m in top_matches if m.match_type in ("group_stage", "round_robin")]
+    ko_matches = [m for m in top_matches if m.match_type not in ("group_stage", "round_robin")]
+
+    has_pending_league = any(m.status not in DONE_STATUSES for m in league_matches)
+
+    def _incomplete_earlier_round(scope_matches: list[Match], round_num: int) -> int | None:
+        earlier = [
+            m.round for m in scope_matches if (m.round or 1) < (round_num or 1) and m.status not in DONE_STATUSES
+        ]
+        return min(earlier) if earlier else None
+
+    def _build_row(m: Match, label: str, feeds: str | None = None, scope_matches: list[Match] | None = None) -> dict[str, Any]:
+        p1_name = m.participant1.name if m.participant1 else "TBD"
+        p2_name = m.participant2.name if m.participant2 else "TBD"
+        if m.participant1 and m.participant1.partner_name:
+            p1_name = f"{p1_name} / {m.participant1.partner_name}"
+        if m.participant2 and m.participant2.partner_name:
+            p2_name = f"{p2_name} / {m.participant2.partner_name}"
+
+        decided = are_match_players_decided(m)
+        scope_list = scope_matches if scope_matches is not None else top_matches
+        earlier_inc = _incomplete_earlier_round(scope_list, m.round or 1)
+
+        if m.status in DONE_STATUSES:
+            ui_status = "completed"
+            lock_label = None
+        elif m.match_type not in ("group_stage", "round_robin") and has_pending_league:
+            ui_status = "locked"
+            lock_label = "TBD Lock · Awaiting Group Stage" if groups_by_id else "TBD Lock · Awaiting Round Robin"
+        elif not decided:
+            ui_status = "locked"
+            lock_label = "TBD Lock"
+        elif earlier_inc is not None:
+            ui_status = "locked"
+            lock_label = f"Awaiting Round {earlier_inc}"
+        elif m.status == "in_progress":
+            ui_status = "in_progress"
+            lock_label = None
+        else:
+            ui_status = "pending"
+            lock_label = None
+
+        sched_dt = m.scheduled_time
+        sched_d = m.scheduled_date or (sched_dt.date() if sched_dt else None)
+        session = (
+            "evening"
+            if (sched_dt and sched_dt.time() >= evening_cutoff)
+            else ("day" if sched_dt else None)
+        )
+
+        rubber_chips = []
+        for idx, rb in enumerate(rubbers_by_parent.get(m.id, []), 1):
+            r_label = getattr(rb, "rubber_label", None) or f"R{idx}"
+            r_court = rb.court_name or "Court TBD"
+            r_time = rb.scheduled_time.strftime("%H:%M") if rb.scheduled_time else "TBD"
+            rubber_chips.append(f"{r_label} · {r_court} · {r_time}")
+
+        return {
+            "match": m,
+            "match_id": m.id,
+            "num": label,
+            "day": sched_d.strftime("%a %d %b") if sched_d else "Unscheduled",
+            "time": sched_dt.strftime("%H:%M") if sched_dt else "TBD",
+            "session": "Evening Session" if session == "evening" else ("Day Session" if session == "day" else "Unscheduled"),
+            "court": m.court_name or "Unassigned",
+            "p1": p1_name,
+            "p2": p2_name,
+            "feeds": feeds,
+            "rubbers": rubber_chips,
+            "status": ui_status,
+            "lock_label": lock_label,
+            "is_projected": False,
+        }
+
+    sections: list[dict[str, Any]] = []
+
+    # 1. Group Stage sections (by Group -> Round -> Match #)
+    if groups_by_id and league_matches:
+        for gid, grp in groups_by_id.items():
+            g_matches = sorted(
+                [m for m in league_matches if m.group_id == gid],
+                key=lambda x: (x.round or 1, x.match_number or 0, x.id),
+            )
+            if not g_matches:
+                continue
+            rows = [
+                _build_row(
+                    m,
+                    f"Match #{m.match_number} (R{m.round or 1})",
+                    scope_matches=g_matches,
+                )
+                for m in g_matches
+            ]
+            sections.append(
+                {
+                    "id": f"grp-{gid}",
+                    "title": f"{grp.name} — League Matches",
+                    "sub": f"{len(rows)} Match{'es' if len(rows) != 1 else ''}",
+                    "badge": "Group Stage",
+                    "rows": rows,
+                }
+            )
+    elif league_matches:
+        # Round Robin without groups: group by Round
+        rounds_map: dict[int, list[Match]] = {}
+        for m in league_matches:
+            rounds_map.setdefault(m.round or 1, []).append(m)
+        for r_num in sorted(rounds_map.keys()):
+            r_matches = sorted(rounds_map[r_num], key=lambda x: (x.match_number or 0, x.id))
+            rows = [
+                _build_row(m, f"Match #{m.match_number}", scope_matches=league_matches)
+                for m in r_matches
+            ]
+            sections.append(
+                {
+                    "id": f"rr-r{r_num}",
+                    "title": f"Round {r_num}",
+                    "sub": f"{len(rows)} Match{'es' if len(rows) != 1 else ''}",
+                    "badge": "Round Robin",
+                    "rows": rows,
+                }
+            )
+
+    # 2. Actual Knockout sections (ordered by Round -> Match #)
+    if ko_matches:
+        main_ko = [m for m in ko_matches if m.match_type != "third_place" and m.bracket_type != "third_place"]
+        max_ko_r = max((m.round or 1) for m in main_ko) if main_ko else 1
+        ko_rounds: dict[tuple[int, int], list[Match]] = {}
+        for m in ko_matches:
+            is_tp = 1 if (m.match_type == "third_place" or m.bracket_type == "third_place") else 0
+            ko_rounds.setdefault((m.round or 1, is_tp), []).append(m)
+
+        for (r_num, is_tp) in sorted(ko_rounds.keys()):
+            r_matches = sorted(ko_rounds[(r_num, is_tp)], key=lambda x: (x.match_number or 0, x.id))
+            m0 = r_matches[0]
+            title = _ko_round_title(r_num, max_ko_r, m0.match_type, m0.bracket_type)
+            prefix = _ko_match_prefix(r_num, max_ko_r, m0.match_type, m0.bracket_type)
+            rows = []
+            for m in r_matches:
+                feeds = None
+                if (m.round or 1) > 1 and not is_tp:
+                    prev_prefix = _ko_match_prefix(r_num - 1, max_ko_r, m.match_type, m.bracket_type)
+                    m_num = m.match_number or 1
+                    feeds = f"{prev_prefix} #{2 * m_num - 1} Winner vs {prev_prefix} #{2 * m_num} Winner"
+                rows.append(_build_row(m, f"{prefix} #{m.match_number or 1}", feeds=feeds, scope_matches=ko_matches))
+
+            sections.append(
+                {
+                    "id": f"ko-r{r_num}-tp{is_tp}",
+                    "title": title,
+                    "sub": f"{len(rows)} Match{'es' if len(rows) != 1 else ''}",
+                    "badge": "Knockout Bracket" if not has_pending_league else "TBD · League Lock",
+                    "rows": rows,
+                }
+            )
+    elif league_matches:
+        # 3. Project 4 QF -> 2 SF -> 1 Final as TBD when league stage has not generated knockouts yet
+        wait_label = "TBD Lock · Awaiting Group Stage" if groups_by_id else "TBD Lock · Awaiting Round Robin"
+        proj_rows = [
+            {
+                "match": None,
+                "match_id": None,
+                "num": f"QF #{i}",
+                "day": "TBD",
+                "time": "TBD",
+                "session": "Knockout",
+                "court": "TBD",
+                "p1": "TBD",
+                "p2": "TBD",
+                "feeds": "Qualifiers from Group Stage" if groups_by_id else "Top 8 from Round Robin standings",
+                "rubbers": [],
+                "status": "locked",
+                "lock_label": wait_label,
+                "is_projected": True,
+            }
+            for i in range(1, 5)
+        ] + [
+            {
+                "match": None,
+                "match_id": None,
+                "num": f"SF #{i}",
+                "day": "TBD",
+                "time": "TBD",
+                "session": "Knockout",
+                "court": "TBD",
+                "p1": "TBD",
+                "p2": "TBD",
+                "feeds": f"QF #{2 * i - 1} Winner vs QF #{2 * i} Winner",
+                "rubbers": [],
+                "status": "locked",
+                "lock_label": "TBD Lock",
+                "is_projected": True,
+            }
+            for i in range(1, 3)
+        ] + [
+            {
+                "match": None,
+                "match_id": None,
+                "num": "Final #1",
+                "day": "TBD",
+                "time": "TBD",
+                "session": "Championship",
+                "court": "TBD",
+                "p1": "TBD",
+                "p2": "TBD",
+                "feeds": "SF #1 Winner vs SF #2 Winner",
+                "rubbers": [],
+                "status": "locked",
+                "lock_label": "TBD Lock",
+                "is_projected": True,
+            }
+        ]
+        sections.append(
+            {
+                "id": "projected-ko",
+                "title": "Knockout Stage — 4 QF → 2 SF → 1 Final (TBD)",
+                "sub": "7 Projected Matches · Unlocks after league completion + 20m gap",
+                "badge": "TBD · League Lock",
+                "rows": proj_rows,
+            }
+        )
+
+    cat_window_str = (
+        f"{category.start_date.strftime('%d %b') if category.start_date else (tournament.start_date.strftime('%d %b') if tournament.start_date else 'TBD')}"
+        f" – {category.end_date.strftime('%d %b') if category.end_date else (tournament.end_date.strftime('%d %b') if tournament.end_date else 'TBD')}"
+        f" · {category.start_time or tournament.court_operating_start or '09:00'}–{category.end_time or tournament.court_operating_end or '20:00'}"
+    )
+
+    return {
+        "tournament": tournament,
+        "category": category,
+        "sections": sections,
+        "total_matches": len(top_matches),
+        "unscheduled_count": sum(1 for m in top_matches if m.scheduled_time is None),
+        "category_window": cat_window_str,
+        "profile_label": _get_category_profile(category).replace("_", " ").title(),
+    }

@@ -279,7 +279,7 @@
             {% else %}
             <span style="font-size: 0.75rem; font-weight: 700; color: #0F3D2E; background: rgba(15,61,46,0.10); border: 1px solid rgba(15,61,46,0.22); padding: 0.2rem 0.65rem; border-radius: 9999px;">Read-Only • Settings Hidden</span>
             {% endif %}
-            <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
+            <a href="{{ url_for('category.category_order_of_play', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
                 <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Order of Play
             </a>
         </div>
@@ -301,7 +301,7 @@
         {% endif %}
         
         <div style="margin-left: auto; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
+            <a href="{{ url_for('category.category_order_of_play', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
                 <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Order of Play
             </a>
         </div>
