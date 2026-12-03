@@ -54,14 +54,24 @@ class Tournament(db.Model):
     daily_operating_hours = db.Column(
         db.Text
     )  # JSON mapping date -> {"start": "HH:MM", "end": "HH:MM"}
-    avg_match_duration = db.Column(db.Integer, default=60)  # minutes
-    court_buffer_minutes = db.Column(db.Integer, default=10)  # buffer between matches on same court
+    avg_match_duration = db.Column(db.Integer, default=40)  # minutes
+    court_buffer_minutes = db.Column(db.Integer, default=6)  # court changeover minutes
     min_rest_minutes = db.Column(
-        db.Integer, default=30
-    )  # rest buffer between matches for multi-category player
+        db.Integer, default=15
+    )  # rest buffer between matches for player
     max_matches_per_player_day = db.Column(
         db.Integer, default=3
     )  # safety match capping per day per player
+    timezone = db.Column(db.String(64), default="Asia/Kolkata")
+    court_availability = db.Column(
+        db.Text, nullable=True
+    )  # JSON per-court open/close windows {"Court 8": {"open": "10:00", "close": "15:00"}}
+    league_ko_gap_minutes = db.Column(db.Integer, default=20)
+    sf_final_rest_minutes = db.Column(db.Integer, default=30)
+    presentation_gap_minutes = db.Column(db.Integer, default=15)
+    third_place_gap_minutes = db.Column(db.Integer, default=30)
+    championship_final_court = db.Column(db.String(100), default="Court 1")
+    published_order_days = db.Column(db.Text, nullable=True)  # JSON list of YYYY-MM-DD strings
 
     # Relationships
     categories = db.relationship(
@@ -148,6 +158,16 @@ class Category(db.Model):
     pin_finals_to_last_day = db.Column(
         db.Boolean, default=True
     )  # Keep final match on the concluding tournament day
+    scheduling_profile = db.Column(
+        db.String(30), default="organizer"
+    )  # 'early_completion', 'championship', 'organizer'
+    is_championship = db.Column(db.Boolean, default=False)
+    preferred_completion_day = db.Column(db.Integer, nullable=True)
+    qf_scheduling = db.Column(db.String(20), default="configurable")
+    sf_final_day = db.Column(db.Boolean, default=False)
+    finals_final_day = db.Column(db.Boolean, default=True)
+    max_matches_per_player_day = db.Column(db.Integer, nullable=True)
+    planning_duration_minutes = db.Column(db.Integer, nullable=True)
     draw_published = db.Column(db.Boolean, default=False, nullable=False)
 
     # Relationships
@@ -294,6 +314,11 @@ class Match(db.Model):
     )  # True if match is 'Not Before (Followed By)'
     court_name = db.Column(db.String(100))  # e.g. "Court 1", assigned by scheduler
     completed_at = db.Column(db.DateTime)
+    actual_start_time = db.Column(db.DateTime, nullable=True)
+    actual_end_time = db.Column(db.DateTime, nullable=True)
+    manual_lock = db.Column(db.Boolean, default=False, nullable=False)
+    overflow = db.Column(db.Boolean, default=False, nullable=False)
+    is_bye = db.Column(db.Boolean, default=False, nullable=False)
     lock_version = db.Column(db.Integer, default=1, nullable=False)
     match_stage = db.Column(
         db.String(20), nullable=True
