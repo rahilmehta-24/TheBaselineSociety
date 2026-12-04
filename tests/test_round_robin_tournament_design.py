@@ -704,10 +704,10 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             self.assertIsNotNone(
                 m.scheduled_time, f"Match {m.id} should have scheduled_time assigned"
             )
-            # Must be strictly after group match end (10:00 AM) + rest buffer (>= 10:45 AM)
+            # Must be strictly after group match end (09:45 AM P75) + 20m league-to-KO gap (>= 10:05 AM)
             self.assertGreaterEqual(
                 m.scheduled_time,
-                datetime(2026, 6, 1, 10, 45),
+                datetime(2026, 6, 1, 10, 5),
                 f"Knockout match {m.id} must be scheduled strictly after completion of league matches",
             )
 

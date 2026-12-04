@@ -1,6 +1,418 @@
 import math
+import random
+import uuid
+from datetime import datetime, timezone
+
+from app.domain.models import Match, Participant, db
 from app.services.format_engine.base import TournamentFormat
-from app.domain.models import db, Match, Participant
+
+SUPPORTED_DRAW_SIZES = (8, 16, 32, 64, 128)
+
+
+class DrawValidationError(ValueError):
+    """Raised when Single Elimination draw configuration or placement violates rules."""
+
+
+def build_seed_position_groups(draw_size: int) -> list[dict]:
+    """
+    Generalized Section 1 seed-position groups for power-of-two draw sizes (8, 16, 32, 64, 128):
+      - Seed 1 -> [1]
+      - Seed 2 -> [draw_size]
+      - Seeds 3-4 -> [draw_size/2, draw_size/2 + 1]
+      - Seeds 5-8 -> [draw_size/4, draw_size/4 + 1, 3*draw_size/4, 3*draw_size/4 + 1]
+      - Seeds 9-16 -> [draw_size/8, draw_size/8 + 1, ...]
+      - Seeds 17-32 -> [draw_size/16, draw_size/16 + 1, ...]
+    """
+    if draw_size < 2 or (draw_size & (draw_size - 1)) != 0:
+        raise DrawValidationError(f"Invalid draw size {draw_size}: must be a power of two.")
+
+    groups = [
+        {"label": "Seed 1", "seeds": [1], "positions": [1]},
+        {"label": "Seed 2", "seeds": [2], "positions": [draw_size]},
+    ]
+    group_start = 3
+    group_size = 2
+    step = draw_size // 2
+    while step >= 4 and group_start <= draw_size // 2:
+        positions = []
+        k = 1
+        while k * step < draw_size:
+            boundary = k * step
+            positions.extend([boundary, boundary + 1])
+            k += 2
+        seeds = list(range(group_start, group_start + group_size))
+        groups.append(
+            {
+                "label": f"Seeds {group_start}-{group_start + group_size - 1}",
+                "seeds": seeds,
+                "positions": positions,
+            }
+        )
+        group_start += group_size
+        group_size *= 2
+        step //= 2
+    return groups
+
+
+def resolve_draw_size(num_players: int, requested_draw_size: int | None = None) -> int:
+    """Resolve and validate the Single Elimination draw size."""
+    if num_players < 2:
+        raise DrawValidationError("At least 2 eligible players are required to generate a draw.")
+    if num_players > 128:
+        raise DrawValidationError("Draw size exceeds maximum supported 128 positions.")
+
+    if requested_draw_size is not None:
+        if requested_draw_size not in SUPPORTED_DRAW_SIZES:
+            raise DrawValidationError(
+                f"Invalid draw size {requested_draw_size}. Supported sizes: {SUPPORTED_DRAW_SIZES}."
+            )
+        if requested_draw_size < num_players:
+            raise DrawValidationError(
+                f"Insufficient draw positions ({requested_draw_size}) for {num_players} registered players."
+            )
+        return requested_draw_size
+
+    if num_players <= 4:
+        return 2 ** math.ceil(math.log2(num_players))
+    for size in SUPPORTED_DRAW_SIZES:
+        if num_players <= size:
+            return size
+    raise DrawValidationError("Unable to determine valid draw size.")
+
+
+def _opponent_position(pos: int) -> int:
+    return pos + 1 if pos % 2 == 1 else pos - 1
+
+
+def allocate_byes(
+    draw_size: int,
+    num_players: int,
+    occupied_positions: set[int],
+    seed_to_position: dict[int, int],
+) -> list[int]:
+    """
+    Independently testable Section 5 BYE allocator:
+    1. Calculate total BYEs = draw_size - num_players.
+    2. Award BYEs to highest seeds first (Seed 1, Seed 2, Seed 3, ...).
+    3. Distribute remaining BYEs evenly across unoccupied match pairs without BYE vs BYE.
+    """
+    total_byes = draw_size - num_players
+    if total_byes < 0:
+        raise DrawValidationError(
+            f"Insufficient positions: {num_players} players cannot fit in {draw_size}-position draw."
+        )
+    if total_byes == 0:
+        return []
+
+    bye_positions: list[int] = []
+    bye_set: set[int] = set()
+
+    # 1. Highest seeds first
+    for seed_num in sorted(seed_to_position.keys()):
+        if len(bye_positions) >= total_byes:
+            break
+        opp = _opponent_position(seed_to_position[seed_num])
+        if opp not in occupied_positions and opp not in bye_set:
+            bye_positions.append(opp)
+            bye_set.add(opp)
+
+    # 2. Evenly distribute remaining BYEs across remaining first-round matches
+    remaining = total_byes - len(bye_positions)
+    if remaining > 0:
+        candidate_slots: list[int] = []
+        for m in range(1, (draw_size // 2) + 1):
+            p1, p2 = 2 * m - 1, 2 * m
+            p1_taken = p1 in occupied_positions or p1 in bye_set
+            p2_taken = p2 in occupied_positions or p2 in bye_set
+            if p1_taken and p2_taken:
+                continue
+            if not p1_taken and not p2_taken:
+                candidate_slots.append(p2)
+            elif not p1_taken:
+                candidate_slots.append(p1)
+            else:
+                candidate_slots.append(p2)
+
+        if len(candidate_slots) < remaining:
+            raise DrawValidationError(
+                f"Cannot allocate {total_byes} BYEs fairly without creating BYE vs BYE matches."
+            )
+
+        step = len(candidate_slots) / remaining
+        for k in range(remaining):
+            idx = min(len(candidate_slots) - 1, int(k * step))
+            pos = candidate_slots[idx]
+            while pos in bye_set and idx + 1 < len(candidate_slots):
+                idx += 1
+                pos = candidate_slots[idx]
+            if pos in bye_set or pos in occupied_positions:
+                raise DrawValidationError("Incorrect BYE allocation: target slot already occupied.")
+            bye_positions.append(pos)
+            bye_set.add(pos)
+
+    return bye_positions
+
+
+def validate_draw_plan(
+    participants: list[Participant],
+    draw_size: int,
+    seed_count: int,
+    slots: dict[int, Participant | None],
+    seed_to_position: dict[int, int],
+    bye_positions: list[int],
+    matches: list[dict],
+) -> list[str]:
+    """
+    Section 7 comprehensive validation returning a list of error strings (empty if valid).
+    """
+    errors: list[str] = []
+    if draw_size not in SUPPORTED_DRAW_SIZES and not (len(participants) <= 4 and draw_size in (2, 4)):
+        errors.append(f"Invalid draw size: {draw_size}.")
+
+    if len(participants) > draw_size:
+        errors.append(f"Insufficient positions ({draw_size}) for {len(participants)} players.")
+
+    expected_ids = [p.id for p in participants]
+    if len(set(expected_ids)) != len(expected_ids):
+        errors.append("Duplicate player IDs found in registered participants.")
+
+    # Validate seed assignments
+    groups = build_seed_position_groups(draw_size)
+    if len(set(seed_to_position.values())) != len(seed_to_position):
+        errors.append("Duplicate seed positions detected.")
+
+    for seed_num, pos in seed_to_position.items():
+        if seed_num < 1 or seed_num > seed_count:
+            errors.append(f"Seed number {seed_num} exceeds configured seed count ({seed_count}).")
+        allowed_grp = next((g for g in groups if seed_num in g["seeds"]), None)
+        if not allowed_grp or pos not in allowed_grp["positions"]:
+            errors.append(f"Seed #{seed_num} placed at invalid position {pos}.")
+
+    # Validate slots 1..draw_size
+    placed_ids: list[int] = []
+    for pos in range(1, draw_size + 1):
+        if pos not in slots:
+            errors.append(f"Draw position {pos} is missing.")
+            continue
+        p = slots[pos]
+        if p is not None:
+            placed_ids.append(p.id)
+        elif pos not in bye_positions:
+            errors.append(f"Empty draw position {pos} is not recorded as a BYE.")
+
+    if len(placed_ids) != len(set(placed_ids)):
+        errors.append("Duplicate player placed in multiple draw positions.")
+    if set(placed_ids) != set(expected_ids):
+        errors.append("Missing or mismatched registered players in draw.")
+
+    # Validate BYE allocation (no BYE vs BYE, exact count)
+    expected_byes = draw_size - len(participants)
+    if len(bye_positions) != expected_byes or len(set(bye_positions)) != len(bye_positions):
+        errors.append(f"Incorrect BYE count: expected {expected_byes}, got {len(bye_positions)}.")
+    for bp in bye_positions:
+        opp = _opponent_position(bp)
+        if slots.get(opp) is None:
+            errors.append(f"Invalid BYE allocation at position {bp}: opponent position {opp} is also BYE.")
+
+    # Validate Round 1 pairing & round progression
+    r1_matches = [m for m in matches if m["round"] == 1]
+    if len(r1_matches) != draw_size // 2:
+        errors.append(f"Invalid Round 1 match count: expected {draw_size // 2}, got {len(r1_matches)}.")
+    r1_player_ids: list[int] = []
+    for m in r1_matches:
+        if m["participant1_id"] is not None:
+            r1_player_ids.append(m["participant1_id"])
+        if m["participant2_id"] is not None:
+            r1_player_ids.append(m["participant2_id"])
+    if len(r1_player_ids) != len(set(r1_player_ids)):
+        errors.append("Player placed in multiple first-round matches.")
+
+    num_rounds = int(math.log2(draw_size))
+    for r in range(2, num_rounds + 1):
+        r_matches = [m for m in matches if m["round"] == r]
+        if len(r_matches) != draw_size // (2**r):
+            errors.append(f"Invalid round progression in Round {r}.")
+
+    return errors
+
+
+def generate_draw_plan(
+    participants: list[Participant],
+    draw_size: int | None = None,
+    seed_count: int | None = None,
+    rng_seed: str | None = None,
+    use_manual_seeding: bool = True,
+) -> dict:
+    """
+    Generate a validated Single Elimination draw plan following Baseline Society Seed Placement Rules.
+    """
+    n_players = len(participants)
+    resolved_size = resolve_draw_size(n_players, requested_draw_size=draw_size)
+    groups = build_seed_position_groups(resolved_size)
+    max_supported_seeds = sum(len(g["seeds"]) for g in groups)
+
+    # Identify seeded participants (preserving manual_seed / seed)
+    seeded_candidates: list[tuple[int, Participant]] = []
+    unseeded_players: list[Participant] = []
+
+    for p in participants:
+        raw_seed = (p.manual_seed if use_manual_seeding and p.manual_seed else None) or p.seed
+        if raw_seed is not None:
+            seeded_candidates.append((int(raw_seed), p))
+        else:
+            unseeded_players.append(p)
+
+    # Validate duplicate seed numbers among participants
+    seen_seed_nums = [s for s, _ in seeded_candidates]
+    if len(seen_seed_nums) != len(set(seen_seed_nums)):
+        raise DrawValidationError("Duplicate seed numbers assigned to participants.")
+
+    if seed_count is not None:
+        if seed_count > max_supported_seeds:
+            raise DrawValidationError(
+                f"Configured seed count ({seed_count}) exceeds max supported ({max_supported_seeds}) for {resolved_size}-draw."
+            )
+        effective_seed_count = seed_count
+        for s, _ in seeded_candidates:
+            if s < 1 or s > effective_seed_count:
+                raise DrawValidationError(
+                    f"Seed number {s} exceeds configured seed count ({effective_seed_count})."
+                )
+    else:
+        effective_seed_count = min(len(seeded_candidates), max_supported_seeds)
+        # Treat legacy seeds beyond max_supported_seeds as unseeded when seed_count is not explicitly set
+        filtered_seeded: list[tuple[int, Participant]] = []
+        for s, p in seeded_candidates:
+            if 1 <= s <= effective_seed_count:
+                filtered_seeded.append((s, p))
+            else:
+                unseeded_players.append(p)
+        seeded_candidates = filtered_seeded
+
+    seeded_by_num = dict(seeded_candidates)
+    stored_rng_seed = rng_seed or f"BS-{uuid.uuid4().hex[:8].upper()}"
+    rng = random.Random(stored_rng_seed)
+
+    slots: dict[int, Participant | None] = {}
+    seed_to_position: dict[int, int] = {}
+    seed_assignments: list[dict] = []
+
+    # 1. Place seeded players inside their designated position groups (shuffled within group)
+    for grp in groups:
+        active_seeds = [s for s in grp["seeds"] if s in seeded_by_num]
+        if not active_seeds:
+            continue
+        pos_pool = list(grp["positions"])
+        if len(pos_pool) > 1:
+            rng.shuffle(pos_pool)
+        for idx, s_num in enumerate(active_seeds):
+            pos = pos_pool[idx]
+            if pos in slots:
+                raise DrawValidationError(f"Duplicate seed position {pos}.")
+            p = seeded_by_num[s_num]
+            slots[pos] = p
+            seed_to_position[s_num] = pos
+            seed_assignments.append(
+                {
+                    "participant_id": p.id,
+                    "player_name": p.name,
+                    "seed": s_num,
+                    "position": pos,
+                    "group": grp["label"],
+                }
+            )
+
+    # 2. Allocate BYEs (highest seeds first, then evenly across remaining matches)
+    bye_positions = allocate_byes(
+        resolved_size, n_players, set(slots.keys()), seed_to_position
+    )
+    for bp in bye_positions:
+        slots[bp] = None
+
+    # 3. Randomly distribute unseeded players into remaining vacant positions
+    vacant_positions = [pos for pos in range(1, resolved_size + 1) if pos not in slots]
+    if len(vacant_positions) != len(unseeded_players):
+        raise DrawValidationError(
+            f"Position mismatch: {len(vacant_positions)} vacant slots for {len(unseeded_players)} unseeded players."
+        )
+    unseeded_shuffled = list(unseeded_players)
+    rng.shuffle(unseeded_shuffled)
+    for pos, p in zip(vacant_positions, unseeded_shuffled):
+        slots[pos] = p
+
+    # 4. Build Round 1..Final matches with standard pairing (1v2, 3v4, ...) & BYE advancement
+    num_rounds = int(math.log2(resolved_size))
+    matches: list[dict] = []
+    for match_num in range(1, (resolved_size // 2) + 1):
+        p1 = slots[2 * match_num - 1]
+        p2 = slots[2 * match_num]
+        matches.append(
+            {
+                "round": 1,
+                "match_number": match_num,
+                "participant1_id": p1.id if p1 else None,
+                "participant2_id": p2.id if p2 else None,
+                "bracket_type": "main",
+                "match_type": "knockout",
+                "is_bye": (p1 is None) != (p2 is None),
+            }
+        )
+
+    for round_num in range(2, num_rounds + 1):
+        round_matches_count = resolved_size // (2**round_num)
+        for match_num in range(1, round_matches_count + 1):
+            matches.append(
+                {
+                    "round": round_num,
+                    "match_number": match_num,
+                    "participant1_id": None,
+                    "participant2_id": None,
+                    "bracket_type": "main",
+                    "match_type": "knockout",
+                    "is_bye": False,
+                }
+            )
+
+    # Auto-advance BYE winners into Round 2 (never create a match between player and BYE)
+    for m in matches:
+        if m["round"] == 1 and m["is_bye"]:
+            bye_winner_id = m["participant1_id"] or m["participant2_id"]
+            next_match_num = (m["match_number"] + 1) // 2
+            for nm in matches:
+                if nm["round"] == 2 and nm["match_number"] == next_match_num:
+                    if m["match_number"] % 2 == 1:
+                        nm["participant1_id"] = bye_winner_id
+                    else:
+                        nm["participant2_id"] = bye_winner_id
+                    m["winner_id"] = bye_winner_id
+                    m["status"] = "completed"
+                    m["score1"] = "Bye" if m["participant2_id"] is None else ""
+                    m["score2"] = "Bye" if m["participant1_id"] is None else ""
+                    break
+
+    # 5. Validate entire draw plan before returning
+    errors = validate_draw_plan(
+        participants=participants,
+        draw_size=resolved_size,
+        seed_count=effective_seed_count,
+        slots=slots,
+        seed_to_position=seed_to_position,
+        bye_positions=bye_positions,
+        matches=matches,
+    )
+    if errors:
+        raise DrawValidationError(" ".join(errors))
+
+    return {
+        "draw_size": resolved_size,
+        "seed_count": effective_seed_count,
+        "rng_seed": stored_rng_seed,
+        "slots": slots,
+        "seed_assignments": seed_assignments,
+        "bye_positions": bye_positions,
+        "matches": matches,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+    }
 
 
 class SingleEliminationFormat(TournamentFormat):
@@ -10,8 +422,22 @@ class SingleEliminationFormat(TournamentFormat):
     min_participants = 2
 
     @classmethod
-    def generate(cls, category, participants):
-        return cls._generate_single_elimination(participants, use_manual_seeding=True)
+    def generate(
+        cls,
+        category,
+        participants,
+        draw_size: int | None = None,
+        seed_count: int | None = None,
+        rng_seed: str | None = None,
+    ):
+        plan = generate_draw_plan(
+            participants=participants,
+            draw_size=draw_size,
+            seed_count=seed_count,
+            rng_seed=rng_seed,
+            use_manual_seeding=True,
+        )
+        return plan["matches"]
 
     @classmethod
     def advance_match(cls, match, category=None, winner_id=None):
@@ -69,10 +495,6 @@ class SingleEliminationFormat(TournamentFormat):
         if runner_up:
             runner_up.final_rank = 2
 
-        # Assign extended ranking bands to losers of each previous round down to round 1
-        # Round (final_round - 1): Semi-Final losers -> rank 3 (3-4 band)
-        # Round (final_round - 2): Quarter-Final losers -> rank 5 (5-8 band)
-        # Round (final_round - 3): Round of 16 losers -> rank 9 (9-16 band), etc.
         for r in range(final_match.round - 1, 0, -1):
             round_matches = Match.query.filter_by(
                 category_id=category.id, round=r, match_type="knockout"
@@ -97,121 +519,21 @@ class SingleEliminationFormat(TournamentFormat):
 
     @staticmethod
     def _generate_single_elimination(participants, use_manual_seeding=True):
-        num_participants = len(participants)
-
-        if num_participants < 2:
-            return []
-
-        num_rounds = math.ceil(math.log2(num_participants))
-        bracket_size = 2**num_rounds
-        num_byes = bracket_size - num_participants
-
-        if use_manual_seeding:
-            participants_sorted = sorted(
-                participants,
-                key=lambda p: p.manual_seed if p.manual_seed else (p.seed if p.seed else 999),
-            )
-        else:
-            participants_sorted = sorted(participants, key=lambda p: p.seed if p.seed else 999)
-
-        for i, p in enumerate(participants_sorted):
-            if not p.seed:
-                p.seed = i + 1
-
-        seeding_order = SingleEliminationFormat._generate_seeding_order(bracket_size)
-
-        participant_slots = [None] * bracket_size
-
-        for participant in participants_sorted:
-            seed = participant.manual_seed if participant.manual_seed else participant.seed
-            try:
-                slot_index = seeding_order.index(seed)
-                participant_slots[slot_index] = participant
-            except ValueError:
-                continue
-
-        matches = []
-        r1_matches_count = bracket_size // 2
-
-        for match_num in range(1, r1_matches_count + 1):
-            i = (match_num - 1) * 2
-            p1 = participant_slots[i]
-            p2 = participant_slots[i + 1]
-
-            match = {
-                "round": 1,
-                "match_number": match_num,
-                "participant1_id": p1.id if p1 else None,
-                "participant2_id": p2.id if p2 else None,
-                "bracket_type": "main",
-                "match_type": "knockout",
-            }
-            matches.append(match)
-
-        # Subsequent rounds strictly follow binary tree progression down to 1 Final match
-        for round_num in range(2, num_rounds + 1):
-            round_matches_count = bracket_size // (2**round_num)
-
-            for match_num in range(1, round_matches_count + 1):
-                match = {
-                    "round": round_num,
-                    "match_number": match_num,
-                    "participant1_id": None,
-                    "participant2_id": None,
-                    "bracket_type": "main",
-                    "match_type": "knockout",
-                }
-                matches.append(match)
-
-        for match in matches:
-            if match["round"] == 1:
-                has_bye = (match["participant1_id"] is None) != (match["participant2_id"] is None)
-
-                if has_bye:
-                    bye_winner_id = (
-                        match["participant1_id"]
-                        if match["participant1_id"]
-                        else match["participant2_id"]
-                    )
-                    next_round = 2
-                    next_match_number = (match["match_number"] + 1) // 2
-
-                    for next_match in matches:
-                        if (
-                            next_match["round"] == next_round
-                            and next_match["match_number"] == next_match_number
-                        ):
-                            if match["match_number"] % 2 == 1:
-                                next_match["participant1_id"] = bye_winner_id
-                            else:
-                                next_match["participant2_id"] = bye_winner_id
-
-                            match["winner_id"] = bye_winner_id
-                            match["status"] = "completed"
-                            match["score1"] = "Bye" if match["participant2_id"] is None else ""
-                            match["score2"] = "Bye" if match["participant1_id"] is None else ""
-                            break
-
-        return matches
+        plan = generate_draw_plan(
+            participants=participants,
+            use_manual_seeding=use_manual_seeding,
+        )
+        return plan["matches"]
 
     @staticmethod
     def _generate_seeding_order(bracket_size):
         if bracket_size == 2:
             return [1, 2]
-
         previous_round = SingleEliminationFormat._generate_seeding_order(bracket_size // 2)
         seeding = []
-
         half_idx = len(previous_round) // 2
-        top_half = previous_round[:half_idx]
-        bottom_half = previous_round[half_idx:]
-
-        for seed in top_half:
-            seeding.append(seed)
-            seeding.append(bracket_size + 1 - seed)
-
-        for seed in bottom_half:
-            seeding.append(bracket_size + 1 - seed)
-            seeding.append(seed)
-
+        for seed in previous_round[:half_idx]:
+            seeding.extend([seed, bracket_size + 1 - seed])
+        for seed in previous_round[half_idx:]:
+            seeding.extend([bracket_size + 1 - seed, seed])
         return seeding

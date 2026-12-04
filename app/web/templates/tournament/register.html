@@ -186,7 +186,7 @@
                 {% set is_full = cat.max_participants and (cat.participants|length >= cat.max_participants) %}
                 {% set remaining_slots = (cat.max_participants - cat.participants|length) if cat.max_participants else None %}
                 <label class="category-option-card" style="{% if is_closed or is_full %}opacity: 0.6; cursor: not-allowed;{% else %}cursor: pointer;{% endif %}">
-                    <input type="checkbox" name="category_id" value="{{ cat.id }}" data-name="{{ cat.name|lower }}" data-is-doubles="{{ 'true' if cat.is_doubles else 'false' }}" data-fee="{{ cat.entry_fee or 0 }}" data-multiplier="{{ cat.fee_multiplier }}" onchange="updateForm()" style="margin-top: 0.2rem; width: 18px; height: 18px; accent-color: var(--accent-primary); cursor: pointer; flex-shrink: 0;" {% if is_closed or is_full %}disabled{% endif %}>
+                    <input type="checkbox" name="category_id" value="{{ cat.id }}" data-name="{{ cat.name|lower }}" data-is-doubles="{{ 'true' if cat.is_doubles else 'false' }}" data-require-partner="{{ 'true' if cat.requires_partner_registration else 'false' }}" data-fee="{{ cat.entry_fee or 0 }}" data-multiplier="{{ cat.fee_multiplier }}" onchange="updateForm()" style="margin-top: 0.2rem; width: 18px; height: 18px; accent-color: var(--accent-primary); cursor: pointer; flex-shrink: 0;" {% if is_closed or is_full %}disabled{% endif %}>
                     <div style="flex: 1; min-width: 0;">
                         <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
                             <div class="category-option-name">{{ cat.name }}</div>
@@ -621,12 +621,21 @@ function updateForm() {
         const catId = cb.value;
         const fee = parseFloat(cb.getAttribute('data-fee') || 0);
         const isDoubles = cb.getAttribute('data-is-doubles') === 'true' || (catName && catName.includes('double'));
+        const requirePartner = cb.getAttribute('data-require-partner') !== 'false';
         const multiplier = parseInt(cb.getAttribute('data-multiplier') || (isDoubles ? 2 : 1), 10);
         const cardTitle = cb.closest('label').querySelector('div > div').innerText.trim();
         
         let categoryFee = fee * multiplier;
         
-        if (isDoubles) {
+        if (isDoubles && !requirePartner) {
+            if (container) {
+                const infoDiv = document.createElement('div');
+                infoDiv.className = 'card partner-card';
+                infoDiv.style = "margin-bottom: 1.5rem; background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-secondary, #C9A55C); width: 100%; box-sizing: border-box;";
+                infoDiv.innerHTML = `<div style="font-weight:700; color:var(--text-primary); margin-bottom:4px;">${cardTitle} — Individual Entry</div><div style="font-size:0.86rem; color:var(--text-secondary);">Singular entry mode is enabled for this category. You can register individually and the organizer will assign your doubles partner before draws are generated.</div>`;
+                container.appendChild(infoDiv);
+            }
+        } else if (isDoubles) {
             if (container) {
                 const partnerDiv = document.createElement('div');
                 partnerDiv.className = 'card partner-card';

@@ -279,7 +279,7 @@
             {% else %}
             <span style="font-size: 0.75rem; font-weight: 700; color: #0F3D2E; background: rgba(15,61,46,0.10); border: 1px solid rgba(15,61,46,0.22); padding: 0.2rem 0.65rem; border-radius: 9999px;">Read-Only • Settings Hidden</span>
             {% endif %}
-            <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
+            <a href="{{ url_for('category.category_order_of_play', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
                 <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Order of Play
             </a>
         </div>
@@ -290,7 +290,7 @@
         {% if category.format == 'group_stage' or (category.max_players_per_team and category.max_players_per_team > 1) %}
         <a href="#procedure-guide" class="btn btn-sm btn-secondary subnav-pill" onclick="handleCategorySectionNav('procedure-guide', event)">Procedure Guide</a>
         {% endif %}
-        {% if groups_data %}
+            {% if groups_data %}
         <a href="#standings" class="btn btn-sm btn-secondary subnav-pill" onclick="handleCategorySectionNav('standings', event)">Standings</a>
         <a href="#fixtures" class="btn btn-sm btn-primary subnav-pill" onclick="handleCategorySectionNav('fixtures', event)">Fixtures &amp; Lineups</a>
         {% else %}
@@ -301,7 +301,7 @@
         {% endif %}
         
         <div style="margin-left: auto; display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
-            <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
+            <a href="{{ url_for('category.category_order_of_play', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-sm btn-secondary" style="font-weight: 600; border-radius: 9999px; padding: 0.35rem 0.85rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryAction" data-turbo="false">
                 <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Order of Play
             </a>
         </div>
@@ -364,7 +364,7 @@
                     {% endif %}
                 </div>
             </div>
-            {% if groups_data %}
+                    {% if groups_data %}
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
                 {% for g_info in groups_data %}
                 <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem;">
@@ -687,7 +687,10 @@
                                         <span class="drop-in-badge" style="font-size: 0.65rem; font-weight: 700; background: var(--bg-tertiary); color: var(--accent-secondary); padding: 1px 4px; border-radius: 3px; margin-right: 4px;" title="Drop-in from Winners Round {{ (round_num // 2) + 1 }}">↓WR{{ (round_num // 2) + 1 }}</span>
                                     {% endif %}
                                     {% if match.participant1 %}
-                                        <span class="tennis-player-seed">#{{ match.participant1.manual_seed or match.participant1.seed or loop.index }}</span>
+                                        {% set p1_seed = match.participant1.manual_seed or match.participant1.seed %}
+                                        {% if p1_seed %}
+                                        <span class="tennis-player-seed {% if p1_seed <= 2 %}seed-top2{% endif %}">#{{ p1_seed }}</span>
+                                        {% endif %}
                                         {% for pl in match.participant1 | participant_players %}
                                             {% if pl.player_id %}
                                             <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" class="tennis-player-name" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
@@ -710,7 +713,10 @@
                             <div class="tennis-player-row {% if match.winner_id and match.winner_id == match.participant2_id %}winner{% endif %}" data-player-id="{{ match.participant2_id or '' }}">
                                 <div class="tennis-player-info">
                                     {% if match.participant2 %}
-                                        <span class="tennis-player-seed">#{{ match.participant2.manual_seed or match.participant2.seed or loop.index }}</span>
+                                        {% set p2_seed = match.participant2.manual_seed or match.participant2.seed %}
+                                        {% if p2_seed %}
+                                        <span class="tennis-player-seed {% if p2_seed <= 2 %}seed-top2{% endif %}">#{{ p2_seed }}</span>
+                                        {% endif %}
                                         {% for pl in match.participant2 | participant_players %}
                                             {% if pl.player_id %}
                                             <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" class="tennis-player-name" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
@@ -887,7 +893,10 @@
                                         <div class="tennis-player-row {% if match.winner_id and match.winner_id == match.participant1_id %}winner{% endif %}">
                                             <div class="tennis-player-info">
                                                 {% if match.participant1 %}
-                                                    <span class="tennis-player-seed">#{{ match.participant1.manual_seed or match.participant1.seed or 'W' }}</span>
+                                                    {% set p1_seed = match.participant1.manual_seed or match.participant1.seed %}
+                                                    {% if p1_seed %}
+                                                    <span class="tennis-player-seed {% if p1_seed <= 2 %}seed-top2{% endif %}">#{{ p1_seed }}</span>
+                                                    {% endif %}
                                                     {% for pl in match.participant1 | participant_players %}
                                             {% if pl.player_id %}
                                             <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" class="tennis-player-name" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
@@ -908,7 +917,10 @@
                                         <div class="tennis-player-row {% if match.winner_id and match.winner_id == match.participant2_id %}winner{% endif %}">
                                             <div class="tennis-player-info">
                                                 {% if match.participant2 %}
-                                                    <span class="tennis-player-seed">#{{ match.participant2.manual_seed or match.participant2.seed or 'L' }}</span>
+                                                    {% set p2_seed = match.participant2.manual_seed or match.participant2.seed %}
+                                                    {% if p2_seed %}
+                                                    <span class="tennis-player-seed {% if p2_seed <= 2 %}seed-top2{% endif %}">#{{ p2_seed }}</span>
+                                                    {% endif %}
                                                     {% for pl in match.participant2 | participant_players %}
                                             {% if pl.player_id %}
                                             <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" class="tennis-player-name" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
@@ -947,6 +959,86 @@
     {% set structure_team_count = participants|length %}
     {% set structure_next_target = 'view' %}
     {% include "components/group_structure_recommender.html" %}
+    {% endif %}
+
+    {% if not is_export and is_admin_viewer and category.format in ['single_elimination', 'doubles_elimination'] and category.is_doubles %}
+    {% set unpaired_singles = [] %}
+    {% set formed_pairs = [] %}
+    {% for p in category.participants %}
+        {% if p.partner_name or p.player2_id %}
+            {% set _ = formed_pairs.append(p) %}
+        {% else %}
+            {% set _ = unpaired_singles.append(p) %}
+        {% endif %}
+    {% endfor %}
+    {% if (not category.require_partner_on_registration) or (unpaired_singles|length > 0) %}
+    <div class="card" style="margin-bottom: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; box-shadow: var(--shadow-sm);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+            <div>
+                <h3 style="margin: 0; font-family: var(--font-display); font-size: 1.35rem; color: var(--accent-primary);">Doubles Pair Builder (Single Elimination)</h3>
+                <p style="margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--text-secondary);">
+                    {% if unpaired_singles|length > 0 %}
+                    <strong>{{ unpaired_singles|length }} unpaired singular player(s)</strong> remaining. Pair all players before generating the Single Elimination draw.
+                    {% else %}
+                    All {{ formed_pairs|length }} doubles pair(s) are formed and ready for the draw.
+                    {% endif %}
+                </p>
+            </div>
+            {% if unpaired_singles|length >= 2 %}
+            <form method="POST" action="{{ url_for('category.doubles_pair_entries', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
+                <input type="hidden" name="action" value="auto_pair">
+                <button type="submit" class="btn btn-secondary btn-sm">Auto-Pair Remaining</button>
+            </form>
+            {% endif %}
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+            <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.9rem; background: var(--bg-secondary);">
+                <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.6rem;">
+                    Unpaired Singular Entries ({{ unpaired_singles|length }})
+                </div>
+                {% if unpaired_singles %}
+                <form method="POST" action="{{ url_for('category.doubles_pair_entries', slug=tournament.url_slug, category_id=category.id) }}">
+                    <input type="hidden" name="action" value="pair_selected">
+                    <div style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 220px; overflow: auto; margin-bottom: 0.75rem;">
+                        {% for up in unpaired_singles %}
+                        <label style="display: flex; align-items: center; gap: 8px; padding: 0.45rem 0.65rem; border-radius: 6px; background: var(--bg-card); border: 1px solid var(--border-color); cursor: pointer; font-size: 0.86rem;">
+                            <input type="checkbox" name="participant_ids" value="{{ up.id }}" style="accent-color: var(--accent-primary);">
+                            <span><strong>{{ up.name }}</strong></span>
+                        </label>
+                        {% endfor %}
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm">Pair Selected (2 Players)</button>
+                </form>
+                {% else %}
+                <div style="font-size: 0.84rem; color: var(--text-muted);">No unpaired singular players.</div>
+                {% endif %}
+            </div>
+
+            <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.9rem; background: var(--bg-secondary);">
+                <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.6rem;">
+                    Formed Doubles Pairs ({{ formed_pairs|length }})
+                </div>
+                {% if formed_pairs %}
+                <div style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 240px; overflow: auto;">
+                    {% for fp in formed_pairs %}
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0.45rem 0.65rem; border-radius: 6px; background: var(--bg-card); border: 1px solid var(--border-color); font-size: 0.86rem;">
+                        <span><strong>{{ fp.name }}</strong> <span style="color: var(--text-muted);">/</span> <strong>{{ fp.partner_name or 'Partner' }}</strong></span>
+                        <form method="POST" action="{{ url_for('category.doubles_pair_entries', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
+                            <input type="hidden" name="action" value="unpair">
+                            <input type="hidden" name="participant_id" value="{{ fp.id }}">
+                            <button type="submit" class="btn btn-secondary btn-sm" style="padding: 2px 8px; font-size: 0.75rem;">Unpair</button>
+                        </form>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div style="font-size: 0.84rem; color: var(--text-muted);">No doubles pairs formed yet.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
     {% endif %}
 
     {% if groups_data %}

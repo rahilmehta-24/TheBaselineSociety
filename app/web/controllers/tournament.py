@@ -696,11 +696,13 @@ def register_for_tournament(slug):
 
         partners_data = {}
         for cat in selected_categories:
-            if (
+            is_cat_doubles = (
                 getattr(cat, "is_doubles", False)
                 or "doubles" in (cat.name or "").lower()
                 or (cat.format and "doubles" in cat.format.lower())
-            ):
+            )
+            needs_partner = getattr(cat, "requires_partner_registration", is_cat_doubles)
+            if is_cat_doubles and needs_partner:
                 p_name = request.form.get(f"partner_name_{cat.id}", "").strip()
                 p_age_str = request.form.get(f"partner_age_{cat.id}", "").strip()
                 p_mobile = request.form.get(f"partner_mobile_{cat.id}", "").strip()
@@ -1577,19 +1579,22 @@ def manage_tournament(slug):
                         or "doubles" in (target_cat.name or "").lower()
                         or (target_cat.format and "doubles" in target_cat.format.lower())
                     )
+                    needs_partner = bool(
+                        target_cat and getattr(target_cat, "requires_partner_registration", is_doubles)
+                    )
 
                     if partner_name:
                         ok, clean_pname = validate_partner_name(
                             partner_name,
                             primary_player_name=p1_name,
                             category_name=target_cat.name if target_cat else None,
-                            required=is_doubles,
+                            required=needs_partner,
                         )
                         if not ok:
                             flash(clean_pname, "error")
                             return redirect(url_for("tournament.manage_tournament", slug=slug))
                         partner_name = clean_pname
-                    elif is_doubles:
+                    elif needs_partner:
                         flash(
                             f"Doubles partner full name is required for {target_cat.name if target_cat else 'Doubles'}.",
                             "error",
@@ -2935,6 +2940,9 @@ def order_of_play(slug):
         auto_schedule_tournament,
         apply_weather_delay,
         reassign_match_court,
+        publish_next_day_order_of_play,
+        shift_unplayable_to_next_day,
+        enforce_order_of_play_day_progression,
     )
 
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -2953,7 +2961,31 @@ def order_of_play(slug):
 
         if action == "reschedule_all":
             res = auto_schedule_tournament(tournament.id)
-            flash(res.get("message", "Tournament matches scheduled!"), "success")
+            hard_failures = res.get("hard_failures") or []
+            opt_warnings = res.get("opt_warnings") or []
+            flash_cat = "warning" if (hard_failures or res.get("unscheduled", 0) > 0) else "success"
+            flash(res.get("message", "Tournament matches scheduled!"), flash_cat)
+            for msg in hard_failures[:3]:
+                flash(msg, "error")
+            for msg in opt_warnings[:2]:
+                flash(msg, "info")
+            return redirect(url_for("tournament.order_of_play", slug=slug))
+
+        elif action == "publish_next_day":
+            res = publish_next_day_order_of_play(tournament.id)
+            flash(res.get("message", "Order of play published."), "success" if res.get("published") else "info")
+            return redirect(url_for("tournament.order_of_play", slug=slug, date=res.get("date") or ""))
+
+        elif action == "shift_to_next_day":
+            from_date = parse_date_safe(request.form.get("from_date")) or tournament.start_date
+            if from_date:
+                shifted = shift_unplayable_to_next_day(tournament.id, from_date)
+                flash(f"Shifted {shifted} unplayable match(es) to the next day.", "success" if shifted else "info")
+            return redirect(url_for("tournament.order_of_play", slug=slug, date=request.form.get("from_date") or ""))
+
+        elif action == "confirm_sanitize":
+            updated = enforce_order_of_play_day_progression(tournament.id, confirm=True)
+            flash(f"Sanitized {updated} schedule progression violation(s).", "success" if updated else "info")
             return redirect(url_for("tournament.order_of_play", slug=slug))
 
         elif action == "apply_delay":
@@ -3052,6 +3084,10 @@ def order_of_play(slug):
         current_day_number=data.get("current_day_number", 1),
         previous_day_number=data.get("previous_day_number", 1),
         previous_day_label=data.get("previous_day_label", "Day 1"),
+        unscheduled_count=data.get("unscheduled_count", 0),
+        overflow_count=data.get("overflow_count", 0),
+        detected_violations=data.get("detected_violations", []),
+        next_unpublished_day=data.get("next_unpublished_day"),
         is_export=is_export,
     )
 

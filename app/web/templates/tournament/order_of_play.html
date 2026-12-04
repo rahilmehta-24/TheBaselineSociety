@@ -918,6 +918,11 @@
           {{ dm.match_count }} {% if dm.rubbers_count and dm.rubbers_count > 0 %}<span style="opacity: 0.8; font-size: 0.7rem;">({{ dm.rubbers_count }} rubbers)</span>{% endif %}
         </span>
         {% endif %}
+        {% if dm.is_published is defined %}
+        <span style="font-size: 0.68rem; padding: 1px 6px; border-radius: 9999px; font-weight: 700; margin-left: 4px; background: {% if dm.is_published %}rgba(16, 185, 129, 0.18){% else %}rgba(100, 116, 139, 0.14){% endif %}; color: {% if dm.is_active %}#FDFBF6{% elif dm.is_published %}#047857{% else %}var(--text-muted){% endif %};">
+          {{ 'Published' if dm.is_published else 'Draft' }}
+        </span>
+        {% endif %}
       </a>
       {% endfor %}
     </div>
@@ -1000,7 +1005,7 @@
     </div>
   </div>
 
-  <!-- ORGANIZER SCHEDULE TOOLBAR (Rain delay, Auto-schedule) -->
+  <!-- ORGANIZER SCHEDULE TOOLBAR (Rain delay, Publish, Shift, Auto-schedule) -->
   {% if current_user and current_user.role in ['admin', 'superadmin'] %}
   <div class="oop-dispatch-toolbar">
     <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--text-secondary);">
@@ -1008,7 +1013,7 @@
         <svg class="tp-icon tp-icon-sm" style="color: var(--accent-secondary);"><use href="#icon-zap"></use></svg>
         <strong>Tournament Dispatch:</strong>
       </span>
-      <span>Anti-clash rest buffer active (<span class="tabular-nums">{{ tournament.min_rest_minutes or 30 }}</span> mins)</span>
+      <span class="tabular-nums">Rest {{ tournament.min_rest_minutes or 15 }}m &bull; Changeover {{ tournament.court_buffer_minutes or 6 }}m</span>
     </div>
     <div class="oop-dispatch-actions">
       <!-- Rain Delay Quick Trigger -->
@@ -1025,6 +1030,26 @@
           <span>Apply Delay</span>
         </button>
       </form>
+
+      {% if next_unpublished_day %}
+      <!-- Single-click Publish Next Day -->
+      <form method="POST" style="display: inline; margin: 0;">
+        <input type="hidden" name="action" value="publish_next_day">
+        <button type="submit" class="btn btn-gold btn-sm" style="display: inline-flex; align-items: center; gap: 4px; font-weight: 700;">
+          <span>Publish {{ next_unpublished_day.label }}</span>
+        </button>
+      </form>
+      {% endif %}
+
+      {% if overflow_count and overflow_count > 0 and active_date %}
+      <form method="POST" style="display: inline; margin: 0;">
+        <input type="hidden" name="action" value="shift_to_next_day">
+        <input type="hidden" name="from_date" value="{{ active_date.strftime('%Y-%m-%d') }}">
+        <button type="submit" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 4px;">
+          <span>Shift Unplayable &rarr; Next Day ({{ overflow_count }})</span>
+        </button>
+      </form>
+      {% endif %}
 
       <!-- Global Reschedule / Anti-Clash Recalculate -->
       <form method="POST" style="display: inline; margin: 0;">
@@ -1199,8 +1224,9 @@
       <span class="oop-status-badge pending">To Play</span>
       {% if item.is_locked %}
       <div style="display: flex; justify-content: center; gap: 6px; margin-top: 8px;">
-        <span class="oop-locked-pill" title="Cannot start match until {{ previous_day_label }} matches are completed">
-          <svg class="icon icon-xs" style="margin-right: 4px; vertical-align: -1px;"><use href="#icon-lock"></use></svg> Awaiting {{ previous_day_label }}
+        <span class="oop-locked-pill" title="{{ 'Players undecided — cannot start until previous round finishes' if item.players_decided is defined and not item.players_decided else 'Cannot start match until ' ~ previous_day_label ~ ' matches are completed' }}">
+          <svg class="icon icon-xs" style="margin-right: 4px; vertical-align: -1px;"><use href="#icon-lock"></use></svg>
+          {{ 'TBD Lock' if item.players_decided is defined and not item.players_decided else 'Awaiting ' ~ previous_day_label }}
         </span>
       </div>
       {% elif current_user and current_user.role in ['admin', 'superadmin'] %}
@@ -1360,8 +1386,9 @@
         </button>
       {% elif item.status != 'completed' %}
         {% if item.is_locked %}
-        <span class="oop-locked-pill" title="Cannot start match until {{ previous_day_label }} matches are completed">
-          <svg class="icon icon-xs" style="margin-right: 4px; vertical-align: -1px;"><use href="#icon-lock"></use></svg> Awaiting {{ previous_day_label }}
+        <span class="oop-locked-pill" title="{{ 'Players undecided — cannot start until previous round finishes' if item.players_decided is defined and not item.players_decided else 'Cannot start match until ' ~ previous_day_label ~ ' matches are completed' }}">
+          <svg class="icon icon-xs" style="margin-right: 4px; vertical-align: -1px;"><use href="#icon-lock"></use></svg>
+          {{ 'TBD Lock' if item.players_decided is defined and not item.players_decided else 'Awaiting ' ~ previous_day_label }}
         </span>
         {% else %}
         <button type="button" onclick="quickToggleStatus({{ item.match.id }}, 'in_progress', this)" class="btn btn-gold" style="font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
@@ -1415,6 +1442,40 @@
     <div class="oop-provisional-badge" style="display: inline-flex; align-items: center; gap: 0.35rem;">
       <svg class="icon icon-xs"><use href="#icon-lock"></use></svg> Matches Locked Until {{ previous_day_label }} Finishes
     </div>
+  </div>
+  {% endif %}
+
+  {% if unscheduled_count and unscheduled_count > 0 %}
+  <div class="oop-provisional-banner" style="margin-bottom: 1rem;">
+    <div class="oop-provisional-main">
+      <div>
+        <h4 class="oop-provisional-title">{{ unscheduled_count }} Unscheduled Match{{ 'es' if unscheduled_count != 1 else '' }}</h4>
+        <p class="oop-provisional-desc">Schedule generation runs only on organizer trigger. Click Auto-Schedule All to place pending matches.</p>
+      </div>
+    </div>
+    {% if current_user and current_user.role in ['admin', 'superadmin'] %}
+    <form method="POST" style="margin: 0;">
+      <input type="hidden" name="action" value="reschedule_all">
+      <button type="submit" class="btn btn-primary btn-sm">Auto-Schedule All</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  {% if detected_violations and detected_violations|length > 0 %}
+  <div class="oop-provisional-banner" style="margin-bottom: 1rem; border-color: rgba(220, 38, 38, 0.35);">
+    <div class="oop-provisional-main">
+      <div>
+        <h4 class="oop-provisional-title" style="color: #991B1B;">{{ detected_violations|length }} Progression Violation{{ 's' if detected_violations|length != 1 else '' }} Detected</h4>
+        <p class="oop-provisional-desc">{{ detected_violations[0] }}</p>
+      </div>
+    </div>
+    {% if current_user and current_user.role in ['admin', 'superadmin'] %}
+    <form method="POST" style="margin: 0;">
+      <input type="hidden" name="action" value="confirm_sanitize">
+      <button type="submit" class="btn btn-secondary btn-sm">Confirm &amp; Sanitize</button>
+    </form>
+    {% endif %}
   </div>
   {% endif %}
 
@@ -1849,9 +1910,5 @@ async function quickToggleStatus(matchId, newStatus, btnElem) {
 }
 </script>
 {% block endscripts %}{% endblock %}
-{% else %}
-<div class="footer">
-  Generated by The Baseline Society &mdash; {{ tournament.name }}
-</div>
 {% endif %}
 {% endblock %}
