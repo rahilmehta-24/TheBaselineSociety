@@ -696,11 +696,13 @@ def register_for_tournament(slug):
 
         partners_data = {}
         for cat in selected_categories:
-            if (
+            is_cat_doubles = (
                 getattr(cat, "is_doubles", False)
                 or "doubles" in (cat.name or "").lower()
                 or (cat.format and "doubles" in cat.format.lower())
-            ):
+            )
+            needs_partner = getattr(cat, "requires_partner_registration", is_cat_doubles)
+            if is_cat_doubles and needs_partner:
                 p_name = request.form.get(f"partner_name_{cat.id}", "").strip()
                 p_age_str = request.form.get(f"partner_age_{cat.id}", "").strip()
                 p_mobile = request.form.get(f"partner_mobile_{cat.id}", "").strip()
@@ -1577,19 +1579,22 @@ def manage_tournament(slug):
                         or "doubles" in (target_cat.name or "").lower()
                         or (target_cat.format and "doubles" in target_cat.format.lower())
                     )
+                    needs_partner = bool(
+                        target_cat and getattr(target_cat, "requires_partner_registration", is_doubles)
+                    )
 
                     if partner_name:
                         ok, clean_pname = validate_partner_name(
                             partner_name,
                             primary_player_name=p1_name,
                             category_name=target_cat.name if target_cat else None,
-                            required=is_doubles,
+                            required=needs_partner,
                         )
                         if not ok:
                             flash(clean_pname, "error")
                             return redirect(url_for("tournament.manage_tournament", slug=slug))
                         partner_name = clean_pname
-                    elif is_doubles:
+                    elif needs_partner:
                         flash(
                             f"Doubles partner full name is required for {target_cat.name if target_cat else 'Doubles'}.",
                             "error",

@@ -115,6 +115,44 @@ def start_single_category(category, tournament):
                         s_data["match_type"] = "round_robin"
                         s_match = Match(**s_data, tournament_id=tournament.id)
                         db.session.add(s_match)
+        elif category.format in ("single_elimination", "doubles_elimination"):
+            from app.services.format_engine.single_elimination.logic import (
+                DrawValidationError,
+                generate_draw_plan,
+            )
+
+            if category.format in ("single_elimination", "doubles_elimination") and category.is_doubles:
+                unpaired = [
+                    p for p in participants_list if not p.partner_name and not p.player2_id
+                ]
+                if unpaired:
+                    raise DrawValidationError(
+                        f"Cannot generate draw: {len(unpaired)} unpaired singular player(s) remain in '{category.name}'. Pair all players first."
+                    )
+
+            plan = generate_draw_plan(participants_list)
+            matches_data = plan["matches"]
+            for match_data in matches_data:
+                if "category_id" not in match_data:
+                    match_data["category_id"] = category.id
+                match = Match(**match_data, tournament_id=tournament.id)
+                db.session.add(match)
+            log_audit(
+                action_type="SINGLE_ELIM_DRAW_GENERATED",
+                target_id=category.id,
+                target_name=f"{tournament.name} - {category.name}",
+                reason="Single elimination draw generated with standard seed placement",
+                details={
+                    "tournament_id": tournament.id,
+                    "category_id": category.id,
+                    "draw_size": plan["draw_size"],
+                    "seed_count": plan["seed_count"],
+                    "rng_seed": plan["rng_seed"],
+                    "seeded_players": plan["seed_assignments"],
+                    "bye_positions": plan["bye_positions"],
+                    "generated_at": plan["generated_at"],
+                },
+            )
         else:
             matches_data = fmt.generate(category, participants_list)
             for match_data in matches_data:
@@ -591,6 +629,14 @@ def create_category(slug):
             preferred_start_day=preferred_start_day,
             pin_finals_to_last_day=pin_finals_to_last_day,
             entry_fee=entry_fee,
+            require_partner_on_registration=(
+                (request.form.get("require_partner_on_registration") in ("1", "true", "on", "yes"))
+                if (
+                    format_type == "doubles_elimination"
+                    or (format_type == "single_elimination" and request.form.get("sub_format") == "doubles")
+                )
+                else True
+            ),
         )
 
         try:
@@ -1134,6 +1180,13 @@ def toggle_publish_draw(slug, category_id):
             notify_draw_published(category)
         except Exception:
             pass
+    log_audit(
+        action_type="DRAW_PUBLISHED" if category.draw_published else "DRAW_UNPUBLISHED",
+        target_id=category.id,
+        target_name=f"{tournament.name} - {category.name}",
+        reason="Organizer toggled category draw publish status",
+        details={"tournament_id": tournament.id, "category_id": category.id, "draw_published": category.draw_published},
+    )
     db.session.commit()
 
     status_label = (
@@ -3797,3 +3850,164 @@ def category_order_of_play(slug, category_id):
         category_window=data["category_window"],
         profile_label=data["profile_label"],
     )
+
+
+@category_bp.route("/tournaments/<slug>/categories/<int:category_id>/regenerate-draw", methods=["POST"])
+@category_bp.route("/t/<slug>/categories/<int:category_id>/regenerate-draw", methods=["POST"])
+@login_required
+@role_required("admin", "superadmin")
+def regenerate_single_elim_draw(slug, category_id):
+    """Regenerate Single Elimination draw with validation, publish-lock protection, and audit logging."""
+    from app.services.format_engine.single_elimination.logic import (
+        DrawValidationError,
+        generate_draw_plan,
+    )
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
+
+    if category.format not in ("single_elimination", "doubles_elimination"):
+        flash("Standard seed-placement regeneration applies to Single Elimination categories.", "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    redraw_reason = (request.form.get("redraw_reason") or "").strip()
+    confirm_redraw = request.form.get("confirm_redraw") in ("1", "true", "yes", "on")
+    if category.draw_published and (not confirm_redraw or not redraw_reason):
+        flash("Published draws are locked. Explicit confirmation and a redraw reason are required.", "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    draw_size = request.form.get("draw_size", type=int)
+    seed_count = request.form.get("seed_count", type=int)
+    rng_seed = (request.form.get("rng_seed") or "").strip() or None
+
+    participants_list = Participant.query.filter_by(category_id=category.id).all()
+    if category.format in ("single_elimination", "doubles_elimination") and category.is_doubles:
+        unpaired = [p for p in participants_list if not p.partner_name and not p.player2_id]
+        if unpaired:
+            flash(
+                f"Cannot generate draw: {len(unpaired)} unpaired singular player(s) remain. Pair all players first.",
+                "error",
+            )
+            return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    try:
+        plan = generate_draw_plan(
+            participants=participants_list,
+            draw_size=draw_size,
+            seed_count=seed_count,
+            rng_seed=rng_seed,
+        )
+    except DrawValidationError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    Match.query.filter_by(category_id=category.id).delete()
+    for match_data in plan["matches"]:
+        match_data["category_id"] = category.id
+        db.session.add(Match(**match_data, tournament_id=tournament.id))
+
+    log_audit(
+        action_type="SINGLE_ELIM_DRAW_REGENERATED",
+        target_id=category.id,
+        target_name=f"{tournament.name} - {category.name}",
+        reason=redraw_reason or "Organizer regenerated draft draw",
+        details={
+            "tournament_id": tournament.id,
+            "category_id": category.id,
+            "draw_size": plan["draw_size"],
+            "seed_count": plan["seed_count"],
+            "rng_seed": plan["rng_seed"],
+            "seeded_players": plan["seed_assignments"],
+            "bye_positions": plan["bye_positions"],
+            "generated_at": plan["generated_at"],
+            "was_published": bool(category.draw_published),
+        },
+    )
+    db.session.commit()
+    flash(f"Draw regenerated ({plan['draw_size']}-position draw, seed {plan['rng_seed']}).", "success")
+    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+
+@category_bp.route("/tournaments/<slug>/categories/<int:category_id>/doubles-pair", methods=["POST"])
+@category_bp.route("/t/<slug>/categories/<int:category_id>/doubles-pair", methods=["POST"])
+@login_required
+@role_required("admin", "superadmin")
+def doubles_pair_entries(slug, category_id):
+    """Admin Pair Builder for Single Elimination Doubles when singular entries are allowed."""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
+
+    if category.format not in ("single_elimination", "doubles_elimination") or not category.is_doubles:
+        flash("Admin pairing is only supported for Single Elimination Doubles categories.", "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    action = request.form.get("action")
+    if action == "pair_selected":
+        raw_ids = request.form.getlist("participant_ids")
+        if len(raw_ids) != 2:
+            flash("Select exactly 2 unpaired players to create a doubles pair.", "error")
+            return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+        try:
+            id1, id2 = int(raw_ids[0]), int(raw_ids[1])
+        except ValueError:
+            flash("Invalid participant selection.", "error")
+            return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+        if id1 == id2:
+            flash("Cannot pair a player with themselves.", "error")
+            return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+        p1 = Participant.query.filter_by(id=id1, category_id=category.id).first()
+        p2 = Participant.query.filter_by(id=id2, category_id=category.id).first()
+        if not p1 or not p2 or p1.partner_name or p1.player2_id or p2.partner_name or p2.player2_id:
+            flash("Both selected entries must be unpaired singular players in this category.", "error")
+            return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+        p1.partner_name = p2.name
+        p1.player2_id = p2.player_id
+        db.session.delete(p2)
+        log_audit(
+            action_type="DOUBLES_PAIR_CREATED",
+            target_id=category.id,
+            target_name=f"{tournament.name} - {category.name}",
+            reason="Admin paired two singular entries for Single Elimination Doubles",
+            details={"player1": p1.name, "player2": p2.name, "category_id": category.id},
+        )
+        db.session.commit()
+        flash(f"Paired {p1.name} / {p1.partner_name}.", "success")
+
+    elif action == "auto_pair":
+        unpaired = (
+            Participant.query.filter_by(category_id=category.id)
+            .filter(Participant.partner_name.is_(None), Participant.player2_id.is_(None))
+            .order_by(Participant.id)
+            .all()
+        )
+        paired_count = 0
+        for i in range(0, len(unpaired) - 1, 2):
+            p1, p2 = unpaired[i], unpaired[i + 1]
+            p1.partner_name = p2.name
+            p1.player2_id = p2.player_id
+            db.session.delete(p2)
+            paired_count += 1
+        db.session.commit()
+        flash(f"Auto-paired {paired_count} doubles team(s).", "success" if paired_count else "info")
+
+    elif action == "unpair":
+        pid = request.form.get("participant_id", type=int)
+        p1 = Participant.query.filter_by(id=pid, category_id=category.id).first()
+        if p1 and (p1.partner_name or p1.player2_id):
+            p2 = Participant(
+                tournament_id=tournament.id,
+                category_id=category.id,
+                name=p1.partner_name or "Partner",
+                player_id=p1.player2_id,
+            )
+            p1.partner_name = None
+            p1.player2_id = None
+            db.session.add(p2)
+            db.session.commit()
+            flash(f"Unpaired {p1.name} and {p2.name}.", "info")
+
+    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))

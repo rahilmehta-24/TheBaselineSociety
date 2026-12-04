@@ -169,6 +169,7 @@ class Category(db.Model):
     max_matches_per_player_day = db.Column(db.Integer, nullable=True)
     planning_duration_minutes = db.Column(db.Integer, nullable=True)
     draw_published = db.Column(db.Boolean, default=False, nullable=False)
+    require_partner_on_registration = db.Column(db.Boolean, default=True, nullable=False)
 
     # Relationships
     participants = db.relationship(
@@ -185,6 +186,15 @@ class Category(db.Model):
         name_lower = (self.name or "").lower()
         format_lower = (self.format or "").lower()
         return "double" in name_lower or "doubles" in format_lower
+
+    @property
+    def requires_partner_registration(self) -> bool:
+        """For Single Elimination Doubles, respects organizer checkbox; other doubles always require partner."""
+        if not self.is_doubles:
+            return False
+        if self.format in ("single_elimination", "doubles_elimination"):
+            return bool(self.require_partner_on_registration)
+        return True
 
     @property
     def fee_multiplier(self) -> int:
