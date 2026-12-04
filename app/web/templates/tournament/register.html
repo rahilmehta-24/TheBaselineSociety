@@ -7,13 +7,20 @@
 {{ rich_text_editor_assets() }}
 <div class="container" style="max-width: 860px; margin: 0 auto; padding: 1.5rem 1rem 3rem;">
     <!-- Breadcrumb & Navigation Bar -->
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color);">
+    <div
+        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color);">
         <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem;">
-            <a href="{{ url_for('main.index') }}" style="color: var(--text-secondary); text-decoration: none; font-weight: 500; transition: color 0.15s;" onmouseover="this.style.color='var(--accent-primary)'" onmouseout="this.style.color='var(--text-secondary)'">
+            <a href="{{ url_for('main.index') }}"
+                style="color: var(--text-secondary); text-decoration: none; font-weight: 500; transition: color 0.15s;"
+                onmouseover="this.style.color='var(--accent-primary)'"
+                onmouseout="this.style.color='var(--text-secondary)'">
                 Tournaments
             </a>
             <span style="color: var(--text-muted);">/</span>
-            <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug, view='bracket') }}" style="color: var(--text-secondary); text-decoration: none; font-weight: 500; transition: color 0.15s;" onmouseover="this.style.color='var(--accent-primary)'" onmouseout="this.style.color='var(--text-secondary)'">
+            <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug, view='bracket') }}"
+                style="color: var(--text-secondary); text-decoration: none; font-weight: 500; transition: color 0.15s;"
+                onmouseover="this.style.color='var(--accent-primary)'"
+                onmouseout="this.style.color='var(--text-secondary)'">
                 {{ tournament.name }}
             </a>
             <span style="color: var(--text-muted);">/</span>
@@ -21,16 +28,25 @@
         </div>
         <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
             {% if is_admin %}
-            <a href="{{ url_for('tournament.manage_tournament', slug=tournament.url_slug) }}" class="btn btn-primary" style="background: var(--accent-primary, #0F3D2E) !important; border: 1px solid rgba(201, 165, 92, 0.6) !important; color: #FFFFFF !important; font-weight: 700; font-size: 0.85rem; padding: 0.35rem 0.85rem; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; box-shadow: var(--shadow-sm);">
-                <svg class="tp-icon tp-icon-sm" style="color: #C9A55C !important; width: 14px; height: 14px;"><use href="#icon-settings"></use></svg>
+            <a href="{{ url_for('tournament.manage_tournament', slug=tournament.url_slug) }}" class="btn btn-primary"
+                style="background: var(--accent-primary, #0F3D2E) !important; border: 1px solid rgba(201, 165, 92, 0.6) !important; color: #FFFFFF !important; font-weight: 700; font-size: 0.85rem; padding: 0.35rem 0.85rem; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; box-shadow: var(--shadow-sm);">
+                <svg class="tp-icon tp-icon-sm" style="color: #C9A55C !important; width: 14px; height: 14px;">
+                    <use href="#icon-settings"></use>
+                </svg>
                 <span style="color: #FFFFFF !important; font-weight: 700;">Manage Registrations &rarr;</span>
             </a>
             {% endif %}
-            <button type="button" onclick="copyShareLink('{{ url_for('tournament.register_for_tournament', slug=tournament.url_slug, _external=True) }}', this)" class="btn btn-primary" style="background-color: var(--accent-success); border-color: var(--accent-success); font-size: 0.85rem; padding: 0.35rem 0.85rem; display: inline-flex; align-items: center; gap: 4px;">
-                <svg class="tp-icon tp-icon-sm"><use href="#icon-link"></use></svg>
+            <button type="button"
+                onclick="copyShareLink('{{ url_for('tournament.register_for_tournament', slug=tournament.url_slug, _external=True) }}', this)"
+                class="btn btn-primary"
+                style="background-color: var(--accent-success); border-color: var(--accent-success); font-size: 0.85rem; padding: 0.35rem 0.85rem; display: inline-flex; align-items: center; gap: 4px;">
+                <svg class="tp-icon tp-icon-sm">
+                    <use href="#icon-link"></use>
+                </svg>
                 <span>Share Link</span>
             </button>
-            <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug, view='bracket') }}" class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.35rem 0.85rem;">
+            <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug, view='bracket') }}"
+                class="btn btn-secondary" style="font-size: 0.85rem; padding: 0.35rem 0.85rem;">
                 Tournament Overview →
             </a>
         </div>
@@ -38,30 +54,45 @@
 
     <!-- TOURNAMENT ADMIN TELEMETRY BAR (ONLY VISIBLE TO TOURNAMENT ADMIN) -->
     {% if is_admin and admin_telemetry %}
-    <div class="admin-telemetry-banner" style="background: linear-gradient(135deg, rgba(15, 61, 46, 0.95) 0%, rgba(11, 36, 27, 0.98) 100%); border: 1.5px solid var(--accent-primary, #C9A55C); border-radius: var(--radius-lg); padding: 1.15rem 1.4rem; margin-bottom: 1.5rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.9rem; padding-bottom: 0.65rem; border-bottom: 1px solid rgba(201, 165, 92, 0.25);">
+    <div class="admin-telemetry-banner"
+        style="background: linear-gradient(135deg, rgba(15, 61, 46, 0.95) 0%, rgba(11, 36, 27, 0.98) 100%); border: 1.5px solid var(--accent-primary, #C9A55C); border-radius: var(--radius-lg); padding: 1.15rem 1.4rem; margin-bottom: 1.5rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);">
+        <div
+            style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.9rem; padding-bottom: 0.65rem; border-bottom: 1px solid rgba(201, 165, 92, 0.25);">
             <div style="display: flex; align-items: center; gap: 8px;">
-                <span style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; background: rgba(201, 165, 92, 0.2); color: #C9A55C;">
-                    <svg class="tp-icon tp-icon-sm" style="width: 16px; height: 16px;"><use href="#icon-shield"></use></svg>
+                <span
+                    style="display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 6px; background: rgba(201, 165, 92, 0.2); color: #C9A55C;">
+                    <svg class="tp-icon tp-icon-sm" style="width: 16px; height: 16px;">
+                        <use href="#icon-shield"></use>
+                    </svg>
                 </span>
-                <strong style="color: #F8F6F0; font-size: 0.95rem; letter-spacing: 0.3px;">Admin Telemetry &bull; Registration Insights</strong>
+                <strong style="color: #F8F6F0; font-size: 0.95rem; letter-spacing: 0.3px;">Admin Telemetry &bull;
+                    Registration Insights</strong>
             </div>
             <div style="display: flex; align-items: center; gap: 6px;">
-                <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 3px 8px; border-radius: 9999px; background: rgba(201, 165, 92, 0.15); color: #C9A55C; border: 1px solid rgba(201, 165, 92, 0.35);">
-                    <svg class="tp-icon tp-icon-xs" style="vertical-align: -1px; width: 11px; height: 11px;"><use href="#icon-lock"></use></svg>
+                <span
+                    style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 3px 8px; border-radius: 9999px; background: rgba(201, 165, 92, 0.15); color: #C9A55C; border: 1px solid rgba(201, 165, 92, 0.35);">
+                    <svg class="tp-icon tp-icon-xs" style="vertical-align: -1px; width: 11px; height: 11px;">
+                        <use href="#icon-lock"></use>
+                    </svg>
                     <span>Visible only to tournament admin</span>
                 </span>
             </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; align-items: center;">
+        <div
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; align-items: center;">
             <!-- Metric 1: Total Views -->
-            <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 165, 92, 0.2); border-radius: var(--radius-md); padding: 0.75rem 1rem;">
-                <div style="display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
-                    <svg class="tp-icon tp-icon-xs" style="color: #C9A55C;"><use href="#icon-eye"></use></svg>
+            <div
+                style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 165, 92, 0.2); border-radius: var(--radius-md); padding: 0.75rem 1rem;">
+                <div
+                    style="display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
+                    <svg class="tp-icon tp-icon-xs" style="color: #C9A55C;">
+                        <use href="#icon-eye"></use>
+                    </svg>
                     <span>Total Views</span>
                 </div>
-                <div style="font-size: 1.75rem; font-weight: 800; color: #FFFFFF; margin-top: 0.2rem; line-height: 1.2;">
+                <div
+                    style="font-size: 1.75rem; font-weight: 800; color: #FFFFFF; margin-top: 0.2rem; line-height: 1.2;">
                     {{ "{:,}".format(admin_telemetry.total_views) }}
                 </div>
                 <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
@@ -70,12 +101,17 @@
             </div>
 
             <!-- Metric 2: Enrolled Registrations -->
-            <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 165, 92, 0.2); border-radius: var(--radius-md); padding: 0.75rem 1rem;">
-                <div style="display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
-                    <svg class="tp-icon tp-icon-xs" style="color: var(--accent-success);"><use href="#icon-users"></use></svg>
+            <div
+                style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 165, 92, 0.2); border-radius: var(--radius-md); padding: 0.75rem 1rem;">
+                <div
+                    style="display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
+                    <svg class="tp-icon tp-icon-xs" style="color: var(--accent-success);">
+                        <use href="#icon-users"></use>
+                    </svg>
                     <span>Total Submissions</span>
                 </div>
-                <div style="font-size: 1.75rem; font-weight: 800; color: var(--accent-success); margin-top: 0.2rem; line-height: 1.2;">
+                <div
+                    style="font-size: 1.75rem; font-weight: 800; color: var(--accent-success); margin-top: 0.2rem; line-height: 1.2;">
                     {{ admin_telemetry.total_registrations }}
                 </div>
                 <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
@@ -84,12 +120,17 @@
             </div>
 
             <!-- Metric 3: Conversion Rate -->
-            <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 165, 92, 0.2); border-radius: var(--radius-md); padding: 0.75rem 1rem;">
-                <div style="display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
-                    <svg class="tp-icon tp-icon-xs" style="color: var(--accent-warning);"><use href="#icon-trophy"></use></svg>
+            <div
+                style="background: rgba(0, 0, 0, 0.25); border: 1px solid rgba(201, 165, 92, 0.2); border-radius: var(--radius-md); padding: 0.75rem 1rem;">
+                <div
+                    style="display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">
+                    <svg class="tp-icon tp-icon-xs" style="color: var(--accent-warning);">
+                        <use href="#icon-trophy"></use>
+                    </svg>
                     <span>Conversion Rate</span>
                 </div>
-                <div style="font-size: 1.75rem; font-weight: 800; color: var(--accent-warning); margin-top: 0.2rem; line-height: 1.2;">
+                <div
+                    style="font-size: 1.75rem; font-weight: 800; color: var(--accent-warning); margin-top: 0.2rem; line-height: 1.2;">
                     {{ admin_telemetry.conversion_rate }}%
                 </div>
                 <div style="font-size: 0.72rem; color: var(--text-muted); margin-top: 2px;">
@@ -99,8 +140,12 @@
 
             <!-- Action Button -->
             <div style="display: flex; justify-content: flex-end;">
-                <a href="{{ url_for('tournament.manage_tournament', slug=tournament.url_slug) }}" class="btn btn-primary" style="background: rgba(201, 165, 92, 0.22) !important; border: 1.5px solid #C9A55C !important; color: #FFFFFF !important; font-weight: 700; font-size: 0.88rem; padding: 0.7rem 1.1rem; width: 100%; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); text-decoration: none; border-radius: var(--radius-md);">
-                    <svg class="tp-icon tp-icon-sm" style="color: #C9A55C !important; width: 16px; height: 16px;"><use href="#icon-settings"></use></svg>
+                <a href="{{ url_for('tournament.manage_tournament', slug=tournament.url_slug) }}"
+                    class="btn btn-primary"
+                    style="background: rgba(201, 165, 92, 0.22) !important; border: 1.5px solid #C9A55C !important; color: #FFFFFF !important; font-weight: 700; font-size: 0.88rem; padding: 0.7rem 1.1rem; width: 100%; text-align: center; display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); text-decoration: none; border-radius: var(--radius-md);">
+                    <svg class="tp-icon tp-icon-sm" style="color: #C9A55C !important; width: 16px; height: 16px;">
+                        <use href="#icon-settings"></use>
+                    </svg>
                     <span style="color: #FFFFFF !important; font-weight: 700;">Manage Registrations &rarr;</span>
                 </a>
             </div>
@@ -109,47 +154,71 @@
     {% endif %}
 
     <!-- Registration Header Card -->
-    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: var(--shadow-sm);">
-        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+    <div
+        style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem; box-shadow: var(--shadow-sm);">
+        <div
+            style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
             <div>
-                <span class="status-badge status-registration" style="padding: 0.2rem 0.65rem; border-radius: 9999px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success); border: 1px solid rgba(16, 185, 129, 0.3);">
+                <span class="status-badge status-registration"
+                    style="padding: 0.2rem 0.65rem; border-radius: 9999px; font-weight: 700; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.5px; background: rgba(16, 185, 129, 0.15); color: var(--accent-success); border: 1px solid rgba(16, 185, 129, 0.3);">
                     Registration Open
                 </span>
-                <h1 style="margin: 0.5rem 0 0.25rem; font-size: 1.85rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.5px;">{{ tournament.name }}</h1>
-                {% set reg_director = (tournament.owner.full_name or tournament.owner.username) if tournament.owner else tournament.creator_name %}
-                <p style="color: var(--text-secondary); margin: 0; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                <h1
+                    style="margin: 0.5rem 0 0.25rem; font-size: 1.85rem; font-weight: 800; color: var(--text-primary); letter-spacing: -0.5px;">
+                    {{ tournament.name }}</h1>
+                {% set reg_director = (tournament.owner.full_name or tournament.owner.username) if tournament.owner else
+                tournament.creator_name %}
+                <p
+                    style="color: var(--text-secondary); margin: 0; font-size: 0.9rem; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
                     {% if tournament.game_info %}
-                    <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-tennis"></use></svg>
+                    <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);">
+                        <use href="#icon-tennis"></use>
+                    </svg>
                     <span>{{ tournament.game_info }}</span>
                     {% endif %}
                     {% if tournament.academy %}
-                    <span>{% if tournament.game_info %}&bull; {% endif %}Academy: <strong>{{ tournament.academy.name }}</strong></span>
-                    {% elif tournament.creator_name and reg_director and tournament.creator_name|lower != reg_director|lower %}
-                    <span>{% if tournament.game_info %}&bull; {% endif %}Organized by <strong>{{ tournament.creator_name }}</strong></span>
+                    <span>{% if tournament.game_info %}&bull; {% endif %}Academy: <strong>{{ tournament.academy.name
+                            }}</strong></span>
+                    {% elif tournament.creator_name and reg_director and tournament.creator_name|lower !=
+                    reg_director|lower %}
+                    <span>{% if tournament.game_info %}&bull; {% endif %}Organized by <strong>{{ tournament.creator_name
+                            }}</strong></span>
                     {% endif %}
                     {% if reg_director or tournament.creator_name %}
-                    <span>{% if tournament.game_info or tournament.academy or tournament.creator_name %}&bull; {% endif %}Director: <strong>{{ reg_director or tournament.creator_name }}</strong>{% if tournament.creator_name and reg_director and tournament.creator_name|lower != reg_director|lower and (not tournament.academy or tournament.creator_name|lower != tournament.academy.name|lower) %} ({{ tournament.creator_name }}){% endif %}</span>
+                    <span>{% if tournament.game_info or tournament.academy or tournament.creator_name %}&bull; {% endif
+                        %}Director: <strong>{{ reg_director or tournament.creator_name }}</strong>{% if
+                        tournament.creator_name and reg_director and tournament.creator_name|lower != reg_director|lower
+                        and (not tournament.academy or tournament.creator_name|lower != tournament.academy.name|lower)
+                        %} ({{ tournament.creator_name }}){% endif %}</span>
                     {% endif %}
                 </p>
             </div>
 
             <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
                 {% if tournament.registration_opens_at %}
-                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.5rem 0.85rem; border-radius: var(--radius-md); font-size: 0.82rem; color: var(--text-secondary); text-align: right;">
+                <div
+                    style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.5rem 0.85rem; border-radius: var(--radius-md); font-size: 0.82rem; color: var(--text-secondary); text-align: right;">
                     <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">Opens</span>
                     <span style="display: inline-flex; align-items: center; gap: 4px;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-calendar"></use></svg>
-                        <span><strong>{{ tournament.registration_opens_at|ist('%b %d, %Y') }}</strong> at {{ tournament.registration_opens_at|ist('%H:%M IST') }}</span>
+                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);">
+                            <use href="#icon-calendar"></use>
+                        </svg>
+                        <span><strong>{{ tournament.registration_opens_at|ist('%b %d, %Y') }}</strong> at {{
+                            tournament.registration_opens_at|ist('%H:%M IST') }}</span>
                     </span>
                 </div>
                 {% endif %}
 
                 {% if tournament.registration_closes_at %}
-                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.5rem 0.85rem; border-radius: var(--radius-md); font-size: 0.82rem; color: var(--text-secondary); text-align: right;">
+                <div
+                    style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.5rem 0.85rem; border-radius: var(--radius-md); font-size: 0.82rem; color: var(--text-secondary); text-align: right;">
                     <span style="color: var(--text-muted); display: block; font-size: 0.75rem;">Deadline</span>
                     <span style="display: inline-flex; align-items: center; gap: 4px;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-clock"></use></svg>
-                        <span><strong>{{ tournament.registration_closes_at|ist('%b %d, %Y') }}</strong> at {{ tournament.registration_closes_at|ist('%H:%M IST') }}</span>
+                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);">
+                            <use href="#icon-clock"></use>
+                        </svg>
+                        <span><strong>{{ tournament.registration_closes_at|ist('%b %d, %Y') }}</strong> at {{
+                            tournament.registration_closes_at|ist('%H:%M IST') }}</span>
                     </span>
                 </div>
                 {% endif %}
@@ -157,8 +226,11 @@
         </div>
         {% if tournament.description %}
         <div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px solid var(--border-color);">
-            <div style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 4px;">
-                <svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary);"><use href="#icon-file-text"></use></svg>
+            <div
+                style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.35rem; display: flex; align-items: center; gap: 4px;">
+                <svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary);">
+                    <use href="#icon-file-text"></use>
+                </svg>
                 <span>Tournament Information &amp; Events</span>
             </div>
             <div class="rich-content-view">
@@ -169,9 +241,10 @@
     </div>
 
     <form method="POST" id="registrationForm" style="display: flex; flex-direction: column; gap: 1.5rem;">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
         <!-- 1. CATEGORY SELECTION CARD -->
-        <div class="card registration-card" style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; border: 1px solid var(--border-color); width: 100%; box-sizing: border-box;">
+        <div class="card registration-card"
+            style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; border: 1px solid var(--border-color); width: 100%; box-sizing: border-box;">
             <h3 style="margin: 0 0 0.35rem; font-size: 1.2rem; color: var(--text-primary); font-weight: 700;">
                 1. Select Categories to Enter
             </h3>
@@ -184,61 +257,84 @@
                 {% for cat in categories %}
                 {% set is_closed = (not cat.is_registration_open) or (cat.registration_status == 'CLOSED') %}
                 {% set is_full = cat.max_participants and (cat.participants|length >= cat.max_participants) %}
-                {% set remaining_slots = (cat.max_participants - cat.participants|length) if cat.max_participants else None %}
-                <label class="category-option-card" style="{% if is_closed or is_full %}opacity: 0.6; cursor: not-allowed;{% else %}cursor: pointer;{% endif %}">
-                    <input type="checkbox" name="category_id" value="{{ cat.id }}" data-name="{{ cat.name|lower }}" data-is-doubles="{{ 'true' if cat.is_doubles else 'false' }}" data-require-partner="{{ 'true' if cat.requires_partner_registration else 'false' }}" data-fee="{{ cat.entry_fee or 0 }}" data-multiplier="{{ cat.fee_multiplier }}" onchange="updateForm()" style="margin-top: 0.2rem; width: 18px; height: 18px; accent-color: var(--accent-primary); cursor: pointer; flex-shrink: 0;" {% if is_closed or is_full %}disabled{% endif %}>
+                {% set remaining_slots = (cat.max_participants - cat.participants|length) if cat.max_participants else
+                None %}
+                <label class="category-option-card"
+                    style="{% if is_closed or is_full %}opacity: 0.6; cursor: not-allowed;{% else %}cursor: pointer;{% endif %}">
+                    <input type="checkbox" name="category_id" value="{{ cat.id }}" data-name="{{ cat.name|lower }}"
+                        data-is-doubles="{{ 'true' if cat.is_doubles else 'false' }}"
+                        data-require-partner="{{ 'true' if cat.requires_partner_registration else 'false' }}"
+                        data-fee="{{ cat.entry_fee or 0 }}" data-multiplier="{{ cat.fee_multiplier }}"
+                        onchange="updateForm()"
+                        style="margin-top: 0.2rem; width: 18px; height: 18px; accent-color: var(--accent-primary); cursor: pointer; flex-shrink: 0;"
+                        {% if is_closed or is_full %}disabled{% endif %}>
                     <div style="flex: 1; min-width: 0;">
-                        <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
+                        <div
+                            style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
                             <div class="category-option-name">{{ cat.name }}</div>
                             {% if is_closed %}
-                            <span style="font-size: 0.7rem; font-weight: 700; color: #ef4444; background: rgba(239, 68, 68, 0.1); padding: 0.1rem 0.4rem; border-radius: 9999px; flex-shrink: 0;">Closed</span>
+                            <span
+                                style="font-size: 0.7rem; font-weight: 700; color: #ef4444; background: rgba(239, 68, 68, 0.1); padding: 0.1rem 0.4rem; border-radius: 9999px; flex-shrink: 0;">Closed</span>
                             {% elif is_full %}
-                            <span style="font-size: 0.7rem; font-weight: 700; color: #f59e0b; background: rgba(245, 158, 11, 0.1); padding: 0.1rem 0.4rem; border-radius: 9999px; flex-shrink: 0;">Full</span>
+                            <span
+                                style="font-size: 0.7rem; font-weight: 700; color: #f59e0b; background: rgba(245, 158, 11, 0.1); padding: 0.1rem 0.4rem; border-radius: 9999px; flex-shrink: 0;">Full</span>
                             {% else %}
-                            <span style="font-size: 0.7rem; font-weight: 700; color: #10b981; background: rgba(16, 185, 129, 0.1); padding: 0.1rem 0.4rem; border-radius: 9999px; flex-shrink: 0;">Open</span>
+                            <span
+                                style="font-size: 0.7rem; font-weight: 700; color: #10b981; background: rgba(16, 185, 129, 0.1); padding: 0.1rem 0.4rem; border-radius: 9999px; flex-shrink: 0;">Open</span>
                             {% endif %}
                         </div>
 
                         <!-- Playing Format pill -->
                         <div style="margin: 0.25rem 0;">
                             {% if cat.format_status == 'NOT_DECIDED' or not cat.format %}
-                            <span style="font-size: 0.72rem; font-weight: 600; color: var(--accent-primary); background: rgba(59, 130, 246, 0.08); padding: 2px 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px; max-width: 100%; word-break: break-word;">
-                                <svg class="tp-icon tp-icon-xs" style="width: 12px; height: 12px; flex-shrink: 0;"><use href="#icon-clock"></use></svg>
+                            <span
+                                style="font-size: 0.72rem; font-weight: 600; color: var(--accent-primary); background: rgba(59, 130, 246, 0.08); padding: 2px 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px; max-width: 100%; word-break: break-word;">
+                                <svg class="tp-icon tp-icon-xs" style="width: 12px; height: 12px; flex-shrink: 0;">
+                                    <use href="#icon-clock"></use>
+                                </svg>
                                 <span>Format: To Be Announced (TBA)</span>
                             </span>
                             {% else %}
-                            <span style="font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); background: var(--bg-card); padding: 2px 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--border-subtle); max-width: 100%; word-break: break-word;">
-                                <svg class="tp-icon tp-icon-xs" style="width: 12px; height: 12px; flex-shrink: 0;"><use href="#icon-trophy"></use></svg>
+                            <span
+                                style="font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); background: var(--bg-card); padding: 2px 6px; border-radius: 4px; display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--border-subtle); max-width: 100%; word-break: break-word;">
+                                <svg class="tp-icon tp-icon-xs" style="width: 12px; height: 12px; flex-shrink: 0;">
+                                    <use href="#icon-trophy"></use>
+                                </svg>
                                 <span>Format: {{ cat.format.replace('_', ' ').title() }}</span>
                             </span>
                             {% endif %}
                         </div>
 
                         <!-- Slots and fee info -->
-                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.45rem; flex-wrap: wrap;">
+                        <div
+                            style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.45rem; flex-wrap: wrap;">
                             <span style="font-size: 0.75rem; color: var(--text-muted);">
                                 {% if remaining_slots is not none %}
-                                    {% if remaining_slots > 0 %}
-                                        <strong>{{ remaining_slots }}</strong> slot{{ 's' if remaining_slots != 1 else '' }} left
-                                    {% else %}
-                                        No slots remaining
-                                    {% endif %}
+                                {% if remaining_slots > 0 %}
+                                <strong>{{ remaining_slots }}</strong> slot{{ 's' if remaining_slots != 1 else '' }}
+                                left
                                 {% else %}
-                                    {{ cat.gender or '' }} {{ cat.age_category or '' }}
+                                No slots remaining
+                                {% endif %}
+                                {% else %}
+                                {{ cat.gender or '' }} {{ cat.age_category or '' }}
                                 {% endif %}
                             </span>
                             {% if cat.entry_fee and cat.entry_fee > 0 %}
-                                {% if cat.fee_multiplier > 1 %}
-                                <span style="font-size: 0.78rem; font-weight: 700; color: var(--accent-warning); background: rgba(245, 158, 11, 0.12); padding: 0.1rem 0.5rem; border-radius: 9999px; border: 1px solid rgba(245, 158, 11, 0.25); white-space: nowrap;">
-                                    ₹{{ '%.0f'|format(cat.entry_fee) }} / person (₹{{ '%.0f'|format(cat.team_entry_fee) }} team)
-                                </span>
-                                {% else %}
-                                <span style="font-size: 0.78rem; font-weight: 700; color: var(--accent-warning); background: rgba(245, 158, 11, 0.12); padding: 0.1rem 0.5rem; border-radius: 9999px; border: 1px solid rgba(245, 158, 11, 0.25); white-space: nowrap;">
-                                    ₹{{ '%.0f'|format(cat.entry_fee) }}
-                                </span>
-                                {% endif %}
+                            {% if cat.fee_multiplier > 1 %}
+                            <span
+                                style="font-size: 0.78rem; font-weight: 700; color: var(--accent-warning); background: rgba(245, 158, 11, 0.12); padding: 0.1rem 0.5rem; border-radius: 9999px; border: 1px solid rgba(245, 158, 11, 0.25); white-space: nowrap;">
+                                ₹{{ '%.0f'|format(cat.entry_fee) }} / person
+                            </span>
                             {% else %}
-                            <span style="font-size: 0.78rem; font-weight: 700; color: var(--accent-success); background: rgba(16, 185, 129, 0.12); padding: 0.1rem 0.5rem; border-radius: 9999px; border: 1px solid rgba(16, 185, 129, 0.25); white-space: nowrap;">
+                            <span
+                                style="font-size: 0.78rem; font-weight: 700; color: var(--accent-warning); background: rgba(245, 158, 11, 0.12); padding: 0.1rem 0.5rem; border-radius: 9999px; border: 1px solid rgba(245, 158, 11, 0.25); white-space: nowrap;">
+                                ₹{{ '%.0f'|format(cat.entry_fee) }}
+                            </span>
+                            {% endif %}
+                            {% else %}
+                            <span
+                                style="font-size: 0.78rem; font-weight: 700; color: var(--accent-success); background: rgba(16, 185, 129, 0.12); padding: 0.1rem 0.5rem; border-radius: 9999px; border: 1px solid rgba(16, 185, 129, 0.25); white-space: nowrap;">
                                 Free Entry
                             </span>
                             {% endif %}
@@ -255,7 +351,8 @@
         </div>
 
         <!-- 2. PARTICIPANT PROFILE CARD -->
-        <div class="card" style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; border: 1px solid var(--border-color);">
+        <div class="card"
+            style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; border: 1px solid var(--border-color);">
             <h3 style="margin: 0 0 0.35rem; font-size: 1.2rem; color: var(--text-primary); font-weight: 700;">
                 2. Player Information
             </h3>
@@ -264,37 +361,52 @@
             </p>
 
             {% if player %}
-            <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: var(--radius-md);">
-                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+            <div
+                style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: var(--radius-md);">
+                <div
+                    style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
                     <div>
-                        <div style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Registering As</div>
-                        <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-top: 0.15rem;">
+                        <div
+                            style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">
+                            Registering As</div>
+                        <div
+                            style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-top: 0.15rem;">
                             {{ player.name }}
                         </div>
                         <div style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.25rem;">
-                            {{ player.gender }} &bull; {{ player.age_category }} &bull; Mobile: {{ player.contact_number or 'Not provided' }} &bull; Email: {{ player.email or (current_user.email if current_user else 'Not provided') }}
+                            {{ player.gender }} &bull; {{ player.age_category }} &bull; Mobile: {{ player.contact_number
+                            or 'Not provided' }} &bull; Email: {{ player.email or (current_user.email if current_user
+                            else 'Not provided') }}
                         </div>
                     </div>
-                    <a href="{{ url_for('player.dashboard') }}" class="btn btn-secondary" style="font-size: 0.8rem; padding: 0.3rem 0.75rem;">
+                    <a href="{{ url_for('player.dashboard') }}" class="btn btn-secondary"
+                        style="font-size: 0.8rem; padding: 0.3rem 0.75rem;">
                         Edit Profile
                     </a>
                 </div>
                 {% if not player.contact_number or not (player.email or (current_user and current_user.email)) %}
-                <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--border-color); display: flex; flex-direction: column; gap: 0.75rem;">
+                <div
+                    style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--border-color); display: flex; flex-direction: column; gap: 0.75rem;">
                     <div style="font-size: 0.85rem; color: var(--accent-warning); font-weight: 600;">
                         ⚠️ Mobile number and Email are mandatory for registration confirmation & notifications:
                     </div>
                     <div class="form-row">
                         {% if not player.contact_number %}
                         <div class="form-group" style="margin: 0; flex: 1;">
-                            <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Mobile Number *</label>
-                            <input type="tel" name="guest_mobile" class="form-input" required pattern="[0-9+ -]{10,15}" placeholder="+91 98765 43210" style="width: 100%;">
+                            <label class="form-label"
+                                style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Mobile
+                                Number *</label>
+                            <input type="tel" name="guest_mobile" class="form-input" required pattern="[0-9+ -]{10,15}"
+                                placeholder="+91 98765 43210" style="width: 100%;">
                         </div>
                         {% endif %}
                         {% if not (player.email or (current_user and current_user.email)) %}
                         <div class="form-group" style="margin: 0; flex: 1;">
-                            <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Email Address *</label>
-                            <input type="email" name="guest_email" class="form-input" required placeholder="alex@example.com" style="width: 100%;">
+                            <label class="form-label"
+                                style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Email
+                                Address *</label>
+                            <input type="email" name="guest_email" class="form-input" required
+                                placeholder="alex@example.com" style="width: 100%;">
                         </div>
                         {% endif %}
                     </div>
@@ -302,19 +414,29 @@
                 {% endif %}
             </div>
             {% else %}
-            <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.28); padding: 1.1rem 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.25rem;">
-                <div style="font-size: 0.92rem; font-weight: 700; color: var(--accent-primary); display: flex; align-items: center; gap: 8px;">
-                    <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-trophy"></use></svg>
+            <div
+                style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.28); padding: 1.1rem 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.25rem;">
+                <div
+                    style="font-size: 0.92rem; font-weight: 700; color: var(--accent-primary); display: flex; align-items: center; gap: 8px;">
+                    <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);">
+                        <use href="#icon-trophy"></use>
+                    </svg>
                     <span>Guest Registration & Leaderboard Access</span>
                 </div>
                 <div style="font-size: 0.83rem; color: var(--text-secondary); margin-top: 0.4rem; line-height: 1.5;">
-                    You are registering as a <strong>Guest</strong>. You will be able to participate in this tournament, but <strong>to view live leaderboards, track match schedules, and build your career player stats</strong>, you will eventually need to log in or create your The Baseline Society account.
+                    You are registering as a <strong>Guest</strong>. You will be able to participate in this tournament,
+                    but <strong>to view live leaderboards, track match schedules, and build your career player
+                        stats</strong>, you will eventually need to log in or create your The Baseline Society account.
                 </div>
                 {% if not current_user %}
-                <div style="margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px dashed rgba(16, 185, 129, 0.25); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-size: 0.82rem;">
+                <div
+                    style="margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px dashed rgba(16, 185, 129, 0.25); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; font-size: 0.82rem;">
                     <span style="color: var(--text-muted);">Already have an account?</span>
-                    <a href="{{ url_for('auth.login', next=request.path) }}" class="btn btn-sm btn-secondary" style="font-size: 0.78rem; padding: 0.25rem 0.65rem; display: inline-flex; align-items: center; gap: 4px;">
-                        <svg class="tp-icon tp-icon-xs"><use href="#icon-log-in"></use></svg>
+                    <a href="{{ url_for('auth.login', next=request.path) }}" class="btn btn-sm btn-secondary"
+                        style="font-size: 0.78rem; padding: 0.25rem 0.65rem; display: inline-flex; align-items: center; gap: 4px;">
+                        <svg class="tp-icon tp-icon-xs">
+                            <use href="#icon-log-in"></use>
+                        </svg>
                         <span>Sign In to Link Stats</span>
                     </a>
                 </div>
@@ -323,23 +445,36 @@
 
             <div style="display: flex; flex-direction: column; gap: 1rem;">
                 <div class="form-group" style="margin: 0;">
-                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Full Name *</label>
-                    <input type="text" name="guest_name" class="form-input" required minlength="2" maxlength="100" placeholder="e.g. Alex Morgan" value="{{ current_user.username if current_user else '' }}" style="width: 100%;">
+                    <label class="form-label"
+                        style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Full
+                        Name *</label>
+                    <input type="text" name="guest_name" class="form-input" required minlength="2" maxlength="100"
+                        placeholder="e.g. Alex Morgan" value="{{ current_user.username if current_user else '' }}"
+                        style="width: 100%;">
                 </div>
 
                 <div class="form-row">
                     <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Mobile Number *</label>
-                        <input type="tel" name="guest_mobile" class="form-input" required pattern="[0-9+ -]{10,15}" placeholder="+91 98765 43210" style="width: 100%;">
+                        <label class="form-label"
+                            style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Mobile
+                            Number *</label>
+                        <input type="tel" name="guest_mobile" class="form-input" required pattern="[0-9+ -]{10,15}"
+                            placeholder="+91 98765 43210" style="width: 100%;">
                     </div>
                     <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Email Address *</label>
-                        <input type="email" name="guest_email" class="form-input" required placeholder="alex@example.com" value="{{ current_user.email if current_user else '' }}" style="width: 100%;">
+                        <label class="form-label"
+                            style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Email
+                            Address *</label>
+                        <input type="email" name="guest_email" class="form-input" required
+                            placeholder="alex@example.com" value="{{ current_user.email if current_user else '' }}"
+                            style="width: 100%;">
                     </div>
                 </div>
 
                 <div class="form-group" style="margin: 0;">
-                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Gender *</label>
+                    <label class="form-label"
+                        style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Gender
+                        *</label>
                     <select name="guest_gender" class="form-input" required style="width: 100%;">
                         <option value="">Select Gender</option>
                         <option value="Male">Male</option>
@@ -348,49 +483,65 @@
                 </div>
 
                 <div class="form-group" style="margin: 0;">
-                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Date of Birth *</label>
-                    <input type="date" name="guest_dob" id="guest_dob" class="form-input" required min="1920-01-01" style="width: 100%;" onchange="autoCalcAgeFromDob(this.value)" oninput="autoCalcAgeFromDob(this.value)">
+                    <label class="form-label"
+                        style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Date
+                        of Birth *</label>
+                    <input type="date" name="guest_dob" id="guest_dob" class="form-input" required min="1920-01-01"
+                        style="width: 100%;" onchange="autoCalcAgeFromDob(this.value)"
+                        oninput="autoCalcAgeFromDob(this.value)">
                     <input type="hidden" name="guest_age" id="guest_age" value="">
-                    
+
                     <!-- Actual Age Display directly below Date of Birth -->
-                    <div id="derived_age_box" style="display: none; margin-top: 0.5rem; padding: 0.55rem 0.85rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--accent-primary); align-items: center; gap: 0.5rem;">
-                        <svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary); flex-shrink: 0;"><use href="#icon-calendar"></use></svg>
-                        <span>Actual Age: <strong id="derived_age_value" style="font-size: 0.95rem; color: var(--text-primary);">-</strong> years old</span>
+                    <div id="derived_age_box"
+                        style="display: none; margin-top: 0.5rem; padding: 0.55rem 0.85rem; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.25); border-radius: var(--radius-sm); font-size: 0.85rem; color: var(--accent-primary); align-items: center; gap: 0.5rem;">
+                        <svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary); flex-shrink: 0;">
+                            <use href="#icon-calendar"></use>
+                        </svg>
+                        <span>Actual Age: <strong id="derived_age_value"
+                                style="font-size: 0.95rem; color: var(--text-primary);">-</strong> years old</span>
                     </div>
                 </div>
             </div>
             {% endif %}
 
             <!-- ACADEMY / CLUB AFFILIATION -->
-            <div style="margin-top: 1.25rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 1rem;">
-                <label for="academy_choice_select" class="form-label" style="font-size: 0.85rem; margin-bottom: 0.35rem; display: block; color: var(--text-primary); font-weight: 700;">
+            <div
+                style="margin-top: 1.25rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 1rem;">
+                <label for="academy_choice_select" class="form-label"
+                    style="font-size: 0.85rem; margin-bottom: 0.35rem; display: block; color: var(--text-primary); font-weight: 700;">
                     Academy / Club Affiliation *
                 </label>
 
                 {% if tournament.academy_id and tournament.is_internal and tournament.academy %}
-                    <input type="hidden" name="academy_choice" value="{{ tournament.academy_id }}">
-                    <input type="text" class="form-input" value="{{ tournament.academy.name }}" readonly style="width: 100%; background: rgba(15, 61, 46, 0.06); font-weight: 700; color: var(--accent-primary); cursor: not-allowed;">
-                    <small style="display: block; margin-top: 0.3rem; color: var(--accent-success); font-size: 0.78rem; font-weight: 600;">
-                        Defaulted automatically for this internal tournament hosted by {{ tournament.academy.name }}.
-                    </small>
+                <input type="hidden" name="academy_choice" value="{{ tournament.academy_id }}">
+                <input type="text" class="form-input" value="{{ tournament.academy.name }}" readonly
+                    style="width: 100%; background: rgba(15, 61, 46, 0.06); font-weight: 700; color: var(--accent-primary); cursor: not-allowed;">
+                <small
+                    style="display: block; margin-top: 0.3rem; color: var(--accent-success); font-size: 0.78rem; font-weight: 600;">
+                    Defaulted automatically for this internal tournament hosted by {{ tournament.academy.name }}.
+                </small>
                 {% else %}
-                    <select name="academy_choice" id="academy_choice_select" class="form-input" required style="width: 100%; background: var(--bg-card);" onchange="toggleOtherAcademyInput(this.value)">
-                        <option value="" selected>-- Select Academy --</option>
-                        {% for acad in registered_academies %}
-                        <option value="{{ acad.id }}">
-                            {{ acad.name }}{% if acad.city %} ({{ acad.city }}){% endif %}
-                        </option>
-                        {% endfor %}
-                        <option value="independent">Independent / No Academy</option>
-                        <option value="other">Other (Enter Academy / Club Name)</option>
-                    </select>
+                <select name="academy_choice" id="academy_choice_select" class="form-input" required
+                    style="width: 100%; background: var(--bg-card);" onchange="toggleOtherAcademyInput(this.value)">
+                    <option value="" selected>-- Select Academy --</option>
+                    {% for acad in registered_academies %}
+                    <option value="{{ acad.id }}">
+                        {{ acad.name }}{% if acad.city %} ({{ acad.city }}){% endif %}
+                    </option>
+                    {% endfor %}
+                    <option value="independent">Independent / No Academy</option>
+                    <option value="other">Other (Enter Academy / Club Name)</option>
+                </select>
 
-                    <div id="other_academy_wrap" style="display: none; margin-top: 0.75rem;">
-                        <label for="other_academy_name_input" class="form-label" style="font-size: 0.82rem; margin-bottom: 0.25rem; display: block; color: var(--text-secondary); font-weight: 600;">
-                            Enter Academy / Club Name *
-                        </label>
-                        <input type="text" name="other_academy_name" id="other_academy_name_input" class="form-input" maxlength="100" placeholder="Enter your academy or club name" style="width: 100%; background: var(--bg-card);">
-                    </div>
+                <div id="other_academy_wrap" style="display: none; margin-top: 0.75rem;">
+                    <label for="other_academy_name_input" class="form-label"
+                        style="font-size: 0.82rem; margin-bottom: 0.25rem; display: block; color: var(--text-secondary); font-weight: 600;">
+                        Enter Academy / Club Name *
+                    </label>
+                    <input type="text" name="other_academy_name" id="other_academy_name_input" class="form-input"
+                        maxlength="100" placeholder="Enter your academy or club name"
+                        style="width: 100%; background: var(--bg-card);">
+                </div>
                 {% endif %}
             </div>
         </div>
@@ -399,8 +550,11 @@
         <div id="doubles_partners_container"></div>
 
         <!-- 4. PAYMENT & SELECTION SECTION -->
-        <div id="payment_summary" class="card payment-summary-card" style="display: none; background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--accent-primary); box-shadow: 0 4px 20px rgba(15, 61, 46, 0.14); text-align: center; width: 100%; box-sizing: border-box; overflow: hidden;">
-            <span style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--accent-primary); font-weight: 700;">Registration Fee Summary</span>
+        <div id="payment_summary" class="card payment-summary-card"
+            style="display: none; background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--accent-primary); box-shadow: 0 4px 20px rgba(15, 61, 46, 0.14); text-align: center; width: 100%; box-sizing: border-box; overflow: hidden;">
+            <span
+                style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--accent-primary); font-weight: 700;">Registration
+                Fee Summary</span>
             <h2 style="margin: 0.35rem 0 0.5rem; font-size: 2rem; color: var(--text-primary); font-weight: 800;">
                 Total Due: <span id="total_amount" style="color: var(--accent-success);">₹0.00</span>
             </h2>
@@ -410,18 +564,26 @@
 
             <!-- Online Payment Only -->
             <input type="hidden" name="payment_method" value="online">
-            <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color); text-align: left;">
-                <label style="display: block; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.65rem; text-align: center;">
+            <div
+                style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color); text-align: left;">
+                <label
+                    style="display: block; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.65rem; text-align: center;">
                     Payment Method
                 </label>
                 <div style="max-width: 420px; margin: 0 auto;">
-                    <div id="playerPayMethodOnlineLabel" style="border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
+                    <div id="playerPayMethodOnlineLabel"
+                        style="border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
                         <div style="display: flex; align-items: center; justify-content: space-between;">
-                            <span style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
-                                <svg class="tp-icon tp-icon-sm"><use href="#icon-credit-card"></use></svg>
+                            <span
+                                style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+                                <svg class="tp-icon tp-icon-sm">
+                                    <use href="#icon-credit-card"></use>
+                                </svg>
                                 <span>Online Payment (UPI QR)</span>
                             </span>
-                            <span style="font-size: 0.72rem; font-weight: 700; color: var(--accent-primary); text-transform: uppercase; letter-spacing: 0.4px;">Only Option</span>
+                            <span
+                                style="font-size: 0.72rem; font-weight: 700; color: var(--accent-primary); text-transform: uppercase; letter-spacing: 0.4px;">Only
+                                Option</span>
                         </div>
                         <span style="font-size: 0.78rem; color: var(--text-secondary);">
                             Instant UPI scan &amp; verify via UTR
@@ -432,68 +594,101 @@
 
             <!-- ONLINE SECTION: UPI QR & UTR input -->
             {% if tournament.payment_upi_id %}
-            <div id="online_payment_section" style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color);">
-                <h4 style="margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--text-primary); font-weight: 700; display: flex; align-items: center; gap: 6px;">
-                    <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-credit-card"></use></svg>
+            <div id="online_payment_section"
+                style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color);">
+                <h4
+                    style="margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--text-primary); font-weight: 700; display: flex; align-items: center; gap: 6px;">
+                    <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);">
+                        <use href="#icon-credit-card"></use>
+                    </svg>
                     <span>Pay via UPI</span>
                 </h4>
-                <p style="color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 1rem;">Pay with Google Pay, PhonePe, Paytm, or any BHIM UPI app</p>
-                
+                <p style="color: var(--text-secondary); font-size: 0.85rem; margin: 0 0 1rem;">Pay with Google Pay,
+                    PhonePe, Paytm, or any BHIM UPI app</p>
+
                 <!-- Mobile 1-Tap UPI Intent Button -->
                 <div id="mobileUpiPayWrapper" style="display: none; margin-bottom: 1.25rem;">
-                    <a id="btnPayUpiApp" href="#" class="btn btn-primary" style="display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; max-width: 320px; padding: 0.75rem 1.25rem; font-weight: 700; font-size: 1rem; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);">
+                    <a id="btnPayUpiApp" href="#" class="btn btn-primary"
+                        style="display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; width: 100%; max-width: 320px; padding: 0.75rem 1.25rem; font-weight: 700; font-size: 1rem; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.4);">
                         <span>Pay via UPI App</span>
                     </a>
-                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.4rem; margin-bottom: 0;">Tap to open your installed UPI app and pay directly</p>
+                    <p style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.4rem; margin-bottom: 0;">Tap
+                        to open your installed UPI app and pay directly</p>
                 </div>
 
-                <div id="qr_code_container" style="background: white; padding: 12px; display: inline-block; border-radius: var(--radius-md); margin-bottom: 1rem; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
-                    <img id="upi_qr_img" src="" alt="UPI QR Code" loading="lazy" decoding="async" style="width: 190px; height: 190px; display: block;">
+                <div id="qr_code_container"
+                    style="background: white; padding: 12px; display: inline-block; border-radius: var(--radius-md); margin-bottom: 1rem; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
+                    <img id="upi_qr_img" src="" alt="UPI QR Code" loading="lazy" decoding="async"
+                        style="width: 190px; height: 190px; display: block;">
                 </div>
 
-                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.6rem 1rem; max-width: 320px; margin: 0 auto 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+                <div
+                    style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.6rem 1rem; max-width: 320px; margin: 0 auto 1.25rem; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
                     <div style="text-align: left;">
                         <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">UPI ID</span>
-                        <strong style="color: var(--text-primary); font-size: 0.95rem; word-break: break-all;">{{ tournament.payment_upi_id }}</strong>
+                        <strong style="color: var(--text-primary); font-size: 0.95rem; word-break: break-all;">{{
+                            tournament.payment_upi_id }}</strong>
                     </div>
-                    <button type="button" class="btn btn-secondary" onclick="copyUpiId(this)" style="padding: 0.35rem 0.65rem; font-size: 0.75rem; border-radius: var(--radius-sm); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
-                        <svg class="tp-icon tp-icon-sm"><use href="#icon-clipboard"></use></svg>
+                    <button type="button" class="btn btn-secondary" onclick="copyUpiId(this)"
+                        style="padding: 0.35rem 0.65rem; font-size: 0.75rem; border-radius: var(--radius-sm); white-space: nowrap; display: inline-flex; align-items: center; gap: 4px;">
+                        <svg class="tp-icon tp-icon-sm">
+                            <use href="#icon-clipboard"></use>
+                        </svg>
                         <span>Copy</span>
                     </button>
                 </div>
 
                 <div class="form-group" style="max-width: 340px; margin: 0 auto; text-align: left;">
-                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Transaction ID / UTR Number *</label>
-                    <input type="text" name="transaction_id" id="transaction_id" class="form-input" placeholder="e.g. 402194829391" minlength="8" maxlength="35" inputmode="numeric" style="width: 100%; font-size: 0.95rem; letter-spacing: 0.5px;">
-                    <small style="display: block; margin-top: 0.3rem; color: var(--text-muted); font-size: 0.75rem;">Enter 12-digit UTR from your payment confirmation screen.</small>
+                    <label class="form-label"
+                        style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Transaction
+                        ID / UTR Number *</label>
+                    <input type="text" name="transaction_id" id="transaction_id" class="form-input"
+                        placeholder="e.g. 402194829391" minlength="8" maxlength="35" inputmode="numeric"
+                        style="width: 100%; font-size: 0.95rem; letter-spacing: 0.5px;">
+                    <small
+                        style="display: block; margin-top: 0.3rem; color: var(--text-muted); font-size: 0.75rem;">Enter
+                        12-digit UTR from your payment confirmation screen.</small>
                 </div>
             </div>
             {% else %}
-            <div id="upi_not_configured_notice" style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color);">
-                <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; max-width: 480px; margin: 0 auto; text-align: left;">
-                    <div style="display: flex; align-items: center; gap: 0.45rem; font-weight: 700; color: var(--accent-danger, #dc2626); font-size: 0.95rem; margin-bottom: 0.35rem;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-danger, #dc2626);"><use href="#icon-alert"></use></svg>
+            <div id="upi_not_configured_notice"
+                style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color);">
+                <div
+                    style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; max-width: 480px; margin: 0 auto; text-align: left;">
+                    <div
+                        style="display: flex; align-items: center; gap: 0.45rem; font-weight: 700; color: var(--accent-danger, #dc2626); font-size: 0.95rem; margin-bottom: 0.35rem;">
+                        <svg class="tp-icon tp-icon-sm" style="color: var(--accent-danger, #dc2626);">
+                            <use href="#icon-alert"></use>
+                        </svg>
                         <span>Online Payment Not Configured</span>
                     </div>
                     <p style="margin: 0; font-size: 0.85rem; color: var(--text-primary); line-height: 1.45;">
-                        The tournament organizer has not configured an online UPI ID yet. Paid registration is temporarily unavailable until a Payment UPI ID is added in tournament settings.
+                        The tournament organizer has not configured an online UPI ID yet. Paid registration is
+                        temporarily unavailable until a Payment UPI ID is added in tournament settings.
                     </p>
                 </div>
             </div>
             {% endif %}
         </div>
 
-        <div style="background: var(--bg-secondary); padding: 0.85rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); font-size: 0.82rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.6rem;">
-            <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-alert"></use></svg>
-            <span id="reg_status_info_text">Free categories are instantly confirmed. Paid registrations are activated once payment is verified by the organizers.</span>
+        <div
+            style="background: var(--bg-secondary); padding: 0.85rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); font-size: 0.82rem; color: var(--text-secondary); display: flex; align-items: center; gap: 0.6rem;">
+            <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);">
+                <use href="#icon-alert"></use>
+            </svg>
+            <span id="reg_status_info_text">Free categories are instantly confirmed. Paid registrations are activated
+                once payment is verified by the organizers.</span>
         </div>
 
         <!-- FORM ACTIONS -->
-        <div class="form-actions-wrapper" style="display: flex; justify-content: flex-end; gap: 0.75rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap;">
-            <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug, view='bracket') }}" class="btn btn-secondary" style="padding: 0.65rem 1.25rem; font-size: 0.9rem;">
+        <div class="form-actions-wrapper"
+            style="display: flex; justify-content: flex-end; gap: 0.75rem; align-items: center; margin-top: 0.5rem; flex-wrap: wrap;">
+            <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug, view='bracket') }}"
+                class="btn btn-secondary" style="padding: 0.65rem 1.25rem; font-size: 0.9rem;">
                 Cancel
             </a>
-            <button type="submit" id="submitRegBtn" class="btn btn-primary" style="padding: 0.65rem 2rem; font-size: 0.95rem; font-weight: 700; background: var(--accent-success); border-color: var(--accent-success);">
+            <button type="submit" id="submitRegBtn" class="btn btn-primary"
+                style="padding: 0.65rem 2rem; font-size: 0.95rem; font-weight: 700; background: var(--accent-success); border-color: var(--accent-success);">
                 Complete Registration
             </button>
         </div>
@@ -501,159 +696,159 @@
 </div>
 
 <script>
-const hasOnlinePaymentUpi = {{ 'true' if tournament.payment_upi_id else 'false' }};
+    const hasOnlinePaymentUpi = {{ 'true' if tournament.payment_upi_id else 'false' }};
 
-function configurePaidRegistrationState() {
-    const txInput = document.getElementById('transaction_id');
-    const submitBtn = document.getElementById('submitRegBtn');
-    const infoText = document.getElementById('reg_status_info_text');
+    function configurePaidRegistrationState() {
+        const txInput = document.getElementById('transaction_id');
+        const submitBtn = document.getElementById('submitRegBtn');
+        const infoText = document.getElementById('reg_status_info_text');
 
-    if (hasOnlinePaymentUpi) {
-        if (txInput) {
-            txInput.required = true;
-        }
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.style.opacity = '';
-            submitBtn.style.cursor = '';
-            submitBtn.textContent = 'Submit Online Registration';
-        }
-        if (infoText) {
-            infoText.textContent = 'Online payments are approved once the organizer verifies the submitted UTR reference.';
-        }
-    } else {
-        if (txInput) {
-            txInput.required = false;
-        }
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.style.opacity = '0.6';
-            submitBtn.style.cursor = 'not-allowed';
-            submitBtn.textContent = 'Online Payment Unavailable';
-        }
-        if (infoText) {
-            infoText.textContent = 'Online payment UPI ID is not configured by the organizer yet. Paid registration cannot be submitted.';
-        }
-    }
-}
-
-function autoCalcAgeFromDob(dobStr, targetBoxId = 'derived_age_box') {
-    const ageInput = document.getElementById('guest_age');
-    const ageBox = document.getElementById(targetBoxId);
-    if (!ageBox) return;
-
-    if (!dobStr) {
-        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
-        ageBox.style.display = 'none';
-        return;
-    }
-    const dob = new Date(dobStr);
-    if (isNaN(dob.getTime())) {
-        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
-        ageBox.style.display = 'none';
-        return;
-    }
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    dob.setHours(0, 0, 0, 0);
-
-    if (dob >= today) {
-        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
-        ageBox.style.display = 'flex';
-        ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
-        ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
-        ageBox.style.color = '#ef4444';
-        ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Date of birth cannot be today or in the future.</span>';
-        return;
-    }
-
-    let age = today.getFullYear() - dob.getFullYear();
-    const m = today.getMonth() - dob.getMonth();
-    if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
-        age--;
-    }
-
-    if (!isNaN(age) && age >= 0) {
-        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = age;
-        ageBox.style.display = 'flex';
-        if (age < 4) {
-            ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
-            ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
-            ageBox.style.color = '#ef4444';
-            ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Minimum age for tournament registration is 4 years old.</span>';
-        } else if (age > 100) {
-            ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
-            ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
-            ageBox.style.color = '#ef4444';
-            ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Maximum age limit is 100 years.</span>';
-        } else {
-            ageBox.style.background = 'rgba(16, 185, 129, 0.08)';
-            ageBox.style.borderColor = 'rgba(16, 185, 129, 0.28)';
-            ageBox.style.color = 'var(--accent-primary)';
-            ageBox.innerHTML = `<svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary); flex-shrink: 0;"><use href="#icon-calendar"></use></svg>
-                <span>Actual Age: <strong style="font-size: 0.95rem; color: var(--text-primary);">${age} years old</strong></span>`;
-        }
-    } else {
-        if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
-        ageBox.style.display = 'none';
-    }
-}
-
-function updateForm() {
-    const checkboxes = document.querySelectorAll('input[name="category_id"]:checked');
-    const container = document.getElementById('doubles_partners_container');
-    const paymentSummary = document.getElementById('payment_summary');
-    const totalAmountSpan = document.getElementById('total_amount');
-    
-    // Remember existing partner inputs so user input is preserved
-    const existingData = {};
-    if (container) {
-        container.querySelectorAll('input, select').forEach(input => {
-            existingData[input.name] = input.value;
-        });
-        container.replaceChildren();
-    }
-
-    let totalFee = 0.0;
-
-    checkboxes.forEach((cb) => {
-        const catName = cb.getAttribute('data-name');
-        const catId = cb.value;
-        const fee = parseFloat(cb.getAttribute('data-fee') || 0);
-        const isDoubles = cb.getAttribute('data-is-doubles') === 'true' || (catName && catName.includes('double'));
-        const requirePartner = cb.getAttribute('data-require-partner') !== 'false';
-        const multiplier = parseInt(cb.getAttribute('data-multiplier') || (isDoubles ? 2 : 1), 10);
-        const cardTitle = cb.closest('label').querySelector('div > div').innerText.trim();
-        
-        let categoryFee = fee * multiplier;
-        
-        if (isDoubles && !requirePartner) {
-            if (container) {
-                const infoDiv = document.createElement('div');
-                infoDiv.className = 'card partner-card';
-                infoDiv.style = "margin-bottom: 1.5rem; background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-secondary, #C9A55C); width: 100%; box-sizing: border-box;";
-                infoDiv.innerHTML = `<div style="font-weight:700; color:var(--text-primary); margin-bottom:4px;">${cardTitle} — Individual Entry</div><div style="font-size:0.86rem; color:var(--text-secondary);">Singular entry mode is enabled for this category. You can register individually and the organizer will assign your doubles partner before draws are generated.</div>`;
-                container.appendChild(infoDiv);
+        if (hasOnlinePaymentUpi) {
+            if (txInput) {
+                txInput.required = true;
             }
-        } else if (isDoubles) {
-            if (container) {
-                const partnerDiv = document.createElement('div');
-                partnerDiv.className = 'card partner-card';
-                partnerDiv.style = "margin-bottom: 1.5rem; background: var(--bg-card); padding: 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); width: 100%; box-sizing: border-box; overflow: hidden;";
-                
-                const nameInputName = 'partner_name_' + catId;
-                const ageInputName = 'partner_age_' + catId;
-                const mobileInputName = 'partner_mobile_' + catId;
-                const emailInputName = 'partner_email_' + catId;
-                const genderInputName = 'partner_gender_' + catId;
-                
-                const nameVal = existingData[nameInputName] || '';
-                const ageVal = existingData[ageInputName] || '';
-                const mobileVal = existingData[mobileInputName] || '';
-                const emailVal = existingData[emailInputName] || '';
-                const genderVal = existingData[genderInputName] || 'Male';
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '';
+                submitBtn.style.cursor = '';
+                submitBtn.textContent = 'Submit Online Registration';
+            }
+            if (infoText) {
+                infoText.textContent = 'Online payments are approved once the organizer verifies the submitted UTR reference.';
+            }
+        } else {
+            if (txInput) {
+                txInput.required = false;
+            }
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.style.opacity = '0.6';
+                submitBtn.style.cursor = 'not-allowed';
+                submitBtn.textContent = 'Online Payment Unavailable';
+            }
+            if (infoText) {
+                infoText.textContent = 'Online payment UPI ID is not configured by the organizer yet. Paid registration cannot be submitted.';
+            }
+        }
+    }
 
-                partnerDiv.innerHTML = `
+    function autoCalcAgeFromDob(dobStr, targetBoxId = 'derived_age_box') {
+        const ageInput = document.getElementById('guest_age');
+        const ageBox = document.getElementById(targetBoxId);
+        if (!ageBox) return;
+
+        if (!dobStr) {
+            if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
+            ageBox.style.display = 'none';
+            return;
+        }
+        const dob = new Date(dobStr);
+        if (isNaN(dob.getTime())) {
+            if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
+            ageBox.style.display = 'none';
+            return;
+        }
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        dob.setHours(0, 0, 0, 0);
+
+        if (dob >= today) {
+            if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
+            ageBox.style.display = 'flex';
+            ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
+            ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+            ageBox.style.color = '#ef4444';
+            ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Date of birth cannot be today or in the future.</span>';
+            return;
+        }
+
+        let age = today.getFullYear() - dob.getFullYear();
+        const m = today.getMonth() - dob.getMonth();
+        if (m < 0 || (m === 0 && today.getDate() < dob.getDate())) {
+            age--;
+        }
+
+        if (!isNaN(age) && age >= 0) {
+            if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = age;
+            ageBox.style.display = 'flex';
+            if (age < 4) {
+                ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
+                ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+                ageBox.style.color = '#ef4444';
+                ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Minimum age for tournament registration is 4 years old.</span>';
+            } else if (age > 100) {
+                ageBox.style.background = 'rgba(239, 68, 68, 0.08)';
+                ageBox.style.borderColor = 'rgba(239, 68, 68, 0.28)';
+                ageBox.style.color = '#ef4444';
+                ageBox.innerHTML = '<span style="font-size: 0.85rem;">⚠️ Maximum age limit is 100 years.</span>';
+            } else {
+                ageBox.style.background = 'rgba(16, 185, 129, 0.08)';
+                ageBox.style.borderColor = 'rgba(16, 185, 129, 0.28)';
+                ageBox.style.color = 'var(--accent-primary)';
+                ageBox.innerHTML = `<svg class="tp-icon tp-icon-xs" style="color: var(--accent-primary); flex-shrink: 0;"><use href="#icon-calendar"></use></svg>
+                <span>Actual Age: <strong style="font-size: 0.95rem; color: var(--text-primary);">${age} years old</strong></span>`;
+            }
+        } else {
+            if (ageInput && targetBoxId === 'derived_age_box') ageInput.value = '';
+            ageBox.style.display = 'none';
+        }
+    }
+
+    function updateForm() {
+        const checkboxes = document.querySelectorAll('input[name="category_id"]:checked');
+        const container = document.getElementById('doubles_partners_container');
+        const paymentSummary = document.getElementById('payment_summary');
+        const totalAmountSpan = document.getElementById('total_amount');
+
+        // Remember existing partner inputs so user input is preserved
+        const existingData = {};
+        if (container) {
+            container.querySelectorAll('input, select').forEach(input => {
+                existingData[input.name] = input.value;
+            });
+            container.replaceChildren();
+        }
+
+        let totalFee = 0.0;
+
+        checkboxes.forEach((cb) => {
+            const catName = cb.getAttribute('data-name');
+            const catId = cb.value;
+            const fee = parseFloat(cb.getAttribute('data-fee') || 0);
+            const isDoubles = cb.getAttribute('data-is-doubles') === 'true' || (catName && catName.includes('double'));
+            const requirePartner = cb.getAttribute('data-require-partner') !== 'false';
+            const multiplier = parseInt(cb.getAttribute('data-multiplier') || (isDoubles ? 2 : 1), 10);
+            const cardTitle = cb.closest('label').querySelector('div > div').innerText.trim();
+
+            let categoryFee = fee * multiplier;
+
+            if (isDoubles && !requirePartner) {
+                if (container) {
+                    const infoDiv = document.createElement('div');
+                    infoDiv.className = 'card partner-card';
+                    infoDiv.style = "margin-bottom: 1.5rem; background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-secondary, #C9A55C); width: 100%; box-sizing: border-box;";
+                    infoDiv.innerHTML = `<div style="font-weight:700; color:var(--text-primary); margin-bottom:4px;">${cardTitle} — Individual Entry</div><div style="font-size:0.86rem; color:var(--text-secondary);">Singular entry mode is enabled for this category. You can register individually and the organizer will assign your doubles partner before draws are generated.</div>`;
+                    container.appendChild(infoDiv);
+                }
+            } else if (isDoubles) {
+                if (container) {
+                    const partnerDiv = document.createElement('div');
+                    partnerDiv.className = 'card partner-card';
+                    partnerDiv.style = "margin-bottom: 1.5rem; background: var(--bg-card); padding: 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); width: 100%; box-sizing: border-box; overflow: hidden;";
+
+                    const nameInputName = 'partner_name_' + catId;
+                    const ageInputName = 'partner_age_' + catId;
+                    const mobileInputName = 'partner_mobile_' + catId;
+                    const emailInputName = 'partner_email_' + catId;
+                    const genderInputName = 'partner_gender_' + catId;
+
+                    const nameVal = existingData[nameInputName] || '';
+                    const ageVal = existingData[ageInputName] || '';
+                    const mobileVal = existingData[mobileInputName] || '';
+                    const emailVal = existingData[emailInputName] || '';
+                    const genderVal = existingData[genderInputName] || 'Male';
+
+                    partnerDiv.innerHTML = `
                     <h4 style="margin: 0 0 0.25rem; color: var(--text-primary); font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 6px;">
                         <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-users"></use></svg>
                         <span>${cardTitle} Partner Information</span>
@@ -695,134 +890,134 @@ function updateForm() {
                         </div>
                     </div>
                 `;
-                container.appendChild(partnerDiv);
+                    container.appendChild(partnerDiv);
+                }
             }
-        }
-        
-        totalFee += categoryFee;
-    });
-    
-    if (checkboxes.length > 0 && totalFee > 0) {
-        if (paymentSummary) paymentSummary.style.display = 'block';
-        if (totalAmountSpan) totalAmountSpan.innerText = '₹' + totalFee.toFixed(2);
-        
-        {% if tournament.payment_upi_id %}
-        const upiId = "{{ tournament.payment_upi_id }}";
-        const tName = "{{ tournament.name|urlencode }}";
-        const upiString = `upi://pay?pa=${upiId}&pn=${tName}&am=${totalFee.toFixed(2)}&cu=INR`;
-        const qrImg = document.getElementById('upi_qr_img');
-        if (qrImg) {
-            qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiString)}`;
-        }
-        const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth <= 768;
-        const mobileWrapper = document.getElementById('mobileUpiPayWrapper');
-        const upiBtn = document.getElementById('btnPayUpiApp');
-        if (mobileWrapper && upiBtn) {
-            mobileWrapper.style.display = isMobileDevice ? 'block' : 'none';
-            upiBtn.href = upiString;
-        }
-        {% endif %}
-        configurePaidRegistrationState();
-    } else {
-        if (paymentSummary) paymentSummary.style.display = 'none';
-        if (totalAmountSpan) totalAmountSpan.innerText = '₹0.00';
-        const tIdInput = document.getElementById('transaction_id');
-        if (tIdInput) tIdInput.required = false;
-        const submitBtn = document.getElementById('submitRegBtn');
-        if (submitBtn) {
-            submitBtn.disabled = false;
-            submitBtn.style.opacity = '';
-            submitBtn.style.cursor = '';
-            submitBtn.textContent = 'Complete Registration';
-        }
-        const infoText = document.getElementById('reg_status_info_text');
-        if (infoText) infoText.textContent = 'Free categories are instantly confirmed. Paid registrations are activated once approved by organizers.';
-    }
-}
 
-function copyUpiId(btn) {
-    const upiText = "{{ tournament.payment_upi_id }}";
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(upiText).then(() => {
+            totalFee += categoryFee;
+        });
+
+        if (checkboxes.length > 0 && totalFee > 0) {
+            if (paymentSummary) paymentSummary.style.display = 'block';
+            if (totalAmountSpan) totalAmountSpan.innerText = '₹' + totalFee.toFixed(2);
+
+            {% if tournament.payment_upi_id %}
+            const upiId = "{{ tournament.payment_upi_id }}";
+            const tName = "{{ tournament.name|urlencode }}";
+            const upiString = `upi://pay?pa=${upiId}&pn=${tName}&am=${totalFee.toFixed(2)}&cu=INR`;
+            const qrImg = document.getElementById('upi_qr_img');
+            if (qrImg) {
+                qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiString)}`;
+            }
+            const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth <= 768;
+            const mobileWrapper = document.getElementById('mobileUpiPayWrapper');
+            const upiBtn = document.getElementById('btnPayUpiApp');
+            if (mobileWrapper && upiBtn) {
+                mobileWrapper.style.display = isMobileDevice ? 'block' : 'none';
+                upiBtn.href = upiString;
+            }
+            {% endif %}
+            configurePaidRegistrationState();
+        } else {
+            if (paymentSummary) paymentSummary.style.display = 'none';
+            if (totalAmountSpan) totalAmountSpan.innerText = '₹0.00';
+            const tIdInput = document.getElementById('transaction_id');
+            if (tIdInput) tIdInput.required = false;
+            const submitBtn = document.getElementById('submitRegBtn');
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '';
+                submitBtn.style.cursor = '';
+                submitBtn.textContent = 'Complete Registration';
+            }
+            const infoText = document.getElementById('reg_status_info_text');
+            if (infoText) infoText.textContent = 'Free categories are instantly confirmed. Paid registrations are activated once approved by organizers.';
+        }
+    }
+
+    function copyUpiId(btn) {
+        const upiText = "{{ tournament.payment_upi_id }}";
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(upiText).then(() => {
+                const originalText = btn.innerHTML;
+                btn.innerHTML = 'Copied!';
+                setTimeout(() => { btn.innerHTML = originalText; }, 2000);
+            }).catch(() => {
+                alert("UPI ID: " + upiText);
+            });
+        } else {
+            alert("UPI ID: " + upiText);
+        }
+    }
+
+    function copyShareLink(url, btn) {
+        navigator.clipboard.writeText(url).then(() => {
             const originalText = btn.innerHTML;
             btn.innerHTML = 'Copied!';
-            setTimeout(() => { btn.innerHTML = originalText; }, 2000);
-        }).catch(() => {
-            alert("UPI ID: " + upiText);
+            setTimeout(() => {
+                btn.innerHTML = originalText;
+            }, 2000);
+        }).catch(err => {
+            console.error('Failed to copy: ', err);
+            alert("Failed to copy link: " + url);
         });
-    } else {
-        alert("UPI ID: " + upiText);
     }
-}
 
-function copyShareLink(url, btn) {
-    navigator.clipboard.writeText(url).then(() => {
-        const originalText = btn.innerHTML;
-        btn.innerHTML = 'Copied!';
-        setTimeout(() => {
-            btn.innerHTML = originalText;
-        }, 2000);
-    }).catch(err => {
-        console.error('Failed to copy: ', err);
-        alert("Failed to copy link: " + url);
+    function validateLivePartnerName(input) {
+        if (!input) return;
+        const val = (input.value || '').trim().toLowerCase();
+        const hint = input.parentNode ? input.parentNode.querySelector('.partner-name-hint') : null;
+        if (!hint) return;
+
+        const placeholders = [
+            'tbd', 'tba', 'tbc', 'na', 'n/a', 'none', 'no partner', 'later', 'will confirm',
+            'self', 'myself', 'test', 'dummy', 'looking for partner', 'pending', 'any', 'anyone'
+        ];
+        const stripped = val.replace(/[^a-z]/g, '');
+        const isPlaceholder = placeholders.some(p => val === p || (stripped && stripped === p.replace(/[^a-z]/g, '')));
+
+        if (isPlaceholder) {
+            input.style.borderColor = 'var(--accent-danger, #ef4444)';
+            hint.style.color = 'var(--accent-danger, #ef4444)';
+            hint.innerHTML = '⚠️ Placeholders like "TBD" or "N/A" are not allowed. Please enter your partner\'s actual name.';
+        } else {
+            input.style.borderColor = '';
+            hint.style.color = 'var(--text-muted)';
+            hint.innerHTML = 'Doubles partner name is mandatory. Placeholders like \'TBD\' or \'N/A\' are not allowed.';
+        }
+    }
+
+    function toggleOtherAcademyInput(val) {
+        const wrap = document.getElementById('other_academy_wrap');
+        const input = document.getElementById('other_academy_name_input');
+        if (!wrap || !input) return;
+        if (val === 'other') {
+            wrap.style.display = 'block';
+            input.required = true;
+        } else {
+            wrap.style.display = 'none';
+            input.required = false;
+        }
+    }
+
+    function initDobDerivedAge() {
+        const dobInput = document.getElementById('guest_dob');
+        if (dobInput && dobInput.value) {
+            autoCalcAgeFromDob(dobInput.value, 'derived_age_box');
+        }
+        const acadSelect = document.getElementById('academy_choice_select');
+        if (acadSelect) {
+            toggleOtherAcademyInput(acadSelect.value);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        updateForm();
+        initDobDerivedAge();
     });
-}
-
-function validateLivePartnerName(input) {
-    if (!input) return;
-    const val = (input.value || '').trim().toLowerCase();
-    const hint = input.parentNode ? input.parentNode.querySelector('.partner-name-hint') : null;
-    if (!hint) return;
-
-    const placeholders = [
-        'tbd', 'tba', 'tbc', 'na', 'n/a', 'none', 'no partner', 'later', 'will confirm',
-        'self', 'myself', 'test', 'dummy', 'looking for partner', 'pending', 'any', 'anyone'
-    ];
-    const stripped = val.replace(/[^a-z]/g, '');
-    const isPlaceholder = placeholders.some(p => val === p || (stripped && stripped === p.replace(/[^a-z]/g, '')));
-
-    if (isPlaceholder) {
-        input.style.borderColor = 'var(--accent-danger, #ef4444)';
-        hint.style.color = 'var(--accent-danger, #ef4444)';
-        hint.innerHTML = '⚠️ Placeholders like "TBD" or "N/A" are not allowed. Please enter your partner\'s actual name.';
-    } else {
-        input.style.borderColor = '';
-        hint.style.color = 'var(--text-muted)';
-        hint.innerHTML = 'Doubles partner name is mandatory. Placeholders like \'TBD\' or \'N/A\' are not allowed.';
-    }
-}
-
-function toggleOtherAcademyInput(val) {
-    const wrap = document.getElementById('other_academy_wrap');
-    const input = document.getElementById('other_academy_name_input');
-    if (!wrap || !input) return;
-    if (val === 'other') {
-        wrap.style.display = 'block';
-        input.required = true;
-    } else {
-        wrap.style.display = 'none';
-        input.required = false;
-    }
-}
-
-function initDobDerivedAge() {
-    const dobInput = document.getElementById('guest_dob');
-    if (dobInput && dobInput.value) {
-        autoCalcAgeFromDob(dobInput.value, 'derived_age_box');
-    }
-    const acadSelect = document.getElementById('academy_choice_select');
-    if (acadSelect) {
-        toggleOtherAcademyInput(acadSelect.value);
-    }
-}
-
-document.addEventListener('DOMContentLoaded', function() {
-    updateForm();
-    initDobDerivedAge();
-});
-document.addEventListener('turbo:load', function() {
-    updateForm();
-    initDobDerivedAge();
-});
+    document.addEventListener('turbo:load', function () {
+        updateForm();
+        initDobDerivedAge();
+    });
 </script>
 {% endblock %}
