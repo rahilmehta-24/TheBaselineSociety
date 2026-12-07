@@ -121,10 +121,11 @@ def start_single_category(category, tournament):
                 generate_draw_plan,
             )
 
-            if category.format in ("single_elimination", "doubles_elimination") and category.is_doubles:
-                unpaired = [
-                    p for p in participants_list if not p.partner_name and not p.player2_id
-                ]
+            if (
+                category.format in ("single_elimination", "doubles_elimination")
+                and category.is_doubles
+            ):
+                unpaired = [p for p in participants_list if not p.partner_name and not p.player2_id]
                 if unpaired:
                     raise DrawValidationError(
                         f"Cannot generate draw: {len(unpaired)} unpaired singular player(s) remain in '{category.name}'. Pair all players first."
@@ -214,6 +215,26 @@ def _extract_category_scoring_config(format_type, form):
         "tiebreak_points": tiebreak_points,
         "final_num_sets": final_num_sets,
     }
+
+    if format_type == "team_doubles_championship":
+        base.update(
+            {
+                "scoring_format": "points",
+                "knockout_scoring_format": "points",
+                "num_sets": None,
+                "games_per_set": None,
+                "total_games": None,
+                "points_to_win": form.get("points_to_win", type=int) or 21,
+                "win_by_margin": form.get("win_by_margin", type=int) or 2,
+                "score_cap": form.get("score_cap", type=int) or 25,
+                "semifinal_target": form.get("semifinal_target", type=int) or 21,
+                "final_target": form.get("final_target", type=int) or 21,
+                "max_players_per_team": 3,
+                "singles_count": 0,
+                "doubles_count": 1,
+            }
+        )
+        return base
 
     if format_type == "group_stage":
         from app.services.tennis_logic import derive_team_rubber_split
@@ -448,19 +469,33 @@ def create_category(slug):
             if sub_format == "doubles":
                 format_type = "doubles_round_robin"
 
-        user = get_current_user()
-        if format_type == "group_stage" and getattr(user, "role", "") != "superadmin":
-            flash(
-                "Group Stage + Knockout is currently under development (Coming Soon). Please choose Knockout or Round Robin.",
-                "error",
-            )
-            return render_template(
-                "category/create.html", tournament=tournament, formats=TOURNAMENT_FORMATS
-            )
-
         max_participants = request.form.get("max_participants", type=int)
-        gender = request.form.get("gender", "Unspecified")
-        age_category = request.form.get("age_category", "Unspecified")
+        gender = (request.form.get("gender") or "").strip()
+        if not gender:
+            gender = (
+                "Open"
+                if format_type
+                in (
+                    "round_robin",
+                    "doubles_round_robin",
+                    "group_stage",
+                    "team_doubles_championship",
+                )
+                else "Unspecified"
+            )
+        age_category = (request.form.get("age_category") or "").strip()
+        if not age_category:
+            age_category = (
+                "Open"
+                if format_type
+                in (
+                    "round_robin",
+                    "doubles_round_robin",
+                    "group_stage",
+                    "team_doubles_championship",
+                )
+                else "Unspecified"
+            )
 
         # Format-isolated scoring settings
         scoring_cfg = _extract_category_scoring_config(format_type, request.form)
@@ -633,7 +668,10 @@ def create_category(slug):
                 (request.form.get("require_partner_on_registration") in ("1", "true", "on", "yes"))
                 if (
                     format_type == "doubles_elimination"
-                    or (format_type == "single_elimination" and request.form.get("sub_format") == "doubles")
+                    or (
+                        format_type == "single_elimination"
+                        and request.form.get("sub_format") == "doubles"
+                    )
                 )
                 else True
             ),
@@ -1124,10 +1162,24 @@ def view_category(slug, category_id):
         )
     )
 
+    tdc_stage_scoring = None
+    tdc_buckets = []
+    if category.format == "team_doubles_championship":
+        from app.services.format_engine.team_doubles_championship.logic import (
+            TeamDoublesChampionshipFormat,
+        )
+
+        tdc_stage_scoring = TeamDoublesChampionshipFormat.get_stage_scoring(category)
+        tdc_buckets = TeamDoublesChampionshipFormat.serialize_buckets_for_role(
+            category.id, is_admin_viewer
+        )
+
     return render_template(
         "category/view.html",
         is_export=is_export,
         is_admin_viewer=is_admin_viewer,
+        tdc_stage_scoring=tdc_stage_scoring,
+        tdc_buckets=tdc_buckets,
         tiers_map=tiers_map,
         active_tier_letters=active_tier_letters,
         singles_count=s_count,
@@ -1141,20 +1193,16 @@ def view_category(slug, category_id):
         verification_checks=verification_checks,
         tournament=tournament,
         category=category,
-        participants=participants,
-        matches=matches,
+        groups_data=groups_data,
+        knockout_preview=knockout_preview,
         rounds=rounds,
         winners_rounds=winners_rounds,
         losers_rounds=losers_rounds,
         grand_finals=grand_finals,
-        groups_data=groups_data,
-        rankings=rankings,
-        team_rosters_map=team_rosters_map,
-        total_group_matches=total_group_matches,
-        pending_group_count=pending_group_count,
-        knockout_preview=knockout_preview,
+        participants=participants,
         structure_options=structure_options,
         formats=TOURNAMENT_FORMATS,
+        rankings=rankings,
     )
 
 
@@ -1185,7 +1233,11 @@ def toggle_publish_draw(slug, category_id):
         target_id=category.id,
         target_name=f"{tournament.name} - {category.name}",
         reason="Organizer toggled category draw publish status",
-        details={"tournament_id": tournament.id, "category_id": category.id, "draw_published": category.draw_published},
+        details={
+            "tournament_id": tournament.id,
+            "category_id": category.id,
+            "draw_published": category.draw_published,
+        },
     )
     db.session.commit()
 
@@ -3814,7 +3866,9 @@ def toggle_category_registration(slug, category_id):
     return redirect(url_for("tournament.manage_tournament", slug=slug) + "#categories")
 
 
-@category_bp.route("/tournaments/<slug>/categories/<int:category_id>/order-of-play", methods=["GET", "POST"])
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/order-of-play", methods=["GET", "POST"]
+)
 @category_bp.route("/t/<slug>/categories/<int:category_id>/order-of-play", methods=["GET", "POST"])
 def category_order_of_play(slug, category_id):
     """Bracket-wise / Round-wise Order of Play for a specific category."""
@@ -3832,12 +3886,19 @@ def category_order_of_play(slug, category_id):
             or (user.role != "superadmin" and tournament.user_id != user.id)
         ):
             flash("Unauthorized to manage schedule.", "error")
-            return redirect(url_for("category.category_order_of_play", slug=slug, category_id=category_id))
+            return redirect(
+                url_for("category.category_order_of_play", slug=slug, category_id=category_id)
+            )
 
         if action == "reschedule_all":
             res = auto_schedule_tournament(tournament.id)
-            flash(res.get("message", "Schedule recalculated!"), "success" if res.get("feasible") else "warning")
-            return redirect(url_for("category.category_order_of_play", slug=slug, category_id=category_id))
+            flash(
+                res.get("message", "Schedule recalculated!"),
+                "success" if res.get("feasible") else "warning",
+            )
+            return redirect(
+                url_for("category.category_order_of_play", slug=slug, category_id=category_id)
+            )
 
     data = get_category_order_of_play(slug, category_id)
     return render_template(
@@ -3852,7 +3913,9 @@ def category_order_of_play(slug, category_id):
     )
 
 
-@category_bp.route("/tournaments/<slug>/categories/<int:category_id>/regenerate-draw", methods=["POST"])
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/regenerate-draw", methods=["POST"]
+)
 @category_bp.route("/t/<slug>/categories/<int:category_id>/regenerate-draw", methods=["POST"])
 @login_required
 @role_required("admin", "superadmin")
@@ -3868,13 +3931,19 @@ def regenerate_single_elim_draw(slug, category_id):
     category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
 
     if category.format not in ("single_elimination", "doubles_elimination"):
-        flash("Standard seed-placement regeneration applies to Single Elimination categories.", "error")
+        flash(
+            "Standard seed-placement regeneration applies to Single Elimination categories.",
+            "error",
+        )
         return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
     redraw_reason = (request.form.get("redraw_reason") or "").strip()
     confirm_redraw = request.form.get("confirm_redraw") in ("1", "true", "yes", "on")
     if category.draw_published and (not confirm_redraw or not redraw_reason):
-        flash("Published draws are locked. Explicit confirmation and a redraw reason are required.", "error")
+        flash(
+            "Published draws are locked. Explicit confirmation and a redraw reason are required.",
+            "error",
+        )
         return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
     draw_size = request.form.get("draw_size", type=int)
@@ -3925,11 +3994,15 @@ def regenerate_single_elim_draw(slug, category_id):
         },
     )
     db.session.commit()
-    flash(f"Draw regenerated ({plan['draw_size']}-position draw, seed {plan['rng_seed']}).", "success")
+    flash(
+        f"Draw regenerated ({plan['draw_size']}-position draw, seed {plan['rng_seed']}).", "success"
+    )
     return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
 
-@category_bp.route("/tournaments/<slug>/categories/<int:category_id>/doubles-pair", methods=["POST"])
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/doubles-pair", methods=["POST"]
+)
 @category_bp.route("/t/<slug>/categories/<int:category_id>/doubles-pair", methods=["POST"])
 @login_required
 @role_required("admin", "superadmin")
@@ -3939,7 +4012,10 @@ def doubles_pair_entries(slug, category_id):
     check_tournament_ownership(tournament)
     category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
 
-    if category.format not in ("single_elimination", "doubles_elimination") or not category.is_doubles:
+    if (
+        category.format not in ("single_elimination", "doubles_elimination")
+        or not category.is_doubles
+    ):
         flash("Admin pairing is only supported for Single Elimination Doubles categories.", "error")
         return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
@@ -3961,7 +4037,9 @@ def doubles_pair_entries(slug, category_id):
         p1 = Participant.query.filter_by(id=id1, category_id=category.id).first()
         p2 = Participant.query.filter_by(id=id2, category_id=category.id).first()
         if not p1 or not p2 or p1.partner_name or p1.player2_id or p2.partner_name or p2.player2_id:
-            flash("Both selected entries must be unpaired singular players in this category.", "error")
+            flash(
+                "Both selected entries must be unpaired singular players in this category.", "error"
+            )
             return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
         p1.partner_name = p2.name
@@ -4009,5 +4087,113 @@ def doubles_pair_entries(slug, category_id):
             db.session.add(p2)
             db.session.commit()
             flash(f"Unpaired {p1.name} and {p2.name}.", "info")
+
+    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/team-doubles/action", methods=["POST"]
+)
+@category_bp.route("/t/<slug>/categories/<int:category_id>/team-doubles/action", methods=["POST"])
+@login_required
+@role_required("admin", "superadmin")
+def team_doubles_championship_action(slug, category_id):
+    """Organizer actions for Team Doubles Championship (Buckets, Squads, Dummy Replace, Lineups, Scoring, Suspend/Resume)."""
+    from app.services.format_engine.team_doubles_championship.logic import (
+        TeamDoublesChampionshipFormat,
+    )
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
+    user = get_current_user()
+    action = request.form.get("action")
+
+    try:
+        if action == "assign_bucket":
+            player_id = request.form.get("player_id", type=int)
+            bucket = (request.form.get("bucket") or "C").upper()
+            if bucket not in ("A", "B", "C"):
+                raise ValueError("Bucket must be A, B, or C.")
+            tr = PlayerCategoryTier.query.filter_by(
+                category_id=category.id, player_id=player_id
+            ).first()
+            if tr:
+                tr.tier = bucket
+            else:
+                db.session.add(
+                    PlayerCategoryTier(category_id=category.id, player_id=player_id, tier=bucket)
+                )
+            db.session.commit()
+            flash(f"Assigned player to Bucket {bucket}.", "success")
+
+        elif action == "form_squads":
+            num_groups = request.form.get("num_groups", type=int) or 2
+            teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(
+                category, tournament, num_groups=num_groups
+            )
+            flash(
+                f"Formed {len(teams)} 3-player squads (Dummy slots added where short).", "success"
+            )
+
+        elif action == "replace_dummy":
+            team_id = request.form.get("team_id", type=int)
+            new_player_id = request.form.get("new_player_id", type=int)
+            reason = (request.form.get("reason") or "").strip()
+            admin_override = request.form.get("admin_override") in ("1", "true", "on", "yes")
+            team = Participant.query.filter_by(id=team_id, category_id=category.id).first_or_404()
+            new_player = db.session.get(Player, new_player_id)
+            if not new_player:
+                raise ValueError("Replacement player not found.")
+            TeamDoublesChampionshipFormat.replace_dummy_with_real_player(
+                team, category.id, new_player, user.id, reason, admin_override=admin_override
+            )
+            flash(f"Replaced Dummy on {team.name} with {new_player.name}.", "success")
+
+        elif action == "toggle_member_flag":
+            tm_id = request.form.get("team_member_id", type=int)
+            flag = request.form.get("flag")
+            tm = db.session.get(TeamMember, tm_id)
+            if tm and flag in ("is_absent", "is_unfit"):
+                setattr(tm, flag, not bool(getattr(tm, flag)))
+                db.session.commit()
+                flash("Updated squad member match-day availability.", "info")
+
+        elif action == "start_match_lineup":
+            match_id = request.form.get("match_id", type=int)
+            out_p1 = request.form.get("out_p1_id", type=int)
+            out_p2 = request.form.get("out_p2_id", type=int)
+            match = Match.query.filter_by(id=match_id, category_id=category.id).first_or_404()
+            res = TeamDoublesChampionshipFormat.start_match_with_lineup(match, out_p1, out_p2)
+            flash(
+                "Walkover recorded." if res.get("walkover") else "Lineup locked and match started.",
+                "success",
+            )
+
+        elif action == "update_stage_scoring":
+            stage_key = request.form.get("stage_key") or "group"
+            mode = request.form.get("mode") or "points"
+            target = request.form.get("target", type=int) or 21
+            margin = request.form.get("margin", type=int) or 2
+            cap = request.form.get("cap", type=int) or 25
+            TeamDoublesChampionshipFormat.update_stage_scoring(
+                category, stage_key, mode, target, margin, cap
+            )
+            flash(f"Updated {stage_key} scoring rules.", "success")
+
+        elif action == "suspend_match":
+            match_id = request.form.get("match_id", type=int)
+            match = Match.query.filter_by(id=match_id, category_id=category.id).first_or_404()
+            TeamDoublesChampionshipFormat.suspend_match(match)
+            flash("Match suspended. Lineup and score remain locked.", "info")
+
+        elif action == "resume_match":
+            match_id = request.form.get("match_id", type=int)
+            match = Match.query.filter_by(id=match_id, category_id=category.id).first_or_404()
+            TeamDoublesChampionshipFormat.resume_match(match)
+            flash("Match resumed with locked lineup and saved score.", "success")
+
+    except ValueError as exc:
+        flash(str(exc), "error")
 
     return redirect(url_for("category.view_category", slug=slug, category_id=category_id))

@@ -290,7 +290,7 @@
         {% if category.format == 'group_stage' or (category.max_players_per_team and category.max_players_per_team > 1) %}
         <a href="#procedure-guide" class="btn btn-sm btn-secondary subnav-pill" onclick="handleCategorySectionNav('procedure-guide', event)">Procedure Guide</a>
         {% endif %}
-            {% if groups_data %}
+        {% if groups_data %}
         <a href="#standings" class="btn btn-sm btn-secondary subnav-pill" onclick="handleCategorySectionNav('standings', event)">Standings</a>
         <a href="#fixtures" class="btn btn-sm btn-primary subnav-pill" onclick="handleCategorySectionNav('fixtures', event)">Fixtures &amp; Lineups</a>
         {% else %}
@@ -364,7 +364,7 @@
                     {% endif %}
                 </div>
             </div>
-                    {% if groups_data %}
+            {% if groups_data %}
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
                 {% for g_info in groups_data %}
                 <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; gap: 0.65rem;">
@@ -1040,6 +1040,8 @@
     </div>
     {% endif %}
     {% endif %}
+
+    {% include "components/team_doubles_championship.html" %}
 
     {% if groups_data %}
     <!-- GROUP STAGE VIEW -->

@@ -12,9 +12,7 @@ class GroupStageFormat(TournamentFormat):
     description = "Round-robin group matches followed by a single elimination knockout bracket for top qualifiers."
     icon = "🎪"
     min_participants = 4
-    is_locked = True
-    status = "under_development"
-    badge = "Coming Soon"
+    is_locked = False
 
     ROUND_NAMES = {
         2: "Finals",

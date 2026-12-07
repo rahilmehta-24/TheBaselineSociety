@@ -1580,7 +1580,8 @@ def manage_tournament(slug):
                         or (target_cat.format and "doubles" in target_cat.format.lower())
                     )
                     needs_partner = bool(
-                        target_cat and getattr(target_cat, "requires_partner_registration", is_doubles)
+                        target_cat
+                        and getattr(target_cat, "requires_partner_registration", is_doubles)
                     )
 
                     if partner_name:
@@ -2973,19 +2974,34 @@ def order_of_play(slug):
 
         elif action == "publish_next_day":
             res = publish_next_day_order_of_play(tournament.id)
-            flash(res.get("message", "Order of play published."), "success" if res.get("published") else "info")
-            return redirect(url_for("tournament.order_of_play", slug=slug, date=res.get("date") or ""))
+            flash(
+                res.get("message", "Order of play published."),
+                "success" if res.get("published") else "info",
+            )
+            return redirect(
+                url_for("tournament.order_of_play", slug=slug, date=res.get("date") or "")
+            )
 
         elif action == "shift_to_next_day":
             from_date = parse_date_safe(request.form.get("from_date")) or tournament.start_date
             if from_date:
                 shifted = shift_unplayable_to_next_day(tournament.id, from_date)
-                flash(f"Shifted {shifted} unplayable match(es) to the next day.", "success" if shifted else "info")
-            return redirect(url_for("tournament.order_of_play", slug=slug, date=request.form.get("from_date") or ""))
+                flash(
+                    f"Shifted {shifted} unplayable match(es) to the next day.",
+                    "success" if shifted else "info",
+                )
+            return redirect(
+                url_for(
+                    "tournament.order_of_play", slug=slug, date=request.form.get("from_date") or ""
+                )
+            )
 
         elif action == "confirm_sanitize":
             updated = enforce_order_of_play_day_progression(tournament.id, confirm=True)
-            flash(f"Sanitized {updated} schedule progression violation(s).", "success" if updated else "info")
+            flash(
+                f"Sanitized {updated} schedule progression violation(s).",
+                "success" if updated else "info",
+            )
             return redirect(url_for("tournament.order_of_play", slug=slug))
 
         elif action == "apply_delay":

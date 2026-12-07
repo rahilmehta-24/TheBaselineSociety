@@ -4,6 +4,7 @@ from app.services.format_engine.double_elimination.logic import DoubleEliminatio
 from app.services.format_engine.round_robin.logic import RoundRobinFormat
 from app.services.format_engine.doubles_round_robin.logic import DoublesRoundRobinFormat
 from app.services.format_engine.group_stage.logic import GroupStageFormat
+from app.services.format_engine.team_doubles_championship.logic import TeamDoublesChampionshipFormat
 
 FormatRegistry = {
     "single_elimination": SingleEliminationFormat,
@@ -12,6 +13,7 @@ FormatRegistry = {
     "round_robin": RoundRobinFormat,
     "doubles_round_robin": DoublesRoundRobinFormat,
     "group_stage": GroupStageFormat,
+    "team_doubles_championship": TeamDoublesChampionshipFormat,
 }
 
 

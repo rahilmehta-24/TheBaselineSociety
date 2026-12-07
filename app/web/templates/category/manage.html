@@ -356,11 +356,7 @@
                     <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Competition Format *</label>
                     <select id="format" name="format" class="form-input" required style="width: 100%;" onchange="toggleGroupStageFields()">
                         <option value="single_elimination" {% if category.format in ['single_elimination', 'doubles_elimination'] %}selected{% endif %}>Knockout (Single Elimination)</option>
-                        {% if category.format == 'group_stage' or (current_user and current_user.role == 'superadmin') %}
                         <option value="group_stage" {% if category.format == 'group_stage' %}selected{% endif %}>Group Stage + Knockout (Team League)</option>
-                        {% else %}
-                        <option value="group_stage" disabled style="color: var(--text-muted);">Group Stage + Knockout (Under Development — Coming Soon)</option>
-                        {% endif %}
                         <option value="round_robin" {% if category.format in ['round_robin', 'doubles_round_robin'] %}selected{% endif %}>Round Robin (League)</option>
                     </select>
                 </div>
