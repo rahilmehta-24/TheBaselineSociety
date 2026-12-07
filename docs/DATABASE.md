@@ -114,7 +114,7 @@ Sub-events within a tournament (e.g., Men's Singles, Under-14, Team League).
 | `name` | `VARCHAR(200)` | NOT NULL | - | Category title (e.g. "Men's Singles 45+"). |
 | `gender` | `VARCHAR(50)` | Nullable | `'Unspecified'`| Gender eligibility (Men, Women, Mixed, Open). |
 | `age_category` | `VARCHAR(50)` | Nullable | `'Unspecified'`| Age division (U10, U12, U14, U16, U18, Open, 35+, 45+). |
-| `format` | `VARCHAR(50)` | Nullable | NULL | `single_elimination`, `double_elimination`, `round_robin`, `group_stage`, or NULL if undecided (`TBA`). |
+| `format` | `VARCHAR(50)` | Nullable | NULL | `single_elimination`, `doubles_elimination`, `double_elimination`, `round_robin`, `doubles_round_robin`, `group_stage`, `team_doubles_championship`, or NULL if undecided (`TBA`). |
 | `format_status` | `VARCHAR(20)` | NOT NULL | `'NOT_DECIDED'` | Format selection lock: `NOT_DECIDED` or `FINALIZED`. |
 | `status` | `VARCHAR(20)` | Nullable | `'setup'` | Category lifecycle: `setup`, `in_progress`, `completed`. |
 | `registration_status` | `VARCHAR(20)` | NOT NULL | `'OPEN'` | Registration toggle: `OPEN` or `CLOSED`. |
@@ -153,6 +153,8 @@ Sub-events within a tournament (e.g., Men's Singles, Under-14, Team League).
 | `preferred_start_day` | `INTEGER` | Nullable | `1` | Staggered start offset (Day 1, Day 2). |
 | `pin_finals_to_last_day`| `BOOLEAN`| Nullable | `TRUE` | Keeps championship match on closing day. |
 | `draw_published` | `BOOLEAN` | NOT NULL | `FALSE` | Controls public visibility of draw PDF; restricted to organizer/superadmin when FALSE. |
+| `require_partner_on_registration` | `BOOLEAN` | NOT NULL | `TRUE` | Enforces partner entry during doubles registration (`c3d4e5f6a7b8`). |
+| `stage_scoring_config` | `TEXT` | Nullable | NULL | JSON stage scoring rules for `team_doubles_championship` (`d4e5f6a7b8c9`). |
 
 ---
 
@@ -659,4 +661,11 @@ The Baseline Society adds multi-tenant academy federation, audited score revisio
   - `account_status VARCHAR(20) DEFAULT 'ACTIVE'`: `ACTIVE`, `SUSPENDED`, `DEACTIVATED`.
   - `is_email_verified BOOLEAN DEFAULT FALSE`, `email_verification_token VARCHAR(100)`, `email_verified_at DATETIME`.
   - `password_reset_token VARCHAR(100)`.
+* **Recent Migrations (`c3d4e5f6a7b8`, `d4e5f6a7b8c9`):**
+  - `categories.require_partner_on_registration BOOLEAN NOT NULL DEFAULT TRUE`
+  - `categories.stage_scoring_config TEXT NULL`
+  - `participants.dummy_active BOOLEAN NOT NULL DEFAULT FALSE`
+  - `players.is_dummy BOOLEAN NOT NULL DEFAULT FALSE`
+  - `team_members.is_absent BOOLEAN NOT NULL DEFAULT FALSE`, `team_members.is_unfit BOOLEAN NOT NULL DEFAULT FALSE`
+  - `matches.p1_out_player_id INTEGER NULL`, `matches.p2_out_player_id INTEGER NULL`, `matches.no_draw_reason VARCHAR(30) NULL`
 

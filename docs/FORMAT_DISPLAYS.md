@@ -1,6 +1,6 @@
 # TourneyPro Format Display & UI Guide
 
-This document visualizes and describes how each of the **6 tournament formats** is presented in the TourneyPro web interface (`/tournaments/<slug>/categories/<category_id>`).
+This document visualizes and describes how each of the **7 tournament formats** is presented in the TourneyPro web interface (`/tournaments/<slug>/categories/<category_id>`).
 
 ---
 
@@ -14,6 +14,7 @@ This document visualizes and describes how each of the **6 tournament formats** 
 | **`round_robin`** | **League Table + Cross Matrix Grid** | Fixture Cards list, Standings table, Tiebreak notes | Inline score editing grid, Report modal |
 | **`doubles_round_robin`** | **Pairs League Table + Cross Matrix** | Fixture Cards list, Standings table | Team pair stats, Dual-player sync |
 | **`group_stage`** | **Unified 3-Tab Group & Knockout Workspace** | `1. Squads & Tiers`, `2. Lineups & Score Progress`, `3. Knockouts & Finals` | Dynamic $S + D$ rubbers, Captain lineup allotment, inline `Save Score Progress ✓`, LL badges |
+| **`team_doubles_championship`** | **Step-by-Step 5-Stage Squad Workspace** | `1. Entries`, `2. Buckets (A/B/C)`, `3. Teams & Swap`, `4. Lineups (Chit / OUT)`, `5. Matches & Scoring` | Admin-only Buckets, auto Dummy slot, Chit/OUT modal, stage-wise `21/+2/Cap 25` scoring, Suspend/Resume |
 
 ---
 
@@ -349,6 +350,7 @@ Every category page ends with computed checks, shown as ✓/✗:
 | Double Elim | Losers matches $= B-2$, fixtures $2N-2$ or $2N-1$, no drop-in rematch (for $B \ge 16$) |
 | Round Robin / Doubles RR | Fixtures $= N(N-1)/2$, each player plays $N-1$, ranking starts with wins |
 | Group Stage | Group sizes sum to $N$, $B$ is a power of 2, $L = B - Gq$, tie total $= (S + D) \times T$ games |
+| Team Doubles Championship | 3-player squads (or 2 + Dummy), 1 OUT player per side via Chit or Auto rule, stage-wise Points target/cap |
 
 ### 8.4 Responsive Behavior
 - Brackets scroll horizontally inside their own container, so the page body never scrolls sideways.

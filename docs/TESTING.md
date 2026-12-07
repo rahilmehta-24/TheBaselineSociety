@@ -63,6 +63,13 @@ Comprehensive verification of the Group Stage Team League engine:
 * `test_09_scheduler_respects_group_start_timing`: Verifies court scheduler synchronizes child rubbers with group session hours.
 * `test_14_rubber_reporting_summation_rule`: Enforces HTTP report endpoint rejection of non-7 score sums.
 * `test_15_walkover_and_retirement_remainder_scoring`: Verifies mid-match retirement awards all remaining unplayed games to opposition.
+
+#### 2.1.2 `test_team_doubles_championship.py`
+Verifies the Team Doubles Championship (3-Player Squad) engine and controller routes:
+* Admin-only Buckets (`A`/`B`/`C`), 3-player squad formation with automatic Dummy slot, player swapping, Chit/OUT lineup selection, stage-wise Points scoring (`21/+2/Cap 25`), and match suspend/resume.
+
+#### 2.1.3 `test_single_elimination_seed_placement.py` & `test_format_rules_alignment.py`
+* Verifies standard tennis Single Elimination seed placement, publish-lock & redraw audit logging, `require_partner_on_registration` + `/doubles-pair`, unlocked `group_stage` (no Coming Soon badge), `U16` age category, league creation without Gender/Age Category, and `combine_categories` deduplication.
 * `test_16_knockout_guard_against_pending_group_matches`: Proves start-knockout action blocks bracket generation while pool matches remain pending.
 * `test_18_order_of_play_displays_full_scoreline`: Verifies completed team fixtures display complete scoreline (e.g. `17 – 4`).
 

@@ -15,6 +15,9 @@
 | **Doubles Elimination** | ✅ Production | `app/services/format_engine/doubles_elimination/` | `Tournament`, `Category`, `Match`, `Participant`, `Player` |
 | **Round Robin League** | ✅ Production | `app/services/format_engine/round_robin/` | `Category`, `Match`, `Participant` |
 | **Group Stage Team League** | ✅ Production | `app/services/format_engine/group_stage/` | `Category`, `Group`, `Match`, `PlayerCategoryTier`, `TeamMember` |
+| **Team Doubles Championship (3-Player Squad)** | ✅ Production | `app/services/format_engine/team_doubles_championship/` | `Category`, `Group`, `Match`, `Participant`, `PlayerCategoryTier`, `TeamMember` |
+| **Combine Multiple Categories** | ✅ Production | `app/web/controllers/category.py` | `Category`, `Participant`, `Registration`, `PlayerCategoryTier` |
+| **Category-wise Order of Play** | ✅ Production | `app/services/utils/scheduler.py`, `app/web/controllers/category.py` | `Category`, `Match` |
 | **Team Draft (Modes A & B + Live $K=S+2D$)** | ✅ Production | `app/web/controllers/category.py` | `PlayerCategoryTier`, `TeamMember`, `Participant` |
 | **Multi-Rubber Tie Scoring ($T=7$ / Inline Progress)** | ✅ Production | `app/services/format_engine/group_stage/`, `tennis_logic.py` | `Match` (sub-fixtures & rubbers) |
 | **Constraint Court Scheduler** | ✅ Production | `app/services/utils/scheduler.py` | `Tournament`, `Category`, `Match` |
@@ -192,3 +195,18 @@ The scheduling engine solves resource constraints across multiple tournament day
 * **Idempotency & Partial Acceptance:** Calculates file content SHA-256 hashes to prevent accidental duplicate submission. Allows valid rows to be committed independently of rejected rows with explicit organizer confirmation.
 * **CWE-1236 Injection Defense:** Formula injection protection on all error CSV downloads, neutralizing leading `=`, `+`, `-`, `@`, `\t`, `\r`.
 * **RBAC & Audit Trails:** Restricted strictly to authorized tournament organizers and superadmins with cross-tournament boundary protection. Every upload and commit operation logs an immutable audit event via `log_audit()`.
+
+---
+
+### 2.12 Team Doubles Championship (3-Player Squad)
+* **Admin-Only Tiers / Buckets:** Organizers assign entrants into Buckets `A`, `B`, `C` and form 3-player squads (with automatic Dummy slot support for 2-player squads and manual player swapping before locking).
+* **Chit / OUT Lineup Selection:** Supports `chit_draw` and `automatic` (`absent`, `unfit`, `dummy`) OUT-player selection (`p1_out_player_id`, `p2_out_player_id`, `no_draw_reason`) so the remaining 2 players form the active doubles pair.
+* **Stage-Wise Points Scoring & Suspend/Resume:** Supports configurable stage scoring (`stage_scoring_config`, default `21/+2/Cap 25`) and match suspension/resumption preserving locked lineups and in-progress scores.
+
+---
+
+### 2.13 Category Setup, Doubles Pairing & Combining
+* **Streamlined Category Creation (`create.html`):** Places **Tournament Format** first, includes `U16` between `U14` and `U18`, and hides **Gender** & **Age Category** for league formats (`round_robin`, `group_stage`, `team_doubles_championship`, defaulting both to `Open`). Group Stage + Knockout is unlocked for all organizers without a "Coming Soon" lock.
+* **Single Elimination Doubles Partner Policy:** `Category.require_partner_on_registration` toggles whether doubles entrants must specify a partner at registration or register individually for admin pairing via `/doubles-pair` prior to draw generation.
+* **Combine Multiple Categories (`POST /tournaments/<slug>/categories/combine`):** Allows tournament admins to merge 2 or more setup-stage categories (with no existing groups/matches) into a single category, transferring unique `Participant`, `Registration`, and `PlayerCategoryTier` records, deduplicating shared players, deleting empty source categories, and recording a `CATEGORIES_COMBINED` audit log.
+* **Category-wise Order of Play:** Provides per-category scheduling views (`/categories/<id>/order-of-play`) alongside tournament-wide Order of Play.

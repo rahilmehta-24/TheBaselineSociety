@@ -116,8 +116,17 @@ Organizers do not have to pick a competition format right away when setting up a
 #### Key Capabilities:
 1. **Create with Format "To Be Announced" (TBA):** During tournament creation, set **Playing Format Status** to *Decide Later / To Be Announced (TBA)*. Registrations can be opened immediately while participant turnout is being gauged.
 2. **Category Registration Controls:** In the tournament management dashboard (`Categories` tab), organizers can click **Close Reg** or **Open Reg** on individual categories without affecting the rest of the tournament.
-3. **Finalizing or Modifying Format Later:** Once player numbers are confirmed, click the **Format** button next to any category. Select your chosen format (`Single Elimination`, `Round Robin`, `Group Stage`, etc.) and scoring format.
+3. **Finalizing or Modifying Format Later:** Once player numbers are confirmed, click the **Format** button next to any category. Select your chosen format (`Single Elimination`, `Round Robin`, `Group Stage`, `Team Doubles Championship`, etc.) and scoring format.
 4. **Registration Preservation:** Finalizing the format will *never* delete already-registered players or doubles teams. Brackets and fixtures are never auto-generated until the organizer manually clicks to seed and generate draws.
+
+---
+
+### 2.7 Combining Multiple Categories
+When two or more divisions have small entry counts before draws are generated, organizers can merge them from the tournament dashboard (`/tournaments/<slug>/manage`):
+1. In **Tournament Categories**, click **Combine Categories**.
+2. Check 2 or more setup-stage categories (categories that already have generated groups/matches are locked).
+3. Select which category's format and scoring rules to keep, enter the combined category name, and click **Combine Categories**.
+4. All unique participants, registrations, and tier assignments are moved into the combined category (duplicate entries for the same player are automatically deduplicated), and the empty source categories are removed.
 
 ---
 
