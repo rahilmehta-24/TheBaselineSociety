@@ -113,11 +113,33 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T72: Court changeover (6m) independent from player rest (15m)
     def test_72_court_changeover_6m_independent_from_rest_15m(self):
-        t = self._new_tournament("v9-t72", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=1, court_operating_start="10:00")
+        t = self._new_tournament(
+            "v9-t72",
+            start=date(2026, 7, 10),
+            end=date(2026, 7, 10),
+            num_courts=1,
+            court_operating_start="10:00",
+        )
         c = self._new_cat(t, "Singles", planning_duration_minutes=45)
         ps = self._new_players(t, c, 4)
-        m1 = Match(tournament_id=t.id, category_id=c.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
-        m2 = Match(tournament_id=t.id, category_id=c.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=1, match_number=2, match_type="knockout")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=c.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
+        m2 = Match(
+            tournament_id=t.id,
+            category_id=c.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=1,
+            match_number=2,
+            match_type="knockout",
+        )
         db.session.add_all([m1, m2])
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -125,16 +147,40 @@ class SchedulerV9TestCase(unittest.TestCase):
         db.session.refresh(m2)
         # m1 at 10:00 (45m P75 -> 10:45) + 6m changeover = 10:51
         self.assertEqual(m1.scheduled_time.strftime("%H:%M"), "10:00")
-        self.assertGreaterEqual((m2.scheduled_time - m1.scheduled_time).total_seconds() / 60, 45 + 6)
+        self.assertGreaterEqual(
+            (m2.scheduled_time - m1.scheduled_time).total_seconds() / 60, 45 + 6
+        )
         self.assertLess((m2.scheduled_time - m1.scheduled_time).total_seconds() / 60, 60)
 
     # T73: Player rest 15m enforced independently (not 45m floor)
     def test_73_player_rest_15m_not_45m_floor(self):
-        t = self._new_tournament("v9-t73", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2, court_operating_start="10:00")
+        t = self._new_tournament(
+            "v9-t73",
+            start=date(2026, 7, 10),
+            end=date(2026, 7, 10),
+            num_courts=2,
+            court_operating_start="10:00",
+        )
         c = self._new_cat(t, "Singles", format="round_robin")
         ps = self._new_players(t, c, 3)
-        m1 = Match(tournament_id=t.id, category_id=c.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="group_stage")
-        m2 = Match(tournament_id=t.id, category_id=c.id, participant1_id=ps[0].id, participant2_id=ps[2].id, round=1, match_number=2, match_type="group_stage")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=c.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+        )
+        m2 = Match(
+            tournament_id=t.id,
+            category_id=c.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[2].id,
+            round=1,
+            match_number=2,
+            match_type="group_stage",
+        )
         db.session.add_all([m1, m2])
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -151,15 +197,30 @@ class SchedulerV9TestCase(unittest.TestCase):
             start=date(2026, 7, 10),
             end=date(2026, 7, 10),
             num_courts=9,
-            court_availability={"Court 8": {"start": "10:00", "end": "15:00"}, "Court 9": {"start": "10:00", "end": "15:00"}},
+            court_availability={
+                "Court 8": {"start": "10:00", "end": "15:00"},
+                "Court 9": {"start": "10:00", "end": "15:00"},
+            },
         )
-        windows = get_court_windows(t, get_court_names_list(t.court_names, t.num_courts), time(10, 0), time(20, 0))
+        windows = get_court_windows(
+            t, get_court_names_list(t.court_names, t.num_courts), time(10, 0), time(20, 0)
+        )
         self.assertEqual(windows["Court 8"], {"open": time(10, 0), "close": time(15, 0)})
         self.assertEqual(windows["Court 9"], {"open": time(10, 0), "close": time(15, 0)})
         c = self._new_cat(t, "Open")
         ps = self._new_players(t, c, 20)
         for i in range(10):
-            db.session.add(Match(tournament_id=t.id, category_id=c.id, participant1_id=ps[2 * i].id, participant2_id=ps[2 * i + 1].id, round=1, match_number=i + 1, match_type="knockout"))
+            db.session.add(
+                Match(
+                    tournament_id=t.id,
+                    category_id=c.id,
+                    participant1_id=ps[2 * i].id,
+                    participant2_id=ps[2 * i + 1].id,
+                    round=1,
+                    match_number=i + 1,
+                    match_type="knockout",
+                )
+            )
         db.session.commit()
         auto_schedule_tournament(t.id)
         for m in Match.query.filter_by(tournament_id=t.id).all():
@@ -169,10 +230,27 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T75: Category C (Saturday-Sunday) receives zero Friday matches
     def test_75_category_window_hard_constraint_no_friday(self):
-        t = self._new_tournament("v9-t75", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
-        cat_c = self._new_cat(t, "Category C", start_date=date(2026, 7, 11), end_date=date(2026, 7, 12), start_time="10:00", end_time="20:00")
+        t = self._new_tournament(
+            "v9-t75", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+        )
+        cat_c = self._new_cat(
+            t,
+            "Category C",
+            start_date=date(2026, 7, 11),
+            end_date=date(2026, 7, 12),
+            start_time="10:00",
+            end_time="20:00",
+        )
         ps = self._new_players(t, cat_c, 4)
-        m1 = Match(tournament_id=t.id, category_id=cat_c.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat_c.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
         db.session.add(m1)
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -181,10 +259,24 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T76: Out-of-bounds category window fails feasibility (no silent fallback)
     def test_76_category_window_non_intersecting_fails_feasibility(self):
-        t = self._new_tournament("v9-t76", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
-        cat_bad = self._new_cat(t, "Bad Window", start_date=date(2026, 7, 15), end_date=date(2026, 7, 16))
+        t = self._new_tournament(
+            "v9-t76", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+        )
+        cat_bad = self._new_cat(
+            t, "Bad Window", start_date=date(2026, 7, 15), end_date=date(2026, 7, 16)
+        )
         ps = self._new_players(t, cat_bad, 2)
-        db.session.add(Match(tournament_id=t.id, category_id=cat_bad.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout"))
+        db.session.add(
+            Match(
+                tournament_id=t.id,
+                category_id=cat_bad.id,
+                participant1_id=ps[0].id,
+                participant2_id=ps[1].id,
+                round=1,
+                match_number=1,
+                match_type="knockout",
+            )
+        )
         db.session.commit()
         res = auto_schedule_tournament(t.id)
         self.assertFalse(res["feasible"])
@@ -192,7 +284,9 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T77: Daily schedule dict overrides default start_time/end_time per day
     def test_77_daily_schedule_per_day_override(self):
-        t = self._new_tournament("v9-t77", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t77", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         cat = self._new_cat(
             t,
             "EveningOnlyFri",
@@ -201,7 +295,15 @@ class SchedulerV9TestCase(unittest.TestCase):
             daily_schedule=json.dumps({"2026-07-10": {"start_time": "16:00", "end_time": "20:00"}}),
         )
         ps = self._new_players(t, cat, 2)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
         db.session.add(m1)
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -211,12 +313,39 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T78: Championship category places SF and Final on last tournament day
     def test_78_championship_category_sf_final_last_day(self):
-        t = self._new_tournament("v9-t78", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
-        cat = self._new_cat(t, "Men's Open", scheduling_profile="championship", is_championship=True, sf_final_day=True, finals_final_day=True)
+        t = self._new_tournament(
+            "v9-t78", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+        )
+        cat = self._new_cat(
+            t,
+            "Men's Open",
+            scheduling_profile="championship",
+            is_championship=True,
+            sf_final_day=True,
+            finals_final_day=True,
+        )
         ps = self._new_players(t, cat, 4)
-        sf1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
-        sf2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=1, match_number=2, match_type="knockout")
-        fin = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout")
+        sf1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
+        sf2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=1,
+            match_number=2,
+            match_type="knockout",
+        )
+        fin = Match(
+            tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout"
+        )
         db.session.add_all([sf1, sf2, fin])
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -227,11 +356,30 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T79: Early completion category avoids final day when configured
     def test_79_early_completion_finishes_before_final_day(self):
-        t = self._new_tournament("v9-t79", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
-        cat = self._new_cat(t, "Under 12", scheduling_profile="early_completion", is_championship=False, sf_final_day=False, finals_final_day=False)
+        t = self._new_tournament(
+            "v9-t79", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+        )
+        cat = self._new_cat(
+            t,
+            "Under 12",
+            scheduling_profile="early_completion",
+            is_championship=False,
+            sf_final_day=False,
+            finals_final_day=False,
+        )
         ps = self._new_players(t, cat, 4)
-        sf1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
-        fin = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout")
+        sf1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
+        fin = Match(
+            tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout"
+        )
         db.session.add_all([sf1, fin])
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -240,26 +388,72 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T80: Semi-final to Final rest gap >= 30m
     def test_80_sf_to_final_rest_30m(self):
-        t = self._new_tournament("v9-t80", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t80", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 4)
-        sf1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
-        sf2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=1, match_number=2, match_type="knockout")
-        fin = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout")
+        sf1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
+        sf2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=1,
+            match_number=2,
+            match_type="knockout",
+        )
+        fin = Match(
+            tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout"
+        )
         db.session.add_all([sf1, sf2, fin])
         db.session.commit()
         auto_schedule_tournament(t.id)
         db.session.refresh(sf1)
         db.session.refresh(fin)
-        self.assertGreaterEqual((fin.scheduled_time - (sf1.scheduled_time + timedelta(minutes=45))).total_seconds() / 60, 30)
+        self.assertGreaterEqual(
+            (fin.scheduled_time - (sf1.scheduled_time + timedelta(minutes=45))).total_seconds()
+            / 60,
+            30,
+        )
 
     # T81: League-to-KO gap >= 20m
     def test_81_league_to_ko_gap_20m(self):
-        t = self._new_tournament("v9-t81", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t81", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Mixed", format="group_stage")
         ps = self._new_players(t, cat, 4)
-        gm = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="group_stage", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), court_name="Court 1", status="completed")
-        km = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[2].id, round=1, match_number=1, match_type="knockout")
+        gm = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            court_name="Court 1",
+            status="completed",
+        )
+        km = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[2].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
         db.session.add_all([gm, km])
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -268,28 +462,83 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T82: Third-place completion before Final >= 30m
     def test_82_third_place_before_final_30m(self):
-        t = self._new_tournament("v9-t82", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t82", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 4)
-        sf1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
-        sf2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=1, match_number=2, match_type="knockout")
-        tp = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=2, match_type="third_place")
-        fin = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout")
+        sf1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
+        sf2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=1,
+            match_number=2,
+            match_type="knockout",
+        )
+        tp = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=2,
+            match_number=2,
+            match_type="third_place",
+        )
+        fin = Match(
+            tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout"
+        )
         db.session.add_all([sf1, sf2, tp, fin])
         db.session.commit()
         auto_schedule_tournament(t.id)
         db.session.refresh(tp)
         db.session.refresh(fin)
-        self.assertGreaterEqual((fin.scheduled_time - (tp.scheduled_time + timedelta(minutes=45))).total_seconds() / 60, 30)
+        self.assertGreaterEqual(
+            (fin.scheduled_time - (tp.scheduled_time + timedelta(minutes=45))).total_seconds() / 60,
+            30,
+        )
 
     # T83: Category A max_matches_per_player_day = 2 enforced
     def test_83_category_daily_player_cap_enforced(self):
-        t = self._new_tournament("v9-t83", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
+        t = self._new_tournament(
+            "v9-t83", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+        )
         cat = self._new_cat(t, "Cat A", max_matches_per_player_day=2)
         ps = self._new_players(t, cat, 8)
-        r1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
-        r2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[2].id, round=2, match_number=1, match_type="knockout")
-        r3 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[3].id, round=3, match_number=1, match_type="knockout")
+        r1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
+        r2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[2].id,
+            round=2,
+            match_number=1,
+            match_type="knockout",
+        )
+        r3 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[3].id,
+            round=3,
+            match_number=1,
+            match_type="knockout",
+        )
         db.session.add_all([r1, r2, r3])
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -309,10 +558,20 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T85: Read-only GET get_order_of_play performs zero DB writes (I9)
     def test_85_get_order_of_play_is_strictly_read_only(self):
-        t = self._new_tournament("v9-t85", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t85", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 2)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
         db.session.add(m1)
         db.session.commit()
         data = get_order_of_play(t.url_slug)
@@ -322,10 +581,24 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T86: Manual lock preserved across auto_schedule_tournament
     def test_86_manual_lock_preserved(self):
-        t = self._new_tournament("v9-t86", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t86", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 2)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", manual_lock=True, court_name="Court 2", scheduled_date=date(2026, 7, 11), scheduled_time=datetime(2026, 7, 11, 14, 0))
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            manual_lock=True,
+            court_name="Court 2",
+            scheduled_date=date(2026, 7, 11),
+            scheduled_time=datetime(2026, 7, 11, 14, 0),
+        )
         db.session.add(m1)
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -335,10 +608,21 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T87: Bye matches excluded from scheduling
     def test_87_bye_matches_excluded(self):
-        t = self._new_tournament("v9-t87", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t87", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 1)
-        bye_m = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, round=1, match_number=1, match_type="knockout", is_bye=True, status="completed")
+        bye_m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            is_bye=True,
+            status="completed",
+        )
         db.session.add(bye_m)
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -347,11 +631,35 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T88: Round 2+ cannot start if players undecided (TBD Lock)
     def test_88_round2_blocked_if_players_undecided(self):
-        t = self._new_tournament("v9-t88", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t88", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 2)
-        r1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", status="pending", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), court_name="Court 1")
-        r2 = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout", status="pending", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 12, 0), court_name="Court 1")
+        r1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            court_name="Court 1",
+        )
+        r2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=2,
+            match_number=1,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 12, 0),
+            court_name="Court 1",
+        )
         db.session.add_all([r1, r2])
         db.session.commit()
         allowed, reason = check_match_progression_allowed(r2)
@@ -360,11 +668,37 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T89: Round 2+ blocked if Round 1 matches still incomplete
     def test_89_round2_blocked_until_round1_complete(self):
-        t = self._new_tournament("v9-t89", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t89", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 4)
-        r1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", status="pending", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), court_name="Court 1")
-        r2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=2, match_number=1, match_type="knockout", status="pending", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 12, 0), court_name="Court 1")
+        r1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            court_name="Court 1",
+        )
+        r2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=2,
+            match_number=1,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 12, 0),
+            court_name="Court 1",
+        )
         db.session.add_all([r1, r2])
         db.session.commit()
         allowed, reason = check_match_progression_allowed(r2)
@@ -373,11 +707,37 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T90: Detect progression violations vs explicit confirm sanitize
     def test_90_detect_and_confirm_sanitize_violations(self):
-        t = self._new_tournament("v9-t90", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t90", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 4)
-        d1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", status="pending", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), court_name="Court 1")
-        d2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=2, match_number=1, match_type="knockout", status="in_progress", scheduled_date=date(2026, 7, 11), scheduled_time=datetime(2026, 7, 11, 10, 0), court_name="Court 1")
+        d1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            court_name="Court 1",
+        )
+        d2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=2,
+            match_number=1,
+            match_type="knockout",
+            status="in_progress",
+            scheduled_date=date(2026, 7, 11),
+            scheduled_time=datetime(2026, 7, 11, 10, 0),
+            court_name="Court 1",
+        )
         db.session.add_all([d1, d2])
         db.session.commit()
         viols = detect_progression_violations(t.id)
@@ -389,11 +749,38 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T91: Actual completion time frees court/players earlier
     def test_91_actual_completion_updates_availability(self):
-        t = self._new_tournament("v9-t91", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=1, court_operating_start="10:00")
+        t = self._new_tournament(
+            "v9-t91",
+            start=date(2026, 7, 10),
+            end=date(2026, 7, 10),
+            num_courts=1,
+            court_operating_start="10:00",
+        )
         cat = self._new_cat(t, "Singles", format="round_robin")
         ps = self._new_players(t, cat, 3)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="group_stage", status="completed", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), actual_end_time=datetime(2026, 7, 10, 10, 30), court_name="Court 1")
-        m2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[2].id, round=1, match_number=2, match_type="group_stage")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+            status="completed",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            actual_end_time=datetime(2026, 7, 10, 10, 30),
+            court_name="Court 1",
+        )
+        m2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[2].id,
+            round=1,
+            match_number=2,
+            match_type="group_stage",
+        )
         db.session.add_all([m1, m2])
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -402,10 +789,22 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T92: Duration sweep (30, 40, 50) returns structured feasibility results
     def test_92_simulate_duration_sweep(self):
-        t = self._new_tournament("v9-t92", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t92", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 4)
-        db.session.add(Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout"))
+        db.session.add(
+            Match(
+                tournament_id=t.id,
+                category_id=cat.id,
+                participant1_id=ps[0].id,
+                participant2_id=ps[1].id,
+                round=1,
+                match_number=1,
+                match_type="knockout",
+            )
+        )
         db.session.commit()
         sweep = simulate_duration_sweep(t.id, durations=(30, 40, 50))
         self.assertEqual([r["duration_minutes"] for r in sweep], [30, 40, 50])
@@ -413,11 +812,35 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T93: validate_schedule_feasibility detects player overlap
     def test_93_validate_schedule_feasibility_detects_overlap(self):
-        t = self._new_tournament("v9-t93", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t93", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 3)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), court_name="Court 1")
-        m2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[2].id, round=1, match_number=2, match_type="knockout", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 10), court_name="Court 2")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            court_name="Court 1",
+        )
+        m2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[2].id,
+            round=1,
+            match_number=2,
+            match_type="knockout",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 10),
+            court_name="Court 2",
+        )
         db.session.add_all([m1, m2])
         db.session.commit()
         rep = validate_schedule_feasibility(t.id)
@@ -426,7 +849,9 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T94: Single-click publish_next_day_order_of_play
     def test_94_publish_next_day_order_of_play(self):
-        t = self._new_tournament("v9-t94", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t94", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         db.session.commit()
         r1 = publish_next_day_order_of_play(t.id)
         self.assertTrue(r1["published"])
@@ -439,10 +864,24 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T95: Shift unplayable overflow matches to next day
     def test_95_shift_unplayable_to_next_day(self):
-        t = self._new_tournament("v9-t95", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t95", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 2)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 19, 30), court_name="Court 1", overflow=True)
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 19, 30),
+            court_name="Court 1",
+            overflow=True,
+        )
         db.session.add(m1)
         db.session.commit()
         shifted = shift_unplayable_to_next_day(t.id, date(2026, 7, 10))
@@ -453,17 +892,41 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T96: Group tie child rubbers start simultaneously
     def test_96_group_tie_rubbers_simultaneous(self):
-        t = self._new_tournament("v9-t96", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=4)
+        t = self._new_tournament(
+            "v9-t96", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=4
+        )
         cat = self._new_cat(t, "Team League", format="group_stage")
         tm1 = Participant(tournament_id=t.id, category_id=cat.id, name="Team A")
         tm2 = Participant(tournament_id=t.id, category_id=cat.id, name="Team B")
         db.session.add_all([tm1, tm2])
         db.session.flush()
-        parent = Match(tournament_id=t.id, category_id=cat.id, participant1_id=tm1.id, participant2_id=tm2.id, round=1, match_number=1, match_type="group_stage")
+        parent = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=tm1.id,
+            participant2_id=tm2.id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+        )
         db.session.add(parent)
         db.session.flush()
-        r1 = Match(tournament_id=t.id, category_id=cat.id, parent_match_id=parent.id, round=1, match_number=1, match_type="team_rubber")
-        r2 = Match(tournament_id=t.id, category_id=cat.id, parent_match_id=parent.id, round=1, match_number=2, match_type="team_rubber")
+        r1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            parent_match_id=parent.id,
+            round=1,
+            match_number=1,
+            match_type="team_rubber",
+        )
+        r2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            parent_match_id=parent.id,
+            round=1,
+            match_number=2,
+            match_type="team_rubber",
+        )
         db.session.add_all([r1, r2])
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -474,11 +937,37 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T97: Weather delay shifts pending matches & skips completed
     def test_97_weather_delay_shifts_pending(self):
-        t = self._new_tournament("v9-t97", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t97", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 4)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", status="completed", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), court_name="Court 1")
-        m2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=1, match_number=2, match_type="knockout", status="pending", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 11, 0), court_name="Court 1")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            status="completed",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            court_name="Court 1",
+        )
+        m2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=1,
+            match_number=2,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 11, 0),
+            court_name="Court 1",
+        )
         db.session.add_all([m1, m2])
         db.session.commit()
         shifted = apply_weather_delay(t.id, 30)
@@ -490,10 +979,23 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T98: Reassign match court updates court_name
     def test_98_reassign_match_court(self):
-        t = self._new_tournament("v9-t98", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t98", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 2)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), court_name="Court 1")
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            court_name="Court 1",
+        )
         db.session.add(m1)
         db.session.commit()
         reassign_match_court(m1.id, "Court 2")
@@ -502,11 +1004,35 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T99: Day vs Evening session distribution (15:00 boundary)
     def test_99_day_evening_session_split_at_15_00(self):
-        t = self._new_tournament("v9-t99", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t99", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 4)
-        m_day = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 11, 0), court_name="Court 1")
-        m_eve = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=1, match_number=2, match_type="knockout", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 15, 30), court_name="Court 1")
+        m_day = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 11, 0),
+            court_name="Court 1",
+        )
+        m_eve = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=1,
+            match_number=2,
+            match_type="knockout",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 15, 30),
+            court_name="Court 1",
+        )
         db.session.add_all([m_day, m_eve])
         db.session.commit()
         data = get_order_of_play(t.url_slug)
@@ -515,7 +1041,9 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T100: Multi-category player anti-clash (same player in Cat A and Cat B)
     def test_100_multi_category_player_no_overlap(self):
-        t = self._new_tournament("v9-t100", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=4)
+        t = self._new_tournament(
+            "v9-t100", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=4
+        )
         ca = self._new_cat(t, "Men's Singles")
         cb = self._new_cat(t, "Men's Doubles")
         pa = Participant(tournament_id=t.id, category_id=ca.id, name="Rahil Mehta")
@@ -524,22 +1052,56 @@ class SchedulerV9TestCase(unittest.TestCase):
         pb_opp = Participant(tournament_id=t.id, category_id=cb.id, name="Opp B")
         db.session.add_all([pa, pa_opp, pb, pb_opp])
         db.session.flush()
-        ma = Match(tournament_id=t.id, category_id=ca.id, participant1_id=pa.id, participant2_id=pa_opp.id, round=1, match_number=1, match_type="knockout")
-        mb = Match(tournament_id=t.id, category_id=cb.id, participant1_id=pb.id, participant2_id=pb_opp.id, round=1, match_number=1, match_type="knockout")
+        ma = Match(
+            tournament_id=t.id,
+            category_id=ca.id,
+            participant1_id=pa.id,
+            participant2_id=pa_opp.id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
+        mb = Match(
+            tournament_id=t.id,
+            category_id=cb.id,
+            participant1_id=pb.id,
+            participant2_id=pb_opp.id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
         db.session.add_all([ma, mb])
         db.session.commit()
         auto_schedule_tournament(t.id)
         db.session.refresh(ma)
         db.session.refresh(mb)
         earlier, later = sorted([ma, mb], key=lambda x: x.scheduled_time)
-        self.assertGreaterEqual((later.scheduled_time - (earlier.scheduled_time + timedelta(minutes=45))).total_seconds() / 60, 15)
+        self.assertGreaterEqual(
+            (
+                later.scheduled_time - (earlier.scheduled_time + timedelta(minutes=45))
+            ).total_seconds()
+            / 60,
+            15,
+        )
 
     # T101: Order of Play UI removes unwanted footer & renders Publish Next Day button
     def test_101_order_of_play_ui_clean_no_unwanted_footer(self):
-        t = self._new_tournament("v9-t101", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t101", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 2)
-        db.session.add(Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout"))
+        db.session.add(
+            Match(
+                tournament_id=t.id,
+                category_id=cat.id,
+                participant1_id=ps[0].id,
+                participant2_id=ps[1].id,
+                round=1,
+                match_number=1,
+                match_type="knockout",
+            )
+        )
         db.session.commit()
         with self.app.test_client() as client:
             with client.session_transaction() as sess:
@@ -553,59 +1115,137 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T102: Controller POST publish_next_day updates published_order_days
     def test_102_controller_post_publish_next_day(self):
-        t = self._new_tournament("v9-t102", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t102", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         db.session.commit()
         with self.app.test_client() as client:
             with client.session_transaction() as sess:
                 sess["user_id"] = self.admin.id
                 sess["_fresh"] = True
-            resp = client.post(f"/tournaments/{t.url_slug}/order-of-play", data={"action": "publish_next_day"}, follow_redirects=True)
+            resp = client.post(
+                f"/tournaments/{t.url_slug}/order-of-play",
+                data={"action": "publish_next_day"},
+                follow_redirects=True,
+            )
             self.assertEqual(resp.status_code, 200)
         db.session.refresh(t)
         self.assertIn("2026-07-10", json.loads(t.published_order_days or "[]"))
 
     # T103: Controller POST shift_to_next_day shifts overflow matches
     def test_103_controller_post_shift_to_next_day(self):
-        t = self._new_tournament("v9-t103", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t103", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 2)
-        m1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 19, 30), court_name="Court 1", overflow=True)
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 19, 30),
+            court_name="Court 1",
+            overflow=True,
+        )
         db.session.add(m1)
         db.session.commit()
         with self.app.test_client() as client:
             with client.session_transaction() as sess:
                 sess["user_id"] = self.admin.id
                 sess["_fresh"] = True
-            resp = client.post(f"/tournaments/{t.url_slug}/order-of-play", data={"action": "shift_to_next_day", "from_date": "2026-07-10"}, follow_redirects=True)
+            resp = client.post(
+                f"/tournaments/{t.url_slug}/order-of-play",
+                data={"action": "shift_to_next_day", "from_date": "2026-07-10"},
+                follow_redirects=True,
+            )
             self.assertEqual(resp.status_code, 200)
         db.session.refresh(m1)
         self.assertEqual(m1.scheduled_date, date(2026, 7, 11))
 
     # T104: Controller POST confirm_sanitize resolves violations
     def test_104_controller_post_confirm_sanitize(self):
-        t = self._new_tournament("v9-t104", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2)
+        t = self._new_tournament(
+            "v9-t104", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 4)
-        d1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", status="pending", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), court_name="Court 1")
-        d2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=2, match_number=1, match_type="knockout", status="in_progress", scheduled_date=date(2026, 7, 11), scheduled_time=datetime(2026, 7, 11, 10, 0), court_name="Court 1")
+        d1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            court_name="Court 1",
+        )
+        d2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=2,
+            match_number=1,
+            match_type="knockout",
+            status="in_progress",
+            scheduled_date=date(2026, 7, 11),
+            scheduled_time=datetime(2026, 7, 11, 10, 0),
+            court_name="Court 1",
+        )
         db.session.add_all([d1, d2])
         db.session.commit()
         with self.app.test_client() as client:
             with client.session_transaction() as sess:
                 sess["user_id"] = self.admin.id
                 sess["_fresh"] = True
-            resp = client.post(f"/tournaments/{t.url_slug}/order-of-play", data={"action": "confirm_sanitize"}, follow_redirects=True)
+            resp = client.post(
+                f"/tournaments/{t.url_slug}/order-of-play",
+                data={"action": "confirm_sanitize"},
+                follow_redirects=True,
+            )
             self.assertEqual(resp.status_code, 200)
         db.session.refresh(d2)
         self.assertEqual(d2.status, "pending")
 
     # T105: TBD Lock pill shown for undecided Round 2+ match
     def test_105_tbd_lock_pill_rendered_in_oop(self):
-        t = self._new_tournament("v9-t105", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2)
+        t = self._new_tournament(
+            "v9-t105", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
+        )
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 2)
-        r1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout", status="pending", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 10, 0), court_name="Court 1")
-        r2 = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout", status="pending", scheduled_date=date(2026, 7, 10), scheduled_time=datetime(2026, 7, 10, 12, 0), court_name="Court 1")
+        r1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 10, 0),
+            court_name="Court 1",
+        )
+        r2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=2,
+            match_number=1,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 12, 0),
+            court_name="Court 1",
+        )
         db.session.add_all([r1, r2])
         db.session.commit()
         with self.app.test_client() as client:
@@ -615,13 +1255,35 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T106: Category-wise Order of Play for Singles Elimination (ordered by Round -> Match #)
     def test_106_category_oop_knockout_bracket_wise(self):
-        t = self._new_tournament("v9-t106", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
+        t = self._new_tournament(
+            "v9-t106", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+        )
         cat = self._new_cat(t, "Singles Elimination", format="single_elimination")
         ps = self._new_players(t, cat, 8)
-        qf1 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout")
-        qf2 = Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=1, match_number=2, match_type="knockout")
-        sf1 = Match(tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout")
-        fin = Match(tournament_id=t.id, category_id=cat.id, round=3, match_number=1, match_type="knockout")
+        qf1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
+        qf2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[2].id,
+            participant2_id=ps[3].id,
+            round=1,
+            match_number=2,
+            match_type="knockout",
+        )
+        sf1 = Match(
+            tournament_id=t.id, category_id=cat.id, round=2, match_number=1, match_type="knockout"
+        )
+        fin = Match(
+            tournament_id=t.id, category_id=cat.id, round=3, match_number=1, match_type="knockout"
+        )
         db.session.add_all([qf1, qf2, sf1, fin])
         db.session.commit()
         data = get_category_order_of_play(t.url_slug, cat.id)
@@ -633,39 +1295,92 @@ class SchedulerV9TestCase(unittest.TestCase):
 
     # T107: Category-wise Order of Play for Group Stage + Knockout projects 4 QF -> 2 SF -> 1 Final
     def test_107_category_oop_group_stage_projects_4qf_2sf_1f(self):
-        t = self._new_tournament("v9-t107", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
+        t = self._new_tournament(
+            "v9-t107", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+        )
         cat = self._new_cat(t, "Group Stage + KO", format="group_stage")
         gA = Group(category_id=cat.id, name="Group A")
         db.session.add(gA)
         db.session.flush()
         ps = self._new_players(t, cat, 2)
-        db.session.add(Match(tournament_id=t.id, category_id=cat.id, group_id=gA.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="group_stage"))
+        db.session.add(
+            Match(
+                tournament_id=t.id,
+                category_id=cat.id,
+                group_id=gA.id,
+                participant1_id=ps[0].id,
+                participant2_id=ps[1].id,
+                round=1,
+                match_number=1,
+                match_type="group_stage",
+            )
+        )
         db.session.commit()
         data = get_category_order_of_play(t.url_slug, cat.id)
         self.assertEqual(len(data["sections"]), 2)
         ko_sec = data["sections"][1]
-        self.assertEqual([r["num"] for r in ko_sec["rows"]], ["QF #1", "QF #2", "QF #3", "QF #4", "SF #1", "SF #2", "Final #1"])
+        self.assertEqual(
+            [r["num"] for r in ko_sec["rows"]],
+            ["QF #1", "QF #2", "QF #3", "QF #4", "SF #1", "SF #2", "Final #1"],
+        )
         self.assertTrue(all(r["p1"] == "TBD" and r["status"] == "locked" for r in ko_sec["rows"]))
 
     # T108: Category-wise Order of Play for Round Robin projects 4 QF -> 2 SF -> 1 Final
     def test_108_category_oop_round_robin_projects_4qf_2sf_1f(self):
-        t = self._new_tournament("v9-t108", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4)
+        t = self._new_tournament(
+            "v9-t108", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+        )
         cat = self._new_cat(t, "Round Robin", format="round_robin")
         ps = self._new_players(t, cat, 4)
-        db.session.add(Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="round_robin"))
-        db.session.add(Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[2].id, participant2_id=ps[3].id, round=2, match_number=1, match_type="round_robin"))
+        db.session.add(
+            Match(
+                tournament_id=t.id,
+                category_id=cat.id,
+                participant1_id=ps[0].id,
+                participant2_id=ps[1].id,
+                round=1,
+                match_number=1,
+                match_type="round_robin",
+            )
+        )
+        db.session.add(
+            Match(
+                tournament_id=t.id,
+                category_id=cat.id,
+                participant1_id=ps[2].id,
+                participant2_id=ps[3].id,
+                round=2,
+                match_number=1,
+                match_type="round_robin",
+            )
+        )
         db.session.commit()
         data = get_category_order_of_play(t.url_slug, cat.id)
         self.assertEqual([s["title"] for s in data["sections"][:2]], ["Round 1", "Round 2"])
         ko_sec = data["sections"][2]
-        self.assertEqual([r["num"] for r in ko_sec["rows"]], ["QF #1", "QF #2", "QF #3", "QF #4", "SF #1", "SF #2", "Final #1"])
+        self.assertEqual(
+            [r["num"] for r in ko_sec["rows"]],
+            ["QF #1", "QF #2", "QF #3", "QF #4", "SF #1", "SF #2", "Final #1"],
+        )
 
     # T109: Category view button links to category Order of Play route & GET returns 200
     def test_109_category_oop_route_and_view_link(self):
-        t = self._new_tournament("v9-t109", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=2)
+        t = self._new_tournament(
+            "v9-t109", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=2
+        )
         cat = self._new_cat(t, "Singles Elimination", format="single_elimination")
         ps = self._new_players(t, cat, 2)
-        db.session.add(Match(tournament_id=t.id, category_id=cat.id, participant1_id=ps[0].id, participant2_id=ps[1].id, round=1, match_number=1, match_type="knockout"))
+        db.session.add(
+            Match(
+                tournament_id=t.id,
+                category_id=cat.id,
+                participant1_id=ps[0].id,
+                participant2_id=ps[1].id,
+                round=1,
+                match_number=1,
+                match_type="knockout",
+            )
+        )
         db.session.commit()
         with self.app.test_client() as client:
             view_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}")

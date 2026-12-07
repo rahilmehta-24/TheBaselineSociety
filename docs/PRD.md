@@ -15,7 +15,7 @@
 The platform orchestrates the complete tournament lifecycle:
 1. Multi-category event creation with customizable rules and entry fees.
 2. Participant registration, seed allotment, and unauthenticated guest onboarding.
-3. Automated mathematical bracket generation (Single Elimination, Doubles Elimination, Round Robin Leagues, and Group Stage Team Leagues with 3-rubber ties).
+3. Automated mathematical bracket generation (Single Elimination, Doubles Elimination, Round Robin Leagues, Group Stage Team Leagues with dynamic $K = S + 2D$ rubbers, and Team Doubles Championship 3-Player Squads).
 4. Intelligent multi-court scheduling with rest interval enforcement and match progression locking.
 5. Live digital scorekeeping, tiebreak management, and cumulative ranking calculation.
 6. Public spectator portals, interactive bracket viewers, and high-fidelity vector PDF exports.
@@ -133,6 +133,10 @@ Specially engineered for club, corporate, and inter-team tennis/badminton league
 * **Team Fixture Win Rule & Inline Progress Saving:**
   * A tie contests $R \times T$ total games ($3 \times 7 = 21$ by default); reaching $\lfloor (R \times T)/2 \rfloor + 1$ games (**11** by default) clinches the tie automatically via inline `Save Score Progress ✓` (`save_tie_score_progress`) or modal score entry.
 * **Tiebreakers for Group Standings:**
+
+### 4.5 Team Doubles Championship (3-Player Squad) & Category Management
+* **3-Player Squad Workflow:** Admin-only Buckets (`A`/`B`/`C`), 3-player team formation (with automatic Dummy slot for 2-player squads and pre-match player swapping), Chit/OUT lineup selection (`chit_draw` or automatic `absent`/`unfit`/`dummy`), stage-wise Points scoring (default `21/+2/Cap 25`), and match suspend/resume.
+* **Category Creation & Combining:** Category creation places **Tournament Format** first, includes `U16` between `U14` and `U18`, hides **Gender** & **Age Category** for league formats (defaulting to `Open`), and supports **Combine Categories** (`POST /tournaments/<slug>/categories/combine`) to merge setup-stage categories while deduplicating shared players.
   1. Total Team Match Wins
   2. Head-to-Head result between tied teams
   3. Total Games Differential (Games Won minus Games Lost)

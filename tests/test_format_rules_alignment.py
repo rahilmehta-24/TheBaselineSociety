@@ -410,22 +410,21 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
         self.assertEqual(standings[0]["sets_won"], 2)
         self.assertEqual(standings[0]["games_won"], 12)
 
-    def test_group_stage_is_locked_and_coming_soon_metadata(self):
-        """Verify Group Stage format is flagged as locked / under development with Coming Soon badge."""
+    def test_group_stage_is_unlocked_without_coming_soon_metadata(self):
+        """Verify Group Stage format is unlocked and has no Coming Soon badge."""
         from app.services.format_engine import get_all_formats
 
         formats = get_all_formats()
         gs = formats.get("group_stage")
         self.assertIsNotNone(gs)
-        self.assertTrue(gs.get("is_locked"))
-        self.assertEqual(gs.get("status"), "under_development")
-        self.assertEqual(gs.get("badge"), "Coming Soon")
+        self.assertFalse(gs.get("is_locked"))
+        self.assertNotEqual(gs.get("status"), "under_development")
+        self.assertIsNone(gs.get("badge"))
 
-    def test_create_category_rejects_locked_group_stage_format(self):
-        """Verify attempting to create a category with format='group_stage' is rejected."""
+    def test_create_category_allows_group_stage_and_league_without_gender_with_u16(self):
+        """Verify group_stage is allowed, league formats work without gender, and U16 is supported."""
         from app.domain.models import User
 
-        # Setup admin user
         admin = User.query.filter_by(username="admin_user_test").first()
         if not admin:
             admin = User(username="admin_user_test", email="admin_test@test.com", role="admin")
@@ -434,7 +433,7 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
             db.session.commit()
 
         t = Tournament(
-            name="Locked GS Test", url_slug="locked-gs-test", status="setup", user_id=admin.id
+            name="Unlocked GS Test", url_slug="unlocked-gs-test", status="setup", user_id=admin.id
         )
         db.session.add(t)
         db.session.commit()
@@ -445,20 +444,179 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
             sess["user_id"] = admin.id
             sess["role"] = "admin"
 
+        # Verify create page layout: Tournament Format before Category Name, U16 between U14 and U18
+        get_res = client.get(f"/tournaments/{t.url_slug}/categories/new")
+        self.assertEqual(get_res.status_code, 200)
+        html = get_res.get_data(as_text=True)
+        self.assertLess(html.index('for="format"'), html.index('for="name"'))
+        self.assertLess(html.index('<option value="U14">'), html.index('<option value="U16">'))
+        self.assertLess(html.index('<option value="U16">'), html.index('<option value="U18">'))
+        self.assertNotIn("Coming Soon", html)
+
+        # Verify homepage Draw Formats has no Coming Soon tag
+        home_res = client.get("/")
+        self.assertEqual(home_res.status_code, 200)
+        self.assertNotIn("Coming Soon", home_res.get_data(as_text=True))
+
+        # Group Stage + Knockout without gender or age_category -> both default to Open
         response = client.post(
             f"/tournaments/{t.url_slug}/categories/new",
             data={
-                "name": "Men's Group Stage",
+                "name": "Team League Open",
                 "format": "group_stage",
-                "gender": "Mens",
-                "age_category": "Open",
             },
             follow_redirects=True,
         )
         self.assertEqual(response.status_code, 200)
-        # Should NOT have created a category
-        cat = Category.query.filter_by(tournament_id=t.id, name="Men's Group Stage").first()
-        self.assertIsNone(cat)
-        self.assertIn(
-            "Group Stage + Knockout is currently under development", response.get_data(as_text=True)
+        cat = Category.query.filter_by(tournament_id=t.id, name="Team League Open").first()
+        self.assertIsNotNone(cat)
+        self.assertEqual(cat.format, "group_stage")
+        self.assertEqual(cat.gender, "Open")
+        self.assertEqual(cat.age_category, "Open")
+
+        # Round Robin without gender or age_category -> both default to Open
+        rr_res = client.post(
+            f"/tournaments/{t.url_slug}/categories/new",
+            data={
+                "name": "Round Robin Open",
+                "format": "round_robin",
+                "teams_per_group": "4",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(rr_res.status_code, 200)
+        rr_cat = Category.query.filter_by(tournament_id=t.id, name="Round Robin Open").first()
+        self.assertIsNotNone(rr_cat)
+        self.assertEqual(rr_cat.gender, "Open")
+        self.assertEqual(rr_cat.age_category, "Open")
+
+        # Single Elimination with U16
+        se_res = client.post(
+            f"/tournaments/{t.url_slug}/categories/new",
+            data={
+                "name": "Boys U16 Singles",
+                "format": "single_elimination",
+                "gender": "Boys",
+                "age_category": "U16",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(se_res.status_code, 200)
+        se_cat = Category.query.filter_by(tournament_id=t.id, name="Boys U16 Singles").first()
+        self.assertIsNotNone(se_cat)
+        self.assertEqual(se_cat.gender, "Boys")
+        self.assertEqual(se_cat.age_category, "U16")
+
+    def test_combine_multiple_categories_merges_participants_and_deduplicates(self):
+        """Verify admin can combine 2+ setup categories, preserving unique players and registrations."""
+        from app.domain.models import Participant, Player, Registration, User
+
+        admin = User.query.filter_by(username="admin_combine_test").first()
+        if not admin:
+            admin = User(
+                username="admin_combine_test", email="admin_combine@test.com", role="admin"
+            )
+            admin.set_password("password123")
+            db.session.add(admin)
+            db.session.commit()
+
+        t = Tournament(name="Combine Cup", url_slug="combine-cup", status="setup", user_id=admin.id)
+        db.session.add(t)
+        db.session.flush()
+
+        c1 = Category(
+            tournament_id=t.id,
+            name="Boys U14",
+            format="single_elimination",
+            gender="Boys",
+            age_category="U14",
+            status="setup",
+        )
+        c2 = Category(
+            tournament_id=t.id,
+            name="Boys U16",
+            format="single_elimination",
+            gender="Boys",
+            age_category="U16",
+            status="setup",
+        )
+        db.session.add_all([c1, c2])
+        db.session.flush()
+
+        p_shared = Player(name="Shared Player", gender="Male", age_category="U14")
+        p_two = Player(name="U16 Player", gender="Male", age_category="U16")
+        db.session.add_all([p_shared, p_two])
+        db.session.flush()
+
+        db.session.add_all(
+            [
+                Participant(
+                    tournament_id=t.id, category_id=c1.id, player_id=p_shared.id, name=p_shared.name
+                ),
+                Participant(
+                    tournament_id=t.id, category_id=c2.id, player_id=p_shared.id, name=p_shared.name
+                ),
+                Participant(
+                    tournament_id=t.id, category_id=c2.id, player_id=p_two.id, name=p_two.name
+                ),
+                Registration(
+                    tournament_id=t.id,
+                    category_id=c1.id,
+                    user_id=admin.id,
+                    player_id=p_shared.id,
+                    status="approved",
+                ),
+                Registration(
+                    tournament_id=t.id,
+                    category_id=c2.id,
+                    user_id=admin.id,
+                    player_id=p_shared.id,
+                    status="approved",
+                ),
+                Registration(
+                    tournament_id=t.id,
+                    category_id=c2.id,
+                    user_id=admin.id,
+                    player_id=p_two.id,
+                    status="approved",
+                ),
+            ]
+        )
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["_user_id"] = str(admin.id)
+            sess["user_id"] = admin.id
+            sess["role"] = "admin"
+
+        manage_res = client.get(f"/tournaments/{t.url_slug}/manage")
+        self.assertEqual(manage_res.status_code, 200)
+        self.assertIn("Combine Categories", manage_res.get_data(as_text=True))
+        self.assertIn("team_doubles_championship", manage_res.get_data(as_text=True))
+
+        cat_manage_res = client.get(f"/tournaments/{t.url_slug}/categories/{c1.id}/manage")
+        self.assertEqual(cat_manage_res.status_code, 200)
+        self.assertIn("team_doubles_championship", cat_manage_res.get_data(as_text=True))
+
+        res = client.post(
+            f"/tournaments/{t.url_slug}/categories/combine",
+            data={
+                "category_ids": [str(c1.id), str(c2.id)],
+                "base_category_id": str(c1.id),
+                "combined_name": "Boys U14 + U16 Combined",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("Boys U14 + U16 Combined", res.get_data(as_text=True))
+
+        # c2 should be deleted; c1 renamed and holds 2 unique participants & 2 registrations
+        self.assertIsNone(db.session.get(Category, c2.id))
+        merged = db.session.get(Category, c1.id)
+        self.assertIsNotNone(merged)
+        self.assertEqual(merged.name, "Boys U14 + U16 Combined")
+        self.assertEqual(Participant.query.filter_by(category_id=c1.id).count(), 2)
+        self.assertEqual(
+            Registration.query.filter_by(tournament_id=t.id, category_id=c1.id).count(), 2
         )

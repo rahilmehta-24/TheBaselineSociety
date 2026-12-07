@@ -102,7 +102,9 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
             groups = build_seed_position_groups(size)
             for first_seed, expected_pos in checks:
                 grp = next(g for g in groups if first_seed in g["seeds"])
-                self.assertEqual(grp["positions"], expected_pos, f"Mismatch for {size}-draw seed {first_seed}")
+                self.assertEqual(
+                    grp["positions"], expected_pos, f"Mismatch for {size}-draw seed {first_seed}"
+                )
 
     def test_02_16_draw_with_4_seeds_exact_placement_and_randomization(self):
         _, _, players = self._make_players(16, seed_count=4, prefix="D16")
@@ -124,7 +126,9 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
         configs = [(8, 4), (16, 4), (32, 8), (64, 16), (128, 16)]
         for size, s_cnt in configs:
             _, _, players = self._make_players(size, seed_count=s_cnt, prefix=f"S{size}")
-            plan = generate_draw_plan(players, draw_size=size, seed_count=s_cnt, rng_seed=f"SEED-{size}")
+            plan = generate_draw_plan(
+                players, draw_size=size, seed_count=s_cnt, rng_seed=f"SEED-{size}"
+            )
             self.assertEqual(plan["draw_size"], size)
             self.assertEqual(len(plan["bye_positions"]), 0)
             self.assertEqual(len([m for m in plan["matches"] if m["round"] == 1]), size // 2)
@@ -152,7 +156,9 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
         self.assertEqual(len(plan["bye_positions"]), 5)
         r1_byes = [m for m in plan["matches"] if m["round"] == 1 and m["is_bye"]]
         self.assertEqual(len(r1_byes), 5)
-        self.assertTrue(all(m["status"] == "completed" and m["winner_id"] is not None for m in r1_byes))
+        self.assertTrue(
+            all(m["status"] == "completed" and m["winner_id"] is not None for m in r1_byes)
+        )
         r2_prefilled = sum(
             (1 if m["participant1_id"] else 0) + (1 if m["participant2_id"] else 0)
             for m in plan["matches"]
@@ -185,7 +191,9 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
     def test_07_doubles_elimination_reuses_engine(self):
         _, cat, players = self._make_players(14, seed_count=4, prefix="DBL")
         cat.format = "doubles_elimination"
-        matches = DoublesEliminationFormat.generate(cat, players, draw_size=16, seed_count=4, rng_seed="DBL-16")
+        matches = DoublesEliminationFormat.generate(
+            cat, players, draw_size=16, seed_count=4, rng_seed="DBL-16"
+        )
         self.assertEqual(len([m for m in matches if m["round"] == 1]), 8)
         self.assertEqual(len([m for m in matches if m["round"] == 1 and m["is_bye"]]), 2)
 
@@ -206,20 +214,33 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
             self.assertEqual(Match.query.filter_by(category_id=cat.id, round=1).count(), 8)
 
             # Publish draw -> locks it
-            pub = client.post(f"/tournaments/{t.url_slug}/categories/{cat.id}/toggle-publish", follow_redirects=True)
+            pub = client.post(
+                f"/tournaments/{t.url_slug}/categories/{cat.id}/toggle-publish",
+                follow_redirects=True,
+            )
             self.assertEqual(pub.status_code, 200)
             db.session.refresh(cat)
             self.assertTrue(cat.draw_published)
 
             # Attempt redraw WITHOUT confirm_redraw & reason -> blocked, original matches preserved
-            before_ids = [m.participant1_id for m in Match.query.filter_by(category_id=cat.id, round=1).order_by(Match.match_number).all()]
+            before_ids = [
+                m.participant1_id
+                for m in Match.query.filter_by(category_id=cat.id, round=1)
+                .order_by(Match.match_number)
+                .all()
+            ]
             blk = client.post(
                 f"/tournaments/{t.url_slug}/categories/{cat.id}/regenerate-draw",
                 data={"draw_size": "16", "seed_count": "4", "rng_seed": "CTRL-SEED-2"},
                 follow_redirects=True,
             )
             self.assertIn("Published draws are locked", blk.get_data(as_text=True))
-            after_ids = [m.participant1_id for m in Match.query.filter_by(category_id=cat.id, round=1).order_by(Match.match_number).all()]
+            after_ids = [
+                m.participant1_id
+                for m in Match.query.filter_by(category_id=cat.id, round=1)
+                .order_by(Match.match_number)
+                .all()
+            ]
             self.assertEqual(before_ids, after_ids)
 
             # Authorized redraw WITH confirm_redraw & reason -> succeeds and logs AuditLog
@@ -236,7 +257,9 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
             )
             self.assertEqual(ok.status_code, 200)
             audit = (
-                AuditLog.query.filter_by(action_type="SINGLE_ELIM_DRAW_REGENERATED", target_id=cat.id)
+                AuditLog.query.filter_by(
+                    action_type="SINGLE_ELIM_DRAW_REGENERATED", target_id=cat.id
+                )
                 .order_by(AuditLog.id.desc())
                 .first()
             )

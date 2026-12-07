@@ -1,0 +1,126 @@
+{% if category.format == 'team_doubles_championship' and not is_export %}
+<div class="card" style="margin-bottom: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; box-shadow: var(--shadow-sm);">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
+    <div>
+      <h2 style="margin: 0; font-family: var(--font-display); font-size: 1.5rem; color: var(--accent-primary);">Team Doubles Championship (3-Player Squad)</h2>
+      <p style="margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--text-secondary);">
+        Scoring: Points-based (Target 21 &bull; Win by 2 &bull; Cap 25) &bull; Dummy slots always sit OUT (no chit draw) &bull; Suspended matches keep lineup &amp; score.
+      </p>
+    </div>
+    {% if is_admin_viewer %}
+    <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0; display: inline-flex; gap: 0.5rem; align-items: center;">
+      <input type="hidden" name="action" value="form_squads">
+      <input type="number" name="num_groups" value="2" min="1" max="8" class="form-input form-input-sm" style="width: 65px;" title="Number of groups">
+      <button type="submit" class="btn btn-primary btn-sm">Form 3-Player Squads</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <!-- Admin-Only Tiers / Buckets (Hidden from Captains, Players, Umpires, Public) -->
+  {% if is_admin_viewer %}
+  <div style="margin-bottom: 1.15rem; padding: 0.9rem 1rem; border-radius: var(--radius-md); background: var(--bg-secondary); border: 1px solid var(--border-color);">
+    <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.5rem;">
+      Admin-Only Buckets (Hidden from Non-Admin Roles)
+    </div>
+    {% if tdc_buckets %}
+    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+      {% for b in tdc_buckets %}
+      <span style="padding: 0.25rem 0.65rem; border-radius: 9999px; background: var(--bg-card); border: 1px solid var(--border-color); font-size: 0.82rem;">
+        <strong style="color: var(--accent-primary);">Bucket {{ b.bucket }}</strong> &bull; {{ b.player_name }}
+      </span>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="font-size: 0.84rem; color: var(--text-muted);">No player buckets assigned yet.</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Stage Scoring Configuration -->
+  {% if tdc_stage_scoring %}
+  <div style="margin-bottom: 1.15rem; overflow-x: auto;">
+    <table style="width: 100%; border-collapse: collapse; font-size: 0.85rem;">
+      <thead>
+        <tr style="background: var(--bg-secondary); text-align: left;">
+          <th style="padding: 0.5rem 0.75rem;">Stage</th>
+          <th style="padding: 0.5rem 0.75rem;">Mode</th>
+          <th style="padding: 0.5rem 0.75rem;">Target</th>
+          <th style="padding: 0.5rem 0.75rem;">Win Margin</th>
+          <th style="padding: 0.5rem 0.75rem;">Cap</th>
+          {% if is_admin_viewer %}<th style="padding: 0.5rem 0.75rem;">Update</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for sk, slabel in [('group', 'Group Stage'), ('semifinal', 'Semi-Finals'), ('final', 'Final')] %}
+        {% set sc = tdc_stage_scoring[sk] %}
+        <tr style="border-bottom: 1px solid var(--border-color);">
+          <td style="padding: 0.5rem 0.75rem;"><strong>{{ slabel }}</strong></td>
+          <td style="padding: 0.5rem 0.75rem;">{{ sc.mode | title }}</td>
+          <td style="padding: 0.5rem 0.75rem;">{{ sc.target }}</td>
+          <td style="padding: 0.5rem 0.75rem;">+{{ sc.margin }}</td>
+          <td style="padding: 0.5rem 0.75rem;">{{ sc.cap }}</td>
+          {% if is_admin_viewer %}
+          <td style="padding: 0.5rem 0.75rem;">
+            <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}" style="display: inline-flex; gap: 4px; align-items: center; margin: 0;">
+              <input type="hidden" name="action" value="update_stage_scoring">
+              <input type="hidden" name="stage_key" value="{{ sk }}">
+              <input type="hidden" name="mode" value="{{ sc.mode }}">
+              <input type="number" name="target" value="{{ sc.target }}" min="11" max="30" class="form-input form-input-sm" style="width: 55px;">
+              <input type="number" name="margin" value="{{ sc.margin }}" min="1" max="5" class="form-input form-input-sm" style="width: 48px;">
+              <input type="number" name="cap" value="{{ sc.cap }}" min="15" max="40" class="form-input form-input-sm" style="width: 55px;">
+              <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <!-- 3-Player Squads -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.85rem;">
+    {% for team in category.participants %}
+    <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem; background: var(--bg-secondary);">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+        <strong>{{ team.name }}</strong>
+        <span style="font-size: 0.74rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: {% if team.dummy_active %}rgba(201,165,92,0.2){% else %}rgba(16,185,129,0.14){% endif %}; color: {% if team.dummy_active %}#7A5F1E{% else %}#047857{% endif %};">
+          {{ 'Dummy Active (No Chit)' if team.dummy_active else '3 Real (Chit Active)' }}
+        </span>
+      </div>
+      {% for tm in team.team_members | sort(attribute='roster_order') %}
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 0.35rem 0.55rem; border-radius: 6px; background: var(--bg-card); border: 1px solid var(--border-color); margin-bottom: 0.35rem; font-size: 0.82rem;">
+        <span>
+          {% if tm.player and tm.player.is_dummy %}
+          <strong style="color: #7A5F1E;">[Dummy OUT]</strong> {{ tm.player.name }}
+          {% else %}
+          {% if is_admin_viewer and tm.tier %}<span style="font-weight: 700; color: var(--accent-primary);">[{{ tm.tier }}]</span> {% endif %}
+          {{ tm.player.name if tm.player else 'Player' }}
+          {% if tm.is_absent %}<em style="color: #B45309;">(Absent)</em>{% endif %}
+          {% if tm.is_unfit %}<em style="color: #991B1B;">(Unfit)</em>{% endif %}
+          {% endif %}
+        </span>
+        {% if is_admin_viewer and tm.player and not tm.player.is_dummy %}
+        <div style="display: inline-flex; gap: 4px;">
+          <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
+            <input type="hidden" name="action" value="toggle_member_flag">
+            <input type="hidden" name="team_member_id" value="{{ tm.id }}">
+            <input type="hidden" name="flag" value="is_absent">
+            <button type="submit" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 0.72rem;">{{ 'Present' if tm.is_absent else 'Absent' }}</button>
+          </form>
+          <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
+            <input type="hidden" name="action" value="toggle_member_flag">
+            <input type="hidden" name="team_member_id" value="{{ tm.id }}">
+            <input type="hidden" name="flag" value="is_unfit">
+            <button type="submit" class="btn btn-secondary btn-sm" style="padding: 1px 6px; font-size: 0.72rem;">{{ 'Fit' if tm.is_unfit else 'Unfit' }}</button>
+          </form>
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}

@@ -20,6 +20,7 @@ For in-depth mathematical specifications, bracket trees, seeding algorithms, and
 - [Round Robin Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/ROUND_ROBIN.md)
 - [Doubles Round Robin Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/DOUBLES_ROUND_ROBIN.md)
 - [Group Stage + Knockout Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/GROUP_STAGE.md)
+- [Team Doubles Championship (3-Player Squad) Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/Team%20Doubles%20Championship.md)
 
 ### 2.1 Single Elimination (Knockout)
 A standard knockout bracket where a player is eliminated after a single match loss.
@@ -49,6 +50,11 @@ Specially engineered for club, corporate, and inter-team racquet sports leagues:
 - **Summation Scoring Rule ($T=7$ default):** Every rubber is played to exactly $T$ total games ($G_1 + G_2 = T$). At $(T-1)/2$ each (e.g., `3–3`), an automatic 7-point tiebreak decides the final game (winning score `4–3`). Walkovers and mid-match retirements award all remaining unplayed games to the non-retiring team.
 - **Tie Win Condition:** For $R = S + D$ rubbers, a total of $R \times T$ games are contested (default $3 \times 7 = 21$), and the first team to accumulate $\lfloor (R \times T) / 2 \rfloor + 1$ games (11 by default) wins the tie. Organizers can save partial live rubber progress or auto-complete ties directly via the inline `Save Score Progress ✓` control.
 - **Standings Tiebreakers:** 1) Total Team Match Wins, 2) Head-to-Head between tied teams, 3) Total Games Differential, 4) Total Games Won.
+
+### 2.4 Team Doubles Championship (3-Player Squad)
+- **Squad & Bucket Setup:** Entrants are placed into Admin-only Buckets (`A`, `B`, `C`) and grouped into 3-player squads (2-player squads receive an automatic `Dummy` slot). Admins can swap players between squads prior to match start.
+- **Lineup Selection (Chit / OUT):** Before each doubles match, one player per squad is designated `OUT` either via Chit draw (`chit_draw`) or automatic rule (`absent`, `unfit`, or `dummy`), leaving the remaining 2 players to compete.
+- **Scoring & Suspension:** Uses stage-wise Points scoring (default `21`, win by `2`, cap `25`) and supports suspending/resuming in-progress matches without losing locked lineups or partial scores.
 
 ## 3. Match Scoring Modes
 

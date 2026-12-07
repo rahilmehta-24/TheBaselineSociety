@@ -166,7 +166,9 @@ def validate_draw_plan(
     Section 7 comprehensive validation returning a list of error strings (empty if valid).
     """
     errors: list[str] = []
-    if draw_size not in SUPPORTED_DRAW_SIZES and not (len(participants) <= 4 and draw_size in (2, 4)):
+    if draw_size not in SUPPORTED_DRAW_SIZES and not (
+        len(participants) <= 4 and draw_size in (2, 4)
+    ):
         errors.append(f"Invalid draw size: {draw_size}.")
 
     if len(participants) > draw_size:
@@ -212,12 +214,16 @@ def validate_draw_plan(
     for bp in bye_positions:
         opp = _opponent_position(bp)
         if slots.get(opp) is None:
-            errors.append(f"Invalid BYE allocation at position {bp}: opponent position {opp} is also BYE.")
+            errors.append(
+                f"Invalid BYE allocation at position {bp}: opponent position {opp} is also BYE."
+            )
 
     # Validate Round 1 pairing & round progression
     r1_matches = [m for m in matches if m["round"] == 1]
     if len(r1_matches) != draw_size // 2:
-        errors.append(f"Invalid Round 1 match count: expected {draw_size // 2}, got {len(r1_matches)}.")
+        errors.append(
+            f"Invalid Round 1 match count: expected {draw_size // 2}, got {len(r1_matches)}."
+        )
     r1_player_ids: list[int] = []
     for m in r1_matches:
         if m["participant1_id"] is not None:
@@ -323,9 +329,7 @@ def generate_draw_plan(
             )
 
     # 2. Allocate BYEs (highest seeds first, then evenly across remaining matches)
-    bye_positions = allocate_byes(
-        resolved_size, n_players, set(slots.keys()), seed_to_position
-    )
+    bye_positions = allocate_byes(resolved_size, n_players, set(slots.keys()), seed_to_position)
     for bp in bye_positions:
         slots[bp] = None
 

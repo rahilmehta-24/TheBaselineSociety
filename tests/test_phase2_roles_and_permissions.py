@@ -70,10 +70,12 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
             pass
 
     def setUp(self):
+        db.session.remove()
         db.create_all()
 
     def tearDown(self):
         db.session.rollback()
+        db.session.remove()
         db.drop_all()
 
     def _login(self, username, password="password123"):

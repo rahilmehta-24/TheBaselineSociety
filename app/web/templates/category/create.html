@@ -20,50 +20,13 @@
 
     <form method="POST" class="form-card">
         <div class="form-group">
-            <label for="name">Category Name *</label>
-            <input type="text" id="name" name="name" class="form-input" minlength="2" maxlength="80"
-                placeholder="e.g., Men's Singles, Women's Doubles" required>
-        </div>
-
-        <div class="form-group" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem;">
-            <div>
-                <label for="gender">Gender *</label>
-                <select id="gender" name="gender" class="form-input" required onchange="toggleAgeCategory(this, 'age_category')">
-                    <option value="">Select Gender</option>
-                    <option value="Boys">Boys</option>
-                    <option value="Girls">Girls</option>
-                    <option value="Mens">Mens</option>
-                    <option value="Womens">Womens</option>
-                    <option value="Mix">Mix</option>
-                </select>
-                <small>Used for leaderboard filtering</small>
-            </div>
-            <div>
-                <label for="age_category">Age Category *</label>
-                <select id="age_category" name="age_category" class="form-input" required>
-                    <option value="">Select Age</option>
-                    <option value="U8">U8</option>
-                    <option value="U10">U10</option>
-                    <option value="U12">U12</option>
-                    <option value="U14">U14</option>
-                    <option value="U18">U18</option>
-                    <option value="Open">Open</option>
-                </select>
-                <small>Used for leaderboard filtering</small>
-            </div>
-        </div>
-
-        <div class="form-group">
             <label for="format">Tournament Format *</label>
             <select id="format" name="format" class="form-input" required onchange="toggleGroupStageFields()">
                 <option value="">Select a format</option>
                 <option value="single_elimination">Knockout (Single Elimination)</option>
-                {% if current_user and current_user.role == 'superadmin' %}
                 <option value="group_stage">Group Stage + Knockout (Team League)</option>
-                {% else %}
-                <option value="group_stage" disabled style="color: var(--text-muted);">Group Stage + Knockout (Under Development — Coming Soon)</option>
-                {% endif %}
                 <option value="round_robin">Round Robin (League)</option>
+                <option value="team_doubles_championship">Team Doubles Championship (3-Player Squad)</option>
             </select>
         </div>
 
@@ -87,6 +50,41 @@
                         <small style="display: block; color: var(--text-secondary); margin-top: 2px;">Checked: Players must register with a partner. Unchecked: Singular entries are accepted and the admin pairs players before draws are generated.</small>
                     </span>
                 </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="name">Category Name *</label>
+            <input type="text" id="name" name="name" class="form-input" minlength="2" maxlength="80"
+                placeholder="e.g., Men's Singles, Women's Doubles" required>
+        </div>
+
+        <div id="gender-age-row" class="form-group" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem;">
+            <div id="gender-field-wrap">
+                <label for="gender">Gender *</label>
+                <select id="gender" name="gender" class="form-input" required onchange="toggleAgeCategory(this, 'age_category')">
+                    <option value="">Select Gender</option>
+                    <option value="Boys">Boys</option>
+                    <option value="Girls">Girls</option>
+                    <option value="Mens">Mens</option>
+                    <option value="Womens">Womens</option>
+                    <option value="Mix">Mix</option>
+                </select>
+                <small>Used for leaderboard filtering</small>
+            </div>
+            <div>
+                <label for="age_category">Age Category *</label>
+                <select id="age_category" name="age_category" class="form-input" required>
+                    <option value="">Select Age</option>
+                    <option value="U8">U8</option>
+                    <option value="U10">U10</option>
+                    <option value="U12">U12</option>
+                    <option value="U14">U14</option>
+                    <option value="U16">U16</option>
+                    <option value="U18">U18</option>
+                    <option value="Open">Open</option>
+                </select>
+                <small>Used for leaderboard filtering</small>
             </div>
         </div>
 
@@ -483,6 +481,32 @@
 
     function toggleGroupStageFields() {
         const format = document.getElementById('format').value;
+        const genderWrap = document.getElementById('gender-field-wrap');
+        const genderAgeRow = document.getElementById('gender-age-row');
+        const genderSelect = document.getElementById('gender');
+        const ageSelect = document.getElementById('age_category');
+        const isLeagueFormat = (
+            format === 'round_robin' ||
+            format === 'group_stage' ||
+            format === 'team_doubles_championship'
+        );
+        if (genderAgeRow && genderSelect && ageSelect) {
+            if (isLeagueFormat) {
+                genderAgeRow.style.display = 'none';
+                genderSelect.required = false;
+                genderSelect.disabled = true;
+                genderSelect.value = '';
+                ageSelect.required = false;
+                ageSelect.disabled = true;
+                ageSelect.value = '';
+            } else {
+                genderAgeRow.style.display = 'grid';
+                genderSelect.required = true;
+                genderSelect.disabled = false;
+                ageSelect.disabled = false;
+                toggleAgeCategory(genderSelect, 'age_category');
+            }
+        }
         const groupFields = document.getElementById('group-stage-fields');
         const totalGamesFields = document.getElementById('total-games-fields');
         const scoringFormatSelect = document.getElementById('scoring_format');

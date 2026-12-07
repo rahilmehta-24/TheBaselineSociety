@@ -1,0 +1,274 @@
+"""Acceptance Test Suite for Team Doubles Championship (3-Player Squad: Update Pack 3)."""
+
+import json
+import os
+import tempfile
+import unittest
+from datetime import date
+
+from app import create_app
+from app.domain.models import (
+    AuditLog,
+    Category,
+    Group,
+    Match,
+    Player,
+    PlayerCategoryTier,
+    Tournament,
+    User,
+    db,
+)
+from app.services.format_engine import TOURNAMENT_FORMATS
+from app.services.format_engine.team_doubles_championship.logic import (
+    TeamDoublesChampionshipFormat,
+)
+
+
+class TeamDoublesChampionshipTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.db_fd, cls.db_path = tempfile.mkstemp(suffix=".db")
+        os.close(cls.db_fd)
+
+        class TestConfig:
+            TESTING = True
+            SECRET_KEY = "test-secret-key"
+            JWT_SECRET_KEY = "jwt-test-secret"
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{cls.db_path}"
+            SQLALCHEMY_TRACK_MODIFICATIONS = False
+            WTF_CSRF_ENABLED = False
+            UPLOAD_FOLDER = tempfile.mkdtemp()
+
+        cls.app = create_app(TestConfig)
+        cls.app_context = cls.app.app_context()
+        cls.app_context.push()
+        db.create_all()
+
+        cls.admin = User(username="tdc_admin", email="tdc_admin@test.com", role="admin")
+        cls.admin.set_password("pass123")
+        cls.player_user = User(username="tdc_player", email="tdc_player@test.com", role="user")
+        cls.player_user.set_password("pass123")
+        db.session.add_all([cls.admin, cls.player_user])
+        db.session.commit()
+
+    @classmethod
+    def tearDownClass(cls):
+        db.session.remove()
+        db.drop_all()
+        cls.app_context.pop()
+        if os.path.exists(cls.db_path):
+            os.remove(cls.db_path)
+
+    def _setup_category(self, slug: str, num_a=2, num_b=2, num_c=1):
+        t = Tournament(
+            name=f"TDC {slug}",
+            url_slug=slug,
+            user_id=self.admin.id,
+            start_date=date(2026, 9, 10),
+            end_date=date(2026, 9, 12),
+            num_courts=2,
+            is_published=True,
+        )
+        db.session.add(t)
+        db.session.flush()
+        cat = Category(
+            tournament_id=t.id,
+            name="Team Doubles Championship",
+            format="team_doubles_championship",
+            scoring_format="points",
+            points_to_win=21,
+            win_by_margin=2,
+            score_cap=25,
+            max_players_per_team=3,
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        for bucket, cnt in (("A", num_a), ("B", num_b), ("C", num_c)):
+            for i in range(1, cnt + 1):
+                pl = Player(name=f"{slug}-{bucket}{i}", gender="Male", age_category="Open")
+                db.session.add(pl)
+                db.session.flush()
+                db.session.add(PlayerCategoryTier(category_id=cat.id, player_id=pl.id, tier=bucket))
+        db.session.commit()
+        return t, cat
+
+    def test_01_registered_in_tournament_formats_and_scoring_defaults(self):
+        self.assertIn("team_doubles_championship", TOURNAMENT_FORMATS)
+        _, cat = self._setup_category("tdc-t01")
+        cfg = TeamDoublesChampionshipFormat.get_stage_scoring(cat)
+        for st in ("group", "semifinal", "final"):
+            self.assertEqual(cfg[st]["mode"], "points")
+            self.assertEqual(cfg[st]["target"], 21)
+            self.assertEqual(cfg[st]["margin"], 2)
+            self.assertEqual(cfg[st]["cap"], 25)
+
+    def test_02_bucket_labels_admin_only(self):
+        t, cat = self._setup_category("tdc-t02")
+        admin_buckets = TeamDoublesChampionshipFormat.serialize_buckets_for_role(
+            cat.id, is_admin=True
+        )
+        public_buckets = TeamDoublesChampionshipFormat.serialize_buckets_for_role(
+            cat.id, is_admin=False
+        )
+        self.assertTrue(all("bucket" in b for b in admin_buckets))
+        self.assertTrue(all("bucket" not in b for b in public_buckets))
+
+        with self.app.test_client() as client:
+            pub_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}")
+            self.assertEqual(pub_resp.status_code, 200)
+            self.assertNotIn("Admin-Only Buckets", pub_resp.get_data(as_text=True))
+
+    def test_03_dummy_slot_created_for_2_real_players_and_always_out(self):
+        t, cat = self._setup_category("tdc-t03", num_a=2, num_b=2, num_c=1)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        self.assertEqual(len(teams), 2)
+        t1, t2 = teams[0], teams[1]
+        self.assertEqual(t1.real_player_count, 3)
+        self.assertFalse(t1.dummy_active)
+        self.assertEqual(t2.real_player_count, 2)
+        self.assertTrue(t2.dummy_active)
+        self.assertEqual(len(t2.team_members), 3)
+
+        grp = Group.query.filter_by(category_id=cat.id).first()
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            participant1_id=t1.id,
+            participant2_id=t2.id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+        )
+        db.session.add(m)
+        db.session.commit()
+
+        res = TeamDoublesChampionshipFormat.start_match_with_lineup(m)
+        self.assertFalse(res["walkover"])
+        self.assertEqual(m.no_draw_reason, "DUMMY")
+        out2 = db.session.get(Player, m.p2_out_player_id)
+        self.assertTrue(out2.is_dummy)
+
+    def test_04_dummy_replacement_window_and_admin_override(self):
+        t, cat = self._setup_category("tdc-t04", num_a=2, num_b=2, num_c=0)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        t1, t2 = teams[0], teams[1]
+
+        rep1 = Player(name="Replacement One", gender="Male", age_category="Open")
+        rep2 = Player(name="Replacement Two", gender="Male", age_category="Open")
+        db.session.add_all([rep1, rep2])
+        db.session.commit()
+
+        # Pre-match replacement allowed & logged
+        TeamDoublesChampionshipFormat.replace_dummy_with_real_player(
+            t1, cat.id, rep1, self.admin.id, "Pre-match addition"
+        )
+        self.assertFalse(t1.dummy_active)
+        self.assertEqual(t1.real_player_count, 3)
+
+        # Start t2's first match -> post-match replacement blocked without override
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=t1.id,
+            participant2_id=t2.id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+            status="in_progress",
+        )
+        db.session.add(m)
+        db.session.commit()
+
+        with self.assertRaises(ValueError):
+            TeamDoublesChampionshipFormat.replace_dummy_with_real_player(
+                t2, cat.id, rep2, self.admin.id, "", admin_override=False
+            )
+
+        TeamDoublesChampionshipFormat.replace_dummy_with_real_player(
+            t2, cat.id, rep2, self.admin.id, "Approved late replacement", admin_override=True
+        )
+        self.assertEqual(t2.real_player_count, 3)
+        audit = AuditLog.query.filter_by(
+            action_type="TEAM_DOUBLES_DUMMY_REPLACED", target_id=t2.id
+        ).first()
+        self.assertIsNotNone(audit)
+        self.assertTrue(json.loads(audit.details)["admin_override"])
+
+    def test_05_dummy_plus_unfit_triggers_walkover_d3(self):
+        t, cat = self._setup_category("tdc-t05", num_a=2, num_b=2, num_c=1)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        t1, t2 = teams[0], teams[1]
+        # t2 has 2 real + 1 dummy; mark 1 real unfit -> <2 fit real -> walkover to t1
+        real_tm = next(m for m in t2.team_members if not m.player.is_dummy)
+        real_tm.is_unfit = True
+        grp = Group.query.filter_by(category_id=cat.id).first()
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            participant1_id=t1.id,
+            participant2_id=t2.id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+        )
+        db.session.add(m)
+        db.session.commit()
+        res = TeamDoublesChampionshipFormat.start_match_with_lineup(m)
+        self.assertTrue(res["walkover"])
+        self.assertEqual(res["winner_id"], t1.id)
+        self.assertEqual(m.status, "completed")
+
+    def test_06_absent_real_player_treated_as_temp_dummy_d5(self):
+        t, cat = self._setup_category("tdc-t06", num_a=2, num_b=2, num_c=2)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        t1, t2 = teams[0], teams[1]
+        abs_tm = t1.team_members[0]
+        abs_tm.is_absent = True
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=t1.id,
+            participant2_id=t2.id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+        )
+        db.session.add(m)
+        db.session.commit()
+        res = TeamDoublesChampionshipFormat.start_match_with_lineup(m)
+        self.assertFalse(res["walkover"])
+        self.assertEqual(m.no_draw_reason, "ABSENT")
+        self.assertEqual(m.p1_out_player_id, abs_tm.player_id)
+
+    def test_07_suspended_match_preserves_lineup_and_score_and_resumes(self):
+        t, cat = self._setup_category("tdc-t07", num_a=2, num_b=2, num_c=2)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        t1, t2 = teams[0], teams[1]
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=t1.id,
+            participant2_id=t2.id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+        )
+        db.session.add(m)
+        db.session.commit()
+        TeamDoublesChampionshipFormat.start_match_with_lineup(m)
+        m.score1 = "14"
+        m.score2 = "12"
+        db.session.commit()
+
+        saved_p1 = (m.p1_player1_id, m.p1_player2_id, m.p1_out_player_id)
+        TeamDoublesChampionshipFormat.suspend_match(m)
+        self.assertEqual(m.status, "suspended")
+        self.assertEqual((m.score1, m.score2), ("14", "12"))
+
+        TeamDoublesChampionshipFormat.resume_match(m)
+        self.assertEqual(m.status, "in_progress")
+        self.assertEqual((m.score1, m.score2), ("14", "12"))
+        self.assertEqual((m.p1_player1_id, m.p1_player2_id, m.p1_out_player_id), saved_p1)

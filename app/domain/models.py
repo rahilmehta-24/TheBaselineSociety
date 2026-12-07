@@ -56,9 +56,7 @@ class Tournament(db.Model):
     )  # JSON mapping date -> {"start": "HH:MM", "end": "HH:MM"}
     avg_match_duration = db.Column(db.Integer, default=40)  # minutes
     court_buffer_minutes = db.Column(db.Integer, default=6)  # court changeover minutes
-    min_rest_minutes = db.Column(
-        db.Integer, default=15
-    )  # rest buffer between matches for player
+    min_rest_minutes = db.Column(db.Integer, default=15)  # rest buffer between matches for player
     max_matches_per_player_day = db.Column(
         db.Integer, default=3
     )  # safety match capping per day per player
@@ -170,6 +168,7 @@ class Category(db.Model):
     planning_duration_minutes = db.Column(db.Integer, nullable=True)
     draw_published = db.Column(db.Boolean, default=False, nullable=False)
     require_partner_on_registration = db.Column(db.Boolean, default=True, nullable=False)
+    stage_scoring_config = db.Column(db.Text, nullable=True)
 
     # Relationships
     participants = db.relationship(
@@ -263,8 +262,17 @@ class Participant(db.Model):
     # Payment info
     payment_status = db.Column(db.String(20), default="paid")
     payment_method = db.Column(db.String(50), nullable=True)  # online, cash, free
+    dummy_active = db.Column(db.Boolean, default=False, nullable=False)
 
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    @property
+    def real_player_count(self) -> int:
+        return sum(
+            1
+            for m in (self.team_members or [])
+            if m.player and not getattr(m.player, "is_dummy", False)
+        )
 
     @property
     def captain_name(self):
@@ -355,6 +363,9 @@ class Match(db.Model):
     p1_player2_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
     p2_player1_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
     p2_player2_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
+    p1_out_player_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
+    p2_out_player_id = db.Column(db.Integer, db.ForeignKey("players.id"), nullable=True)
+    no_draw_reason = db.Column(db.String(30), nullable=True)  # 'DUMMY', 'ABSENT', or None
 
     # Relationships for participants
     participant1 = db.relationship(
@@ -542,6 +553,7 @@ class Player(db.Model):
     primary_sport = db.Column(db.String(50), default="Tennis")
     skill_level = db.Column(db.String(20), nullable=True)
     preferred_competition_category = db.Column(db.String(50), nullable=True)
+    is_dummy = db.Column(db.Boolean, default=False, nullable=False)
 
     # Relationships
     tournament_records = db.relationship(
@@ -654,6 +666,8 @@ class TeamMember(db.Model):
     role = db.Column(db.String(20), default="member")  # 'captain', 'vice_captain', 'member'
     tier = db.Column(db.String(10))  # 'A', 'B', 'C', 'D', 'E'
     roster_order = db.Column(db.Integer, default=1)  # 1 to 5
+    is_absent = db.Column(db.Boolean, default=False, nullable=False)
+    is_unfit = db.Column(db.Boolean, default=False, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
 
     participant = db.relationship(

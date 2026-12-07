@@ -604,9 +604,10 @@ def _sanitize_inline_style(style_val: str) -> str:
             safe_props.append(f"font-weight: {val_clean.lower()}")
         elif prop_clean == "font-style" and _RE_SAFE_FONT_STYLE.match(val_clean):
             safe_props.append(f"font-style: {val_clean.lower()}")
-        elif prop_clean in ("text-decoration", "text-decoration-line") and _RE_SAFE_TEXT_DECOR.match(
-            val_clean
-        ):
+        elif prop_clean in (
+            "text-decoration",
+            "text-decoration-line",
+        ) and _RE_SAFE_TEXT_DECOR.match(val_clean):
             safe_props.append(f"text-decoration: {val_clean.lower()}")
         elif prop_clean == "text-align" and _RE_SAFE_ALIGN.match(val_clean):
             safe_props.append(f"text-align: {val_clean.lower()}")

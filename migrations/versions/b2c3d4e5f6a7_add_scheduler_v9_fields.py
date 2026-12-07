@@ -25,7 +25,9 @@ def upgrade():
     with op.batch_alter_table("tournaments", schema=None) as batch_op:
         if "timezone" not in t_cols:
             batch_op.add_column(
-                sa.Column("timezone", sa.String(length=64), server_default="Asia/Kolkata", nullable=True)
+                sa.Column(
+                    "timezone", sa.String(length=64), server_default="Asia/Kolkata", nullable=True
+                )
             )
         if "court_availability" not in t_cols:
             batch_op.add_column(sa.Column("court_availability", sa.Text(), nullable=True))
@@ -39,15 +41,24 @@ def upgrade():
             )
         if "presentation_gap_minutes" not in t_cols:
             batch_op.add_column(
-                sa.Column("presentation_gap_minutes", sa.Integer(), server_default="15", nullable=True)
+                sa.Column(
+                    "presentation_gap_minutes", sa.Integer(), server_default="15", nullable=True
+                )
             )
         if "third_place_gap_minutes" not in t_cols:
             batch_op.add_column(
-                sa.Column("third_place_gap_minutes", sa.Integer(), server_default="30", nullable=True)
+                sa.Column(
+                    "third_place_gap_minutes", sa.Integer(), server_default="30", nullable=True
+                )
             )
         if "championship_final_court" not in t_cols:
             batch_op.add_column(
-                sa.Column("championship_final_court", sa.String(length=100), server_default="Court 1", nullable=True)
+                sa.Column(
+                    "championship_final_court",
+                    sa.String(length=100),
+                    server_default="Court 1",
+                    nullable=True,
+                )
             )
         if "published_order_days" not in t_cols:
             batch_op.add_column(sa.Column("published_order_days", sa.Text(), nullable=True))
@@ -56,7 +67,12 @@ def upgrade():
     with op.batch_alter_table("categories", schema=None) as batch_op:
         if "scheduling_profile" not in c_cols:
             batch_op.add_column(
-                sa.Column("scheduling_profile", sa.String(length=30), server_default="organizer", nullable=True)
+                sa.Column(
+                    "scheduling_profile",
+                    sa.String(length=30),
+                    server_default="organizer",
+                    nullable=True,
+                )
             )
         if "is_championship" not in c_cols:
             batch_op.add_column(
@@ -66,7 +82,12 @@ def upgrade():
             batch_op.add_column(sa.Column("preferred_completion_day", sa.Integer(), nullable=True))
         if "qf_scheduling" not in c_cols:
             batch_op.add_column(
-                sa.Column("qf_scheduling", sa.String(length=20), server_default="configurable", nullable=True)
+                sa.Column(
+                    "qf_scheduling",
+                    sa.String(length=20),
+                    server_default="configurable",
+                    nullable=True,
+                )
             )
         if "sf_final_day" not in c_cols:
             batch_op.add_column(
@@ -77,7 +98,9 @@ def upgrade():
                 sa.Column("finals_final_day", sa.Boolean(), server_default=sa.true(), nullable=True)
             )
         if "max_matches_per_player_day" not in c_cols:
-            batch_op.add_column(sa.Column("max_matches_per_player_day", sa.Integer(), nullable=True))
+            batch_op.add_column(
+                sa.Column("max_matches_per_player_day", sa.Integer(), nullable=True)
+            )
         if "planning_duration_minutes" not in c_cols:
             batch_op.add_column(sa.Column("planning_duration_minutes", sa.Integer(), nullable=True))
 
