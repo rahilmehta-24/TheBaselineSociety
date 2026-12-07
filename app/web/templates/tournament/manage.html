@@ -127,9 +127,16 @@
                                 Configure divisions, formats, entry fees, and participants.
                             </p>
                         </div>
-                        <a href="{{ url_for('category.create_category', slug=tournament.url_slug) }}" class="btn btn-primary" style="padding: 0.45rem 1rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
-                            <svg class="icon icon-xs"><use href="#icon-plus"></use></svg> Add Category
-                        </a>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            {% if tournament.categories|length >= 2 %}
+                            <button type="button" class="btn btn-secondary" onclick="openCombineCategoriesModal()" style="padding: 0.45rem 0.9rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                <svg class="icon icon-xs"><use href="#icon-layers"></use></svg> Combine Categories
+                            </button>
+                            {% endif %}
+                            <a href="{{ url_for('category.create_category', slug=tournament.url_slug) }}" class="btn btn-primary" style="padding: 0.45rem 1rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                <svg class="icon icon-xs"><use href="#icon-plus"></use></svg> Add Category
+                            </a>
+                        </div>
                     </div>
 
                     {% if tournament.categories %}
@@ -2761,7 +2768,104 @@ document.addEventListener('keydown', function(e) {
     </div>
 </div>
 
+<!-- Combine Categories Modal -->
+<div id="combineCategoriesModal" class="modal-backdrop" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 61, 46, 0.55); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); width: 92%; max-width: 520px; padding: 1.5rem; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem;">
+            <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-primary);">Combine Categories</h3>
+            <button type="button" onclick="closeCombineCategoriesModal()" style="background: none; border: none; font-size: 1.25rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+        <form method="POST" action="{{ url_for('category.combine_categories', slug=tournament.url_slug) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <p style="margin: 0 0 0.85rem; font-size: 0.84rem; color: var(--text-secondary);">
+                Select 2 or more categories (in setup stage) to merge their players and registrations into a single combined category.
+            </p>
+            <div style="margin-bottom: 1rem;">
+                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.4rem;">Categories to Combine *</label>
+                <div style="display: flex; flex-direction: column; gap: 0.45rem; max-height: 210px; overflow-y: auto; padding: 0.5rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                    {% for cat in tournament.categories %}
+                    {% set cat_locked = (cat.status != 'setup' or (cat.matches|length > 0) or (cat.groups|length > 0)) %}
+                    <label style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.4rem 0.5rem; border-radius: var(--radius-sm); background: var(--bg-card); border: 1px solid var(--border-subtle); cursor: {% if cat_locked %}not-allowed{% else %}pointer{% endif %}; opacity: {% if cat_locked %}0.55{% else %}1{% endif %};">
+                        <span style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">
+                            <input type="checkbox" name="category_ids" value="{{ cat.id }}" class="combine-cat-checkbox" data-cat-name="{{ cat.name | e }}" {% if cat_locked %}disabled{% endif %} onchange="updateCombineCategoriesPreview()" style="width: 16px; height: 16px; accent-color: var(--accent-primary);">
+                            <span>{{ cat.name }}</span>
+                        </span>
+                        <span style="font-size: 0.74rem; color: var(--text-secondary);">
+                            {{ cat.participants|length }} player(s){% if cat_locked %} &bull; Locked{% endif %}
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+            </div>
+            <div style="margin-bottom: 1rem;">
+                <label for="combineBaseCategorySelect" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">Keep Format &amp; Scoring Settings From</label>
+                <select name="base_category_id" id="combineBaseCategorySelect" class="form-input">
+                    {% for cat in tournament.categories %}
+                    {% if cat.status == 'setup' and (cat.matches|length == 0) and (cat.groups|length == 0) %}
+                    <option value="{{ cat.id }}">{{ cat.name }} ({{ cat.format.replace('_', ' ').title() if cat.format else 'TBA' }})</option>
+                    {% endif %}
+                    {% endfor %}
+                </select>
+            </div>
+            <div style="margin-bottom: 1rem;">
+                <label for="combinedCategoryNameInput" style="display: block; font-size: 0.82rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">Combined Category Name *</label>
+                <input type="text" name="combined_name" id="combinedCategoryNameInput" class="form-input" minlength="2" maxlength="80" placeholder="e.g., Boys U14 + U16 Combined" required>
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.65rem;">
+                <button type="button" onclick="closeCombineCategoriesModal()" class="btn btn-secondary" style="padding: 0.45rem 1rem;">Cancel</button>
+                <button type="submit" id="combineCategoriesSubmitBtn" class="btn btn-primary" style="padding: 0.45rem 1.25rem; font-weight: 700;" disabled>Combine Categories</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+function openCombineCategoriesModal() {
+    const modal = document.getElementById('combineCategoriesModal');
+    if (modal) {
+        updateCombineCategoriesPreview();
+        modal.style.display = 'flex';
+    }
+}
+
+function closeCombineCategoriesModal() {
+    const modal = document.getElementById('combineCategoriesModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function updateCombineCategoriesPreview() {
+    const checked = Array.from(document.querySelectorAll('.combine-cat-checkbox:checked'));
+    const submitBtn = document.getElementById('combineCategoriesSubmitBtn');
+    const nameInput = document.getElementById('combinedCategoryNameInput');
+    const baseSelect = document.getElementById('combineBaseCategorySelect');
+
+    if (submitBtn) {
+        submitBtn.disabled = checked.length < 2;
+    }
+    if (baseSelect && checked.length > 0) {
+        const selectedIds = new Set(checked.map(cb => cb.value));
+        Array.from(baseSelect.options).forEach(opt => {
+            opt.hidden = !selectedIds.has(opt.value);
+        });
+        if (!selectedIds.has(baseSelect.value)) {
+            baseSelect.value = checked[0].value;
+        }
+    }
+    if (nameInput && !nameInput.dataset.userEdited) {
+        nameInput.value = checked.length >= 2
+            ? checked.map(cb => cb.dataset.catName).join(' + ')
+            : '';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const nameInput = document.getElementById('combinedCategoryNameInput');
+    if (nameInput) {
+        nameInput.addEventListener('input', function() {
+            this.dataset.userEdited = this.value.trim() ? '1' : '';
+        });
+    }
+});
 function openFinalizeFormatModal(catId, catName, currentFormat) {
     const modal = document.getElementById('finalizeFormatModal');
     const form = document.getElementById('finalizeFormatForm');

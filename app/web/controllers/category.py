@@ -4197,3 +4197,154 @@ def team_doubles_championship_action(slug, category_id):
         flash(str(exc), "error")
 
     return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+
+@category_bp.route("/tournaments/<slug>/categories/combine", methods=["POST"])
+@category_bp.route("/t/<slug>/categories/combine", methods=["POST"])
+@login_required
+@role_required("admin", "superadmin")
+def combine_categories(slug):
+    """Combine two or more setup-stage categories into a single category."""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+
+    raw_ids = request.form.getlist("category_ids", type=int)
+    unique_ids = list(dict.fromkeys([cid for cid in raw_ids if cid]))
+    combined_name = (request.form.get("combined_name") or "").strip()
+    base_category_id = request.form.get("base_category_id", type=int)
+
+    if len(unique_ids) < 2:
+        flash("Select at least 2 categories to combine.", "error")
+        return redirect(url_for("tournament.manage_tournament", slug=slug) + "#categories")
+
+    if len(combined_name) < 2 or len(combined_name) > 80:
+        flash("Combined category name must be between 2 and 80 characters.", "error")
+        return redirect(url_for("tournament.manage_tournament", slug=slug) + "#categories")
+
+    selected_cats = (
+        Category.query.filter(
+            Category.tournament_id == tournament.id,
+            Category.id.in_(unique_ids),
+        )
+        .order_by(Category.id.asc())
+        .all()
+    )
+    if len(selected_cats) != len(unique_ids):
+        flash("One or more selected categories do not belong to this tournament.", "error")
+        return redirect(url_for("tournament.manage_tournament", slug=slug) + "#categories")
+
+    started_cats = [c.name for c in selected_cats if c.status != "setup"]
+    if started_cats:
+        flash(
+            f"Cannot combine categories that have already started: {', '.join(started_cats)}.",
+            "error",
+        )
+        return redirect(url_for("tournament.manage_tournament", slug=slug) + "#categories")
+
+    existing_matches = Match.query.filter(Match.category_id.in_(unique_ids)).count()
+    existing_groups = Group.query.filter(Group.category_id.in_(unique_ids)).count()
+    if existing_matches > 0 or existing_groups > 0:
+        flash(
+            "Cannot combine categories that already have generated groups or matches.",
+            "error",
+        )
+        return redirect(url_for("tournament.manage_tournament", slug=slug) + "#categories")
+
+    cat_by_id = {c.id: c for c in selected_cats}
+    target_cat = cat_by_id.get(base_category_id) or cat_by_id[unique_ids[0]]
+    source_cats = [c for c in selected_cats if c.id != target_cat.id]
+
+    target_participants = Participant.query.filter_by(category_id=target_cat.id).all()
+    existing_player_ids = {p.player_id for p in target_participants if p.player_id}
+    existing_name_keys = {
+        (p.name.strip().lower(), (p.mobile or "").strip()) for p in target_participants
+    }
+
+    existing_reg_player_ids = {
+        r.player_id
+        for r in Registration.query.filter_by(
+            tournament_id=tournament.id, category_id=target_cat.id
+        ).all()
+        if r.player_id
+    }
+    existing_tier_player_ids = {
+        t.player_id for t in PlayerCategoryTier.query.filter_by(category_id=target_cat.id).all()
+    }
+
+    moved_participants = 0
+    deduped_participants = 0
+    merged_names = [target_cat.name]
+
+    for src_cat in source_cats:
+        merged_names.append(src_cat.name)
+
+        for p in Participant.query.filter_by(category_id=src_cat.id).all():
+            name_key = (p.name.strip().lower(), (p.mobile or "").strip())
+            is_dup = (p.player_id and p.player_id in existing_player_ids) or (
+                name_key in existing_name_keys
+            )
+            if is_dup:
+                db.session.delete(p)
+                deduped_participants += 1
+            else:
+                p.category_id = target_cat.id
+                if p.player_id:
+                    existing_player_ids.add(p.player_id)
+                existing_name_keys.add(name_key)
+                moved_participants += 1
+
+        for reg in Registration.query.filter_by(
+            tournament_id=tournament.id, category_id=src_cat.id
+        ).all():
+            if reg.player_id and reg.player_id in existing_reg_player_ids:
+                db.session.delete(reg)
+            else:
+                reg.category_id = target_cat.id
+                if reg.player_id:
+                    existing_reg_player_ids.add(reg.player_id)
+
+        for tier_row in PlayerCategoryTier.query.filter_by(category_id=src_cat.id).all():
+            if tier_row.player_id in existing_tier_player_ids:
+                db.session.delete(tier_row)
+            else:
+                tier_row.category_id = target_cat.id
+                existing_tier_player_ids.add(tier_row.player_id)
+
+    target_cat.name = combined_name
+    total_after_merge = len(target_participants) + moved_participants
+    if target_cat.max_participants and total_after_merge > target_cat.max_participants:
+        target_cat.max_participants = None
+
+    target_cat_id = target_cat.id
+    tournament_id = tournament.id
+    tournament_name = tournament.name
+    source_ids = [c.id for c in source_cats]
+    db.session.flush()
+    db.session.expire_all()
+    for src_id in source_ids:
+        src_obj = db.session.get(Category, src_id)
+        if src_obj is not None:
+            db.session.delete(src_obj)
+
+    log_audit(
+        action_type="CATEGORIES_COMBINED",
+        target_id=target_cat_id,
+        target_name=f"{tournament_name} - {combined_name}",
+        reason="Organizer combined categories",
+        details={
+            "tournament_id": tournament_id,
+            "target_category_id": target_cat_id,
+            "source_category_ids": source_ids,
+            "merged_category_names": merged_names,
+            "moved_participants": moved_participants,
+            "deduped_participants": deduped_participants,
+        },
+    )
+    db.session.commit()
+
+    dup_note = f" ({deduped_participants} duplicate entry removed)" if deduped_participants else ""
+    flash(
+        f"Combined {len(source_ids) + 1} categories into '{combined_name}' — {moved_participants} participant(s) moved{dup_note}.",
+        "success",
+    )
+    return redirect(url_for("tournament.manage_tournament", slug=slug) + "#categories")
