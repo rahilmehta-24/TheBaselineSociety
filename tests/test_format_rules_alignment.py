@@ -593,6 +593,11 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
         manage_res = client.get(f"/tournaments/{t.url_slug}/manage")
         self.assertEqual(manage_res.status_code, 200)
         self.assertIn("Combine Categories", manage_res.get_data(as_text=True))
+        self.assertIn("team_doubles_championship", manage_res.get_data(as_text=True))
+
+        cat_manage_res = client.get(f"/tournaments/{t.url_slug}/categories/{c1.id}/manage")
+        self.assertEqual(cat_manage_res.status_code, 200)
+        self.assertIn("team_doubles_championship", cat_manage_res.get_data(as_text=True))
 
         res = client.post(
             f"/tournaments/{t.url_slug}/categories/combine",

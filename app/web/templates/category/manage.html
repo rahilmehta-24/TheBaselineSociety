@@ -358,6 +358,7 @@
                         <option value="single_elimination" {% if category.format in ['single_elimination', 'doubles_elimination'] %}selected{% endif %}>Knockout (Single Elimination)</option>
                         <option value="group_stage" {% if category.format == 'group_stage' %}selected{% endif %}>Group Stage + Knockout (Team League)</option>
                         <option value="round_robin" {% if category.format in ['round_robin', 'doubles_round_robin'] %}selected{% endif %}>Round Robin (League)</option>
+                        <option value="team_doubles_championship" {% if category.format == 'team_doubles_championship' %}selected{% endif %}>Team Doubles Championship (3-Player Squad)</option>
                     </select>
                 </div>
 
@@ -835,12 +836,16 @@
         const numSets = document.getElementById('num_sets');
         const gamesPerSet = document.getElementById('games_per_set');
 
-        // When format is group_stage, sets/games_per_set and points_to_win are NOT used!
-        if (format === 'group_stage') {
+        // When format is group_stage or team_doubles_championship, sets/games_per_set and points_to_win are NOT used!
+        if (format === 'group_stage' || format === 'team_doubles_championship') {
             if (legacyScoringFields) legacyScoringFields.style.display = 'none';
             if (pointsToWinFields) pointsToWinFields.style.display = 'none';
-            if (totalGamesFields) totalGamesFields.style.display = 'block';
-            if (tg) { tg.disabled = false; tg.required = true; if (!tg.value) tg.value = 7; }
+            if (totalGamesFields) totalGamesFields.style.display = (format === 'group_stage') ? 'block' : 'none';
+            if (tg) {
+                tg.disabled = (format !== 'group_stage');
+                tg.required = (format === 'group_stage');
+                if (format === 'group_stage' && !tg.value) tg.value = 7;
+            }
             if (ptw) { ptw.required = false; ptw.disabled = true; }
             if (numSets) { numSets.required = false; numSets.disabled = true; }
             if (gamesPerSet) { gamesPerSet.required = false; gamesPerSet.disabled = true; }
@@ -997,6 +1002,19 @@
             if (teamsPerGroup) teamsPerGroup.required = true;
             if (groupFields) groupFields.style.display = 'flex';
             if (numGroups) numGroups.required = false;
+            if (qualifiersInput) qualifiersInput.required = false;
+            if (totalGamesFields) totalGamesFields.style.display = 'none';
+            toggleScoringFields();
+        } else if (format === 'team_doubles_championship') {
+            if (scoringFormatContainer) scoringFormatContainer.style.display = 'none';
+            if (scoringFormat) scoringFormat.disabled = true;
+            if (maxPlayersContainer) maxPlayersContainer.style.display = 'none';
+            if (maxPlayersInput) maxPlayersInput.disabled = true;
+            if (singlesInput) singlesInput.disabled = true;
+            if (doublesInput) doublesInput.disabled = true;
+            if (groupFields) groupFields.style.display = 'none';
+            if (numGroups) numGroups.required = false;
+            if (teamsPerGroup) teamsPerGroup.required = false;
             if (qualifiersInput) qualifiersInput.required = false;
             if (totalGamesFields) totalGamesFields.style.display = 'none';
             toggleScoringFields();
