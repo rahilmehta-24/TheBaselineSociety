@@ -689,13 +689,11 @@ def manage_tournament(slug):
                         return redirect(url_for("tournament.manage_tournament", slug=slug))
 
                 target_cat = db.session.get(Category, category_id) if category_id else None
-                is_cat_doubles = target_cat and (
-                    getattr(target_cat, "is_doubles", False)
-                    or "doubles" in (target_cat.name or "").lower()
-                    or (target_cat.format and "doubles" in target_cat.format.lower())
+                needs_partner = bool(
+                    target_cat and getattr(target_cat, "requires_partner_registration", False)
                 )
 
-                if is_cat_doubles:
+                if needs_partner:
                     ok, clean_pname = validate_partner_name(
                         partner_name,
                         primary_player_name=participant_name,

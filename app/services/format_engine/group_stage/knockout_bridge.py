@@ -35,6 +35,15 @@ class GroupStageKnockoutMixin:
             g2 = group_of(m.get("participant2_id"))
             return g1 is not None and g1 == g2
 
+        def is_top_seed_anchor(m_obj, slot_name, pid):
+            if seed_of(pid) in (1, 2, 3, 4):
+                return True
+            if m_obj is r1_matches[0] and slot_name == "participant1_id" and pid == anchor_p1_id:
+                return True
+            if m_obj is r1_matches[-1] and slot_name == "participant2_id" and pid == anchor_p2_id:
+                return True
+            return False
+
         # Try resolving each colliding R1 match using lowest-cost valid swaps
         for m in r1_matches:
             if not is_same_group(m):
@@ -50,9 +59,7 @@ class GroupStageKnockoutMixin:
 
             for slot_a in m_slots:
                 pid_a = m[slot_a]
-                is_anchor_a = (
-                    m is r1_matches[0] and slot_a == "participant1_id" and pid_a == anchor_p1_id
-                ) or (m is r1_matches[-1] and slot_a == "participant2_id" and pid_a == anchor_p2_id)
+                is_anchor_a = is_top_seed_anchor(m, slot_a, pid_a)
 
                 for other in r1_matches:
                     if other is m:
@@ -63,15 +70,7 @@ class GroupStageKnockoutMixin:
 
                     for slot_b in other_slots:
                         pid_b = other[slot_b]
-                        is_anchor_b = (
-                            other is r1_matches[0]
-                            and slot_b == "participant1_id"
-                            and pid_b == anchor_p1_id
-                        ) or (
-                            other is r1_matches[-1]
-                            and slot_b == "participant2_id"
-                            and pid_b == anchor_p2_id
-                        )
+                        is_anchor_b = is_top_seed_anchor(other, slot_b, pid_b)
 
                         # Test swap
                         m[slot_a], other[slot_b] = pid_b, pid_a

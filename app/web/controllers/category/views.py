@@ -788,13 +788,11 @@ def manage_category(slug, category_id):
                             url_for("category.manage_category", slug=slug, category_id=category_id)
                         )
 
-                is_doubles = category and (
-                    getattr(category, "is_doubles", False)
-                    or "doubles" in (category.name or "").lower()
-                    or (category.format and "doubles" in category.format.lower())
+                needs_partner = bool(
+                    category and getattr(category, "requires_partner_registration", False)
                 )
 
-                if is_doubles:
+                if needs_partner:
                     ok, clean_pname = validate_partner_name(
                         partner_name,
                         primary_player_name=participant_name,
@@ -890,10 +888,7 @@ def manage_category(slug, category_id):
                     p1_mobile = participant_mobile
                     p2_mobile = partner_mobile
 
-                    is_doubles = (
-                        category.format in ["doubles_elimination", "doubles_round_robin"]
-                        or "Doubles" in category.name
-                    )
+                    is_doubles = bool(getattr(category, "is_doubles", False))
                     if "/" in name and not p2_name:
                         parts = [n.strip() for n in name.split("/", 1)]
                         p1_name = parts[0]

@@ -196,12 +196,8 @@ def register_for_tournament(slug):
 
         partners_data = {}
         for cat in selected_categories:
-            is_cat_doubles = (
-                getattr(cat, "is_doubles", False)
-                or "doubles" in (cat.name or "").lower()
-                or (cat.format and "doubles" in cat.format.lower())
-            )
-            needs_partner = getattr(cat, "requires_partner_registration", is_cat_doubles)
+            is_cat_doubles = bool(getattr(cat, "is_doubles", False))
+            needs_partner = bool(getattr(cat, "requires_partner_registration", is_cat_doubles))
             if is_cat_doubles and needs_partner:
                 p_name = request.form.get(f"partner_name_{cat.id}", "").strip()
                 p_age_str = request.form.get(f"partner_age_{cat.id}", "").strip()
@@ -509,11 +505,7 @@ def register_for_tournament(slug):
                 p2_obj.contact_number if p2_obj else partners_data.get(cat.id, {}).get("mobile")
             )
 
-            is_cat_doubles = (
-                getattr(cat, "is_doubles", False)
-                or "doubles" in (cat.name or "").lower()
-                or (cat.format and "doubles" in cat.format.lower())
-            )
+            is_cat_doubles = bool(getattr(cat, "is_doubles", False))
             if is_cat_doubles:
                 if p2_id and p2_id == new_player.id:
                     flash(

@@ -271,8 +271,7 @@ class ParticipantsExportAdapter:
                 is_doubles = bool(
                     p.partner_name
                     or p.player2_id
-                    or "doubles" in (cat.format or "").lower()
-                    or "doubles" in cat.name.lower()
+                    or getattr(cat, "is_doubles", False)
                 )
                 partner_display = p.partner_name or ""
                 if not partner_display and "/" in p.name:
