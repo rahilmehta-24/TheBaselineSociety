@@ -305,9 +305,9 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
         self.assertEqual(response.headers["Content-Type"], "application/pdf")
         self.assertIn("attachment; filename=", response.headers["Content-Disposition"])
         self.assertIn(
-            "national_junior_championship_2026", response.headers["Content-Disposition"].lower()
+            "national-junior-championship-2026", response.headers["Content-Disposition"].lower()
         )
-        self.assertIn("participants.pdf", response.headers["Content-Disposition"].lower())
+        self.assertIn("participants-roster.pdf", response.headers["Content-Disposition"].lower())
 
         # Verify PDF validity with PdfReader
         pdf_bytes = BytesIO(response.data)

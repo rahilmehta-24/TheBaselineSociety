@@ -196,7 +196,7 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
         self.assertEqual(res.headers.get("Content-Type"), "application/pdf")
         self.assertIn("attachment; filename=", res.headers.get("Content-Disposition", ""))
         self.assertIn(
-            "tourneypro_wimbledon_championship_order_of_play_",
+            "Wimbledon-Championship-Order-of-Play-",
             res.headers.get("Content-Disposition"),
         )
 
@@ -237,7 +237,7 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
             f"/tournaments/{self.tournament_slug}/order-of-play/export_pdf?date=2026-07-01&court=Court+2"
         )
         self.assertEqual(res.status_code, 200)
-        self.assertIn("court_2", res.headers.get("Content-Disposition", ""))
+        self.assertIn("Court-2", res.headers.get("Content-Disposition", ""))
 
         pdf_reader = PdfReader(BytesIO(res.data))
         text = "".join(p.extract_text() for p in pdf_reader.pages)
@@ -251,7 +251,7 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
             f"/tournaments/{self.tournament_slug}/order-of-play/export_pdf?date=2026-07-01&session=evening"
         )
         self.assertEqual(res.status_code, 200)
-        self.assertIn("evening", res.headers.get("Content-Disposition", ""))
+        self.assertIn("Evening", res.headers.get("Content-Disposition", ""))
 
         pdf_reader = PdfReader(BytesIO(res.data))
         text = "".join(p.extract_text() for p in pdf_reader.pages)
