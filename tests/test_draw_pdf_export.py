@@ -152,7 +152,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertEqual(res.headers.get("Content-Type"), "application/pdf")
         self.assertIn("attachment; filename=", res.headers.get("Content-Disposition"))
-        self.assertIn("wimbledon_open_championship", res.headers.get("Content-Disposition"))
+        self.assertIn("Wimbledon-Open-Championship", res.headers.get("Content-Disposition"))
 
         # Verify PDF validity with pypdf
         reader = PdfReader(BytesIO(res.data))

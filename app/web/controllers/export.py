@@ -227,7 +227,8 @@ def export_order_of_play_pdf(slug):
         .filter(Match.tournament_id == tournament.id)
         .first()
     )
-    cache_key = f"oop_pdf_{tournament.url_slug}_{date_suffix}_{court_suffix}_{session_suffix}_{oop_stats[0]}_{oop_stats[1]}_{oop_stats[2]}_{oop_stats[3]}"
+    court_part = slugify(selected_court, separator="-", lowercase=False) if selected_court else "all"
+    cache_key = f"oop_pdf_{tournament.url_slug}_{date_part}_{court_part}_{session_filter}_{oop_stats[0]}_{oop_stats[1]}_{oop_stats[2]}_{oop_stats[3]}"
 
     cached_pdf = (
         None if current_app.config.get("TESTING") else DrawPdfService.get_cached_pdf(cache_key)
