@@ -31,6 +31,16 @@ def build_seed_position_groups(draw_size: int) -> list[dict]:
     if draw_size < 4:
         return groups
 
+    if draw_size == 4:
+        groups.append(
+            {
+                "label": "Seeds 3-4",
+                "seeds": [3, 4],
+                "positions": [3, 2],
+            }
+        )
+        return groups
+
     if draw_size >= 8:
         groups.append(
             {
