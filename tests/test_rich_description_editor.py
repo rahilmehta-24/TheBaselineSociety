@@ -117,7 +117,7 @@ class RichDescriptionEditorTestCase(unittest.TestCase):
     def test_03_inline_rich_editor_renders_and_updates_overview_and_register(self):
         """Overview renders inline toolbar; saving formatted HTML displays identically on Overview & Register."""
         owner = self._create_user("rte_owner", "rte_owner@test.com", role="admin")
-        other = self._create_user("rte_other", "rte_other@test.com", role="admin")
+        self._create_user("rte_other", "rte_other@test.com", role="admin")
         tourn = Tournament(
             name="Rich Editor Open 2026",
             url_slug="rich-editor-open-2026",

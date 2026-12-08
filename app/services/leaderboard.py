@@ -19,19 +19,6 @@ def assign_leaderboard_points(category):
             if not player:
                 continue
 
-            # Get all matches for this participant in this category
-            matches = Match.query.filter(
-                (Match.category_id == category.id)
-                & (
-                    (Match.participant1_id == participant.id)
-                    | (Match.participant2_id == participant.id)
-                )
-                & (Match.status == "completed")
-            ).all()
-
-            matches_won = sum(1 for m in matches if m.winner_id == participant.id)
-            matches_lost = len(matches) - matches_won
-
             rank = participant.final_rank
             points = 0
             round_reached = "Participant"

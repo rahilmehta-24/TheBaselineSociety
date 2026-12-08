@@ -1,9 +1,8 @@
 """Tournament CRUD, view, print, manage, seeding, and deletion routes."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from datetime import datetime, timedelta
 import json
-import random
 
 from flask import (
     abort,
@@ -30,11 +29,8 @@ from app.domain.models import (
     Player,
     Registration,
     Tournament,
-    TournamentExpense,
     TournamentSettings,
-    TournamentSponsor,
     TournamentStaff,
-    User,
     db,
     determine_age_category,
     estimate_dob_from_age,
@@ -311,7 +307,7 @@ def create_tournament():
 
             flash("Tournament created successfully!", "success")
             return redirect(url_for("tournament.manage_tournament", slug=tournament.url_slug))
-        except Exception as e:
+        except Exception:
             db.session.rollback()
             flash("Error creating tournament. Please try again.", "error")
 
@@ -1093,7 +1089,7 @@ def manage_tournament(slug):
 
                 if tournament.has_categories:
                     tournament.status = "in_progress"
-                    tournament.started_at = now_ist()
+                    tournament.started_at = now_utc()
                     db.session.commit()
 
                     from app.web.controllers.category import start_single_category
@@ -1128,7 +1124,7 @@ def manage_tournament(slug):
                             db.session.add(match)
 
                         tournament.status = "in_progress"
-                        tournament.started_at = now_ist()
+                        tournament.started_at = now_utc()
                         db.session.commit()
 
                         # Automatically schedule Order of Play across all courts and days
@@ -1340,226 +1336,104 @@ def manage_tournament(slug):
 
             elif action == "finish_tournament":
                 tournament.status = "completed"
-                tournament.completed_at = now_ist()
+                tournament.completed_at = now_utc()
                 db.session.commit()
 
                 flash("Tournament completed! 🏆", "success")
                 return redirect(url_for("tournament.manage_tournament", slug=slug))
 
             elif action == "add_staff":
-                identifier = request.form.get("staff_identifier", "").strip()
-                role = request.form.get("role", "official").strip()
-                assigned_court = request.form.get("assigned_court", "").strip() or None
+                from app.services.tournament_service import add_or_update_tournament_staff
 
-                if not identifier:
-                    flash("Please provide an email or username for the staff member.", "error")
-                    return redirect(url_for("tournament.manage_tournament", slug=slug))
-
-                target_user = User.query.filter(
-                    db.or_(User.email.ilike(identifier), User.username.ilike(identifier))
-                ).first()
-
-                if not target_user:
-                    flash(
-                        f"User with identifier '{identifier}' not found. Please ask them to register first.",
-                        "error",
-                    )
-                    return redirect(url_for("tournament.manage_tournament", slug=slug))
-
-                existing_staff = TournamentStaff.query.filter_by(
-                    tournament_id=tournament.id, user_id=target_user.id
-                ).first()
-
-                if existing_staff:
-                    existing_staff.role = role
-                    existing_staff.assigned_court = assigned_court
-                    db.session.commit()
-                    flash(
-                        f"Updated staff assignment for {target_user.username} to role '{role}'.",
-                        "success",
-                    )
-                else:
-                    staff = TournamentStaff(
-                        tournament_id=tournament.id,
-                        user_id=target_user.id,
-                        role=role,
-                        assigned_court=assigned_court,
-                    )
-                    db.session.add(staff)
-                    db.session.commit()
-                    flash(f"Added {target_user.username} as tournament {role}.", "success")
+                _, msg, cat = add_or_update_tournament_staff(
+                    tournament.id,
+                    request.form.get("staff_identifier", ""),
+                    request.form.get("role", "official").strip(),
+                    request.form.get("assigned_court", "").strip() or None,
+                )
+                flash(msg, cat)
                 return redirect(url_for("tournament.manage_tournament", slug=slug))
 
             elif action == "generate_court_pin":
-                assigned_court = request.form.get("assigned_court", "").strip() or None
-                role = request.form.get("role", "official").strip()
-                hours_valid = request.form.get("hours_valid", 24, type=int)
+                from app.services.tournament_service import generate_court_pin
 
-                pin = f"{random.randint(100000, 999999)}"
-                expires_at = now_ist() + timedelta(hours=hours_valid)
-
-                staff_pin = TournamentStaff(
-                    tournament_id=tournament.id,
-                    user_id=None,
-                    role=role,
-                    assigned_court=assigned_court,
-                    access_pin=pin,
-                    pin_expires_at=expires_at,
+                _, msg = generate_court_pin(
+                    tournament.id,
+                    role=request.form.get("role", "official").strip(),
+                    assigned_court=request.form.get("assigned_court", "").strip() or None,
+                    hours_valid=request.form.get("hours_valid", 24, type=int),
                 )
-                db.session.add(staff_pin)
-                db.session.commit()
-                flash(
-                    f"Generated Court Access PIN: {pin} for {assigned_court or 'All Courts'} (valid for {hours_valid}h).",
-                    "success",
-                )
+                flash(msg, "success")
                 return redirect(url_for("tournament.manage_tournament", slug=slug))
 
             elif action == "remove_staff":
-                staff_id = request.form.get("staff_id", type=int)
-                if staff_id:
-                    staff = TournamentStaff.query.filter_by(
-                        id=staff_id, tournament_id=tournament.id
-                    ).first()
-                    if staff:
-                        db.session.delete(staff)
-                        db.session.commit()
-                        flash("Staff / PIN access removed successfully.", "info")
+                from app.services.tournament_service import remove_tournament_staff
+
+                if remove_tournament_staff(tournament.id, request.form.get("staff_id", type=int)):
+                    flash("Staff / PIN access removed successfully.", "info")
                 return redirect(url_for("tournament.manage_tournament", slug=slug))
 
             elif action == "add_tournament_expense":
-                title = request.form.get("title", "").strip()
-                category = request.form.get("category", "other").strip().lower()
-                amount_raw = request.form.get("amount", "0").strip()
-                payment_method = request.form.get("payment_method", "cash").strip().lower()
-                reference_number = request.form.get("reference_number", "").strip() or None
-                notes = request.form.get("notes", "").strip() or None
-                incurred_date_str = request.form.get("incurred_date", "").strip()
+                from app.services.tournament_service import create_tournament_expense
 
-                if not title or len(title) < 2:
-                    flash("Expense title must be at least 2 characters.", "error")
-                    return redirect(
-                        url_for("tournament.manage_tournament", slug=slug) + "#analytics"
-                    )
-
-                try:
-                    amount = float(amount_raw)
-                except ValueError:
-                    amount = -1.0
-                if amount <= 0:
-                    flash("Expense amount must be greater than ₹0.", "error")
-                    return redirect(
-                        url_for("tournament.manage_tournament", slug=slug) + "#analytics"
-                    )
-
-                allowed_cats = {
-                    "venue",
-                    "balls",
-                    "trophies",
-                    "prizes",
-                    "staff",
-                    "hospitality",
-                    "marketing",
-                    "other",
-                }
-                if category not in allowed_cats:
-                    category = "other"
-
-                incurred_date = parse_date_safe(incurred_date_str) or now_ist().date()
-
-                expense = TournamentExpense(
-                    tournament_id=tournament.id,
-                    title=title,
-                    category=category,
-                    amount=round(amount, 2),
-                    payment_method=payment_method,
-                    reference_number=reference_number,
-                    notes=notes,
-                    incurred_date=incurred_date,
+                _, msg, cat = create_tournament_expense(
+                    tournament.id,
+                    title=request.form.get("title", ""),
+                    category=request.form.get("category", "other"),
+                    amount_raw=request.form.get("amount", "0"),
+                    payment_method=request.form.get("payment_method", "cash"),
+                    reference_number=request.form.get("reference_number"),
+                    notes=request.form.get("notes"),
+                    incurred_date_str=request.form.get("incurred_date", ""),
                 )
-                db.session.add(expense)
-                db.session.commit()
-                flash(f"Recorded expense: {title} (₹{amount:,.0f}).", "success")
+                flash(msg, cat)
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
 
             elif action == "delete_tournament_expense":
-                expense_id = request.form.get("expense_id", type=int)
-                if expense_id:
-                    exp = TournamentExpense.query.filter_by(
-                        id=expense_id, tournament_id=tournament.id
-                    ).first()
-                    if exp:
-                        db.session.delete(exp)
-                        db.session.commit()
-                        flash(f"Deleted expense '{exp.title}'.", "info")
+                from app.services.tournament_service import delete_tournament_expense
+
+                title = delete_tournament_expense(
+                    tournament.id, request.form.get("expense_id", type=int)
+                )
+                if title:
+                    flash(f"Deleted expense '{title}'.", "info")
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
 
             elif action == "add_tournament_sponsor":
-                name = request.form.get("name", "").strip()
-                tier = request.form.get("tier", "Co-Sponsor").strip()
-                amount_raw = request.form.get("amount", "0").strip()
-                status = request.form.get("status", "received").strip().lower()
-                payment_method = request.form.get("payment_method", "bank_transfer").strip().lower()
-                contact_person = request.form.get("contact_person", "").strip() or None
-                contact_phone = request.form.get("contact_phone", "").strip() or None
-                deliverables = request.form.get("deliverables", "").strip() or None
+                from app.services.tournament_service import create_tournament_sponsor
 
-                if not name or len(name) < 2:
-                    flash("Sponsor name must be at least 2 characters.", "error")
-                    return redirect(
-                        url_for("tournament.manage_tournament", slug=slug) + "#analytics"
-                    )
-
-                try:
-                    amount = float(amount_raw)
-                except ValueError:
-                    amount = -1.0
-                if amount < 0:
-                    flash("Sponsorship amount cannot be negative.", "error")
-                    return redirect(
-                        url_for("tournament.manage_tournament", slug=slug) + "#analytics"
-                    )
-
-                if status not in {"received", "pledged"}:
-                    status = "received"
-
-                sponsor = TournamentSponsor(
-                    tournament_id=tournament.id,
-                    name=name,
-                    tier=tier,
-                    amount=round(amount, 2),
-                    status=status,
-                    payment_method=payment_method,
-                    contact_person=contact_person,
-                    contact_phone=contact_phone,
-                    deliverables=deliverables,
+                _, msg, cat = create_tournament_sponsor(
+                    tournament.id,
+                    name=request.form.get("name", ""),
+                    tier=request.form.get("tier", "Co-Sponsor"),
+                    amount_raw=request.form.get("amount", "0"),
+                    status=request.form.get("status", "received"),
+                    payment_method=request.form.get("payment_method", "bank_transfer"),
+                    contact_person=request.form.get("contact_person"),
+                    contact_phone=request.form.get("contact_phone"),
+                    deliverables=request.form.get("deliverables"),
                 )
-                db.session.add(sponsor)
-                db.session.commit()
-                flash(f"Added sponsor '{name}' (₹{amount:,.0f}).", "success")
+                flash(msg, cat)
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
 
             elif action == "toggle_sponsor_status":
-                sponsor_id = request.form.get("sponsor_id", type=int)
-                if sponsor_id:
-                    sp = TournamentSponsor.query.filter_by(
-                        id=sponsor_id, tournament_id=tournament.id
-                    ).first()
-                    if sp:
-                        sp.status = "received" if sp.status == "pledged" else "pledged"
-                        db.session.commit()
-                        flash(f"Updated '{sp.name}' status to {sp.status.title()}.", "success")
+                from app.services.tournament_service import toggle_tournament_sponsor
+
+                res = toggle_tournament_sponsor(
+                    tournament.id, request.form.get("sponsor_id", type=int)
+                )
+                if res:
+                    flash(f"Updated '{res[0]}' status to {res[1].title()}.", "success")
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
 
             elif action == "delete_tournament_sponsor":
-                sponsor_id = request.form.get("sponsor_id", type=int)
-                if sponsor_id:
-                    sp = TournamentSponsor.query.filter_by(
-                        id=sponsor_id, tournament_id=tournament.id
-                    ).first()
-                    if sp:
-                        db.session.delete(sp)
-                        db.session.commit()
-                        flash(f"Removed sponsor '{sp.name}'.", "info")
+                from app.services.tournament_service import delete_tournament_sponsor
+
+                name = delete_tournament_sponsor(
+                    tournament.id, request.form.get("sponsor_id", type=int)
+                )
+                if name:
+                    flash(f"Removed sponsor '{name}'.", "info")
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#analytics")
         except Exception as e:
             db.session.rollback()

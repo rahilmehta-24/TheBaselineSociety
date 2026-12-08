@@ -2,9 +2,10 @@ import io
 import os
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from app import create_app
+from app.services.utils.time_utils import now_utc
 from app.domain.models import (
     db,
     User,
@@ -133,8 +134,8 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             format_status=format_status,
             registration_status=reg_status,
             is_published=True,
-            start_date=datetime.utcnow().date(),
-            end_date=(datetime.utcnow() + timedelta(days=2)).date(),
+            start_date=now_utc().date(),
+            end_date=(now_utc() + timedelta(days=2)).date(),
         )
         db.session.add(tourn)
         db.session.flush()
@@ -176,7 +177,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
                 "format_status": "NOT_DECIDED",
                 "registration_status": "OPEN",
                 "category_names_csv": "Open Singles, Veterans 40+",
-                "start_date": datetime.utcnow().strftime("%Y-%m-%d"),
+                "start_date": now_utc().strftime("%Y-%m-%d"),
                 "duration_days": 2,
             },
             follow_redirects=True,
@@ -683,7 +684,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
                 "format_status": "NOT_DECIDED",
                 "registration_status": "OPEN",
                 "category_names_csv": "Open Singles",
-                "start_date": datetime.utcnow().strftime("%Y-%m-%d"),
+                "start_date": now_utc().strftime("%Y-%m-%d"),
                 "duration_days": 1,
             },
             follow_redirects=True,

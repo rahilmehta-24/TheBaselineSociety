@@ -3,7 +3,7 @@ Role-Based Access Control (RBAC) & Scoped Permission Evaluator
 The Baseline Society
 """
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from typing import Optional, Dict, Any, Callable
 from functools import wraps
 from flask import abort, session, has_request_context
@@ -265,7 +265,7 @@ def check_scoring_authorization(
             pin_data = session[pin_session_key]
             staff = db.session.get(TournamentStaff, pin_data.get("staff_id"))
             if staff and staff.tournament_id == tourney.id:
-                if not staff.pin_expires_at or staff.pin_expires_at > now_ist():
+                if not staff.pin_expires_at or staff.pin_expires_at > now_utc():
                     # Neutral umpire session - conflict check unnecessary as not a user account
                     return True
                 else:

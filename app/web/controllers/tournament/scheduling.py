@@ -1,6 +1,6 @@
 """Tournament match reporting, court schedule, and Order of Play routes."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from datetime import datetime
 
 from flask import (
@@ -300,13 +300,13 @@ def report_match_result(slug, match_id):
                 new_winner_id=winner_id,
                 reason=reason,
                 explanation=explanation,
-                created_at=now_ist(),
+                created_at=now_utc(),
             )
             db.session.add(revision)
 
         match.winner_id = winner_id
         match.status = "completed"
-        match.completed_at = now_ist()
+        match.completed_at = now_utc()
         db.session.commit()
 
         from app.services.leaderboard import update_live_player_stats

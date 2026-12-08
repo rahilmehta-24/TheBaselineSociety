@@ -117,7 +117,7 @@ def apply():
             "website_url": request.form.get("website_url"),
         }
         try:
-            app_record = submit_academy_application(current_user.id, data)
+            submit_academy_application(current_user.id, data)
             flash(
                 "Your academy application has been submitted for platform superadmin review!",
                 "success",

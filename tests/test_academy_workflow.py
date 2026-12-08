@@ -294,9 +294,9 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
     def test_04_in_academy_tournament_full_parity_and_visibility_isolation(self):
         """Head Coach creates internal tournament with identical fields/timings; members access, outsiders blocked."""
         superadmin = self._create_user("sa_tourn", "sa_tourn@test.com", role="superadmin")
-        hc = self._create_user("hc_vikram", "vikram.hc@test.com", role="user", full_name="Vikram")
+        self._create_user("hc_vikram", "vikram.hc@test.com", role="user", full_name="Vikram")
         acad_member = self._create_user("acad_kid", "kid@test.com", role="user", full_name="Kabir")
-        outsider = self._create_user(
+        self._create_user(
             "outsider_x", "out@test.com", role="user", full_name="Outsider"
         )
         db.session.commit()

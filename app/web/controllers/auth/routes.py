@@ -1,6 +1,6 @@
 """User authentication, registration, profile, and court PIN routes."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from flask import flash, g, redirect, render_template, request, session, url_for
 
 from app.core.security import get_current_user, login_required, role_required
@@ -352,6 +352,19 @@ def verify_email(token):
 @auth_bp.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
     if request.method == "POST":
+        from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
+
+        client_ip = get_client_ip()
+        allowed, retry_after = check_rate_limit(
+            f"web_forgot_pw_{client_ip}", max_requests=5, window_seconds=60
+        )
+        if not allowed:
+            flash(
+                f"Too many password reset requests. Please wait {retry_after} seconds.",
+                "error",
+            )
+            return render_template("auth/forgot_password.html")
+
         email = request.form.get("email", "").strip()
         ok, e_clean = validate_email(email, required=True)
         if not ok:
@@ -369,6 +382,19 @@ def forgot_password():
 @auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
 def reset_password(token):
     if request.method == "POST":
+        from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
+
+        client_ip = get_client_ip()
+        allowed, retry_after = check_rate_limit(
+            f"web_reset_pw_{client_ip}", max_requests=10, window_seconds=60
+        )
+        if not allowed:
+            flash(
+                f"Too many password reset attempts. Please wait {retry_after} seconds.",
+                "error",
+            )
+            return render_template("auth/reset_password.html", token=token)
+
         password = request.form.get("password")
         password_confirm = request.form.get("password_confirm")
         from app.services.user_service import reset_password_with_token
@@ -503,6 +529,22 @@ def court_score_login(slug):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
 
     if request.method == "POST":
+        from app.services.utils.rate_limiter import (
+            check_rate_limit,
+            get_client_ip,
+            reset_rate_limit,
+        )
+
+        client_ip = get_client_ip()
+        rate_key = f"court_pin_{tournament.id}_{client_ip}"
+        allowed, retry_after = check_rate_limit(rate_key, max_requests=10, window_seconds=60)
+        if not allowed:
+            flash(
+                f"Too many PIN attempts. Please wait {retry_after} seconds before trying again.",
+                "error",
+            )
+            return render_template("auth/score_login.html", tournament=tournament)
+
         pin = request.form.get("pin", "").strip()
         if not pin or len(pin) != 6 or not pin.isdigit():
             flash("Please enter a valid 6-digit PIN.", "error")
@@ -514,12 +556,14 @@ def court_score_login(slug):
             flash("Invalid access PIN for this tournament.", "error")
             return render_template("auth/score_login.html", tournament=tournament)
 
-        if staff.pin_expires_at and staff.pin_expires_at < now_ist():
+        if staff.pin_expires_at and staff.pin_expires_at < now_utc():
             flash(
                 "This court access PIN has expired. Please request a new PIN from the tournament organizer.",
                 "error",
             )
             return render_template("auth/score_login.html", tournament=tournament)
+
+        reset_rate_limit(rate_key)
 
         session[f"court_pin_staff_{tournament.id}"] = {
             "staff_id": staff.id,

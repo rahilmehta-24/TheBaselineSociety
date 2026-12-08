@@ -1,6 +1,6 @@
 """Academy, membership, application, and announcement ORM models."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from app.domain.models.base import db
 
 
@@ -26,7 +26,7 @@ class Academy(db.Model):
     logo_url = db.Column(db.String(255), nullable=True)
     verified_at = db.Column(db.DateTime, nullable=True)
     verified_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     # Relationships
     owner = db.relationship("User", foreign_keys=[owner_id], backref="owned_academies")
@@ -51,7 +51,7 @@ class AcademyMember(db.Model):
     membership_status = db.Column(
         db.String(20), default="ACTIVE", nullable=False
     )  # ACTIVE, INACTIVE, TRANSFERRED, REMOVED
-    joined_at = db.Column(db.DateTime, default=now_ist)
+    joined_at = db.Column(db.DateTime, default=now_utc)
     left_at = db.Column(db.DateTime, nullable=True)
 
     user = db.relationship(
@@ -86,7 +86,7 @@ class AcademyApplication(db.Model):
     reviewed_at = db.Column(db.DateTime, nullable=True)
     rejection_reason = db.Column(db.Text, nullable=True)
     academy_id = db.Column(db.Integer, db.ForeignKey("academies.id"), nullable=True)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     # Relationships
     applicant = db.relationship("User", foreign_keys=[applicant_id], backref="academy_applications")
@@ -102,6 +102,6 @@ class AcademyAnnouncement(db.Model):
     author_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     title = db.Column(db.String(200), nullable=False)
     content = db.Column(db.Text, nullable=False)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     author = db.relationship("User", backref="academy_announcements")

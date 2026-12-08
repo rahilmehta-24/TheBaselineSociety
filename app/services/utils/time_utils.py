@@ -6,11 +6,15 @@ IST = ZoneInfo("Asia/Kolkata")
 UTC = ZoneInfo("UTC")
 
 
+def now_utc() -> datetime:
+    """Return the current naive UTC datetime for SQLAlchemy DateTime columns and comparisons."""
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
 def now_ist(aware: bool = False) -> datetime:
     """Return the current datetime in IST (Asia/Kolkata).
 
-    Returns a naive IST datetime by default for compatibility with SQLite/SQLAlchemy
-    naive DateTime columns, or an aware IST datetime when ``aware=True``.
+    Returns a naive IST datetime by default, or an aware IST datetime when ``aware=True``.
     """
     current = datetime.now(IST)
     return current if aware else current.replace(tzinfo=None)
@@ -23,6 +27,9 @@ def to_ist(dt: Optional[Union[datetime, date]]) -> Optional[Union[datetime, date
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=UTC)
     return dt.astimezone(IST)
+
+
+utc_to_ist = to_ist
 
 
 def format_datetime_ist(

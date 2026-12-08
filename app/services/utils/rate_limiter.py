@@ -3,15 +3,59 @@ Rate Limiter Utility for Brute-force & Abuse Prevention (OWASP ASVS SEC-011, SEC
 The Baseline Society
 """
 
+import json
+import os
 import time
+import urllib.error
+import urllib.request
 from collections import defaultdict
 from threading import Lock
 from typing import Tuple
-from flask import request
 
+from flask import request
 
 _lock = Lock()
 _attempts = defaultdict(list)
+_PRUNE_INTERVAL = 300  # prune stale keys every 5 minutes
+_last_prune = 0.0
+
+
+def _prune_stale_entries(now: float, max_window: int = 3600) -> None:
+    global _last_prune
+    if now - _last_prune < _PRUNE_INTERVAL:
+        return
+    cutoff = now - max_window
+    stale_keys = [k for k, ts in _attempts.items() if not ts or ts[-1] <= cutoff]
+    for k in stale_keys:
+        _attempts.pop(k, None)
+    _last_prune = now
+
+
+def _kv_incr(key: str, window_seconds: int) -> int | None:
+    """Optional Upstash/Vercel KV REST increment for shared serverless rate limiting."""
+    kv_url = (os.environ.get("KV_REST_API_URL") or "").strip().rstrip("/")
+    kv_token = (os.environ.get("KV_REST_API_TOKEN") or "").strip()
+    if not kv_url or not kv_token:
+        return None
+    try:
+        req = urllib.request.Request(
+            f"{kv_url}/pipeline",
+            data=json.dumps(
+                [["INCR", f"rl:{key}"], ["EXPIRE", f"rl:{key}", window_seconds, "NX"]]
+            ).encode(),
+            method="POST",
+            headers={
+                "Authorization": f"Bearer {kv_token}",
+                "Content-Type": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=2) as resp:
+            payload = json.loads(resp.read().decode())
+            if isinstance(payload, list) and payload and "result" in payload[0]:
+                return int(payload[0]["result"])
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
+        return None
+    return None
 
 
 def check_rate_limit(
@@ -24,11 +68,17 @@ def check_rate_limit(
     Returns:
         (is_allowed: bool, retry_after_seconds: int)
     """
+    kv_count = _kv_incr(key, window_seconds)
+    if kv_count is not None:
+        if kv_count > max_requests:
+            return False, window_seconds
+        return True, 0
+
     now = time.time()
     with _lock:
+        _prune_stale_entries(now)
         timestamps = _attempts[key]
         cutoff = now - window_seconds
-        # Retain only timestamps within the current window
         valid_timestamps = [t for t in timestamps if t > cutoff]
         _attempts[key] = valid_timestamps
 

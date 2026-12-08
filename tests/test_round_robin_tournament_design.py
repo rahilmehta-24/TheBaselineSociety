@@ -189,7 +189,7 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         db.session.add_all([m1, m2, m3, m4, m5, m6])
         db.session.commit()
 
-        standings = RoundRobinFormat.calculate_final_rankings(cat)
+        RoundRobinFormat.calculate_final_rankings(cat)
         db.session.refresh(p1)
         db.session.refresh(p2)
         db.session.refresh(p3)
