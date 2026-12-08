@@ -9,7 +9,8 @@ from werkzeug.datastructures import FileStorage
 
 from app import create_app
 from app.core.security import bootstrap_superadmin
-from app.domain.models import Tournament, User, db
+from app.domain.models import Category, Match, Participant, Tournament, TournamentStaff, User, db
+from app.services.tournament_service import generate_court_pin
 from app.services.user_service import request_password_reset
 from app.services.utils.time_utils import IST, format_datetime_ist, now_ist, now_utc
 from app.services.utils.uploads import MAX_FILE_SIZE, save_uploaded_logo
@@ -140,3 +141,111 @@ class QAHardeningTestCase(unittest.TestCase):
 
         reset_rate_limit(f"court_pin_{t.id}_127.0.0.1")
         reset_rate_limit("web_forgot_pw_127.0.0.1")
+
+    def test_06_score_logger_global_pin_login_and_live_scoring(self):
+        from datetime import timedelta
+
+        owner = User(username="sl_owner", email="sl_owner@example.com", role="admin")
+        owner.set_password("SecurePass123!")
+        db.session.add(owner)
+        db.session.commit()
+
+        today = now_utc().date()
+        t = Tournament(
+            user_id=owner.id,
+            name="Score Logger Open",
+            url_slug="score-logger-open",
+            status="in_progress",
+            start_date=today,
+            end_date=today + timedelta(days=1),
+            num_courts=2,
+        )
+        db.session.add(t)
+        db.session.commit()
+
+        cat = Category(
+            tournament_id=t.id,
+            name="Men's Singles",
+            format="single_elimination",
+            status="in_progress",
+            draw_published=True,
+            scoring_format="games",
+            num_sets=1,
+            games_per_set=6,
+        )
+        db.session.add(cat)
+        db.session.commit()
+
+        p1 = Participant(tournament_id=t.id, category_id=cat.id, name="Player One")
+        p2 = Participant(tournament_id=t.id, category_id=cat.id, name="Player Two")
+        db.session.add_all([p1, p2])
+        db.session.commit()
+
+        from datetime import time
+
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=p1.id,
+            participant2_id=p2.id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            status="pending",
+            scheduled_date=today,
+            scheduled_time=datetime.combine(today, time(10, 0)),
+            court_name="Court 1",
+        )
+        db.session.add(m)
+        db.session.commit()
+
+        pin, _ = generate_court_pin(t.id, role="official", assigned_court=None, hours_valid=24)
+        self.assertEqual(len(pin), 6)
+        self.assertIsNotNone(
+            TournamentStaff.query.filter_by(tournament_id=t.id, access_pin=pin).first()
+        )
+
+        # /login exposes Score Logger PIN link
+        login_resp = self.client.get("/login")
+        self.assertIn("Score Logger PIN Login", login_resp.get_data(as_text=True))
+
+        # Global /score-login signs in with just the unique 6-digit PIN
+        resp = self.client.post("/score-login", data={"pin": pin}, follow_redirects=True)
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("Score Logger Mode Active", html)
+        self.assertIn("Start Match", html)
+
+        # Score logger can toggle match to in_progress
+        toggle_resp = self.client.post(
+            f"/match/{m.id}/toggle-status",
+            json={"status": "in_progress"},
+        )
+        self.assertEqual(toggle_resp.status_code, 200)
+        self.assertTrue(toggle_resp.get_json()["success"])
+
+        # Score logger can enter final score
+        report_resp = self.client.post(
+            f"/t/{t.url_slug}/categories/{cat.id}/match/{m.id}/report",
+            data={
+                "action": "completed",
+                "winner_id": str(p1.id),
+                "set1_p1": "6",
+                "set1_p2": "3",
+                "lock_version": m.lock_version or 1,
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(report_resp.status_code, 200)
+        db.session.refresh(m)
+        self.assertEqual(m.status, "completed")
+        self.assertEqual(m.winner_id, p1.id)
+
+        # Score logger is still blocked from admin manage page
+        manage_resp = self.client.get(f"/t/{t.url_slug}/manage")
+        self.assertIn(manage_resp.status_code, (302, 401, 403))
+
+        # Score logout clears session
+        logout_resp = self.client.get(f"/t/{t.url_slug}/score-logout", follow_redirects=True)
+        self.assertEqual(logout_resp.status_code, 200)
+        self.assertIn("Exited Court Scoring Mode", logout_resp.get_data(as_text=True))

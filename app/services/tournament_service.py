@@ -70,9 +70,25 @@ def generate_court_pin(
     assigned_court: Optional[str] = None,
     hours_valid: int = 24,
 ) -> tuple[str, str]:
-    """Generate a cryptographically random 6-digit court access PIN."""
-    pin = f"{secrets.randbelow(900000) + 100000}"
-    expires_at = now_utc() + timedelta(hours=hours_valid)
+    """Generate a unique, cryptographically random 6-digit court access PIN."""
+    now = now_utc()
+    pin = None
+    for _ in range(25):
+        candidate = f"{secrets.randbelow(900000) + 100000}"
+        conflict = TournamentStaff.query.filter(
+            TournamentStaff.access_pin == candidate,
+            db.or_(
+                TournamentStaff.pin_expires_at.is_(None),
+                TournamentStaff.pin_expires_at > now,
+            ),
+        ).first()
+        if not conflict:
+            pin = candidate
+            break
+    if not pin:
+        raise RuntimeError("Unable to allocate a unique 6-digit court PIN. Please try again.")
+
+    expires_at = now + timedelta(hours=hours_valid)
     staff_pin = TournamentStaff(
         tournament_id=tournament_id,
         user_id=None,

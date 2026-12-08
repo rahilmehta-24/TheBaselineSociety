@@ -470,8 +470,6 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
     "/tournaments/<slug>/categories/<int:category_id>/ties/<int:fixture_id>/save-score-progress",
     methods=["POST"],
 )
-@login_required
-@role_required("admin", "superadmin")
 def save_tie_score_progress(slug, category_id, fixture_id):
     """
     Save partial or complete rubber scores for an entire team tie in one action,
@@ -482,7 +480,7 @@ def save_tie_score_progress(slug, category_id, fixture_id):
     from app.services.tennis_logic import calculate_team_fixture_status, validate_team_rubber_score
 
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
-    check_tournament_ownership(tournament)
+    check_tournament_access(tournament, min_role="scorer")
     category = Category.query.get_or_404(category_id)
     fixture = Match.query.get_or_404(fixture_id)
 

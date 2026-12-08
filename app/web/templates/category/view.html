@@ -4,6 +4,19 @@
 
 
 {% block content %}
+    {% set can_score = has_tournament_access(tournament, 'scorer') %}
+    {% set pin_session = get_court_pin_session(tournament) %}
+    {% if pin_session %}
+    <div class="container" style="margin-bottom: 0.75rem;">
+        <div style="background: rgba(15, 61, 46, 0.08); border: 1px solid var(--accent-primary); border-radius: var(--radius-md); padding: 0.75rem 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+            <div style="display: flex; align-items: center; gap: 0.6rem; color: var(--text-primary); font-size: 0.92rem; font-weight: 600;">
+                <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-lock"></use></svg>
+                <span>Score Logger Mode Active &mdash; Click any match to enter or update scores.</span>
+            </div>
+            <a href="{{ url_for('auth.court_score_logout', slug=tournament.url_slug) }}" class="btn btn-secondary btn-sm">Exit Score Logger</a>
+        </div>
+    </div>
+    {% endif %}
     <style>
         .modern-header {
             display: flex;
@@ -656,7 +669,7 @@
                 {% set p1_name = match.participant1.name if match.participant1 else '' %}
                 {% set p2_name = match.participant2.name if match.participant2 else '' %}
                 <div class="match-card-wrapper {% if not has_vertical %}no-vertical-connector{% endif %} {% if loop.index % 2 == 1 %}match-pair-top{% else %}match-pair-bottom{% endif %}" data-match-id="{{ match.id }}" data-round="{{ round_num }}" data-match-idx="{{ loop.index0 }}" data-match-number="{{ match.match_number }}" data-p1="{{ p1_name|lower }}" data-p2="{{ p2_name|lower }}">
-                    <div class="tennis-match {% if match.status == 'completed' %}tennis-match-completed{% endif %} {% if is_bye_match %}tennis-match-bye{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" data-p1-id="{{ match.participant1_id or '' }}" data-p2-id="{{ match.participant2_id or '' }}" onmouseenter="highlightPlayerPath(this)" onmouseleave="clearPlayerPath(this)" {% if is_bye_match %}style="opacity: 0.72; border-style: dashed;"{% endif %} {% if match.participant1 and match.participant2 %}onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if current_user and current_user.role in ['admin', 'superadmin'] else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, '{{ 'rubber' if (match.parent_match_id or match.rubber_type or category.format == 'group_stage') else 'standard' }}')" title="Click to view details"{% endif %}>
+                    <div class="tennis-match {% if match.status == 'completed' %}tennis-match-completed{% endif %} {% if is_bye_match %}tennis-match-bye{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" data-p1-id="{{ match.participant1_id or '' }}" data-p2-id="{{ match.participant2_id or '' }}" onmouseenter="highlightPlayerPath(this)" onmouseleave="clearPlayerPath(this)" {% if is_bye_match %}style="opacity: 0.72; border-style: dashed;"{% endif %} {% if match.participant1 and match.participant2 %}onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, '{{ 'rubber' if (match.parent_match_id or match.rubber_type or category.format == 'group_stage') else 'standard' }}')" title="Click to view details"{% endif %}>
                         <div class="tennis-match-header" style="display: flex; align-items: center; justify-content: space-between;">
                             <span>Match #{{ match.match_number }}</span>
                             <div style="display: flex; align-items: center; gap: 6px;">
@@ -865,7 +878,7 @@
                         <div class="round-matches" style="justify-content: center; height: 100%;">
                             {% for match in grand_finals %}
                             <div class="match-card-wrapper" style="padding: 15px 0;">
-                                <div class="tennis-match {% if match.status == 'completed' %}tennis-match-completed{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" {% if match.participant1 and match.participant2 %}onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if current_user and current_user.role in ['admin', 'superadmin'] else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, '{{ 'rubber' if (match.parent_match_id or match.rubber_type or category.format == 'group_stage') else 'standard' }}')" title="Click to view details"{% endif %}>
+                                <div class="tennis-match {% if match.status == 'completed' %}tennis-match-completed{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" {% if match.participant1 and match.participant2 %}onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, '{{ 'rubber' if (match.parent_match_id or match.rubber_type or category.format == 'group_stage') else 'standard' }}')" title="Click to view details"{% endif %}>
                                     <div class="tennis-match-header" style="display: flex; align-items: center; justify-content: space-between;">
                                         <span>Grand Final {% if match.match_number == 2 %}(Reset Match){% endif %}</span>
                                         <div style="display: flex; align-items: center; gap: 6px;">
@@ -1049,7 +1062,7 @@
         <div id="standings" style="scroll-margin-top: 80px;"></div>
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
             <h2 style="margin: 0;">Group Stage</h2>
-            {% if not (category.max_players_per_team and category.max_players_per_team > 1) and current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] %}
+            {% if not (category.max_players_per_team and category.max_players_per_team > 1) and can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
             <div style="display: flex; gap: 8px;">
                 <button type="submit" form="group-matrix-form" class="btn btn-primary" title="Save Entries" style="padding: 0.5rem 1rem; display: flex; align-items: center; gap: 8px; border-radius: 4px;">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -1077,7 +1090,7 @@
         </div>
         {% endif %}
         
-        {% if not (category.max_players_per_team and category.max_players_per_team > 1) and current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] %}
+        {% if not (category.max_players_per_team and category.max_players_per_team > 1) and can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
         <form id="group-matrix-form" method="POST" action="{{ url_for('category.update_grid_scores', slug=tournament.url_slug, category_id=category.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% endif %}
@@ -1267,7 +1280,7 @@
                     <h4 style="font-size: 0.95rem; font-weight: 700; margin: 0; color: var(--text-muted); display: flex; align-items: center; gap: 0.35rem;">
                         <svg class="icon icon-xs"><use href="#icon-grid"></use></svg> Results Matrix Grid
                     </h4>
-                    {% if current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] and not (category.max_players_per_team and category.max_players_per_team > 1) %}
+                    {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] and not (category.max_players_per_team and category.max_players_per_team > 1) %}
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                         <button type="submit" form="group-matrix-form" class="btn btn-primary btn-small" style="font-weight: 600; padding: 0.35rem 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                             <svg class="icon icon-xs"><use href="#icon-check"></use></svg> Save Grid Scores
@@ -1275,7 +1288,7 @@
                     </div>
                     {% endif %}
                 </div>
-                {% if current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] and not (category.max_players_per_team and category.max_players_per_team > 1) %}
+                {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] and not (category.max_players_per_team and category.max_players_per_team > 1) %}
                 <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0 0 0.5rem 0;">
                     Type match scores directly in the cells and click <strong>Save Grid Scores</strong>, or click the ✏️ icon on any matchup for detailed scoring (tiebreaks, walkovers, retirements).
                 </p>
@@ -1308,7 +1321,7 @@
                                 <td style="padding: 0.35rem; position: relative;">
                                     {% if cell and cell.match %}
                                         {% set m = cell.match %}
-                                        {% if current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] and not (category.max_players_per_team and category.max_players_per_team > 1) %}
+                                        {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] and not (category.max_players_per_team and category.max_players_per_team > 1) %}
                                         <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
                                             <input type="text" 
                                                    name="match_{{ m.id }}_p{% if cell.is_p1 %}1{% else %}2{% endif %}" 
@@ -1430,7 +1443,7 @@
                                 </span>
                             {% endif %}
 
-                            {% if current_user and current_user.role in ['admin', 'superadmin'] and fixture.participant1 and fixture.participant2 %}
+                            {% if can_score and fixture.participant1 and fixture.participant2 %}
                             <button type="button" 
                                 id="btn-allot-lineup-{{ fixture.id }}"
                                 class="btn btn-secondary btn-small" 
@@ -1665,7 +1678,7 @@
                     <div class="match-card {% if match.status == 'completed' %}completed{% endif %} clickable-match" 
                          id="match-card-{{ match.id }}" 
                          data-match-id="{{ match.id }}" 
-                         onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if current_user and current_user.role in ['admin', 'superadmin'] else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" 
+                         onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" 
                          title="Click to view/score match">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                             <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Round {{ match.round }} &bull; Match #{{ match.match_number }}</span>
@@ -1703,7 +1716,7 @@
         </div>
         {% endfor %}
         
-        {% if not (category.max_players_per_team and category.max_players_per_team > 1) and current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] %}
+        {% if not (category.max_players_per_team and category.max_players_per_team > 1) and can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
         <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.5rem; margin-bottom: 1rem;">
             <button type="submit" form="group-matrix-form" class="btn btn-primary" title="Save Entries" style="padding: 0.75rem 1.5rem; display: flex; align-items: center; gap: 8px; border-radius: 4px;">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
@@ -2048,7 +2061,7 @@
 
             <!-- Results Crosstab Matrix Grid for Pure Round Robin (§6.3a) -->
             {% if rr_standings and rr_standings|length >= 2 %}
-            {% if current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] %}
+            {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
             <form id="rr-matrix-form" method="POST" action="{{ url_for('category.update_grid_scores', slug=tournament.url_slug, category_id=category.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {% endif %}
@@ -2057,7 +2070,7 @@
                     <h4 style="font-size: 0.95rem; font-weight: 700; margin: 0; color: var(--text-muted); display: flex; align-items: center; gap: 0.35rem;">
                         <svg class="icon icon-xs"><use href="#icon-grid"></use></svg> Results Matrix Grid
                     </h4>
-                    {% if current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] %}
+                    {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
                         <button type="submit" form="rr-matrix-form" class="btn btn-primary btn-small" style="font-weight: 600; padding: 0.35rem 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                             <svg class="icon icon-xs"><use href="#icon-check"></use></svg> Save Grid Scores
@@ -2065,7 +2078,7 @@
                     </div>
                     {% endif %}
                 </div>
-                {% if current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] %}
+                {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                 <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0 0 0.5rem 0;">
                     Type match scores directly in the cells and click <strong>Save Grid Scores</strong>, or click the ✏️ icon on any matchup for detailed scoring (tiebreaks, walkovers, retirements).
                 </p>
@@ -2098,7 +2111,7 @@
                                 <td style="padding: 0.35rem; position: relative;">
                                     {% if cell and cell.match %}
                                         {% set m = cell.match %}
-                                        {% if current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] %}
+                                        {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                                         <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
                                             <input type="text" 
                                                    name="match_{{ m.id }}_p{% if cell.is_p1 %}1{% else %}2{% endif %}" 
@@ -2144,7 +2157,7 @@
                     </table>
                 </div>
             </div>
-            {% if current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] %}
+            {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
             </form>
             {% endif %}
             {% endif %}
@@ -2154,7 +2167,7 @@
         <h2>Round Robin Matches</h2>
         <div class="matches-list">
             {% for match in rr_matches %}
-            <div class="match-card {% if match.status == 'completed' %}completed{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" {% if match.participant1 and match.participant2 %}onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if current_user and current_user.role in ['admin', 'superadmin'] else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or category.games_per_set or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" title="Click to view details"{% endif %}>
+            <div class="match-card {% if match.status == 'completed' %}completed{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" {% if match.participant1 and match.participant2 %}onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or category.games_per_set or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" title="Click to view details"{% endif %}>
                 <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 0.5rem;">
                     <div style="display: flex; align-items: center; gap: 8px;">
                         {% if match.scheduled_time %}
@@ -2208,7 +2221,7 @@
                     {% endif %}
                 </span>
                 {% else %}
-                {% if current_user and current_user.role in ['admin', 'superadmin'] and category.status in ['upcoming', 'in_progress', 'completed'] %}
+                {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                 <button onclick="openReportModal({{ match.id or 0 }})" class="btn btn-small">Report Result</button>
                 {% endif %}
                 {% endif %}

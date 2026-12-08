@@ -107,6 +107,55 @@ def check_tournament_access(tournament, min_role="scorer"):
     abort(403)
 
 
+def get_court_pin_session(tournament):
+    """Return active Court PIN session dict for the tournament if valid and not expired, else None."""
+    if not tournament:
+        return None
+    pin_session_key = f"court_pin_staff_{tournament.id}"
+    if pin_session_key not in session:
+        return None
+    pin_data = session[pin_session_key]
+    staff = db.session.get(TournamentStaff, pin_data.get("staff_id"))
+    if staff and staff.tournament_id == tournament.id:
+        if not staff.pin_expires_at or staff.pin_expires_at > now_utc():
+            return pin_data
+    session.pop(pin_session_key, None)
+    return None
+
+
+def has_tournament_access(tournament, min_role="scorer") -> bool:
+    """Non-aborting boolean check mirroring check_tournament_access for templates & UI."""
+    if not tournament:
+        return False
+    user = get_current_user()
+    if user and (user.role == "superadmin" or tournament.user_id == user.id):
+        return True
+
+    role_weights = {"manager": 3, "official": 2, "scorer": 1}
+    role_aliases = {"tournament_admin": "manager", "desk": "official", "umpire": "scorer"}
+    canonical_min = role_aliases.get(min_role, min_role)
+    if canonical_min not in role_weights:
+        return False
+    min_weight = role_weights[canonical_min]
+
+    if user:
+        staff = TournamentStaff.query.filter_by(
+            tournament_id=tournament.id, user_id=user.id
+        ).first()
+        if staff:
+            canonical_staff = role_aliases.get(staff.role, staff.role)
+            if role_weights.get(canonical_staff, 0) >= min_weight:
+                return True
+
+    pin_data = get_court_pin_session(tournament)
+    if pin_data:
+        canonical_staff = role_aliases.get(pin_data.get("role"), pin_data.get("role"))
+        if role_weights.get(canonical_staff, 0) >= min_weight:
+            return True
+
+    return False
+
+
 def check_academy_access(academy, require_admin=False):
     """Enforce multi-tenant authorization isolation for Academy resources."""
     user = get_current_user()
