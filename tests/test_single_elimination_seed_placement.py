@@ -82,20 +82,20 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
         expected = {
             8: [(1, [1]), (2, [8]), (3, [4, 5])],
             16: [(1, [1]), (2, [16]), (3, [8, 9])],
-            32: [(1, [1]), (2, [32]), (3, [16, 17]), (5, [8, 9, 24, 25])],
+            32: [(1, [1]), (2, [32]), (3, [16, 17]), (5, [8, 25, 9, 24])],
             64: [
                 (1, [1]),
                 (2, [64]),
                 (3, [32, 33]),
-                (5, [16, 17, 48, 49]),
-                (9, [8, 9, 24, 25, 40, 41, 56, 57]),
+                (5, [16, 49, 17, 48]),
+                (9, [8, 57, 25, 40, 9, 56, 24, 41]),
             ],
             128: [
                 (1, [1]),
                 (2, [128]),
                 (3, [64, 65]),
-                (5, [32, 33, 96, 97]),
-                (9, [16, 17, 48, 49, 80, 81, 112, 113]),
+                (5, [32, 97, 33, 96]),
+                (9, [16, 113, 49, 80, 17, 112, 48, 81]),
             ],
         }
         for size, checks in expected.items():
@@ -106,21 +106,51 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
                     grp["positions"], expected_pos, f"Mismatch for {size}-draw seed {first_seed}"
                 )
 
-    def test_02_16_draw_with_4_seeds_exact_placement_and_randomization(self):
+    def test_02_16_draw_with_4_seeds_exact_deterministic_placement(self):
         _, _, players = self._make_players(16, seed_count=4, prefix="D16")
-        seen_s3 = set()
-        for idx in range(15):
+        for idx in range(5):
             plan = generate_draw_plan(players, draw_size=16, seed_count=4, rng_seed=f"R16-{idx}")
             by_seed = {s["seed"]: s["position"] for s in plan["seed_assignments"]}
-            self.assertEqual(by_seed[1], 1)
-            self.assertEqual(by_seed[2], 16)
-            self.assertEqual({by_seed[3], by_seed[4]}, {8, 9})
-            seen_s3.add(by_seed[3])
+            self.assertEqual(by_seed, {1: 1, 2: 16, 3: 8, 4: 9})
             # All 16 players present exactly once
             placed = [p.id for p in plan["slots"].values() if p is not None]
             self.assertEqual(len(placed), 16)
             self.assertEqual(len(set(placed)), 16)
-        self.assertEqual(seen_s3, {8, 9})
+
+    def test_02b_exact_seed_positions_for_8_16_32_64(self):
+        exact_tables = {
+            8: {1: 1, 2: 8, 3: 4, 4: 5},
+            16: {1: 1, 2: 16, 3: 8, 4: 9},
+            32: {1: 1, 2: 32, 3: 16, 4: 17, 5: 8, 6: 25, 7: 9, 8: 24},
+            64: {
+                1: 1,
+                2: 64,
+                3: 32,
+                4: 33,
+                5: 16,
+                6: 49,
+                7: 17,
+                8: 48,
+                9: 8,
+                10: 57,
+                11: 25,
+                12: 40,
+                13: 9,
+                14: 56,
+                15: 24,
+                16: 41,
+            },
+        }
+        for size, expected_map in exact_tables.items():
+            _, _, players = self._make_players(size, seed_count=len(expected_map), prefix=f"EX{size}")
+            plan = generate_draw_plan(
+                players, draw_size=size, seed_count=len(expected_map), rng_seed=f"EXACT-{size}"
+            )
+            by_seed = {s["seed"]: s["position"] for s in plan["seed_assignments"]}
+            self.assertEqual(by_seed, expected_map, f"Exact seed mismatch for {size}-draw")
+            # Verify 0-based array indices (pos - 1)
+            by_zero_idx = {s: pos - 1 for s, pos in by_seed.items()}
+            self.assertEqual(by_zero_idx, {s: pos - 1 for s, pos in expected_map.items()})
 
     def test_03_all_five_draw_sizes_end_to_end(self):
         configs = [(8, 4), (16, 4), (32, 8), (64, 16), (128, 16)]
@@ -398,3 +428,42 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
                 follow_redirects=True,
             )
             self.assertIn("Partner", reg_fail.get_data(as_text=True))
+
+    def test_10_knockout_bridge_preserves_seeds_1_to_4_on_r1_rematch_swap(self):
+        """Rematch avoidance in 8-draw swaps non-top-4 opponents while keeping Seeds 1-4 anchored."""
+        from types import SimpleNamespace
+
+        from app.services.format_engine.group_stage.knockout_bridge import GroupStageKnockoutMixin
+
+        # 8 qualifiers across 2 groups (Group 1 and Group 2)
+        p_map = {
+            1: SimpleNamespace(id=1, seed=1, group_id=101),  # Seed 1 (slot 1, Match 1 p1)
+            2: SimpleNamespace(id=2, seed=2, group_id=102),  # Seed 2 (slot 8, Match 4 p2)
+            3: SimpleNamespace(id=3, seed=3, group_id=101),  # Seed 3 (slot 4, Match 2 p2)
+            4: SimpleNamespace(id=4, seed=4, group_id=102),  # Seed 4 (slot 5, Match 3 p1)
+            5: SimpleNamespace(id=5, seed=None, group_id=102),  # Match 1 p2 (vs Seed 1)
+            6: SimpleNamespace(id=6, seed=None, group_id=101),  # Match 2 p1 (vs Seed 3 -> COLLISION!)
+            7: SimpleNamespace(id=7, seed=None, group_id=102),  # Match 3 p2 (vs Seed 4 -> COLLISION!)
+            8: SimpleNamespace(id=8, seed=None, group_id=101),  # Match 4 p1 (vs Seed 2)
+        }
+        matches = [
+            {"round": 1, "match_number": 1, "participant1_id": 1, "participant2_id": 5},
+            {"round": 1, "match_number": 2, "participant1_id": 6, "participant2_id": 3},
+            {"round": 1, "match_number": 3, "participant1_id": 4, "participant2_id": 7},
+            {"round": 1, "match_number": 4, "participant1_id": 8, "participant2_id": 2},
+        ]
+
+        GroupStageKnockoutMixin._avoid_same_group_r1_rematches(matches, p_map)
+
+        # Seeds 1..4 remain in their exact anchor slots (1, 8, 4, 5)
+        self.assertEqual(matches[0]["participant1_id"], 1)
+        self.assertEqual(matches[3]["participant2_id"], 2)
+        self.assertEqual(matches[1]["participant2_id"], 3)
+        self.assertEqual(matches[2]["participant1_id"], 4)
+
+        # No Round 1 match has two players from the same group
+        for m in matches:
+            self.assertNotEqual(
+                p_map[m["participant1_id"]].group_id,
+                p_map[m["participant2_id"]].group_id,
+            )

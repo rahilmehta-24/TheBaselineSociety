@@ -15,13 +15,11 @@ class DrawValidationError(ValueError):
 
 def build_seed_position_groups(draw_size: int) -> list[dict]:
     """
-    Generalized Section 1 seed-position groups for power-of-two draw sizes (8, 16, 32, 64, 128):
+    Deterministic standard seed-position groups for power-of-two draw sizes (8, 16, 32, 64, 128):
       - Seed 1 -> [1]
       - Seed 2 -> [draw_size]
       - Seeds 3-4 -> [draw_size/2, draw_size/2 + 1]
-      - Seeds 5-8 -> [draw_size/4, draw_size/4 + 1, 3*draw_size/4, 3*draw_size/4 + 1]
-      - Seeds 9-16 -> [draw_size/8, draw_size/8 + 1, ...]
-      - Seeds 17-32 -> [draw_size/16, draw_size/16 + 1, ...]
+      - Seeds 5-8, 9-16, ... -> recursively derived from half-size bracket via (p, draw_size + 1 - p)
     """
     if draw_size < 2 or (draw_size & (draw_size - 1)) != 0:
         raise DrawValidationError(f"Invalid draw size {draw_size}: must be a power of two.")
@@ -30,16 +28,27 @@ def build_seed_position_groups(draw_size: int) -> list[dict]:
         {"label": "Seed 1", "seeds": [1], "positions": [1]},
         {"label": "Seed 2", "seeds": [2], "positions": [draw_size]},
     ]
-    group_start = 3
-    group_size = 2
-    step = draw_size // 2
+    if draw_size < 4:
+        return groups
+
+    if draw_size >= 8:
+        groups.append(
+            {
+                "label": "Seeds 3-4",
+                "seeds": [3, 4],
+                "positions": [draw_size // 2, draw_size // 2 + 1],
+            }
+        )
+
+    half_groups = build_seed_position_groups(draw_size // 2)
+    group_start = 5
+    group_size = 4
+    step = draw_size // 4
     while step >= 4 and group_start <= draw_size // 2:
+        prev_grp = next(g for g in half_groups if g["seeds"][0] == (group_start + 1) // 2)
         positions = []
-        k = 1
-        while k * step < draw_size:
-            boundary = k * step
-            positions.extend([boundary, boundary + 1])
-            k += 2
+        for p in prev_grp["positions"]:
+            positions.extend([p, draw_size + 1 - p])
         seeds = list(range(group_start, group_start + group_size))
         groups.append(
             {
@@ -187,8 +196,14 @@ def validate_draw_plan(
         if seed_num < 1 or seed_num > seed_count:
             errors.append(f"Seed number {seed_num} exceeds configured seed count ({seed_count}).")
         allowed_grp = next((g for g in groups if seed_num in g["seeds"]), None)
-        if not allowed_grp or pos not in allowed_grp["positions"]:
+        if not allowed_grp:
             errors.append(f"Seed #{seed_num} placed at invalid position {pos}.")
+        else:
+            expected_pos = allowed_grp["positions"][allowed_grp["seeds"].index(seed_num)]
+            if pos != expected_pos:
+                errors.append(
+                    f"Seed #{seed_num} placed at invalid position {pos} (expected {expected_pos})."
+                )
 
     # Validate slots 1..draw_size
     placed_ids: list[int] = []
@@ -303,16 +318,13 @@ def generate_draw_plan(
     seed_to_position: dict[int, int] = {}
     seed_assignments: list[dict] = []
 
-    # 1. Place seeded players inside their designated position groups (shuffled within group)
+    # 1. Place seeded players deterministically at their exact designated positions
     for grp in groups:
         active_seeds = [s for s in grp["seeds"] if s in seeded_by_num]
         if not active_seeds:
             continue
-        pos_pool = list(grp["positions"])
-        if len(pos_pool) > 1:
-            rng.shuffle(pos_pool)
-        for idx, s_num in enumerate(active_seeds):
-            pos = pos_pool[idx]
+        for s_num in active_seeds:
+            pos = grp["positions"][grp["seeds"].index(s_num)]
             if pos in slots:
                 raise DrawValidationError(f"Duplicate seed position {pos}.")
             p = seeded_by_num[s_num]
