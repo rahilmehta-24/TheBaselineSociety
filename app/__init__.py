@@ -51,9 +51,17 @@ def create_app(config_class=Config):
 
     @app.context_processor
     def inject_user():
-        from app.core.security import get_current_user
+        from app.core.security import (
+            get_court_pin_session,
+            get_current_user,
+            has_tournament_access,
+        )
 
-        return dict(current_user=get_current_user())
+        return dict(
+            current_user=get_current_user(),
+            has_tournament_access=has_tournament_access,
+            get_court_pin_session=get_court_pin_session,
+        )
 
     return app
 

@@ -1,6 +1,7 @@
 """Centralized authentication, RBAC, and BOLA/IDOR authorization guards."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
+import logging
 import os
 from datetime import timedelta
 from functools import wraps
@@ -94,7 +95,7 @@ def check_tournament_access(tournament, min_role="scorer"):
         pin_data = session[pin_session_key]
         staff = db.session.get(TournamentStaff, pin_data.get("staff_id"))
         if staff and staff.tournament_id == tournament.id:
-            if not staff.pin_expires_at or staff.pin_expires_at > now_ist():
+            if not staff.pin_expires_at or staff.pin_expires_at > now_utc():
                 canonical_staff = role_aliases.get(staff.role, staff.role)
                 if role_weights.get(canonical_staff, 0) >= min_weight:
                     return True
@@ -104,6 +105,55 @@ def check_tournament_access(tournament, min_role="scorer"):
     if not user and pin_session_key not in session:
         abort(401)
     abort(403)
+
+
+def get_court_pin_session(tournament):
+    """Return active Court PIN session dict for the tournament if valid and not expired, else None."""
+    if not tournament:
+        return None
+    pin_session_key = f"court_pin_staff_{tournament.id}"
+    if pin_session_key not in session:
+        return None
+    pin_data = session[pin_session_key]
+    staff = db.session.get(TournamentStaff, pin_data.get("staff_id"))
+    if staff and staff.tournament_id == tournament.id:
+        if not staff.pin_expires_at or staff.pin_expires_at > now_utc():
+            return pin_data
+    session.pop(pin_session_key, None)
+    return None
+
+
+def has_tournament_access(tournament, min_role="scorer") -> bool:
+    """Non-aborting boolean check mirroring check_tournament_access for templates & UI."""
+    if not tournament:
+        return False
+    user = get_current_user()
+    if user and (user.role == "superadmin" or tournament.user_id == user.id):
+        return True
+
+    role_weights = {"manager": 3, "official": 2, "scorer": 1}
+    role_aliases = {"tournament_admin": "manager", "desk": "official", "umpire": "scorer"}
+    canonical_min = role_aliases.get(min_role, min_role)
+    if canonical_min not in role_weights:
+        return False
+    min_weight = role_weights[canonical_min]
+
+    if user:
+        staff = TournamentStaff.query.filter_by(
+            tournament_id=tournament.id, user_id=user.id
+        ).first()
+        if staff:
+            canonical_staff = role_aliases.get(staff.role, staff.role)
+            if role_weights.get(canonical_staff, 0) >= min_weight:
+                return True
+
+    pin_data = get_court_pin_session(tournament)
+    if pin_data:
+        canonical_staff = role_aliases.get(pin_data.get("role"), pin_data.get("role"))
+        if role_weights.get(canonical_staff, 0) >= min_weight:
+            return True
+
+    return False
 
 
 def check_academy_access(academy, require_admin=False):
@@ -147,7 +197,7 @@ def check_fixture_lineup_access(fixture, user):
 
     if fixture.scheduled_time:
         cutoff_time = fixture.scheduled_time - timedelta(minutes=15)
-        if now_ist() > cutoff_time:
+        if now_utc() > cutoff_time:
             raise PermissionError(
                 "Lineup nominations are locked within 15 minutes of match scheduled start time."
             )
@@ -166,15 +216,22 @@ def check_player_ownership(player):
 def bootstrap_superadmin():
     """Create default superadmin user from environment variables if no users exist, or sync email."""
     superadmin_email = os.environ.get("SUPERADMIN_EMAIL") or "rahilmehta.ict19@gmail.com"
+    app_env = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
     if User.query.count() == 0:
         username = os.environ.get("SUPERADMIN_USERNAME") or "superadmin"
-        password = os.environ.get("SUPERADMIN_PASSWORD") or "adminpassword"
+        password = os.environ.get("SUPERADMIN_PASSWORD")
+        if not password:
+            if app_env == "production":
+                raise RuntimeError(
+                    "Refusing to bootstrap default superadmin in production without SUPERADMIN_PASSWORD."
+                )
+            password = "adminpassword"
 
         superadmin = User(username=username, email=superadmin_email, role="superadmin")
         superadmin.set_password(password)
         db.session.add(superadmin)
         db.session.commit()
-        print(f"=== BOOTSTRAP === Created superadmin user: '{username}' with role 'superadmin'")
+        logging.info(f"[Bootstrap] Created superadmin user '{username}' with role 'superadmin'")
     else:
         admin = User.query.filter_by(role="superadmin").first()
         if admin and (

@@ -1,6 +1,6 @@
 """Match, MatchAttachment, and MatchScoreRevision ORM models."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from app.domain.models.base import db
 
 
@@ -99,7 +99,7 @@ class MatchAttachment(db.Model):
     match_id = db.Column(db.Integer, db.ForeignKey("matches.id"), nullable=False)
     participant_id = db.Column(db.Integer, db.ForeignKey("participants.id"), nullable=False)
     file_path = db.Column(db.String(500), nullable=False)
-    uploaded_at = db.Column(db.DateTime, default=now_ist)
+    uploaded_at = db.Column(db.DateTime, default=now_utc)
 
     match = db.relationship(
         "Match", backref=db.backref("attachments", cascade="all, delete-orphan")
@@ -127,7 +127,7 @@ class MatchScoreRevision(db.Model):
     new_winner_id = db.Column(db.Integer, nullable=True)
     reason = db.Column(db.String(255), nullable=False)
     explanation = db.Column(db.Text, nullable=True)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     match = db.relationship(
         "Match", backref=db.backref("score_revisions", cascade="all, delete-orphan")

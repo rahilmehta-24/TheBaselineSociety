@@ -1,6 +1,6 @@
 """Category CRUD, view, manage, seeding, and draw publication routes."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from datetime import datetime, time
 from flask import abort, flash, redirect, render_template, request, url_for
 
@@ -492,18 +492,6 @@ def view_category(slug, category_id):
                     {"id": pl.id, "name": pl.name, "role": "player", "tier": ""}
                     for pl in all_players
                 ]
-
-    # Count pending and total group stage / round robin matches
-    group_matches_list = [
-        m
-        for m in matches
-        if getattr(m, "match_type", None) in ("group_stage", "round_robin")
-        and getattr(m, "parent_match_id", None) is None
-    ]
-    total_group_matches = len(group_matches_list)
-    pending_group_count = sum(
-        1 for m in group_matches_list if getattr(m, "status", None) != "completed"
-    )
 
     # Group stage structure & knockout qualification preview context
     knockout_preview = None
@@ -1042,7 +1030,7 @@ def manage_category(slug, category_id):
             elif action == "start_category":
                 if tournament.status not in ["in_progress", "completed"]:
                     tournament.status = "in_progress"
-                    tournament.started_at = now_ist()
+                    tournament.started_at = now_utc()
                     db.session.commit()
 
                 start_single_category(category, tournament)
@@ -1313,7 +1301,7 @@ def manage_category(slug, category_id):
 
             elif action == "finish_category":
                 category.status = "completed"
-                category.completed_at = now_ist()
+                category.completed_at = now_utc()
 
                 # Make sure rankings are calculated if not already done
                 fmt = get_format(category.format)

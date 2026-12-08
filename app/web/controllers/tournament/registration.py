@@ -1,6 +1,6 @@
 """Public and player tournament registration routes."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 
 from flask import (
     current_app,
@@ -73,7 +73,7 @@ def register_for_tournament(slug):
         return redirect(url_for("tournament.view_tournament", slug=slug, view="bracket"))
 
     # 3. Verification of registration time window
-    now = now_ist()
+    now = now_utc()
     if (
         reg_status != "OPEN"
         and tournament.registration_opens_at

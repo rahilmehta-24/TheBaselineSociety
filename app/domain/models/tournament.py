@@ -1,6 +1,6 @@
 """Tournament, Category, Group, Participant, and Settings ORM models."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from app.domain.models.base import db
 
 
@@ -29,7 +29,7 @@ class Tournament(db.Model):
     is_private = db.Column(db.Boolean, default=False)
     is_published = db.Column(db.Boolean, default=True, nullable=False)
     has_categories = db.Column(db.Boolean, default=False)  # True if using category system
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
     started_at = db.Column(db.DateTime)
     completed_at = db.Column(db.DateTime)
     num_sets = db.Column(db.Integer, default=1)  # 1, 2 or 3 sets
@@ -103,7 +103,7 @@ class Category(db.Model):
     registration_status = db.Column(db.String(20), default="OPEN", nullable=False)  # OPEN, CLOSED
     is_registration_open = db.Column(db.Boolean, default=True, nullable=False)
     max_participants = db.Column(db.Integer)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
     started_at = db.Column(db.DateTime)
     completed_at = db.Column(db.DateTime)
     num_sets = db.Column(db.Integer, default=1)  # 1, 2 or 3 sets
@@ -216,7 +216,7 @@ class Group(db.Model):
     start_time = db.Column(db.String(10), nullable=True)  # e.g. "09:00", "11:30"
     assigned_courts = db.Column(db.String(100), nullable=True)  # e.g. "Court 1, Court 2, Court 3"
     session_label = db.Column(db.String(80), nullable=True)  # e.g. "Day 1 • Morning"
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     # Relationships
     participants = db.relationship("Participant", backref="group", lazy=True)
@@ -263,7 +263,7 @@ class Participant(db.Model):
     payment_method = db.Column(db.String(50), nullable=True)  # online, cash, free
     dummy_active = db.Column(db.Boolean, default=False, nullable=False)
 
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     @property
     def real_player_count(self) -> int:

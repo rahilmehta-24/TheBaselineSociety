@@ -1,6 +1,6 @@
 """Tournament staff, device registration, and notification ORM models."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 import enum
 from app.domain.models.base import db
 
@@ -23,7 +23,7 @@ class TournamentStaff(db.Model):
     assigned_court = db.Column(db.String(50), nullable=True)
     access_pin = db.Column(db.String(6), nullable=True)
     pin_expires_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     tournament = db.relationship(
         "Tournament", backref=db.backref("staff_members", cascade="all, delete-orphan")
@@ -48,8 +48,8 @@ class DeviceRegistration(db.Model):
     os_version = db.Column(db.String(50), nullable=True)
     app_version = db.Column(db.String(50), nullable=True)
     is_active = db.Column(db.Boolean, default=True)
-    created_at = db.Column(db.DateTime, default=now_ist)
-    updated_at = db.Column(db.DateTime, default=now_ist, onupdate=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
+    updated_at = db.Column(db.DateTime, default=now_utc, onupdate=now_utc)
 
     __table_args__ = (
         db.Index("idx_device_reg_user", "user_id"),
@@ -71,7 +71,7 @@ class InAppNotification(db.Model):
     reference_id = db.Column(db.Integer, nullable=True)
     is_read = db.Column(db.Boolean, default=False)
     read_at = db.Column(db.DateTime, nullable=True)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     __table_args__ = (
         db.Index("idx_notifications_user_unread", "user_id", "is_read", "created_at"),
@@ -90,4 +90,4 @@ class UserNotificationPreferences(db.Model):
     notify_registration_updates = db.Column(db.Boolean, default=True)
     notify_match_results = db.Column(db.Boolean, default=True)
     notify_academy_announcements = db.Column(db.Boolean, default=True)
-    updated_at = db.Column(db.DateTime, default=now_ist, onupdate=now_ist)
+    updated_at = db.Column(db.DateTime, default=now_utc, onupdate=now_utc)

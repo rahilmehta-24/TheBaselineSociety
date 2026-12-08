@@ -1,6 +1,6 @@
 """Category match reporting, team lineup allotment, tie progress, and grid scoring routes."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from flask import flash, jsonify, redirect, request, url_for
 
 from app.core.security import (
@@ -62,7 +62,7 @@ def report_category_match_result(slug, category_id, match_id):
 
     if category.status == "upcoming":
         category.status = "in_progress"
-        category.started_at = now_ist()
+        category.started_at = now_utc()
 
     try:
         action = request.form.get("action")
@@ -263,7 +263,7 @@ def report_category_match_result(slug, category_id, match_id):
 
         match.winner_id = winner_id
         match.status = "completed"
-        match.completed_at = now_ist()
+        match.completed_at = now_utc()
         db.session.commit()
 
         from app.services.leaderboard import update_live_player_stats
@@ -470,8 +470,6 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
     "/tournaments/<slug>/categories/<int:category_id>/ties/<int:fixture_id>/save-score-progress",
     methods=["POST"],
 )
-@login_required
-@role_required("admin", "superadmin")
 def save_tie_score_progress(slug, category_id, fixture_id):
     """
     Save partial or complete rubber scores for an entire team tie in one action,
@@ -482,7 +480,7 @@ def save_tie_score_progress(slug, category_id, fixture_id):
     from app.services.tennis_logic import calculate_team_fixture_status, validate_team_rubber_score
 
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
-    check_tournament_ownership(tournament)
+    check_tournament_access(tournament, min_role="scorer")
     category = Category.query.get_or_404(category_id)
     fixture = Match.query.get_or_404(fixture_id)
 
@@ -561,7 +559,7 @@ def save_tie_score_progress(slug, category_id, fixture_id):
                     rubber.participant1_id if winner_ind == 1 else rubber.participant2_id
                 )
                 rubber.status = "completed"
-                rubber.completed_at = now_ist()
+                rubber.completed_at = now_utc()
                 db.session.flush()
                 update_live_player_stats(rubber)
             else:
@@ -585,7 +583,7 @@ def save_tie_score_progress(slug, category_id, fixture_id):
                 if status_res["winner_indicator"] == 1
                 else fixture.participant2_id
             )
-            fixture.completed_at = now_ist()
+            fixture.completed_at = now_utc()
             if fixture.match_type == "knockout":
                 GroupStageFormat.advance_match(fixture, category, fixture.winner_id)
         else:
@@ -647,7 +645,7 @@ def update_grid_scores(slug, category_id):
 
     if category.status == "upcoming":
         category.status = "in_progress"
-        category.started_at = now_ist()
+        category.started_at = now_utc()
         # Will commit at the end
 
     from app.domain.models import Match
@@ -714,7 +712,7 @@ def update_grid_scores(slug, category_id):
                 match.winner_id = winner_id
                 if match.status != "completed":
                     match.status = "completed"
-                    match.completed_at = now_ist()
+                    match.completed_at = now_utc()
                 updated_count += 1
         elif score1 is None and score2 is None:
             # If scores are cleared, revert match to pending
@@ -741,7 +739,7 @@ def update_grid_scores(slug, category_id):
     # Check if category is finished
     if check_category_auto_completion(category):
         category.status = "completed"
-        category.completed_at = now_ist()
+        category.completed_at = now_utc()
         if category.format in ["round_robin", "doubles_round_robin"] and (
             not category.qualifiers_per_group or category.qualifiers_per_group == 0
         ):

@@ -492,7 +492,6 @@ def seed_sample_tournament():
 
         # Build player profiles
         total_unique_players = 140
-        players_manifest = []
 
         # Female players (32 will be in Cat 3 Girls Open, and some in multi-category)
         female_player_objects = []

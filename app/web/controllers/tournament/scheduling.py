@@ -1,9 +1,10 @@
 """Tournament match reporting, court schedule, and Order of Play routes."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from datetime import datetime
 
 from flask import (
+    abort,
     flash,
     jsonify,
     redirect,
@@ -300,13 +301,13 @@ def report_match_result(slug, match_id):
                 new_winner_id=winner_id,
                 reason=reason,
                 explanation=explanation,
-                created_at=now_ist(),
+                created_at=now_utc(),
             )
             db.session.add(revision)
 
         match.winner_id = winner_id
         match.status = "completed"
-        match.completed_at = now_ist()
+        match.completed_at = now_utc()
         db.session.commit()
 
         from app.services.leaderboard import update_live_player_stats
@@ -343,13 +344,13 @@ def report_match_result(slug, match_id):
 
 
 @tournament_bp.route("/match/<int:match_id>/toggle-status", methods=["POST"])
-@login_required
-@role_required("admin", "superadmin")
 def toggle_match_status(match_id):
     """Toggle match status between pending and in_progress"""
     match = Match.query.get_or_404(match_id)
     if match.tournament:
-        check_tournament_ownership(match.tournament)
+        check_tournament_access(match.tournament, min_role="scorer")
+    else:
+        abort(403)
 
     if match.status == "completed":
         return jsonify({"success": False, "message": "Cannot toggle a completed match."}), 400

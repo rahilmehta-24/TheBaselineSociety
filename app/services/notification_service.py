@@ -1,4 +1,4 @@
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 import logging
 from typing import Optional, List
 from app.domain.models import (
@@ -88,7 +88,7 @@ def send_notification(
         notification_type=notification_type,
         reference_type=reference_type,
         reference_id=reference_id,
-        created_at=now_ist(),
+        created_at=now_utc(),
     )
     db.session.add(notification)
     return notification

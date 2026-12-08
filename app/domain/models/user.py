@@ -1,6 +1,6 @@
 """User, Player, Registration, TeamMember, and age-helper ORM models."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from datetime import date
 from app.domain.models.base import db
 
@@ -14,7 +14,7 @@ class User(db.Model):
     password_hash = db.Column(db.String(256), nullable=False)
     role = db.Column(db.String(20), default="user")  # 'superadmin', 'admin', 'user', 'player'
     admin_requested = db.Column(db.Boolean, default=False)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     # Identity & Two-Stage Onboarding extensions
     full_name = db.Column(db.String(120), nullable=True)
@@ -97,7 +97,7 @@ class Player(db.Model):
     matches_played = db.Column(db.Integer, default=0)
     matches_won = db.Column(db.Integer, default=0)
     matches_lost = db.Column(db.Integer, default=0)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     # Onboarding & Athletic profile extensions
     profile_status = db.Column(db.String(20), default="incomplete")  # 'incomplete', 'complete'
@@ -185,7 +185,7 @@ class PlayerTournamentRecord(db.Model):
     round_reached = db.Column(db.String(50))  # Round 1, Round 2, QF, SF, Runner-up, Winner
     points_earned = db.Column(db.Float, default=0.0)
     is_manual = db.Column(db.Boolean, default=False)
-    date_recorded = db.Column(db.DateTime, default=now_ist)
+    date_recorded = db.Column(db.DateTime, default=now_utc)
 
 
 class PlayerCategoryTier(db.Model):
@@ -197,7 +197,7 @@ class PlayerCategoryTier(db.Model):
     tier = db.Column(db.String(10), nullable=False)  # 'A', 'B', 'C', 'D', 'E'
     role = db.Column(db.String(20), default="player")  # 'captain', 'vice_captain', 'player'
     is_drafted = db.Column(db.Boolean, default=False)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     player = db.relationship(
         "Player", backref=db.backref("category_tiers", cascade="all, delete-orphan")
@@ -218,7 +218,7 @@ class TeamMember(db.Model):
     roster_order = db.Column(db.Integer, default=1)  # 1 to 5
     is_absent = db.Column(db.Boolean, default=False, nullable=False)
     is_unfit = db.Column(db.Boolean, default=False, nullable=False)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     participant = db.relationship(
         "Participant", backref=db.backref("team_members", cascade="all, delete-orphan")
@@ -253,7 +253,7 @@ class Registration(db.Model):
     academy_id_snapshot = db.Column(
         db.Integer, db.ForeignKey("academies.id"), nullable=True
     )  # Snapshot of player's academy at registration
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     # Relationships
     tournament = db.relationship(

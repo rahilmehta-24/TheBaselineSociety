@@ -3,7 +3,7 @@ User Service — User Creation, Workspace Initialization & Persistence Verificat
 The Baseline Society
 """
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 import random
 from datetime import date, timedelta
 from typing import Optional, Dict, Any
@@ -765,7 +765,7 @@ def verify_user_email(token: str) -> Dict[str, Any]:
         }
 
     user.is_email_verified = True
-    user.email_verified_at = now_ist()
+    user.email_verified_at = now_utc()
     user.email_verification_token = None
     db.session.commit()
 
@@ -773,28 +773,43 @@ def verify_user_email(token: str) -> Dict[str, Any]:
 
 
 def request_password_reset(email: str) -> Dict[str, Any]:
-    """Generates a secure password reset token with 1-hour expiration."""
+    """Generates a secure password reset token with 1-hour expiration and dispatches reset email."""
     import secrets
     from datetime import timedelta
 
+    generic_msg = "If an account exists with that email, a password reset link has been dispatched."
     email = (email or "").strip().lower()
     user = User.query.filter_by(email=email).first()
-    if not user:
-        # Prevent user enumeration: Return generic success message
+    if (
+        not user
+        or user.role == "deleted"
+        or user.username == "anonymous_registrations"
+        or user.email in ("anonymous@tourneypro.com", "anonymous@thebaselinesociety.com")
+    ):
         return {
             "success": True,
-            "message": "If an account exists with that email, a password reset link has been dispatched.",
+            "message": generic_msg,
             "token": None,
         }
 
     token = secrets.token_urlsafe(32)
     user.password_reset_token = token
-    user.password_reset_expires_at = now_ist() + timedelta(hours=1)
+    user.password_reset_expires_at = now_utc() + timedelta(hours=1)
     db.session.commit()
+
+    try:
+        from flask import current_app
+        from app.services.email_service import _get_base_url, send_password_reset_email
+
+        base_url = _get_base_url() if current_app else ""
+        reset_url = f"{base_url}/reset-password/{token}" if base_url else f"/reset-password/{token}"
+        send_password_reset_email(user, reset_url)
+    except Exception:
+        pass
 
     return {
         "success": True,
-        "message": "Password reset token generated.",
+        "message": generic_msg,
         "token": token,
         "user": user,
     }
@@ -821,7 +836,7 @@ def reset_password_with_token(
         }
 
     user = User.query.filter_by(password_reset_token=token.strip()).first()
-    if not user or not user.password_reset_expires_at or user.password_reset_expires_at < now_ist():
+    if not user or not user.password_reset_expires_at or user.password_reset_expires_at < now_utc():
         return {
             "success": False,
             "message": "Password reset token has expired or is invalid.",

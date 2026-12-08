@@ -1,6 +1,6 @@
 """User authentication, registration, profile, and court PIN routes."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from flask import flash, g, redirect, render_template, request, session, url_for
 
 from app.core.security import get_current_user, login_required, role_required
@@ -352,6 +352,19 @@ def verify_email(token):
 @auth_bp.route("/forgot-password", methods=["GET", "POST"])
 def forgot_password():
     if request.method == "POST":
+        from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
+
+        client_ip = get_client_ip()
+        allowed, retry_after = check_rate_limit(
+            f"web_forgot_pw_{client_ip}", max_requests=5, window_seconds=60
+        )
+        if not allowed:
+            flash(
+                f"Too many password reset requests. Please wait {retry_after} seconds.",
+                "error",
+            )
+            return render_template("auth/forgot_password.html")
+
         email = request.form.get("email", "").strip()
         ok, e_clean = validate_email(email, required=True)
         if not ok:
@@ -369,6 +382,19 @@ def forgot_password():
 @auth_bp.route("/reset-password/<token>", methods=["GET", "POST"])
 def reset_password(token):
     if request.method == "POST":
+        from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
+
+        client_ip = get_client_ip()
+        allowed, retry_after = check_rate_limit(
+            f"web_reset_pw_{client_ip}", max_requests=10, window_seconds=60
+        )
+        if not allowed:
+            flash(
+                f"Too many password reset attempts. Please wait {retry_after} seconds.",
+                "error",
+            )
+            return render_template("auth/reset_password.html", token=token)
+
         password = request.form.get("password")
         password_confirm = request.form.get("password_confirm")
         from app.services.user_service import reset_password_with_token
@@ -496,6 +522,81 @@ def clear_user_database():
     return redirect(url_for("auth.profile"))
 
 
+@auth_bp.route("/score-login", methods=["GET", "POST"])
+def global_score_login():
+    """Global Score Logger sign-in using a tournament's unique 6-digit Court PIN."""
+    if request.method == "POST":
+        from app.services.utils.rate_limiter import (
+            check_rate_limit,
+            get_client_ip,
+            reset_rate_limit,
+        )
+
+        client_ip = get_client_ip()
+        rate_key = f"court_pin_global_{client_ip}"
+        allowed, retry_after = check_rate_limit(rate_key, max_requests=10, window_seconds=60)
+        if not allowed:
+            flash(
+                f"Too many PIN attempts. Please wait {retry_after} seconds before trying again.",
+                "error",
+            )
+            return render_template("auth/score_login.html", tournament=None)
+
+        pin = request.form.get("pin", "").strip()
+        if not pin or len(pin) != 6 or not pin.isdigit():
+            flash("Please enter a valid 6-digit PIN.", "error")
+            return render_template("auth/score_login.html", tournament=None)
+
+        tournament_id = request.form.get("tournament_id", type=int)
+        query = TournamentStaff.query.filter_by(access_pin=pin)
+        if tournament_id:
+            query = query.filter_by(tournament_id=tournament_id)
+        matches = query.all()
+
+        if not matches:
+            flash("Invalid 6-digit Court PIN. Please verify with your tournament admin.", "error")
+            return render_template("auth/score_login.html", tournament=None)
+
+        now = now_utc()
+        valid_matches = [s for s in matches if not s.pin_expires_at or s.pin_expires_at > now]
+        if not valid_matches:
+            flash(
+                "This court access PIN has expired. Please request a new PIN from the tournament organizer.",
+                "error",
+            )
+            return render_template("auth/score_login.html", tournament=None)
+
+        if len(valid_matches) > 1:
+            matching_tournaments = [
+                db.session.get(Tournament, s.tournament_id)
+                for s in valid_matches
+                if s.tournament_id
+            ]
+            return render_template(
+                "auth/score_login.html",
+                tournament=None,
+                pin_value=pin,
+                matching_tournaments=[t for t in matching_tournaments if t],
+            )
+
+        staff = valid_matches[0]
+        tournament = db.session.get(Tournament, staff.tournament_id)
+        if not tournament:
+            flash("Tournament not found for this PIN.", "error")
+            return render_template("auth/score_login.html", tournament=None)
+
+        reset_rate_limit(rate_key)
+        session[f"court_pin_staff_{tournament.id}"] = {
+            "staff_id": staff.id,
+            "court": staff.assigned_court,
+            "role": staff.role,
+        }
+        flash(f"Score Logger Mode activated for {tournament.name}.", "success")
+        return redirect(url_for("tournament.order_of_play", slug=tournament.url_slug))
+
+    return render_template("auth/score_login.html", tournament=None)
+
+
 @auth_bp.route("/t/<slug>/score-login", methods=["GET", "POST"])
 @auth_bp.route("/tournaments/<slug>/score-login", methods=["GET", "POST"])
 def court_score_login(slug):
@@ -503,6 +604,22 @@ def court_score_login(slug):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
 
     if request.method == "POST":
+        from app.services.utils.rate_limiter import (
+            check_rate_limit,
+            get_client_ip,
+            reset_rate_limit,
+        )
+
+        client_ip = get_client_ip()
+        rate_key = f"court_pin_{tournament.id}_{client_ip}"
+        allowed, retry_after = check_rate_limit(rate_key, max_requests=10, window_seconds=60)
+        if not allowed:
+            flash(
+                f"Too many PIN attempts. Please wait {retry_after} seconds before trying again.",
+                "error",
+            )
+            return render_template("auth/score_login.html", tournament=tournament)
+
         pin = request.form.get("pin", "").strip()
         if not pin or len(pin) != 6 or not pin.isdigit():
             flash("Please enter a valid 6-digit PIN.", "error")
@@ -514,12 +631,14 @@ def court_score_login(slug):
             flash("Invalid access PIN for this tournament.", "error")
             return render_template("auth/score_login.html", tournament=tournament)
 
-        if staff.pin_expires_at and staff.pin_expires_at < now_ist():
+        if staff.pin_expires_at and staff.pin_expires_at < now_utc():
             flash(
                 "This court access PIN has expired. Please request a new PIN from the tournament organizer.",
                 "error",
             )
             return render_template("auth/score_login.html", tournament=tournament)
+
+        reset_rate_limit(rate_key)
 
         session[f"court_pin_staff_{tournament.id}"] = {
             "staff_id": staff.id,

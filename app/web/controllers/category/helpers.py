@@ -1,6 +1,6 @@
 """Shared category lifecycle, group sync, and knockout advancement helpers."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 
 from app.domain.models import (
     Group,
@@ -144,7 +144,7 @@ def start_single_category(category, tournament):
                         db.session.add(s_match)
 
     category.status = "in_progress"
-    category.started_at = now_ist()
+    category.started_at = now_utc()
     db.session.commit()
 
     try:

@@ -1,6 +1,6 @@
 """Group Stage team rubber generation, match advancement, and knockout tie propagation."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 
 from app.domain.models import Match, Participant, db
 from app.services.tennis_logic import calculate_team_fixture_status, derive_team_rubber_split
@@ -138,7 +138,7 @@ class GroupStageTeamTieMixin:
                         if status_res["winner_indicator"] == 1
                         else parent.participant2_id
                     )
-                    parent.completed_at = now_ist()
+                    parent.completed_at = now_utc()
 
                     if parent.match_type == "knockout":
                         from app.services.format_engine.single_elimination.logic import (

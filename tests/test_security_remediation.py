@@ -15,7 +15,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
         class TestConfig:
             TESTING = True
             SECRET_KEY = "test-secret"
-            JWT_SECRET_KEY = "jwt-test-secret"
+            JWT_SECRET_KEY = "jwt-test-secret-key-minimum-32-bytes-long"
             SQLALCHEMY_DATABASE_URI = f"sqlite:///{cls.db_path}"
             SQLALCHEMY_TRACK_MODIFICATIONS = False
             WTF_CSRF_ENABLED = False

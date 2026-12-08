@@ -485,7 +485,7 @@ def category_order_of_play(slug, category_id):
     from app.services.utils.scheduler import auto_schedule_tournament, get_category_order_of_play
 
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
-    category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
+    Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
 
     if request.method == "POST":
         action = request.form.get("action")

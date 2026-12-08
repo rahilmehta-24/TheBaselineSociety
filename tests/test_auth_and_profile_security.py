@@ -283,7 +283,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         )
         res_b.user.profile_completed = True
         db.session.commit()
-        player_b = Player.query.filter_by(user_id=res_b.user.id).first()
+        Player.query.filter_by(user_id=res_b.user.id).first()
 
         # Sign in as User B on web
         self.client.post("/login", data={"username": "user_b", "password": "PassUserB123!"})
@@ -450,7 +450,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
     def test_15_app_verify_authenticated_100_percent(self):
         """On app boot, authenticated session runs full suite and passes 100%."""
-        reg = register_user(
+        register_user(
             "secure_app_user", "secureapp@baseline.test", "SecurePass123!", "SecurePass123!"
         )
         token = self.client.post(

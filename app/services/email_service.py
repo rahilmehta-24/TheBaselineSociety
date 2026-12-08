@@ -6,7 +6,7 @@ from email.message import EmailMessage
 from email.utils import formataddr
 from typing import List, Optional, Union
 from flask import current_app, render_template, has_request_context
-from app.services.utils.time_utils import now_ist, format_datetime_ist
+from app.services.utils.time_utils import now_utc, format_datetime_ist
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,7 @@ def _send_smtp_message(
             if instance_path:
                 preview_dir = os.path.join(instance_path, "email_previews")
                 os.makedirs(preview_dir, exist_ok=True)
-                timestamp = now_ist().strftime("%Y%m%d_%H%M%S")
+                timestamp = now_utc().strftime("%Y%m%d_%H%M%S")
                 safe_recip = valid_recipients[0].replace("@", "_at_").replace(".", "_")
                 filename = f"{timestamp}_{safe_recip}.html"
                 preview_file = os.path.join(preview_dir, filename)
@@ -418,3 +418,37 @@ def notify_registration_status_update(
     except Exception as e:
         logger.error("[EmailService] Failed sending status update email: %s", e)
         return False
+
+
+def send_password_reset_email(user, reset_url: str) -> bool:
+    """Send a password reset link email to the user."""
+    if not user or not getattr(user, "email", None):
+        return False
+
+    display_name = getattr(user, "full_name", None) or user.username
+    subject = "Reset your password — The Baseline Society"
+    html_body = (
+        "<div style='font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0B2B20;'>"
+        "<h2 style='margin-bottom:12px;'>Password Reset Request</h2>"
+        f"<p>Hi {display_name},</p>"
+        "<p>We received a request to reset your password for <strong>The Baseline Society</strong>. "
+        "Click the button below to choose a new password. This link expires in 1 hour.</p>"
+        f"<p style='margin:24px 0;'><a href='{reset_url}' "
+        "style='display:inline-block;padding:12px 22px;background:#0F3D2E;color:#FDFBF6;text-decoration:none;border-radius:8px;font-weight:600;'>"
+        "Reset Password</a></p>"
+        "<p style='font-size:13px;color:#4A6358;'>If you did not request this, you can safely ignore this email.</p>"
+        "</div>"
+    )
+    text_body = (
+        f"Hi {display_name},\n\n"
+        "Reset your password for The Baseline Society using the link below (valid for 1 hour):\n"
+        f"{reset_url}\n\n"
+        "If you did not request this, you can safely ignore this email.\n"
+    )
+    return send_email(
+        to_email=user.email,
+        subject=subject,
+        html_body=html_body,
+        text_body=text_body,
+        async_send=True,
+    )

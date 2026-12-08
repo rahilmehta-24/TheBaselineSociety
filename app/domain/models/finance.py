@@ -1,6 +1,6 @@
 """AuditLog, ParticipantImportBatch, TournamentExpense, and TournamentSponsor ORM models."""
 
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 from datetime import date
 from app.domain.models.base import db
 
@@ -16,7 +16,7 @@ class AuditLog(db.Model):
     reason = db.Column(db.String(100), nullable=False)
     explanation = db.Column(db.Text)
     details = db.Column(db.Text)  # JSON diffs or additional metadata
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     user = db.relationship(
         "User", backref=db.backref("audit_logs", cascade="all, delete-orphan"), lazy=True
@@ -40,7 +40,7 @@ class ParticipantImportBatch(db.Model):
     imported_rows = db.Column(db.Integer, default=0)
     status = db.Column(db.String(30), default="PENDING_CONFIRMATION", nullable=False)
     error_data = db.Column(db.Text, nullable=True)  # JSON-encoded array of row errors
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
     completed_at = db.Column(db.DateTime, nullable=True)
 
     tournament = db.relationship(
@@ -67,7 +67,7 @@ class TournamentExpense(db.Model):
     reference_number = db.Column(db.String(100), nullable=True)
     notes = db.Column(db.Text, nullable=True)
     incurred_date = db.Column(db.Date, default=date.today)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     tournament = db.relationship(
         "Tournament", backref=db.backref("expenses", cascade="all, delete-orphan", lazy=True)
@@ -91,7 +91,7 @@ class TournamentSponsor(db.Model):
     contact_person = db.Column(db.String(100), nullable=True)
     contact_phone = db.Column(db.String(20), nullable=True)
     deliverables = db.Column(db.String(255), nullable=True)
-    created_at = db.Column(db.DateTime, default=now_ist)
+    created_at = db.Column(db.DateTime, default=now_utc)
 
     tournament = db.relationship(
         "Tournament", backref=db.backref("sponsors", cascade="all, delete-orphan", lazy=True)

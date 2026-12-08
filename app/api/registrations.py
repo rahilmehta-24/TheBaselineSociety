@@ -1,4 +1,4 @@
-from app.services.utils.time_utils import now_ist
+from app.services.utils.time_utils import now_utc
 import logging
 from flask import request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
@@ -36,7 +36,7 @@ def register_for_tournament(slug):
     if not is_open:
         return jsonify({"success": False, "message": "Tournament registration is closed"}), 400
 
-    now = now_ist()
+    now = now_utc()
     if tournament.registration_opens_at and tournament.registration_opens_at > now:
         return jsonify(
             {"success": False, "message": "Tournament registration has not opened yet"}

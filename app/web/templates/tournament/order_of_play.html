@@ -849,6 +849,8 @@
 </style>
 
 <div class="container">
+  {% set can_score = has_tournament_access(tournament, 'scorer') %}
+  {% set pin_session = get_court_pin_session(tournament) %}
   <!-- Breadcrumb & Backway Bar -->
   <div class="oop-nav-bar">
     <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem;">
@@ -865,6 +867,12 @@
         <span>Organizer Controls</span>
       </a>
       {% endif %}
+      {% if not can_score %}
+      <a href="{{ url_for('auth.court_score_login', slug=tournament.url_slug) }}" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 4px;" title="Sign in with 6-digit Score Logger PIN">
+        <svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg>
+        <span>Score Logger PIN</span>
+      </a>
+      {% endif %}
       <a href="{{ url_for('export.export_order_of_play_pdf', slug=tournament.url_slug, court=selected_court or '', date=active_date.strftime('%Y-%m-%d') if active_date else '', session=session_filter or 'all') }}"
          id="btnExportOopPdf" data-turbo="false" class="btn btn-secondary btn-sm" title="Download official Order of Play PDF" style="display: inline-flex; align-items: center; gap: 4px;">
         <svg class="tp-icon tp-icon-sm"><use href="#icon-printer"></use></svg>
@@ -872,6 +880,16 @@
       </a>
     </div>
   </div>
+
+  {% if pin_session %}
+  <div style="background: rgba(15, 61, 46, 0.08); border: 1px solid var(--accent-primary); border-radius: var(--radius-md); padding: 0.75rem 1rem; margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+    <div style="display: flex; align-items: center; gap: 0.6rem; color: var(--text-primary); font-size: 0.92rem; font-weight: 600;">
+      <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-lock"></use></svg>
+      <span>Score Logger Mode Active &mdash; You can start matches and submit live scores for {{ tournament.name }}.</span>
+    </div>
+    <a href="{{ url_for('auth.court_score_logout', slug=tournament.url_slug) }}" class="btn btn-secondary btn-sm">Exit Score Logger</a>
+  </div>
+  {% endif %}
 
   <!-- Header Block -->
   <div class="oop-header-block" style="margin-bottom: 1.25rem;">
@@ -1199,7 +1217,7 @@
         </span>
       </div>
       {% endif %}
-      {% if current_user and current_user.role in ['admin', 'superadmin'] and item.category_id %}
+      {% if can_score and item.category_id %}
       <div style="margin-top: 5px;">
         <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=item.category_id, match_id=item.match.id) }}" style="font-size: 0.75rem; color: var(--text-secondary); text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
           Bracket details ↗
@@ -1208,7 +1226,7 @@
       {% endif %}
     {% elif item.status == 'in_progress' %}
       <span class="oop-status-badge in-progress"><span class="live-indicator-dot" style="display:inline-block; margin-right:4px;"></span> In Progress</span>
-      {% if current_user and current_user.role in ['admin', 'superadmin'] %}
+      {% if can_score %}
       <div style="display: flex; justify-content: center; gap: 6px; margin-top: 8px; flex-wrap: wrap;">
         {% if item.category_id %}
         <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=item.category_id, match_id=item.match.id, open_score=1) }}" class="btn btn-success btn-sm" style="border-radius: 9999px; text-decoration: none; font-weight: 600; box-shadow: 0 2px 6px rgba(4, 120, 87, 0.25);" title="Go to bracket to enter final score">
@@ -1229,7 +1247,7 @@
           {{ 'TBD Lock' if item.players_decided is defined and not item.players_decided else 'Awaiting ' ~ previous_day_label }}
         </span>
       </div>
-      {% elif current_user and current_user.role in ['admin', 'superadmin'] %}
+      {% elif can_score %}
       <div style="display: flex; justify-content: center; gap: 6px; margin-top: 8px;">
         <button type="button" onclick="quickToggleStatus({{ item.match.id }}, 'in_progress', this)" class="btn btn-gold btn-sm" style="border-radius: 9999px; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;" title="Start match and mark court as active">
           <svg class="icon icon-xs"><use href="#icon-zap"></use></svg> Start Match
