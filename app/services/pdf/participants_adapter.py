@@ -327,7 +327,7 @@ class ParticipantsExportAdapter:
                     "format_display": format_label,
                     "group_summary": group_summary,
                     "entry_fee": cat.entry_fee,
-                    "entry_fee_display": f"₹{int(cat.entry_fee)}" if cat.entry_fee else "Free",
+                    "entry_fee_display": f"Rs. {int(cat.entry_fee)}" if cat.entry_fee else "Free",
                     "participants": participant_rows,
                     "count": len(participant_rows),
                     "palette": cat_palette,
