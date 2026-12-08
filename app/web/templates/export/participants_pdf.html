@@ -279,9 +279,9 @@
 
         /* Category Tag Badges */
         .cat-tag {
-            display: inline-block;
+            display: block;
             padding: 1.5px 4.5px;
-            margin: 1px 2px 1px 0;
+            margin: 0 0 2px 0;
             font-size: 5.8pt;
             font-weight: bold;
             border-radius: 2px;
@@ -467,9 +467,9 @@
                         <!-- Registered Category Tags -->
                         <td>
                             {% for tag in p.category_tags %}
-                            <span class="cat-tag" style="background-color: {{ tag.bg }}; color: {{ tag.text }}; border: 0.5px solid {{ tag.border }};">
+                            <div class="cat-tag" style="background-color: {{ tag.bg }}; color: {{ tag.text }}; border: 0.5px solid {{ tag.border }};{% if loop.last %} margin-bottom: 0;{% endif %}">
                                 {{ tag.name }}
-                            </span>
+                            </div>
                             {% endfor %}
                         </td>
 

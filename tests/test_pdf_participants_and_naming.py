@@ -136,6 +136,11 @@ class PdfParticipantsAndNamingTestCase(unittest.TestCase):
             )
 
         with self.app.test_request_context():
+            from flask import render_template
+
+            html = render_template("export/participants_pdf.html", participants_data=data)
+            self.assertIn('<div class="cat-tag"', html)
+            self.assertNotIn('<span class="cat-tag"', html)
             pdf_buf = DrawPdfService.render_participants_pdf(data)
             pdf_bytes = pdf_buf.getvalue()
         self.assertTrue(pdf_bytes.startswith(b"%PDF"))
