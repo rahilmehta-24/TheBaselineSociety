@@ -814,9 +814,9 @@
             const catName = cb.getAttribute('data-name');
             const catId = cb.value;
             const fee = parseFloat(cb.getAttribute('data-fee') || 0);
-            const isDoubles = cb.getAttribute('data-is-doubles') === 'true' || (catName && catName.includes('double'));
+            const isDoubles = cb.getAttribute('data-is-doubles') === 'true';
             const requirePartner = cb.getAttribute('data-require-partner') !== 'false';
-            const multiplier = parseInt(cb.getAttribute('data-multiplier') || (isDoubles ? 2 : 1), 10);
+            const multiplier = parseInt(cb.getAttribute('data-multiplier') || (isDoubles && requirePartner ? 2 : 1), 10);
             const cardTitle = cb.closest('label').querySelector('div > div').innerText.trim();
 
             let categoryFee = fee * multiplier;

@@ -180,12 +180,8 @@ def register_for_tournament(slug):
     partner_mobile = data.get("partner_mobile", "").strip() or None
     player2_id = data.get("player2_id")
 
-    is_doubles = (
-        getattr(category, "is_doubles", False)
-        or "doubles" in (category.name or "").lower()
-        or (category.format and "doubles" in category.format.lower())
-    )
-    if is_doubles:
+    needs_partner = bool(getattr(category, "requires_partner_registration", False))
+    if needs_partner:
         ok, clean_pname = validate_partner_name(
             partner_name,
             primary_player_name=player.name,

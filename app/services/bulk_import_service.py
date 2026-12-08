@@ -265,12 +265,11 @@ def validate_and_parse_csv(
                 continue
 
         # 5. Doubles validation
-        is_doubles = (
+        needs_partner = bool(getattr(category, "requires_partner_registration", False)) or (
             "doubles" in reg_type.lower()
-            or "doubles" in category.name.lower()
-            or (category.format and "doubles" in category.format.lower())
+            and (category.format or "").lower() not in getattr(category, "INDIVIDUAL_TEAM_FORMATS", ())
         )
-        if is_doubles:
+        if needs_partner:
             if not partner:
                 row_data["error"] = "Doubles registrations require a partner identifier or name."
                 invalid_rows.append(row_data)

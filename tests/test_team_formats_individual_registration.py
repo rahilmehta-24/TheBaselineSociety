@@ -1,0 +1,209 @@
+"""Tests for individual entry fee & partner policy in Group Stage and Team Doubles Championship."""
+
+import os
+import tempfile
+import unittest
+from datetime import date
+
+from flask_jwt_extended import create_access_token
+
+from app import create_app
+from app.domain.models import Category, Player, Registration, Tournament, User, db
+
+
+class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.db_fd, cls.db_path = tempfile.mkstemp(suffix=".db")
+        os.close(cls.db_fd)
+
+        class TestConfig:
+            TESTING = True
+            SECRET_KEY = "test-secret-key"
+            JWT_SECRET_KEY = "jwt-test-secret"
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{cls.db_path}"
+            SQLALCHEMY_TRACK_MODIFICATIONS = False
+            WTF_CSRF_ENABLED = False
+            UPLOAD_FOLDER = tempfile.mkdtemp()
+
+        cls.app = create_app(TestConfig)
+        cls.app_context = cls.app.app_context()
+        cls.app_context.push()
+        db.create_all()
+
+        cls.admin = User(username="team_admin", email="team_admin@test.com", role="admin")
+        cls.admin.set_password("pass123")
+        cls.player_user = User(
+            username="solo_player", email="solo@test.com", role="player", phone_number="9876543210"
+        )
+        cls.player_user.set_password("pass123")
+        db.session.add_all([cls.admin, cls.player_user])
+        db.session.commit()
+
+        cls.player = Player(
+            name="Solo Entrant",
+            gender="Male",
+            age_category="Open",
+            contact_number="9876543210",
+            email="solo@test.com",
+            user_id=cls.player_user.id,
+        )
+        db.session.add(cls.player)
+
+        cls.tournament = Tournament(
+            name="Team Formats Open",
+            url_slug="team-formats-open",
+            start_date=date(2026, 5, 1),
+            end_date=date(2026, 5, 3),
+            status="registration",
+            registration_status="OPEN",
+            has_categories=True,
+            user_id=cls.admin.id,
+            payment_upi_id="organizer@upi",
+        )
+        db.session.add(cls.tournament)
+        db.session.commit()
+
+        cls.cat_group_stage = Category(
+            tournament_id=cls.tournament.id,
+            name="Group Stage Doubles League",
+            format="group_stage",
+            max_players_per_team=5,
+            entry_fee=700.0,
+            gender="Open",
+            age_category="Open",
+            is_registration_open=True,
+        )
+        cls.cat_tdc = Category(
+            tournament_id=cls.tournament.id,
+            name="Team Doubles Championship",
+            format="team_doubles_championship",
+            max_players_per_team=3,
+            entry_fee=700.0,
+            gender="Open",
+            age_category="Open",
+            is_registration_open=True,
+        )
+        cls.cat_se_singular = Category(
+            tournament_id=cls.tournament.id,
+            name="SE Doubles Singular",
+            format="single_elimination",
+            require_partner_on_registration=False,
+            entry_fee=700.0,
+            gender="Open",
+            age_category="Open",
+            is_registration_open=True,
+        )
+        cls.cat_se_paired = Category(
+            tournament_id=cls.tournament.id,
+            name="SE Doubles Paired",
+            format="single_elimination",
+            require_partner_on_registration=True,
+            entry_fee=700.0,
+            gender="Open",
+            age_category="Open",
+            is_registration_open=True,
+        )
+        db.session.add_all([cls.cat_group_stage, cls.cat_tdc, cls.cat_se_singular, cls.cat_se_paired])
+        db.session.commit()
+
+    @classmethod
+    def tearDownClass(cls):
+        db.session.remove()
+        db.drop_all()
+        cls.app_context.pop()
+        if os.path.exists(cls.db_path):
+            os.unlink(cls.db_path)
+
+    def test_01_category_fee_multiplier_and_partner_flags(self):
+        """Group Stage + Knockout and Team Doubles Championship take individual entries at 1x fee."""
+        self.assertFalse(self.cat_group_stage.is_doubles)
+        self.assertFalse(self.cat_group_stage.requires_partner_registration)
+        self.assertEqual(self.cat_group_stage.fee_multiplier, 1)
+        self.assertEqual(self.cat_group_stage.team_entry_fee, 700.0)
+
+        self.assertFalse(self.cat_tdc.is_doubles)
+        self.assertFalse(self.cat_tdc.requires_partner_registration)
+        self.assertEqual(self.cat_tdc.fee_multiplier, 1)
+        self.assertEqual(self.cat_tdc.team_entry_fee, 700.0)
+
+        self.assertTrue(self.cat_se_singular.is_doubles)
+        self.assertFalse(self.cat_se_singular.requires_partner_registration)
+        self.assertEqual(self.cat_se_singular.fee_multiplier, 1)
+        self.assertEqual(self.cat_se_singular.team_entry_fee, 700.0)
+
+        self.assertTrue(self.cat_se_paired.is_doubles)
+        self.assertTrue(self.cat_se_paired.requires_partner_registration)
+        self.assertEqual(self.cat_se_paired.fee_multiplier, 2)
+        self.assertEqual(self.cat_se_paired.team_entry_fee, 1400.0)
+
+    def test_02_public_register_page_attributes_and_submission(self):
+        """Public registration renders 1x multiplier and accepts solo entry at ₹700."""
+        client = self.app.test_client()
+
+        resp = client.get(f"/tournaments/{self.tournament.url_slug}/register")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn('data-is-doubles="false"', html)
+        self.assertIn('data-multiplier="1"', html)
+
+        post_resp = client.post(
+            f"/tournaments/{self.tournament.url_slug}/register",
+            data={
+                "guest_name": "Rohan Verma",
+                "guest_age": "24",
+                "guest_mobile": "9811112222",
+                "guest_email": "rohan@test.com",
+                "guest_gender": "Male",
+                "category_id": [str(self.cat_group_stage.id), str(self.cat_tdc.id)],
+                "transaction_id": "UTR123456789012",
+            },
+            follow_redirects=False,
+        )
+        self.assertIn(post_resp.status_code, (200, 302))
+
+        gs_reg = Registration.query.filter_by(
+            category_id=self.cat_group_stage.id, transaction_id="UTR123456789012"
+        ).first()
+        tdc_reg = Registration.query.filter_by(
+            category_id=self.cat_tdc.id, transaction_id="UTR123456789012"
+        ).first()
+        self.assertIsNotNone(gs_reg)
+        self.assertIsNotNone(tdc_reg)
+        self.assertEqual(gs_reg.amount_due, 700.0)
+        self.assertEqual(tdc_reg.amount_due, 700.0)
+        self.assertIsNone(gs_reg.partner_name)
+        self.assertIsNone(tdc_reg.partner_name)
+
+    def test_03_api_registration_individual_for_team_formats(self):
+        """REST API allows solo registration without partner_name and charges ₹700."""
+        client = self.app.test_client()
+        token = create_access_token(identity=str(self.player_user.id))
+        headers = {"Authorization": f"Bearer {token}"}
+
+        for cat, tx in (
+            (self.cat_group_stage, "APIGROUP123456"),
+            (self.cat_tdc, "APITDC12345678"),
+        ):
+            resp = client.post(
+                f"/api/v1/tournaments/{self.tournament.url_slug}/register",
+                json={
+                    "category_id": cat.id,
+                    "player_id": self.player.id,
+                    "payment_method": "online",
+                    "transaction_id": tx,
+                },
+                headers=headers,
+            )
+            self.assertEqual(resp.status_code, 201, resp.get_json())
+            data = resp.get_json()
+            self.assertTrue(data["success"])
+            reg = Registration.query.filter_by(
+                category_id=cat.id, player_id=self.player.id
+            ).first()
+            self.assertIsNotNone(reg)
+            self.assertEqual(reg.amount_due, 700.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

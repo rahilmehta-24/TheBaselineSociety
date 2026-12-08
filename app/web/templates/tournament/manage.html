@@ -534,7 +534,7 @@
                                                 {% if reg.category and reg.category.format %}
                                                 <span style="font-size: 0.72rem; color: var(--text-muted); font-weight: 400; margin-left: 0.25rem;">({{ reg.category.format|replace('_', ' ')|title }})</span>
                                                 {% endif %}
-                                                {% set is_reg_doubles = (reg.category and reg.category.is_doubles) or (reg.category and 'doubles' in (reg.category.name or '')|lower) %}
+                                                {% set is_reg_doubles = (reg.category and reg.category.is_doubles) %}
                                                 {% if reg.partner_name or (reg.player2 and reg.player2.name) %}
                                                 <span style="font-size: 0.75rem; background: rgba(15, 61, 46, 0.08); border: 1px solid rgba(15, 61, 46, 0.2); color: var(--accent-primary); padding: 1px 7px; border-radius: 4px; font-weight: 600; margin-left: 0.35rem; display: inline-flex; align-items: center; gap: 0.25rem;">
                                                     <svg class="icon icon-xs" style="width: 12px; height: 12px;"><use href="#icon-users"></use></svg> Partner: {{ reg.partner_name or reg.player2.name }}
@@ -2340,7 +2340,7 @@ function openApproveModal(regData) {
     const partnerSection = document.getElementById('modalDoublesPartnerSection');
     const partnerNameInput = document.getElementById('modalPartnerNameInput');
     const partnerMobileInput = document.getElementById('modalPartnerMobileInput');
-    const isDoublesEvent = (regData.categoryName && regData.categoryName.toLowerCase().includes('double')) || regData.isDoubles || regData.partnerName;
+    const isDoublesEvent = Boolean(regData.isDoubles || regData.partnerName);
 
     if (partnerSection) {
         if (isDoublesEvent) {
@@ -2473,7 +2473,7 @@ document.addEventListener('keydown', function(e) {
                 <select name="category_id" id="lateEntryCategorySelect" class="form-input" required onchange="toggleLateEntryDoubles(this)" style="width: 100%;">
                     <option value="">-- Choose Category --</option>
                     {% for cat in tournament.categories %}
-                    <option value="{{ cat.id }}" data-is-doubles="{{ 'true' if ('Doubles' in cat.name or (cat.format and 'doubles' in cat.format)) else 'false' }}">
+                    <option value="{{ cat.id }}" data-is-doubles="{{ 'true' if cat.requires_partner_registration else 'false' }}">
                         {{ cat.name }} ({{ cat.gender }} - {{ cat.age_category }})
                     </option>
                     {% endfor %}

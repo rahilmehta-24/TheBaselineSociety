@@ -176,18 +176,22 @@ class Category(db.Model):
     matches = db.relationship("Match", backref="category", lazy=True, cascade="all, delete-orphan")
     groups = db.relationship("Group", backref="category", lazy=True, cascade="all, delete-orphan")
 
+    INDIVIDUAL_TEAM_FORMATS = ("group_stage", "team_doubles_championship")
+
     @property
     def is_doubles(self) -> bool:
-        """Determines if this category is a doubles event."""
+        """Determines if this category is a 2-player doubles pair event."""
+        format_lower = (self.format or "").lower()
+        if format_lower in self.INDIVIDUAL_TEAM_FORMATS:
+            return False
         if self.max_players_per_team and self.max_players_per_team == 2:
             return True
         name_lower = (self.name or "").lower()
-        format_lower = (self.format or "").lower()
         return "double" in name_lower or "doubles" in format_lower
 
     @property
     def requires_partner_registration(self) -> bool:
-        """For Single Elimination Doubles, respects organizer checkbox; other doubles always require partner."""
+        """For Single Elimination Doubles, respects organizer checkbox; team-draft formats take individual entries."""
         if not self.is_doubles:
             return False
         if self.format in ("single_elimination", "doubles_elimination"):
@@ -196,10 +200,8 @@ class Category(db.Model):
 
     @property
     def fee_multiplier(self) -> int:
-        """Multiplier for team entry fee (fee is configured per person)."""
-        if self.max_players_per_team and self.max_players_per_team > 1:
-            return self.max_players_per_team
-        return 2 if self.is_doubles else 1
+        """Multiplier for entry fee (2 when registering a doubles pair, 1 for individual entries)."""
+        return 2 if self.requires_partner_registration else 1
 
     @property
     def team_entry_fee(self) -> float:

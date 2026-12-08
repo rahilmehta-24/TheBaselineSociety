@@ -173,7 +173,7 @@
                         </div>
                     </div>
 
-                    {% if category.format in ['doubles_elimination', 'doubles_round_robin'] or 'Doubles' in category.name %}
+                    {% if category.requires_partner_registration %}
                     <div style="margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px dashed var(--border-color);">
                         <h4 style="margin: 0 0 0.5rem; font-size: 0.92rem; color: var(--text-primary); font-weight: 700; display: flex; align-items: center; gap: 6px;">
                             <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-users"></use></svg>
