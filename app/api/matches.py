@@ -1,3 +1,4 @@
+from app.services.utils.time_utils import now_ist
 from flask import request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from . import api_bp
@@ -54,7 +55,7 @@ def report_match(match_id):
     elif court_pin_staff_id:
         staff = db.session.get(TournamentStaff, court_pin_staff_id)
         if staff and staff.tournament_id == match.tournament_id:
-            if not staff.pin_expires_at or staff.pin_expires_at > datetime.utcnow():
+            if not staff.pin_expires_at or staff.pin_expires_at > now_ist():
                 is_staff = True
 
     if not is_staff:
@@ -145,13 +146,13 @@ def report_match(match_id):
                     new_score2=score2,
                     new_winner_id=winner_id,
                     reason=reason,
-                    created_at=datetime.utcnow(),
+                    created_at=now_ist(),
                 )
                 db.session.add(revision)
 
             match.winner_id = winner_id
             match.status = "completed"
-            match.completed_at = datetime.utcnow()
+            match.completed_at = now_ist()
             db.session.commit()
 
             update_live_player_stats(match)

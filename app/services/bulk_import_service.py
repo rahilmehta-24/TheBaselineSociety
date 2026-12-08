@@ -4,12 +4,12 @@ Provides robust validation, duplicate detection, formula injection prevention,
 idempotency, and transactional participant creation.
 """
 
+from app.services.utils.time_utils import now_ist
 import csv
 import hashlib
 import io
 import json
 import re
-from datetime import datetime
 from typing import Dict, Any, List, Tuple, Optional
 
 from app.domain.models import (
@@ -326,7 +326,7 @@ def validate_and_parse_csv(
         imported_rows=0,
         status="PENDING_CONFIRMATION",
         error_data=json.dumps({"errors": all_errors, "valid": valid_rows}),
-        created_at=datetime.utcnow(),
+        created_at=now_ist(),
     )
     db.session.add(batch)
     db.session.commit()
@@ -460,7 +460,7 @@ def execute_import_batch(
 
             batch.imported_rows = imported_count
             batch.status = "COMPLETED" if imported_count == batch.valid_rows else "PARTIAL"
-            batch.completed_at = datetime.utcnow()
+            batch.completed_at = now_ist()
 
         db.session.commit()
 

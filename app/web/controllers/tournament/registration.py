@@ -1,0 +1,647 @@
+"""Public and player tournament registration routes."""
+
+from app.services.utils.time_utils import now_ist
+
+from flask import (
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    session,
+    url_for,
+)
+
+from app.core.security import (
+    get_current_user,
+)
+from app.domain.models import (
+    Academy,
+    AcademyMember,
+    Category,
+    Participant,
+    Player,
+    Registration,
+    Tournament,
+    TournamentStaff,
+    User,
+    calculate_age_from_dob,
+    db,
+    determine_age_category,
+    estimate_dob_from_age,
+)
+from app.services.utils.validation import (
+    validate_age,
+    validate_dob,
+    validate_email,
+    validate_mobile,
+    validate_name,
+    validate_partner_name,
+    validate_transaction_id,
+)
+
+
+from app.web.controllers.tournament import tournament_bp
+from app.web.controllers.tournament.helpers import _user_can_access_internal_academy_tournament
+
+
+@tournament_bp.route("/t/<slug>/register", methods=["GET", "POST"])
+@tournament_bp.route("/tournaments/<slug>/register", methods=["GET", "POST"])
+def register_for_tournament(slug):
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+
+    current_u = get_current_user()
+    if not _user_can_access_internal_academy_tournament(current_u, tournament):
+        flash(
+            "This tournament is private to members of its host academy.",
+            "error",
+        )
+        return redirect(url_for("academy.index"))
+
+    # 1. Verification of tournament publication
+    if not getattr(tournament, "is_published", True):
+        flash("This tournament is not published.", "warning")
+        return redirect(url_for("tournament.view_tournament", slug=slug, view="bracket"))
+
+    # 2. Verification of tournament registration status
+    reg_status = getattr(tournament, "registration_status", None)
+    is_open = (
+        reg_status == "OPEN" or tournament.status == "registration"
+    ) and reg_status != "CLOSED"
+    if not is_open:
+        flash("Registration is currently closed for this tournament.", "warning")
+        return redirect(url_for("tournament.view_tournament", slug=slug, view="bracket"))
+
+    # 3. Verification of registration time window
+    now = now_ist()
+    if (
+        reg_status != "OPEN"
+        and tournament.registration_opens_at
+        and now < tournament.registration_opens_at
+    ):
+        flash("Registration has not opened yet for this tournament.", "warning")
+        return redirect(url_for("tournament.view_tournament", slug=slug, view="bracket"))
+
+    if tournament.registration_closes_at and now > tournament.registration_closes_at:
+        if tournament.status == "registration":
+            tournament.status = "in_progress"
+            db.session.commit()
+        flash("Registration deadline has passed for this tournament.", "warning")
+        return redirect(url_for("tournament.view_tournament", slug=slug, view="bracket"))
+
+    categories = Category.query.filter_by(tournament_id=tournament.id).all()
+    registered_academies = (
+        Academy.query.filter_by(status="ACTIVE").order_by(Academy.name.asc()).all()
+    )
+
+    is_admin = False
+    if current_u:
+        if current_u.role == "superadmin" or tournament.user_id == current_u.id:
+            is_admin = True
+        else:
+            staff = TournamentStaff.query.filter_by(
+                tournament_id=tournament.id, user_id=current_u.id
+            ).first()
+            if staff and staff.role in ("manager", "tournament_admin"):
+                is_admin = True
+
+    # Track registration page view on GET (exclude admin visits to keep view counts authentic)
+    if request.method == "GET":
+        session_view_key = f"viewed_reg_{tournament.id}"
+        if not is_admin and not session.get(session_view_key):
+            try:
+                tournament.registration_views = (tournament.registration_views or 0) + 1
+                db.session.commit()
+                session[session_view_key] = True
+            except Exception as e:
+                db.session.rollback()
+                current_app.logger.warning(
+                    "Could not increment tournament registration views: %s", e
+                )
+
+    player = None
+    if current_u:
+        player = Player.query.filter_by(user_id=current_u.id).first()
+        if not player:
+            from app.services.user_service import ensure_user_profile
+
+            player = ensure_user_profile(current_u.id)
+
+    if request.method == "POST":
+        if not (tournament.academy_id and getattr(tournament, "is_internal", False)):
+            if "academy_choice" in request.form:
+                raw_choice = (request.form.get("academy_choice") or "").strip()
+                if not raw_choice:
+                    flash("Please select your Academy / Club affiliation.", "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                if raw_choice == "other":
+                    raw_other = (request.form.get("other_academy_name") or "").strip()
+                    if len(raw_other) < 2:
+                        flash("Please enter your academy or club name.", "error")
+                        return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+        category_ids = request.form.getlist("category_id", type=int)
+        if not category_ids:
+            flash("Please select at least one category.", "error")
+            return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+        selected_categories = Category.query.filter(Category.id.in_(category_ids)).all()
+
+        # 4. Verification of category availability and capacity
+        for cat in selected_categories:
+            if (
+                not getattr(cat, "is_registration_open", True)
+                or getattr(cat, "registration_status", "OPEN") != "OPEN"
+            ):
+                flash(f"Registration for category '{cat.name}' is closed.", "error")
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+            if cat.max_participants and len(cat.participants) >= cat.max_participants:
+                flash(f"Category '{cat.name}' has reached its participant capacity.", "error")
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+        # Calculate total fee (entry fee is per person; doubles teams pay per-person fee * 2)
+        total_due = sum(
+            getattr(
+                cat,
+                "team_entry_fee",
+                (cat.entry_fee or 0.0) * (2 if getattr(cat, "is_doubles", False) else 1),
+            )
+            for cat in selected_categories
+        )
+
+        # Payment method handling: only 'online' for paid categories (and 'free' when ₹0)
+        transaction_id = request.form.get("transaction_id", "").strip()
+        if total_due > 0:
+            if not tournament.payment_upi_id:
+                flash(
+                    "Online payment is not configured for this tournament yet. Please contact the organizer.",
+                    "error",
+                )
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+            payment_method = "online"
+            ok, tx_res = validate_transaction_id(transaction_id, required=True)
+            if not ok:
+                flash(tx_res, "error")
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+            transaction_id = tx_res
+        else:
+            payment_method = "free"
+            transaction_id = None
+
+        participant_name = (
+            request.form.get("guest_name") or request.form.get("participant_name") or ""
+        ).strip()
+        if player:
+            participant_name = participant_name or player.name
+
+        partners_data = {}
+        for cat in selected_categories:
+            is_cat_doubles = (
+                getattr(cat, "is_doubles", False)
+                or "doubles" in (cat.name or "").lower()
+                or (cat.format and "doubles" in cat.format.lower())
+            )
+            needs_partner = getattr(cat, "requires_partner_registration", is_cat_doubles)
+            if is_cat_doubles and needs_partner:
+                p_name = request.form.get(f"partner_name_{cat.id}", "").strip()
+                p_age_str = request.form.get(f"partner_age_{cat.id}", "").strip()
+                p_mobile = request.form.get(f"partner_mobile_{cat.id}", "").strip()
+                p_email = request.form.get(f"partner_email_{cat.id}", "").strip()
+                p_gender = request.form.get(f"partner_gender_{cat.id}", "").strip()
+
+                if not p_gender:
+                    if cat.gender in ["Mens", "Boys", "Male"]:
+                        p_gender = "Male"
+                    elif cat.gender in ["Womens", "Girls", "Female"]:
+                        p_gender = "Female"
+                    else:
+                        p_gender = "Male"
+
+                ok, clean_p_name = validate_partner_name(
+                    p_name,
+                    primary_player_name=participant_name,
+                    category_name=cat.name,
+                    required=True,
+                )
+                if not ok:
+                    flash(clean_p_name, "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+                ok, clean_p_age = validate_age(
+                    p_age_str, min_age=4, max_age=100, field_name=f"Partner Age for {cat.name}"
+                )
+                if not ok:
+                    flash(clean_p_age, "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+                ok, clean_p_mobile = validate_mobile(
+                    p_mobile, required=True, field_name=f"Partner Mobile for {cat.name}"
+                )
+                if not ok:
+                    flash(clean_p_mobile, "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+                if p_email:
+                    ok, clean_p_email = validate_email(
+                        p_email, required=False, field_name=f"Partner Email for {cat.name}"
+                    )
+                    if not ok:
+                        flash(clean_p_email, "error")
+                        return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                    p_email = clean_p_email
+
+                partners_data[cat.id] = {
+                    "name": clean_p_name,
+                    "age": clean_p_age,
+                    "mobile": clean_p_mobile,
+                    "email": p_email or None,
+                    "gender": p_gender,
+                }
+
+        participant_name = (
+            request.form.get("guest_name") or request.form.get("participant_name") or ""
+        ).strip()
+        participant_age_str = (
+            request.form.get("guest_age") or request.form.get("age") or ""
+        ).strip()
+        participant_mobile = (
+            request.form.get("guest_mobile")
+            or request.form.get("mobile")
+            or request.form.get("contact_number")
+            or ""
+        ).strip()
+        participant_email = (
+            request.form.get("guest_email") or request.form.get("email") or ""
+        ).strip()
+        participant_gender = (
+            request.form.get("guest_gender") or request.form.get("gender") or ""
+        ).strip()
+        participant_dob_str = (
+            request.form.get("guest_dob") or request.form.get("dob") or ""
+        ).strip()
+
+        # If user is logged in with profile, auto-fill
+        if player:
+            participant_name = participant_name or player.name
+            participant_email = (
+                participant_email or player.email or (current_u.email if current_u else None)
+            )
+            participant_mobile = (
+                participant_mobile
+                or player.contact_number
+                or (getattr(current_u, "phone_number", None) if current_u else None)
+            )
+            participant_gender = participant_gender or player.gender
+            participant_dob = player.dob
+            participant_age = player.age
+
+            if participant_mobile:
+                ok, clean_p_mobile = validate_mobile(
+                    participant_mobile, required=False, field_name="Mobile Number"
+                )
+                if not ok:
+                    flash(clean_p_mobile, "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                participant_mobile = clean_p_mobile
+                if not player.contact_number:
+                    player.contact_number = clean_p_mobile
+
+            if participant_email:
+                ok, clean_p_email = validate_email(
+                    participant_email, required=False, field_name="Email Address"
+                )
+                if not ok:
+                    flash(clean_p_email, "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                participant_email = clean_p_email
+                if not player.email:
+                    player.email = clean_p_email
+        else:
+            ok, clean_p_name = validate_name(participant_name, field_name="Full Name")
+            if not ok:
+                flash(clean_p_name, "error")
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+            participant_name = clean_p_name
+
+            ok, clean_p_mobile = validate_mobile(
+                participant_mobile, required=True, field_name="Mobile Number"
+            )
+            if not ok:
+                flash(clean_p_mobile, "error")
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+            participant_mobile = clean_p_mobile
+
+            ok, clean_p_email = validate_email(
+                participant_email, required=True, field_name="Email Address"
+            )
+            if not ok:
+                flash(clean_p_email, "error")
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+            participant_email = clean_p_email
+
+            if not participant_gender:
+                flash("Gender is required.", "error")
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+            participant_dob = None
+            participant_age = None
+            if participant_dob_str:
+                ok, clean_dob = validate_dob(participant_dob_str, field_name="Date of Birth")
+                if not ok:
+                    flash(clean_dob, "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                participant_dob = clean_dob
+                participant_age = calculate_age_from_dob(participant_dob)
+            elif participant_age_str:
+                ok, clean_age = validate_age(participant_age_str, field_name="Age")
+                if not ok:
+                    flash(clean_age, "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                participant_age = clean_age
+                participant_dob = estimate_dob_from_age(participant_age)
+            else:
+                flash("Date of Birth is required.", "error")
+                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+        # 1. VERIFIED USER IDENTITY: Ensure authenticated user owns the registration or assign anonymous proxy user
+        if current_u:
+            current_u_id = current_u.id
+            if player:
+                new_player = player
+                if participant_mobile and not new_player.contact_number:
+                    new_player.contact_number = participant_mobile
+                if participant_email and not new_player.email:
+                    new_player.email = participant_email
+                if participant_dob and not new_player.dob:
+                    new_player.dob = participant_dob
+            else:
+                new_player = Player.query.filter_by(user_id=current_u.id).first()
+                if not new_player:
+                    from app.services.user_service import ensure_user_profile
+
+                    new_player = ensure_user_profile(current_u.id)
+        else:
+            # Guest registration: use anonymous proxy user to satisfy Registration.user_id FK
+            anon_user = User.query.filter_by(username="anonymous_registrations").first()
+            if not anon_user:
+                import secrets
+
+                anon_user = User(
+                    username="anonymous_registrations",
+                    email="anonymous@thebaselinesociety.com",
+                    role="user",
+                    account_status="INACTIVE",
+                )
+                anon_user.set_password(secrets.token_urlsafe(32))
+                db.session.add(anon_user)
+                db.session.flush()
+            current_u_id = anon_user.id
+
+            # Create or match unlinked Player profile
+            new_player = Player.query.filter(Player.contact_number == participant_mobile).first()
+            if not new_player:
+                p_dob = participant_dob or estimate_dob_from_age(participant_age)
+                new_player = Player(
+                    user_id=None,
+                    name=participant_name,
+                    email=participant_email or None,
+                    contact_number=participant_mobile,
+                    gender=participant_gender,
+                    dob=p_dob,
+                    age_category=determine_age_category(age=participant_age, dob=p_dob),
+                )
+                db.session.add(new_player)
+                db.session.flush()
+            else:
+                if participant_email and not new_player.email:
+                    new_player.email = participant_email
+
+        # 3. AUTO PROFILE CREATION FOR DOUBLES PARTNERS
+        partner_players = {}
+        for cat_id, p_info in partners_data.items():
+            p_name = p_info["name"]
+            p_age = p_info["age"]
+            p_mobile = p_info["mobile"]
+            p_email = p_info.get("email")
+            p_gender = p_info.get("gender") or "Male"
+            p_dob = estimate_dob_from_age(p_age)
+            p_cat = determine_age_category(age=p_age, dob=p_dob)
+
+            # Check if partner already exists
+            p_player = Player.query.filter(Player.contact_number == p_mobile).first()
+            if not p_player:
+                p_player = Player.query.filter(
+                    Player.name == p_name, Player.contact_number == p_mobile
+                ).first()
+
+            if not p_player:
+                p_player = Player(
+                    user_id=None,
+                    name=p_name,
+                    email=p_email or None,
+                    contact_number=p_mobile,
+                    gender=p_gender,
+                    dob=p_dob,
+                    age_category=p_cat,
+                )
+                db.session.add(p_player)
+                db.session.flush()
+            else:
+                if p_email and not p_player.email:
+                    p_player.email = p_email
+
+            partner_players[cat_id] = p_player
+
+        # Resolve player's Academy affiliation for this tournament entry
+        academy_choice = (request.form.get("academy_choice") or "").strip()
+        other_academy_name = (request.form.get("other_academy_name") or "").strip()
+
+        active_mem = (
+            AcademyMember.query.filter_by(user_id=current_u_id, membership_status="ACTIVE").first()
+            if current_u
+            else None
+        )
+        resolved_snapshot_id = active_mem.academy_id if active_mem else None
+        resolved_academy_name = None
+
+        if tournament.academy_id and getattr(tournament, "is_internal", False):
+            # Internal academy tournaments default to their host academy
+            resolved_snapshot_id = tournament.academy_id
+            resolved_academy_name = tournament.academy.name if tournament.academy else None
+        elif "academy_choice" in request.form and not academy_choice:
+            flash("Please select your Academy / Club affiliation.", "error")
+            return redirect(url_for("tournament.register_for_tournament", slug=slug))
+        elif academy_choice:
+            if academy_choice == "other":
+                if not other_academy_name or len(other_academy_name) < 2:
+                    flash("Please enter your academy or club name.", "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                resolved_snapshot_id = None
+                resolved_academy_name = other_academy_name[:100]
+            elif academy_choice == "independent":
+                resolved_snapshot_id = None
+                resolved_academy_name = "Independent"
+            else:
+                try:
+                    chosen_acad = Academy.query.filter_by(
+                        id=int(academy_choice), status="ACTIVE"
+                    ).first()
+                except (ValueError, TypeError):
+                    chosen_acad = None
+                if chosen_acad:
+                    resolved_snapshot_id = chosen_acad.id
+                    resolved_academy_name = chosen_acad.name
+        elif tournament.academy_id and not resolved_snapshot_id:
+            # Public tournament launched inside an academy defaults to that academy when unaffiliated
+            resolved_snapshot_id = tournament.academy_id
+            resolved_academy_name = tournament.academy.name if tournament.academy else None
+
+        if resolved_academy_name and new_player:
+            new_player.academy = resolved_academy_name
+
+        # Create Registrations and Participants for each category
+        created_registrations = []
+        for cat in selected_categories:
+            p2_obj = partner_players.get(cat.id)
+            p2_id = p2_obj.id if p2_obj else None
+            cat_partner_name = p2_obj.name if p2_obj else partners_data.get(cat.id, {}).get("name")
+            cat_partner_mobile = (
+                p2_obj.contact_number if p2_obj else partners_data.get(cat.id, {}).get("mobile")
+            )
+
+            is_cat_doubles = (
+                getattr(cat, "is_doubles", False)
+                or "doubles" in (cat.name or "").lower()
+                or (cat.format and "doubles" in cat.format.lower())
+            )
+            if is_cat_doubles:
+                if p2_id and p2_id == new_player.id:
+                    flash(
+                        f"Registration failed for {cat.name}: A player cannot partner with themselves in a doubles event.",
+                        "error",
+                    )
+                    return redirect(url_for("tournament.register_tournament", slug=slug))
+                if p2_id:
+                    dup_reg = Participant.query.filter(
+                        Participant.category_id == cat.id,
+                        db.or_(
+                            Participant.player_id.in_([new_player.id, p2_id]),
+                            Participant.player2_id.in_([new_player.id, p2_id]),
+                        ),
+                    ).first()
+                    if dup_reg:
+                        flash(
+                            f"Registration failed for {cat.name}: One or both players are already registered in this doubles event.",
+                            "error",
+                        )
+                        return redirect(url_for("tournament.register_tournament", slug=slug))
+
+            cat_fee = getattr(
+                cat,
+                "team_entry_fee",
+                (cat.entry_fee or 0.0) * (2 if getattr(cat, "is_doubles", False) else 1),
+            )
+            amount_due = cat_fee
+
+            reg_status = "pending" if amount_due > 0 else "approved"
+
+            reg = Registration(
+                tournament_id=tournament.id,
+                category_id=cat.id,
+                user_id=current_u_id,
+                player_id=new_player.id,
+                player2_id=p2_id,
+                partner_name=cat_partner_name,
+                partner_mobile=cat_partner_mobile,
+                status=reg_status,
+                amount_due=amount_due,
+                transaction_id=transaction_id if amount_due > 0 else None,
+                payment_status="pending" if amount_due > 0 else "paid",
+                payment_method=payment_method if amount_due > 0 else "free",
+                academy_id_snapshot=resolved_snapshot_id,
+            )
+            db.session.add(reg)
+            created_registrations.append(reg)
+
+            if reg_status == "approved":
+                display_name = (
+                    f"{participant_name} / {cat_partner_name}"
+                    if cat_partner_name
+                    else participant_name
+                )
+                p = Participant(
+                    tournament_id=tournament.id,
+                    category_id=cat.id,
+                    player_id=new_player.id,
+                    player2_id=p2_id,
+                    name=display_name,
+                    email=participant_email or "",
+                    mobile=participant_mobile,
+                    gender=participant_gender,
+                    dob=participant_dob,
+                    partner_name=cat_partner_name,
+                    partner_mobile=cat_partner_mobile,
+                    payment_status="paid",
+                    payment_method="free",
+                )
+                db.session.add(p)
+
+        db.session.commit()
+
+        # Dispatch email notifications to Player, Organizer, and Superadmin
+        try:
+            from app.services.email_service import notify_registration_created
+
+            for created_reg in created_registrations:
+                notify_registration_created(created_reg.id)
+        except Exception as e:
+            current_app.logger.error("Failed to dispatch registration email notifications: %s", e)
+
+        is_guest = not current_u
+        if total_due > 0:
+            flash(
+                "Registration submitted! Your entry will be officially confirmed once the organizer verifies your payment UTR.",
+                "success",
+            )
+        else:
+            flash(
+                "Registration successful! You are now officially enrolled in the tournament.",
+                "success",
+            )
+        return redirect(
+            url_for(
+                "tournament.view_tournament", slug=slug, registered="guest" if is_guest else "1"
+            )
+        )
+
+    admin_telemetry = None
+    if is_admin:
+        total_views = tournament.registration_views or 0
+        total_registrations = Registration.query.filter_by(tournament_id=tournament.id).count()
+        approved_registrations = Registration.query.filter_by(
+            tournament_id=tournament.id, status="approved"
+        ).count()
+        conversion_rate = (
+            round((total_registrations / total_views) * 100, 1) if total_views > 0 else 0.0
+        )
+        admin_telemetry = {
+            "total_views": total_views,
+            "total_registrations": total_registrations,
+            "approved_registrations": approved_registrations,
+            "conversion_rate": conversion_rate,
+        }
+
+    default_academy_choice = ""
+    if tournament.academy_id and getattr(tournament, "is_internal", False):
+        default_academy_choice = str(tournament.academy_id)
+
+    return render_template(
+        "tournament/register.html",
+        tournament=tournament,
+        categories=categories,
+        player=player,
+        is_admin=is_admin,
+        admin_telemetry=admin_telemetry,
+        registered_academies=registered_academies,
+        default_academy_choice=default_academy_choice,
+    )

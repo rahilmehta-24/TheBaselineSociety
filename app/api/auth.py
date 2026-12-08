@@ -1,3 +1,4 @@
+from app.services.utils.time_utils import now_ist
 from flask import request, jsonify
 from flask_jwt_extended import (
     create_access_token,
@@ -155,8 +156,6 @@ def complete_profile():
     current_user_id = int(get_jwt_identity())
     data = request.get_json() or {}
 
-    from datetime import datetime
-
     dob_val = None
     if data.get("dob"):
         try:
@@ -278,7 +277,7 @@ def court_login():
         return jsonify({"success": False, "message": "Invalid access PIN"}), 401
 
     staff = staff_candidates[0]
-    if staff.pin_expires_at and staff.pin_expires_at < datetime.utcnow():
+    if staff.pin_expires_at and staff.pin_expires_at < now_ist():
         return jsonify({"success": False, "message": "Court access PIN has expired"}), 401
 
     if not tournament:
@@ -700,7 +699,7 @@ def register_device():
         existing.os_version = data.get("os_version", existing.os_version)
         existing.app_version = data.get("app_version", existing.app_version)
         existing.is_active = True
-        existing.updated_at = datetime.utcnow()
+        existing.updated_at = now_ist()
     else:
         reg = DeviceRegistration(
             user_id=int(current_user_id),
@@ -750,7 +749,7 @@ def mark_notification_read(notification_id):
     ).first_or_404()
 
     notif.is_read = True
-    notif.read_at = datetime.utcnow()
+    notif.read_at = now_ist()
     db.session.commit()
 
     return jsonify({"success": True, "message": "Notification marked as read"}), 200
@@ -791,7 +790,7 @@ def update_notification_preferences():
         if field in data:
             setattr(prefs, field, bool(data[field]))
 
-    prefs.updated_at = datetime.utcnow()
+    prefs.updated_at = now_ist()
     db.session.commit()
 
     return jsonify(

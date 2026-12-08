@@ -3,6 +3,7 @@ User Service — User Creation, Workspace Initialization & Persistence Verificat
 The Baseline Society
 """
 
+from app.services.utils.time_utils import now_ist
 import random
 from datetime import date, timedelta
 from typing import Optional, Dict, Any
@@ -751,7 +752,6 @@ def complete_player_profile(
 
 def verify_user_email(token: str) -> Dict[str, Any]:
     """Verifies a user's email via the verification token."""
-    from datetime import datetime
 
     if not token or not str(token).strip():
         return {"success": False, "message": "Invalid verification token.", "status_code": 400}
@@ -765,7 +765,7 @@ def verify_user_email(token: str) -> Dict[str, Any]:
         }
 
     user.is_email_verified = True
-    user.email_verified_at = datetime.utcnow()
+    user.email_verified_at = now_ist()
     user.email_verification_token = None
     db.session.commit()
 
@@ -775,7 +775,7 @@ def verify_user_email(token: str) -> Dict[str, Any]:
 def request_password_reset(email: str) -> Dict[str, Any]:
     """Generates a secure password reset token with 1-hour expiration."""
     import secrets
-    from datetime import datetime, timedelta
+    from datetime import timedelta
 
     email = (email or "").strip().lower()
     user = User.query.filter_by(email=email).first()
@@ -789,7 +789,7 @@ def request_password_reset(email: str) -> Dict[str, Any]:
 
     token = secrets.token_urlsafe(32)
     user.password_reset_token = token
-    user.password_reset_expires_at = datetime.utcnow() + timedelta(hours=1)
+    user.password_reset_expires_at = now_ist() + timedelta(hours=1)
     db.session.commit()
 
     return {
@@ -804,7 +804,6 @@ def reset_password_with_token(
     token: str, new_password: str, password_confirm: Optional[str] = None
 ) -> Dict[str, Any]:
     """Resets user password with token validation and expiration checking."""
-    from datetime import datetime
     from app.services.utils.validation import validate_password
 
     if not token or not str(token).strip():
@@ -822,11 +821,7 @@ def reset_password_with_token(
         }
 
     user = User.query.filter_by(password_reset_token=token.strip()).first()
-    if (
-        not user
-        or not user.password_reset_expires_at
-        or user.password_reset_expires_at < datetime.utcnow()
-    ):
+    if not user or not user.password_reset_expires_at or user.password_reset_expires_at < now_ist():
         return {
             "success": False,
             "message": "Password reset token has expired or is invalid.",

@@ -15,6 +15,6 @@ exclude = [
 # W: pycodestyle warnings
 select = ["E", "F", "W"]
 # Ignore line too long (E501) as Flask apps often have long lines for SQL queries or HTML strings
-# Ignore E711 (== None), F841 (unused var), F821 (undefined name) for legacy compatibility
+# Ignore E711 (== None), F841 (unused var) for legacy compatibility
 # Ignore W291/W293 (trailing whitespace) as they are often in docstrings and annoying to auto-fix safely
-ignore = ["E501", "E711", "F841", "F821", "W291", "W293"]
+ignore = ["E501", "E711", "F841", "W291", "W293"]

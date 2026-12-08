@@ -1,7 +1,7 @@
+from app.services.utils.time_utils import now_ist
 import logging
 from flask import request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from datetime import datetime
 from . import api_bp
 from app.services.utils.validation import validate_partner_name, validate_transaction_id
 from app.domain.models import (
@@ -36,7 +36,7 @@ def register_for_tournament(slug):
     if not is_open:
         return jsonify({"success": False, "message": "Tournament registration is closed"}), 400
 
-    now = datetime.utcnow()
+    now = now_ist()
     if tournament.registration_opens_at and tournament.registration_opens_at > now:
         return jsonify(
             {"success": False, "message": "Tournament registration has not opened yet"}

@@ -1,5 +1,5 @@
+from app.services.utils.time_utils import now_ist
 import math
-from datetime import datetime
 from app.services.format_engine.base import TournamentFormat
 from app.domain.models import Match, Participant, db
 
@@ -138,7 +138,7 @@ class DoubleEliminationFormat(TournamentFormat):
                         match2.status = "completed"
                         match2.score1 = "N/A"
                         match2.score2 = "N/A"
-                        match2.completed_at = datetime.utcnow()
+                        match2.completed_at = now_ist()
                 else:
                     match2 = Match.query.filter_by(
                         category_id=category.id, bracket_type="grand_finals", match_number=2

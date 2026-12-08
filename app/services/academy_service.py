@@ -3,9 +3,10 @@ Academy Management & Verification Service
 The Baseline Society
 """
 
+from app.services.utils.time_utils import now_ist
 import re
 import secrets
-from datetime import date, datetime
+from datetime import date
 from typing import Optional, Dict, Any, Tuple
 from app import db
 from app.domain.models import (
@@ -154,7 +155,7 @@ def submit_academy_application(user_id: int, data: Dict[str, Any]) -> AcademyApp
         sports_offered=data.get("sports_offered", "").strip(),
         website_url=data.get("website_url", "").strip(),
         status="PENDING",
-        created_at=datetime.utcnow(),
+        created_at=now_ist(),
     )
     db.session.add(application)
     db.session.flush()
@@ -205,7 +206,7 @@ def review_academy_application(
         app_record.status = "REJECTED"
         app_record.rejection_reason = reason
         app_record.reviewed_by_id = reviewer_user.id
-        app_record.reviewed_at = datetime.utcnow()
+        app_record.reviewed_at = now_ist()
 
         audit = AuditLog(
             user_id=reviewer_user.id,
@@ -244,9 +245,9 @@ def review_academy_application(
         contact_phone=app_record.contact_phone,
         sports_offered=app_record.sports_offered,
         website_url=app_record.website_url,
-        verified_at=datetime.utcnow(),
+        verified_at=now_ist(),
         verified_by_id=reviewer_user.id,
-        created_at=datetime.utcnow(),
+        created_at=now_ist(),
     )
     db.session.add(academy)
     db.session.flush()
@@ -257,7 +258,7 @@ def review_academy_application(
     ).all()
     for em in existing_memberships:
         em.membership_status = "TRANSFERRED"
-        em.left_at = datetime.utcnow()
+        em.left_at = now_ist()
 
     # Create Owner membership in the new verified academy & ensure tournament organizer rights
     owner_member = AcademyMember(
@@ -265,7 +266,7 @@ def review_academy_application(
         user_id=app_record.applicant_id,
         role=ACADEMY_ROLE_OWNER,
         membership_status="ACTIVE",
-        joined_at=datetime.utcnow(),
+        joined_at=now_ist(),
     )
     db.session.add(owner_member)
     _promote_organizer_if_needed(app_record.applicant, ACADEMY_ROLE_OWNER)
@@ -274,7 +275,7 @@ def review_academy_application(
     app_record.status = "APPROVED"
     app_record.academy_id = academy.id
     app_record.reviewed_by_id = reviewer_user.id
-    app_record.reviewed_at = datetime.utcnow()
+    app_record.reviewed_at = now_ist()
 
     audit = AuditLog(
         user_id=reviewer_user.id,
@@ -392,9 +393,9 @@ def create_academy_directly(
         contact_phone=clean_acad_phone or clean_hc_phone or "",
         sports_offered=(data.get("sports_offered") or "Tennis").strip(),
         website_url=(data.get("website_url") or "").strip(),
-        verified_at=datetime.utcnow(),
+        verified_at=now_ist(),
         verified_by_id=creator_user.id,
-        created_at=datetime.utcnow(),
+        created_at=now_ist(),
     )
     db.session.add(academy)
     db.session.flush()
@@ -404,14 +405,14 @@ def create_academy_directly(
     ).all()
     for em in existing_memberships:
         em.membership_status = "TRANSFERRED"
-        em.left_at = datetime.utcnow()
+        em.left_at = now_ist()
 
     lead_member = AcademyMember(
         academy_id=academy.id,
         user_id=owner_user.id,
         role=normalized_owner_role,
         membership_status="ACTIVE",
-        joined_at=datetime.utcnow(),
+        joined_at=now_ist(),
     )
     db.session.add(lead_member)
     _promote_organizer_if_needed(owner_user, normalized_owner_role)
@@ -499,7 +500,7 @@ def add_academy_member(
         role=norm_role,
         assigned_coach_id=coach_user.id if coach_user else None,
         membership_status="ACTIVE",
-        joined_at=datetime.utcnow(),
+        joined_at=now_ist(),
     )
     db.session.add(new_member)
     _promote_organizer_if_needed(user, norm_role)
@@ -647,7 +648,7 @@ def onboard_academy_member(
             role=norm_role,
             assigned_coach_id=coach_user.id if coach_user else None,
             membership_status="ACTIVE",
-            joined_at=datetime.utcnow(),
+            joined_at=now_ist(),
         )
         db.session.add(member)
 
@@ -750,7 +751,7 @@ def remove_academy_member(academy_id: int, member_id: int, acting_user: User) ->
         raise ValueError("Cannot remove the primary academy owner.")
 
     member.membership_status = "REMOVED"
-    member.left_at = datetime.utcnow()
+    member.left_at = now_ist()
 
     audit = AuditLog(
         user_id=acting_user.id,
@@ -795,7 +796,7 @@ def transfer_user_academy_membership(
             source_academy.name if source_academy else f"Academy #{current_membership.academy_id}"
         )
         current_membership.membership_status = "TRANSFERRED"
-        current_membership.left_at = datetime.utcnow()
+        current_membership.left_at = now_ist()
 
     # 2. Activate in target academy
     existing_in_target = AcademyMember.query.filter_by(
@@ -813,7 +814,7 @@ def transfer_user_academy_membership(
             user_id=user_id,
             role=new_role,
             membership_status="ACTIVE",
-            joined_at=datetime.utcnow(),
+            joined_at=now_ist(),
         )
         db.session.add(new_membership)
 
@@ -841,7 +842,7 @@ def leave_academy_membership(user_id: int, academy_id: int) -> None:
         raise ValueError("No active membership found in this academy.")
 
     membership.membership_status = "INACTIVE"
-    membership.left_at = datetime.utcnow()
+    membership.left_at = now_ist()
 
     audit = AuditLog(
         user_id=user_id,

@@ -2,12 +2,11 @@ import logging
 import os
 import smtplib
 import threading
-from datetime import datetime
 from email.message import EmailMessage
 from email.utils import formataddr
 from typing import List, Optional, Union
 from flask import current_app, render_template, has_request_context
-from app.services.utils.time_utils import format_datetime_ist
+from app.services.utils.time_utils import now_ist, format_datetime_ist
 
 logger = logging.getLogger(__name__)
 
@@ -89,7 +88,7 @@ def _send_smtp_message(
             if instance_path:
                 preview_dir = os.path.join(instance_path, "email_previews")
                 os.makedirs(preview_dir, exist_ok=True)
-                timestamp = datetime.utcnow().strftime("%Y%m%d_%H%M%S")
+                timestamp = now_ist().strftime("%Y%m%d_%H%M%S")
                 safe_recip = valid_recipients[0].replace("@", "_at_").replace(".", "_")
                 filename = f"{timestamp}_{safe_recip}.html"
                 preview_file = os.path.join(preview_dir, filename)

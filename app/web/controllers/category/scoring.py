@@ -1,0 +1,762 @@
+"""Category match reporting, team lineup allotment, tie progress, and grid scoring routes."""
+
+from app.services.utils.time_utils import now_ist
+from flask import flash, jsonify, redirect, request, url_for
+
+from app.core.security import (
+    check_fixture_lineup_access,
+    check_tournament_access,
+    check_tournament_ownership,
+    get_current_user,
+    login_required,
+    role_required,
+)
+from app.domain.models import (
+    Category,
+    Match,
+    Tournament,
+    db,
+)
+from app.services.format_engine import get_format
+from app.services.rbac_service import check_scoring_conflict_of_interest, is_team_captain
+from app.services.tennis_logic import validate_and_format_score
+
+
+from app.web.controllers.category import category_bp
+from app.web.controllers.category.helpers import (
+    check_category_auto_completion,
+)
+
+
+@category_bp.route(
+    "/t/<slug>/categories/<int:category_id>/match/<int:match_id>/report", methods=["POST"]
+)
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/match/<int:match_id>/report", methods=["POST"]
+)
+def report_category_match_result(slug, category_id, match_id):
+    """Report match result for category with RBAC and conflict checking."""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_access(tournament, min_role="scorer")
+    category = Category.query.get_or_404(category_id)
+    match = Match.query.get_or_404(match_id)
+
+    # 1. Anti-Conflict of Interest Check
+    current_u = get_current_user()
+    try:
+        check_scoring_conflict_of_interest(match, current_u)
+    except PermissionError as pe:
+        flash(str(pe), "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    # 2. Optimistic Concurrency Locking Check
+    client_lock_version = request.form.get("lock_version", type=int)
+    if client_lock_version and match.lock_version and match.lock_version != client_lock_version:
+        flash(
+            "Conflict detected: This match was recently updated by another official. Please review the updated score.",
+            "warning",
+        )
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    match.lock_version = (match.lock_version or 1) + 1
+
+    if category.status == "upcoming":
+        category.status = "in_progress"
+        category.started_at = now_ist()
+
+    try:
+        action = request.form.get("action")
+        is_live_update = action == "live_score"
+        winner_id = request.form.get("winner_id", type=int) if not is_live_update else None
+
+        # Audit Validation if match was already completed
+        is_score_correction = match.status == "completed"
+        old_state = None
+        audit_reason = None
+        audit_explanation = None
+
+        if is_score_correction:
+            audit_reason = request.form.get("audit_reason", "").strip()
+            audit_explanation = request.form.get("audit_explanation", "").strip()
+            if not audit_reason:
+                flash(
+                    "Audit validation failed: Reason is mandatory when modifying or correcting a completed match score.",
+                    "error",
+                )
+                return redirect(
+                    url_for("category.view_category", slug=slug, category_id=category_id)
+                )
+            if len(audit_explanation) < 10:
+                flash(
+                    "Audit validation failed: An explanation (minimum 10 characters) is required when correcting a completed match score.",
+                    "error",
+                )
+                return redirect(
+                    url_for("category.view_category", slug=slug, category_id=category_id)
+                )
+
+            old_state = {
+                "score1": match.score1,
+                "score2": match.score2,
+                "winner_id": match.winner_id,
+                "status": match.status,
+            }
+        else:
+            # Check Day-to-Day and Bracket progression
+            from app.services.utils.scheduler import check_match_progression_allowed
+
+            allowed, reason = check_match_progression_allowed(match)
+            if not allowed:
+                flash(f"Progression locked: {reason}", "error")
+                return redirect(
+                    url_for("category.view_category", slug=slug, category_id=category_id)
+                )
+
+        # Process overrides
+        scoring_format_override = request.form.get("scoring_format")
+        if scoring_format_override:
+            match.scoring_format = scoring_format_override
+
+        num_sets_override = request.form.get("num_sets", type=int)
+        if num_sets_override:
+            match.num_sets = num_sets_override
+
+        games_per_set_override = request.form.get("games_per_set", type=int)
+        if games_per_set_override:
+            match.games_per_set = games_per_set_override
+
+        points_to_win_override = request.form.get("points_to_win", type=int)
+        if points_to_win_override:
+            match.points_to_win = points_to_win_override
+
+        # We need scoring configuration from match or category
+        scoring_format = match.scoring_format or category.scoring_format or "games"
+        num_sets = match.num_sets or category.num_sets or 3
+        games_per_set = match.games_per_set or category.games_per_set or 6
+        points_to_win = match.points_to_win or category.points_to_win or 11
+
+        form_data = {
+            "set1_p1": request.form.get("set1_p1", ""),
+            "set1_p2": request.form.get("set1_p2", ""),
+            "tb1_p1": request.form.get("tb1_p1", ""),
+            "tb1_p2": request.form.get("tb1_p2", ""),
+            "set2_p1": request.form.get("set2_p1", ""),
+            "set2_p2": request.form.get("set2_p2", ""),
+            "tb2_p1": request.form.get("tb2_p1", ""),
+            "tb2_p2": request.form.get("tb2_p2", ""),
+            "set3_p1": request.form.get("set3_p1", ""),
+            "set3_p2": request.form.get("set3_p2", ""),
+            "tb3_p1": request.form.get("tb3_p1", ""),
+            "tb3_p2": request.form.get("tb3_p2", ""),
+            "set4_p1": request.form.get("set4_p1", ""),
+            "set4_p2": request.form.get("set4_p2", ""),
+            "tb4_p1": request.form.get("tb4_p1", ""),
+            "tb4_p2": request.form.get("tb4_p2", ""),
+            "set5_p1": request.form.get("set5_p1", ""),
+            "set5_p2": request.form.get("set5_p2", ""),
+            "tb5_p1": request.form.get("tb5_p1", ""),
+            "tb5_p2": request.form.get("tb5_p2", ""),
+        }
+
+        outcome_type = request.form.get("outcome_type", "normal")
+        retiring_player = request.form.get("retiring_player", type=int)
+
+        # Validate and format score
+        if (
+            match.parent_match_id
+            or getattr(match, "rubber_type", None)
+            or (
+                category
+                and category.format == "group_stage"
+                and category.total_games
+                and scoring_format == "games"
+            )
+        ):
+            from app.services.tennis_logic import validate_team_rubber_score
+
+            p1_games = request.form.get("set1_p1") or request.form.get("points_p1")
+            p2_games = request.form.get("set1_p2") or request.form.get("points_p2")
+            p1_tb = request.form.get("tb1_p1")
+            p2_tb = request.form.get("tb1_p2")
+
+            # Update rubber lineup if provided in the modal
+            if request.form.get("p1_player1_id"):
+                match.p1_player1_id = request.form.get("p1_player1_id", type=int)
+            if request.form.get("p1_player2_id"):
+                match.p1_player2_id = request.form.get("p1_player2_id", type=int)
+            if request.form.get("p2_player1_id"):
+                match.p2_player1_id = request.form.get("p2_player1_id", type=int)
+            if request.form.get("p2_player2_id"):
+                match.p2_player2_id = request.form.get("p2_player2_id", type=int)
+
+            score1, score2, winner_ind = validate_team_rubber_score(
+                p1_games=p1_games,
+                p2_games=p2_games,
+                p1_tb_pts=p1_tb,
+                p2_tb_pts=p2_tb,
+                total_games=category.total_games or 7,
+                is_live_update=is_live_update,
+                is_walkover=(outcome_type == "walkover"),
+                is_retired=(outcome_type == "retired"),
+                retiring_player=retiring_player,
+            )
+            if not is_live_update and winner_ind:
+                actual_winner_id = (
+                    match.participant1_id if winner_ind == 1 else match.participant2_id
+                )
+                if winner_id and winner_id != actual_winner_id:
+                    raise ValueError("The selected winner does not match the rubber scores.")
+                winner_id = actual_winner_id
+        elif scoring_format == "points" or (
+            category
+            and category.format in ["round_robin", "doubles_round_robin"]
+            and scoring_format != "games"
+        ):
+            from app.services.tennis_logic import validate_points_score
+
+            if scoring_format == "points":
+                p1_raw = request.form.get("points_p1")
+                p2_raw = request.form.get("points_p2")
+            else:
+                p1_raw = request.form.get("set1_p1")
+                p2_raw = request.form.get("set1_p2")
+
+            score1, score2, winner_id = validate_points_score(
+                winner_id=winner_id,
+                p1_id=match.participant1_id,
+                p2_id=match.participant2_id,
+                p1_score_raw=p1_raw,
+                p2_score_raw=p2_raw,
+                points_to_win=points_to_win,
+                is_live_update=is_live_update,
+                outcome_type=outcome_type,
+                retiring_player=retiring_player,
+            )
+        else:
+            if (
+                not is_live_update
+                and outcome_type in ("walkover", "retired")
+                and not winner_id
+                and retiring_player in (1, 2)
+            ):
+                winner_id = match.participant2_id if retiring_player == 1 else match.participant1_id
+            score1, score2 = validate_and_format_score(
+                winner_id,
+                match.participant1_id,
+                match.participant2_id,
+                num_sets,
+                games_per_set,
+                form_data,
+                is_live_update=is_live_update,
+                outcome_type=outcome_type,
+                retiring_player=retiring_player,
+            )
+
+        match.score1 = score1
+        match.score2 = score2
+
+        if is_live_update:
+            match.status = "in_progress"
+            db.session.commit()
+            flash("Live score updated successfully.", "success")
+            return redirect(url_for("category.view_category", slug=slug, category_id=category.id))
+
+        match.winner_id = winner_id
+        match.status = "completed"
+        match.completed_at = now_ist()
+        db.session.commit()
+
+        from app.services.leaderboard import update_live_player_stats
+
+        update_live_player_stats(match)
+
+        # Stats will be recalculated at the end
+
+        fmt = get_format(category.format)
+        if fmt:
+            fmt.advance_match(match, category, winner_id)
+
+        # Auto-completion removed. Admin must click Finish Tournament.
+
+        db.session.commit()
+
+        # Recalculate group/round-robin stats
+        if category.format in ["group_stage", "round_robin", "doubles_round_robin"]:
+            from app.services.leaderboard import recalculate_all_group_stats
+
+            recalculate_all_group_stats(category.id)
+
+        if is_score_correction:
+            from app.services.utils.audit import log_audit
+
+            p1_label = (
+                match.participant1.name
+                if match.participant1
+                else (match.p1_player1.name if getattr(match, "p1_player1", None) else "TBD")
+            )
+            p2_label = (
+                match.participant2.name
+                if match.participant2
+                else (match.p2_player1.name if getattr(match, "p2_player1", None) else "TBD")
+            )
+            match_num = match.match_number or match.rubber_number or match.id
+            new_state = {
+                "score1": match.score1,
+                "score2": match.score2,
+                "winner_id": match.winner_id,
+                "status": match.status,
+            }
+            log_audit(
+                action_type="modify_match_score",
+                target_id=match.id,
+                target_name=f"Match #{match_num} ({p1_label} vs {p2_label})",
+                reason=audit_reason,
+                explanation=audit_explanation,
+                details={"previous": old_state, "new": new_state},
+            )
+
+        flash("Match result reported successfully!", "success")
+    except ValueError as ve:
+        db.session.rollback()
+        flash(f"Invalid Tennis Score: {str(ve)}", "error")
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Failed to report match result: {str(e)}", "error")
+
+    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+
+@category_bp.route(
+    "/t/<slug>/categories/<int:category_id>/fixtures/<int:fixture_id>/lineup", methods=["POST"]
+)
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/fixtures/<int:fixture_id>/lineup",
+    methods=["POST"],
+)
+@login_required
+def allot_fixture_lineup(slug, category_id, fixture_id):
+    """
+    Allot official team match lineup based on captains' submitted nomination slips.
+    - Rubber 1: Singles (Team 1 Player vs Team 2 Player)
+    - Rubber 2: Doubles 1 (Team 1 Pair vs Team 2 Pair)
+    - Rubber 3: Doubles 2 (Team 1 Pair vs Team 2 Pair)
+    Accessible by Tournament Organizer, Superadmin, Staff, or Team Captains.
+    """
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    category = Category.query.get_or_404(category_id)
+    fixture = Match.query.get_or_404(fixture_id)
+
+    if fixture.tournament_id != tournament.id or fixture.category_id != category.id:
+        flash("Invalid fixture or category.", "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    user = get_current_user()
+    try:
+        check_fixture_lineup_access(fixture, user)
+    except PermissionError as pe:
+        flash(str(pe), "error")
+        return redirect(
+            url_for("category.view_category", slug=slug, category_id=category_id)
+            + f"#fixture-{fixture.id}"
+        )
+
+    # Determine which team the user can edit
+    is_admin = user.role == "superadmin" or tournament.user_id == user.id
+    if not is_admin:
+        from app.domain.models import TournamentStaff
+
+        staff = TournamentStaff.query.filter_by(
+            tournament_id=tournament.id, user_id=user.id
+        ).first()
+        if staff and staff.role in ("manager", "official"):
+            is_admin = True
+
+    can_edit_p1 = is_admin or is_team_captain(fixture.participant1, user)
+    can_edit_p2 = is_admin or is_team_captain(fixture.participant2, user)
+
+    # Read rubber submissions (supports both legacy fixed r1..r3 keys and dynamic rubber_<id> keys)
+    sub_matches = sorted(fixture.sub_matches, key=lambda m: m.rubber_number or 1)
+    r_singles = next(
+        (r for r in sub_matches if r.rubber_type == "singles" or r.rubber_number == 1), None
+    )
+    r_doubles_1 = next(
+        (r for r in sub_matches if r.rubber_type == "doubles_1" or r.rubber_number == 2), None
+    )
+    r_doubles_2 = next(
+        (r for r in sub_matches if r.rubber_type == "doubles_2" or r.rubber_number == 3), None
+    )
+
+    r1_p1 = request.form.get("r1_p1_player1", type=int)
+    r1_p2 = request.form.get("r1_p2_player1", type=int)
+    r2_p1_1 = request.form.get("r2_p1_player1", type=int)
+    r2_p1_2 = request.form.get("r2_p1_player2", type=int)
+    r2_p2_1 = request.form.get("r2_p2_player1", type=int)
+    r2_p2_2 = request.form.get("r2_p2_player2", type=int)
+    r3_p1_1 = request.form.get("r3_p1_player1", type=int)
+    r3_p1_2 = request.form.get("r3_p1_player2", type=int)
+    r3_p2_1 = request.form.get("r3_p2_player1", type=int)
+    r3_p2_2 = request.form.get("r3_p2_player2", type=int)
+
+    for sub_m in sub_matches:
+        dyn_p1_1 = request.form.get(f"rubber_{sub_m.id}_p1_player1", type=int)
+        dyn_p1_2 = request.form.get(f"rubber_{sub_m.id}_p1_player2", type=int)
+        dyn_p2_1 = request.form.get(f"rubber_{sub_m.id}_p2_player1", type=int)
+        dyn_p2_2 = request.form.get(f"rubber_{sub_m.id}_p2_player2", type=int)
+        is_singles_r = str(sub_m.rubber_type or "").startswith("singles")
+        if can_edit_p1 and dyn_p1_1 is not None:
+            sub_m.p1_player1_id = dyn_p1_1
+            if not is_singles_r:
+                sub_m.p1_player2_id = dyn_p1_2
+        if can_edit_p2 and dyn_p2_1 is not None:
+            sub_m.p2_player1_id = dyn_p2_1
+            if not is_singles_r:
+                sub_m.p2_player2_id = dyn_p2_2
+
+    if r_singles:
+        if can_edit_p1 and r1_p1 is not None:
+            r_singles.p1_player1_id = r1_p1
+        if can_edit_p2 and r1_p2 is not None:
+            r_singles.p2_player1_id = r1_p2
+    if r_doubles_1:
+        if can_edit_p1 and (r2_p1_1 is not None or r2_p1_2 is not None):
+            r_doubles_1.p1_player1_id = r2_p1_1
+            r_doubles_1.p1_player2_id = r2_p1_2
+        if can_edit_p2 and (r2_p2_1 is not None or r2_p2_2 is not None):
+            r_doubles_1.p2_player1_id = r2_p2_1
+            r_doubles_1.p2_player2_id = r2_p2_2
+    if r_doubles_2:
+        if can_edit_p1 and (r3_p1_1 is not None or r3_p1_2 is not None):
+            r_doubles_2.p1_player1_id = r3_p1_1
+            r_doubles_2.p1_player2_id = r3_p1_2
+        if can_edit_p2 and (r3_p2_1 is not None or r3_p2_2 is not None):
+            r_doubles_2.p2_player1_id = r3_p2_1
+            r_doubles_2.p2_player2_id = r3_p2_2
+
+    try:
+        from app.services.utils.audit import log_audit
+
+        db.session.commit()
+        log_audit(
+            action_type="ALLOT_LINEUP",
+            target_id=fixture.id,
+            target_name=f"{fixture.participant1.name if fixture.participant1 else 'T1'} vs {fixture.participant2.name if fixture.participant2 else 'T2'}",
+            reason="Captains match lineup allotted",
+            details={
+                "fixture_id": fixture.id,
+                "category_id": category.id,
+                "r1": {"p1": r1_p1, "p2": r1_p2},
+                "r2": {"p1": [r2_p1_1, r2_p1_2], "p2": [r2_p2_1, r2_p2_2]},
+                "r3": {"p1": [r3_p1_1, r3_p1_2], "p2": [r3_p2_1, r3_p2_2]},
+            },
+        )
+        flash(
+            "Official match lineup allotted successfully based on captains' nominations!", "success"
+        )
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Error saving lineup: {str(e)}", "error")
+
+    return redirect(
+        url_for("category.view_category", slug=slug, category_id=category_id)
+        + f"#fixture-{fixture.id}"
+    )
+
+
+@category_bp.route(
+    "/t/<slug>/categories/<int:category_id>/ties/<int:fixture_id>/save-score-progress",
+    methods=["POST"],
+)
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/ties/<int:fixture_id>/save-score-progress",
+    methods=["POST"],
+)
+@login_required
+@role_required("admin", "superadmin")
+def save_tie_score_progress(slug, category_id, fixture_id):
+    """
+    Save partial or complete rubber scores for an entire team tie in one action,
+    automatically deciding rubber winners and overall tie winner when clinch target is reached.
+    """
+    from app.services.format_engine.group_stage.logic import GroupStageFormat
+    from app.services.leaderboard import recalculate_all_group_stats, update_live_player_stats
+    from app.services.tennis_logic import calculate_team_fixture_status, validate_team_rubber_score
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+    fixture = Match.query.get_or_404(fixture_id)
+
+    if fixture.tournament_id != tournament.id or fixture.category_id != category.id:
+        if request.is_json:
+            return jsonify({"success": False, "error": "Invalid fixture or category."}), 400
+        flash("Invalid fixture or category.", "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    total_games_t = category.total_games or 7
+    tb_trigger = (total_games_t - 1) // 2
+    sub_matches_by_id = {m.id: m for m in fixture.sub_matches}
+
+    rubber_entries = []
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+        rubber_entries = payload.get("rubbers", [])
+    else:
+        for sub_m in sorted(fixture.sub_matches, key=lambda m: m.rubber_number or 1):
+            rubber_entries.append(
+                {
+                    "rubber_id": sub_m.id,
+                    "score1": request.form.get(f"r_{sub_m.id}_p1", "").strip(),
+                    "score2": request.form.get(f"r_{sub_m.id}_p2", "").strip(),
+                    "tb1": request.form.get(f"r_{sub_m.id}_tb1", "").strip(),
+                    "tb2": request.form.get(f"r_{sub_m.id}_tb2", "").strip(),
+                }
+            )
+
+    try:
+        updated_count = 0
+        for item in rubber_entries:
+            rid = int(item.get("rubber_id", 0))
+            rubber = sub_matches_by_id.get(rid)
+            if not rubber:
+                continue
+
+            raw_s1 = "" if item.get("score1") is None else str(item.get("score1")).strip()
+            raw_s2 = "" if item.get("score2") is None else str(item.get("score2")).strip()
+            raw_tb1 = "" if item.get("tb1") is None else str(item.get("tb1")).strip()
+            raw_tb2 = "" if item.get("tb2") is None else str(item.get("tb2")).strip()
+
+            if raw_s1 == "" and raw_s2 == "":
+                continue
+            if raw_s1 == "" or raw_s2 == "":
+                raise ValueError(
+                    f"Rubber {rubber.rubber_number or rid}: enter scores for both sides or leave both empty."
+                )
+
+            g1 = int(raw_s1)
+            g2 = int(raw_s2)
+            has_tb = raw_tb1 != "" and raw_tb2 != ""
+
+            if g1 == tb_trigger and g2 == tb_trigger and not has_tb:
+                raise ValueError(
+                    f"Rubber {rubber.rubber_number or rid}: score reached {tb_trigger}–{tb_trigger}. Enter 7-point tiebreak scores."
+                )
+
+            is_complete_candidate = (g1 + g2 == total_games_t) or (
+                g1 == tb_trigger and g2 == tb_trigger and has_tb
+            )
+
+            score1_fmt, score2_fmt, winner_ind = validate_team_rubber_score(
+                p1_games=g1,
+                p2_games=g2,
+                p1_tb_pts=raw_tb1 or None,
+                p2_tb_pts=raw_tb2 or None,
+                total_games=total_games_t,
+                is_live_update=not is_complete_candidate,
+            )
+
+            rubber.score1 = score1_fmt
+            rubber.score2 = score2_fmt
+            if is_complete_candidate and winner_ind in (1, 2):
+                rubber.winner_id = (
+                    rubber.participant1_id if winner_ind == 1 else rubber.participant2_id
+                )
+                rubber.status = "completed"
+                rubber.completed_at = now_ist()
+                db.session.flush()
+                update_live_player_stats(rubber)
+            else:
+                rubber.winner_id = None
+                rubber.status = "in_progress"
+                rubber.completed_at = None
+
+            updated_count += 1
+
+        if updated_count == 0:
+            raise ValueError("Enter at least one rubber score before saving progress.")
+
+        status_res = calculate_team_fixture_status(fixture.sub_matches, total_games=total_games_t)
+        fixture.score1 = status_res["summary_score1"]
+        fixture.score2 = status_res["summary_score2"]
+
+        if status_res["is_decided"]:
+            fixture.status = "completed"
+            fixture.winner_id = (
+                fixture.participant1_id
+                if status_res["winner_indicator"] == 1
+                else fixture.participant2_id
+            )
+            fixture.completed_at = now_ist()
+            if fixture.match_type == "knockout":
+                GroupStageFormat.advance_match(fixture, category, fixture.winner_id)
+        else:
+            fixture.status = "in_progress"
+            fixture.winner_id = None
+            fixture.completed_at = None
+
+        recalculate_all_group_stats(category.id)
+        db.session.commit()
+
+        winner_name = None
+        if fixture.status == "completed" and fixture.winner_id:
+            winner_name = (
+                fixture.participant1.name
+                if fixture.winner_id == fixture.participant1_id and fixture.participant1
+                else (
+                    fixture.participant2.name
+                    if fixture.winner_id == fixture.participant2_id and fixture.participant2
+                    else "Winner"
+                )
+            )
+        msg = (
+            f"Score progress saved! Auto-winner: {winner_name} ({fixture.score1}–{fixture.score2} games)."
+            if winner_name
+            else f"Score progress saved ({fixture.score1 or 0}–{fixture.score2 or 0} games)."
+        )
+        if request.is_json:
+            return jsonify(
+                {
+                    "success": True,
+                    "message": msg,
+                    "fixture_status": fixture.status,
+                    "score1": fixture.score1,
+                    "score2": fixture.score2,
+                    "winner_id": fixture.winner_id,
+                    "winner_name": winner_name,
+                }
+            )
+        flash(msg, "success")
+    except Exception as e:
+        db.session.rollback()
+        if request.is_json:
+            return jsonify({"success": False, "error": str(e)}), 400
+        flash(f"Failed to save tie score progress: {str(e)}", "error")
+
+    return redirect(
+        url_for("category.view_category", slug=slug, category_id=category_id)
+        + f"#fixture-{fixture.id}"
+    )
+
+
+@category_bp.route("/tournaments/<slug>/categories/<int:category_id>/update_grid", methods=["POST"])
+@login_required
+@role_required("admin", "superadmin")
+def update_grid_scores(slug, category_id):
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+
+    if category.status == "upcoming":
+        category.status = "in_progress"
+        category.started_at = now_ist()
+        # Will commit at the end
+
+    from app.domain.models import Match
+
+    # Process form data
+    # Expected format: match_{id}_p1, match_{id}_p2
+    match_updates = {}
+    for key, value in request.form.items():
+        if key.startswith("match_"):
+            parts = key.split("_")
+            if len(parts) == 3:
+                try:
+                    match_id = int(parts[1])
+                    player_idx = parts[2]
+
+                    if match_id not in match_updates:
+                        match_updates[match_id] = {}
+
+                    val_str = str(value or "").strip()
+                    if val_str != "":
+                        if "-" in val_str:
+                            sub_parts = val_str.split("-", 1)
+                            p1_val = int(sub_parts[0].strip())
+                            p2_val = int(sub_parts[1].strip())
+                            if player_idx == "p1":
+                                match_updates[match_id]["p1"] = p1_val
+                                match_updates[match_id]["p2"] = p2_val
+                            else:
+                                match_updates[match_id]["p2"] = p1_val
+                                match_updates[match_id]["p1"] = p2_val
+                        else:
+                            v_int = int(val_str)
+                            if v_int >= 0:
+                                match_updates[match_id][player_idx] = v_int
+                    else:
+                        match_updates[match_id][player_idx] = None
+                except ValueError:
+                    continue
+
+    # Update matches
+    updated_count = 0
+    for match_id, scores in match_updates.items():
+        match = db.session.get(Match, match_id)
+        if not match or match.category_id != category.id:
+            continue
+
+        score1 = scores.get("p1")
+        score2 = scores.get("p2")
+
+        # Only update if both scores are provided, or if they were previously completed and now being updated
+        if score1 is not None and score2 is not None:
+            match.score1 = str(score1)
+            match.score2 = str(score2)
+
+            # Determine winner based on scores
+            if score1 > score2:
+                winner_id = match.participant1_id
+            elif score2 > score1:
+                winner_id = match.participant2_id
+            else:
+                winner_id = None
+
+            if winner_id:
+                match.winner_id = winner_id
+                if match.status != "completed":
+                    match.status = "completed"
+                    match.completed_at = now_ist()
+                updated_count += 1
+        elif score1 is None and score2 is None:
+            # If scores are cleared, revert match to pending
+            if match.status == "completed":
+                match.status = "pending"
+                match.score1 = None
+                match.score2 = None
+                match.winner_id = None
+                match.completed_at = None
+                updated_count += 1
+
+    db.session.commit()
+
+    # Recalculate group/round-robin stats
+    if category.has_group_stage:
+        from app.services.leaderboard import recalculate_all_group_stats
+
+        recalculate_all_group_stats(category.id)
+    if category.format in ["round_robin", "doubles_round_robin"]:
+        from app.services.leaderboard import calculate_combined_round_robin_standings
+
+        calculate_combined_round_robin_standings(category.id)
+
+    # Check if category is finished
+    if check_category_auto_completion(category):
+        category.status = "completed"
+        category.completed_at = now_ist()
+        if category.format in ["round_robin", "doubles_round_robin"] and (
+            not category.qualifiers_per_group or category.qualifiers_per_group == 0
+        ):
+            from app.services.leaderboard import calculate_combined_round_robin_standings
+
+            calculate_combined_round_robin_standings(category.id)
+        db.session.commit()
+        from app.services.leaderboard import assign_leaderboard_points
+
+        assign_leaderboard_points(category)
+
+    flash(f"Successfully updated {updated_count} matches.", "success")
+    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+
+# =========================================================================
+# GROUP STAGE TEAM LEAGUE: TIERS, BALLOT CHIT DRAFT, AND AUTO-TEAMS
+# =========================================================================
