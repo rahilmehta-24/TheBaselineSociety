@@ -40,6 +40,13 @@ logger = logging.getLogger(__name__)
 export_bp = Blueprint("export", __name__)
 
 
+def _build_pdf_filename(*parts: str) -> str:
+    """Build a clean, filesystem-safe Title-Case hyphenated PDF filename."""
+    cleaned = [slugify(str(p), separator="-", lowercase=False) for p in parts if p]
+    cleaned = [c for c in cleaned if c]
+    return f"{'-'.join(cleaned) or 'Document'}.pdf"
+
+
 def make_pdf_response(pdf_bytes: bytes, filename: str, etag: Optional[str] = None) -> Response:
     """Build high-performance downloadable PDF response with Content-Length, ETag, and caching."""
     if not etag:
@@ -146,9 +153,9 @@ def export_category_pdf(slug, category_id):
         return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
     # Sanitize filename to prevent path traversal or invalid characters
-    safe_tournament = slugify(tournament.name, separator="_") or f"tournament_{tournament.id}"
-    safe_category = slugify(category.name, separator="_") or f"category_{category.id}"
-    filename = f"tourneypro_{safe_tournament}_{safe_category}_draw.pdf"
+    tournament_part = tournament.name or f"Tournament-{tournament.id}"
+    category_part = category.name or f"Category-{category.id}"
+    filename = _build_pdf_filename(tournament_part, category_part, "Draw")
 
     # Fast fingerprint check against in-memory cache
     m_stats = (
@@ -202,11 +209,12 @@ def export_order_of_play_pdf(slug):
         session_filter = "all"
 
     # Build safe, sanitized download filename
-    safe_tournament = slugify(tournament.name, separator="_") or f"tournament_{tournament.id}"
-    date_suffix = filter_date.strftime("%Y%m%d") if filter_date else "full"
-    court_suffix = f"_{slugify(selected_court, separator='_')}" if selected_court else ""
-    session_suffix = f"_{session_filter}" if session_filter in ("day", "evening") else ""
-    filename = f"tourneypro_{safe_tournament}_order_of_play_{date_suffix}{court_suffix}{session_suffix}.pdf"
+    tournament_part = tournament.name or f"Tournament-{tournament.id}"
+    date_part = filter_date.strftime("%Y%m%d") if filter_date else "Full"
+    session_part = session_filter.title() if session_filter in ("day", "evening") else ""
+    filename = _build_pdf_filename(
+        tournament_part, "Order-of-Play", date_part, selected_court or "", session_part
+    )
 
     # Build fast state fingerprint for OOP cache
     oop_stats = (
@@ -377,8 +385,8 @@ def export_participants_pdf(slug):
     # Enforce tournament ownership and authorization
     check_tournament_ownership(tournament)
 
-    safe_tournament = slugify(tournament.name, separator="_") or f"tournament_{tournament.id}"
-    filename = f"tourneypro_{safe_tournament}_participants.pdf"
+    tournament_part = tournament.name or f"Tournament-{tournament.id}"
+    filename = _build_pdf_filename(tournament_part, "Participants-Roster")
 
     # Fast state fingerprint check for participants roster cache
     p_stats = (
@@ -423,8 +431,8 @@ def export_financial_report_pdf(slug):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)
 
-    safe_tournament = slugify(tournament.name, separator="_") or f"tournament_{tournament.id}"
-    filename = f"tourneypro_{safe_tournament}_financial_report.pdf"
+    tournament_part = tournament.name or f"Tournament-{tournament.id}"
+    filename = _build_pdf_filename(tournament_part, "Financial-Report")
 
     try:
         analytics_data = get_tournament_analytics_dashboard(tournament)

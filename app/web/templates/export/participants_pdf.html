@@ -77,6 +77,8 @@
             text-align: center;
             border-radius: 3px;
             vertical-align: middle;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }
 
         .metric-title {
@@ -175,6 +177,8 @@
             font-size: 6.3pt;
             text-transform: uppercase;
             letter-spacing: 0.2px;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }
 
         .participants-table td {
@@ -182,6 +186,8 @@
             border-bottom: 0.5px solid #EAE2D0;
             vertical-align: middle;
             font-size: 6.8pt;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
         }
 
         .participants-table tr.even td {
@@ -279,7 +285,10 @@
             font-size: 5.8pt;
             font-weight: bold;
             border-radius: 2px;
-            white-space: nowrap;
+            white-space: normal;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            line-height: 1.25;
         }
 
         /* Checkbox */
@@ -341,18 +350,27 @@
 
     <!-- Category Summary Metric Boxes -->
     {% if participants_data.metric_boxes and participants_data.metric_boxes|length > 0 %}
-    <table class="metrics-table">
+    <table class="metrics-table" style="table-layout: fixed;">
+        {% for row_boxes in participants_data.metric_boxes|batch(5, none) %}
         <tr>
-            {% for box in participants_data.metric_boxes %}
-            <td class="metric-cell" style="background-color: {{ box.bg }}; border: 1px solid {{ box.border }};">
+            {% for box in row_boxes %}
+            {% if box %}
+            <td class="metric-cell" style="width: 19%; background-color: {{ box.bg }}; border: 1px solid {{ box.border }};">
                 <div class="metric-title" style="color: {{ box.color }};">{{ box.label }}</div>
                 <div class="metric-value" style="color: {{ box.color }};">{{ box.value }}</div>
             </td>
+            {% else %}
+            <td style="width: 19%;"></td>
+            {% endif %}
             {% if not loop.last %}
-            <td style="width: 4px;"></td>
+            <td style="width: 1.25%;"></td>
             {% endif %}
             {% endfor %}
         </tr>
+        {% if not loop.last %}
+        <tr><td colspan="9" style="height: 4px;"></td></tr>
+        {% endif %}
+        {% endfor %}
     </table>
     {% endif %}
 
@@ -390,11 +408,11 @@
                 <thead>
                     <tr>
                         <th style="width: 6%; text-align: center;">#</th>
-                        <th style="width: 26%;">Participant Name</th>
-                        <th style="width: 24%;">Contact Details</th>
-                        <th style="width: 14%;">Payment</th>
-                        <th style="width: 24%;">Registered Categories</th>
-                        <th style="width: 6%; text-align: center;">Check-in</th>
+                        <th style="width: 24%;">Participant Name</th>
+                        <th style="width: 22%;">Contact Details</th>
+                        <th style="width: 13%;">Payment</th>
+                        <th style="width: 27%;">Registered Categories</th>
+                        <th style="width: 8%; text-align: center;">Check-in</th>
                     </tr>
                 </thead>
                 <tbody>
