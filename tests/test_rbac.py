@@ -1,8 +1,9 @@
 import os
 import tempfile
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from app import create_app
+from app.services.utils.time_utils import now_ist
 from app.domain.models import (
     db,
     User,
@@ -317,7 +318,7 @@ class RbacSecurityTestCase(unittest.TestCase):
                 role="official",
                 assigned_court="Court 2",
                 access_pin=pin,
-                pin_expires_at=datetime.utcnow() + timedelta(hours=24),
+                pin_expires_at=now_ist() + timedelta(hours=24),
             )
             db.session.add(staff_pin)
             db.session.commit()
@@ -483,7 +484,7 @@ class RbacSecurityTestCase(unittest.TestCase):
                 participant2_id=team2.id,
                 status="pending",
                 match_type="group_stage",
-                scheduled_time=datetime.utcnow() + timedelta(hours=2),  # Well outside 15-min lock
+                scheduled_time=now_ist() + timedelta(hours=2),  # Well outside 15-min lock
             )
             db.session.add(fixture)
             db.session.commit()

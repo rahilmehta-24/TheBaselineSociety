@@ -1,6 +1,7 @@
+from app.services.utils.time_utils import now_ist
 from flask import request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity
-from datetime import datetime, timedelta
+from datetime import timedelta
 from . import api_bp
 from app.domain.models import (
     db,
@@ -114,14 +115,14 @@ def create_tournament_api():
     end_date = parse_date_safe(data.get("end_date"))
 
     if not start_date:
-        start_date = datetime.utcnow().date()
+        start_date = now_ist().date()
     if not end_date or end_date < start_date:
         end_date = start_date + timedelta(days=2)
 
     url_slug = slugify(clean_name)
     existing = Tournament.query.filter_by(url_slug=url_slug).first()
     if existing:
-        url_slug = f"{url_slug}-{datetime.utcnow().strftime('%Y%m%d%H%M%S')}"
+        url_slug = f"{url_slug}-{now_ist().strftime('%Y%m%d%H%M%S')}"
 
     format_status = (data.get("format_status") or "NOT_DECIDED").strip().upper()
     if format_status not in ["NOT_DECIDED", "FINALIZED"]:

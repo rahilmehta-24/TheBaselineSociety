@@ -32,7 +32,7 @@ from app.services.pdf.order_of_play_adapter import OrderOfPlayExportAdapter
 from app.services.pdf.participants_adapter import ParticipantsExportAdapter
 from app.services.pdf.pdf_generator import DrawPdfService
 from app.services.rbac_service import can_export_draw
-from app.services.utils.time_utils import format_datetime_ist
+from app.services.utils.time_utils import now_ist, format_datetime_ist
 from app.services.utils.validation import parse_date_safe
 
 logger = logging.getLogger(__name__)
@@ -238,7 +238,9 @@ def export_order_of_play_pdf(slug):
     except Exception as e:
         logger.error(f"Error exporting Order of Play PDF for tournament {slug}: {e}", exc_info=True)
         flash("An error occurred while generating the Order of Play PDF.", "danger")
-        return redirect(url_for("tournament.order_of_play", slug=slug, date=date_param or ""))
+        return redirect(
+            url_for("tournament.order_of_play", slug=slug, date=request.args.get("date", ""))
+        )
 
     return make_pdf_response(pdf_buffer.getvalue(), filename)
 
@@ -416,7 +418,6 @@ def export_participants_pdf(slug):
 @role_required("admin", "superadmin")
 def export_financial_report_pdf(slug):
     """Export an Executive Financial & Analytics PDF debrief report."""
-    from datetime import datetime
 
     slug = slug.strip()
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -427,7 +428,7 @@ def export_financial_report_pdf(slug):
 
     try:
         analytics_data = get_tournament_analytics_dashboard(tournament)
-        generated_at_ist = format_datetime_ist(datetime.utcnow(), "%d %b %Y, %H:%M")
+        generated_at_ist = format_datetime_ist(now_ist(aware=True), "%d %b %Y, %H:%M")
         pdf_buffer = DrawPdfService.render_financial_report_pdf(
             tournament, analytics_data, generated_at_ist=generated_at_ist
         )

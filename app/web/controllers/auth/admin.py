@@ -1,0 +1,262 @@
+"""Superadmin user management, academy application review, and audit log routes."""
+
+from flask import flash, redirect, render_template, request, url_for
+
+from app.core.security import get_current_user, login_required, role_required
+from app.domain.models import AuditLog, User, db
+
+
+from app.web.controllers.auth import auth_bp
+
+
+@auth_bp.route("/admin/users")
+@login_required
+@role_required("superadmin", "support")
+def user_management():
+    users = User.query.order_by(User.role.desc(), User.username).all()
+    return render_template("auth/users.html", users=users)
+
+
+@auth_bp.route("/admin/users/create", methods=["GET", "POST"])
+@login_required
+@role_required("superadmin")
+def create_user_admin():
+    if request.method == "POST":
+        username = request.form.get("username")
+        email = request.form.get("email")
+        password = request.form.get("password")
+        role = request.form.get("role", "user")
+        full_name = request.form.get("full_name")
+
+        from app.services.user_service import admin_create_user
+
+        result = admin_create_user(
+            username=username, email=email, password=password, role=role, full_name=full_name
+        )
+
+        flash(result.message, result.category)
+        return redirect(url_for("auth.user_management"))
+
+    return redirect(url_for("auth.user_management"))
+
+
+@auth_bp.route("/admin/users/<int:user_id>/grant", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def grant_admin(user_id):
+    user = User.query.get_or_404(user_id)
+    if user.role == "user":
+        user.role = "admin"
+        user.admin_requested = False
+        db.session.commit()
+        flash(f"Granted admin privileges to {user.username}.", "success")
+    return redirect(url_for("auth.user_management"))
+
+
+@auth_bp.route("/admin/users/<int:user_id>/revoke", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def revoke_admin(user_id):
+    user = User.query.get_or_404(user_id)
+    if user.role == "admin":
+        user.role = "user"
+        db.session.commit()
+        flash(f"Revoked admin privileges from {user.username}.", "info")
+    return redirect(url_for("auth.user_management"))
+
+
+@auth_bp.route("/admin/users/<int:user_id>/delete", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def delete_user(user_id):
+    current_user = get_current_user()
+    if current_user.id == user_id:
+        flash("You cannot delete your own superadmin account.", "error")
+        return redirect(url_for("auth.user_management"))
+
+    target_user = User.query.get_or_404(user_id)
+    username = target_user.username
+    try:
+        from app.domain.models import (
+            DeviceRegistration,
+            InAppNotification,
+            UserNotificationPreferences,
+            TournamentStaff,
+            Player,
+            Tournament,
+        )
+
+        # Scrub device tokens, notifications, and preferences
+        DeviceRegistration.query.filter_by(user_id=target_user.id).delete()
+        InAppNotification.query.filter_by(user_id=target_user.id).delete()
+        UserNotificationPreferences.query.filter_by(user_id=target_user.id).delete()
+        TournamentStaff.query.filter_by(user_id=target_user.id).delete()
+
+        # Unlink associated player profiles to retain tournament records
+        Player.query.filter_by(user_id=target_user.id).update({"user_id": None})
+
+        # Reassign owned tournaments to active superadmin to preserve tournament data
+        owned_tournaments = Tournament.query.filter_by(user_id=target_user.id).all()
+        for t in owned_tournaments:
+            t.user_id = current_user.id
+
+        db.session.delete(target_user)
+        db.session.commit()
+        flash(f'User account "{username}" has been permanently deleted.', "success")
+    except Exception as e:
+        db.session.rollback()
+        flash(f'Error deleting user "{username}": {str(e)}', "error")
+
+    return redirect(url_for("auth.user_management"))
+
+
+@auth_bp.route("/admin/users/<int:user_id>/role", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def change_user_role(user_id):
+    current_user = get_current_user()
+    target_user = User.query.get_or_404(user_id)
+    new_role = request.form.get("role", "").strip().lower()
+
+    if new_role not in ["user", "support", "admin", "superadmin"]:
+        flash("Invalid role selected.", "error")
+        return redirect(url_for("auth.user_management"))
+
+    if target_user.id == current_user.id and new_role != "superadmin":
+        flash("You cannot demote your own superadmin account.", "error")
+        return redirect(url_for("auth.user_management"))
+
+    old_role = target_user.role
+    target_user.role = new_role
+    if new_role in ["admin", "superadmin"]:
+        target_user.admin_requested = False
+
+    db.session.commit()
+    flash(
+        f'Role for "{target_user.username}" updated from {old_role.upper()} to {new_role.upper()}.',
+        "success",
+    )
+    return redirect(url_for("auth.user_management"))
+
+
+@auth_bp.route("/admin/users/<int:user_id>/reject_admin", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def reject_admin_request(user_id):
+    user = User.query.get_or_404(user_id)
+    user.admin_requested = False
+    db.session.commit()
+    flash(f"Admin request for {user.username} has been rejected.", "info")
+    return redirect(url_for("auth.user_management"))
+
+
+@auth_bp.route("/admin/platform/academies/applications")
+@login_required
+@role_required("superadmin", "support")
+def platform_academy_applications():
+    """Platform Console: View and manage academy verification applications."""
+    from app.domain.models import AcademyApplication
+
+    status_filter = request.args.get("status")
+    query = AcademyApplication.query
+    if status_filter:
+        query = query.filter_by(status=status_filter.upper())
+    applications = query.order_by(AcademyApplication.created_at.desc()).all()
+    current_user = get_current_user()
+    return render_template(
+        "admin/platform/academy_applications.html",
+        applications=applications,
+        status_filter=status_filter,
+        is_superadmin=(current_user.role == "superadmin"),
+    )
+
+
+@auth_bp.route("/admin/platform/academies/applications/<int:app_id>/review", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def platform_review_academy_application(app_id):
+    """Platform Superadmin verifies or rejects an academy application."""
+    from app.services.academy_service import review_academy_application
+
+    current_user = get_current_user()
+    decision = request.form.get("decision", "").strip().upper()
+    rejection_reason = request.form.get("rejection_reason", "").strip()
+
+    try:
+        app_record, academy = review_academy_application(
+            application_id=app_id,
+            reviewer_user=current_user,
+            decision=decision,
+            rejection_reason=rejection_reason,
+        )
+        if decision == "APPROVED":
+            flash(f"Academy '{academy.name}' successfully verified and activated!", "success")
+        else:
+            flash(f"Application for '{app_record.name}' was rejected with reason recorded.", "info")
+    except (ValueError, PermissionError) as e:
+        flash(str(e), "error")
+
+    return redirect(url_for("auth.platform_academy_applications"))
+
+
+@auth_bp.route("/admin/platform/academies/create", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def platform_create_academy():
+    """Platform Superadmin directly creates and immediately activates a verified Academy."""
+    from app.services.academy_service import create_academy_directly
+
+    current_user = get_current_user()
+    data = {
+        "name": request.form.get("name"),
+        "description": request.form.get("description"),
+        "address": request.form.get("address"),
+        "city": request.form.get("city"),
+        "state": request.form.get("state"),
+        "country": request.form.get("country"),
+        "contact_email": request.form.get("contact_email"),
+        "contact_phone": request.form.get("contact_phone"),
+        "sports_offered": request.form.get("sports_offered"),
+        "website_url": request.form.get("website_url"),
+    }
+    head_coach_email = (request.form.get("head_coach_email") or "").strip()
+    head_coach_name = (request.form.get("head_coach_name") or "").strip()
+    head_coach_phone = (request.form.get("head_coach_phone") or "").strip()
+    owner_role = (request.form.get("owner_role") or "head_coach").strip()
+
+    try:
+        academy = create_academy_directly(
+            creator_user=current_user,
+            data=data,
+            head_coach_email=head_coach_email or None,
+            head_coach_name=head_coach_name or None,
+            head_coach_phone=head_coach_phone or None,
+            owner_role=owner_role,
+        )
+        flash(
+            f"Academy '{academy.name}' created and activated immediately!",
+            "success",
+        )
+        next_target = (request.form.get("next") or "").strip()
+        if next_target == "hub":
+            return redirect(url_for("academy.dashboard", slug=academy.url_slug))
+        if next_target == "directory":
+            return redirect(url_for("academy.index"))
+    except (ValueError, PermissionError) as e:
+        flash(str(e), "error")
+        if (request.form.get("next") or "").strip() == "directory":
+            return redirect(url_for("academy.index"))
+
+    return redirect(url_for("auth.platform_academy_applications"))
+
+
+@auth_bp.route("/admin/audit-logs")
+@login_required
+@role_required("superadmin")
+def view_audit_logs():
+    page = request.args.get("page", 1, type=int)
+    # Paginate descending so newest are first
+    pagination = AuditLog.query.order_by(AuditLog.created_at.desc()).paginate(
+        page=page, per_page=50, error_out=False
+    )
+    return render_template("auth/audit_logs.html", pagination=pagination)

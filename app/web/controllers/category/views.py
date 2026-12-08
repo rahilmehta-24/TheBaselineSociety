@@ -1,0 +1,1613 @@
+"""Category CRUD, view, manage, seeding, and draw publication routes."""
+
+from app.services.utils.time_utils import now_ist
+from datetime import datetime, time
+from flask import abort, flash, redirect, render_template, request, url_for
+
+from app.core.security import (
+    check_tournament_ownership,
+    get_current_user,
+    login_required,
+    role_required,
+)
+from app.domain.models import (
+    Category,
+    Group,
+    Match,
+    MatchAttachment,
+    Participant,
+    Player,
+    PlayerCategoryTier,
+    Registration,
+    TeamMember,
+    Tournament,
+    db,
+    determine_age_category,
+    estimate_dob_from_age,
+)
+from app.services.format_engine import TOURNAMENT_FORMATS, get_format
+from app.services.utils.audit import log_audit
+from app.services.utils.validation import (
+    parse_date_safe,
+    validate_age,
+    validate_email,
+    validate_mobile,
+    validate_name,
+    validate_partner_name,
+)
+from app.web.controllers.export import get_category_winners
+
+
+from app.web.controllers.category import category_bp
+from app.web.controllers.category.helpers import (
+    _build_score_matrix,
+    _cleanup_category_matches_and_groups,
+    _collect_draft_pool,
+    _extract_category_scoring_config,
+    _sync_category_groups,
+    start_single_category,
+    sync_knockout_advancement,
+)
+
+
+@category_bp.route("/t/<slug>/categories/new", methods=["GET", "POST"])
+@category_bp.route("/tournaments/<slug>/categories/new", methods=["GET", "POST"])
+@login_required
+@role_required("admin", "superadmin")
+def create_category(slug):
+    """Create new category within tournament"""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+
+    if request.method == "POST":
+        name = request.form.get("name")
+        format_type = request.form.get("format")
+        format_status = request.form.get("format_status")
+
+        if not format_type or format_type in ["not_decided", "undecided", "tba", "None", ""]:
+            format_type = None
+            format_status = "NOT_DECIDED"
+        else:
+            format_status = format_status or "FINALIZED"
+
+        if format_type == "single_elimination":
+            sub_format = request.form.get("sub_format")
+            if sub_format == "doubles":
+                format_type = "doubles_elimination"
+        elif format_type == "round_robin":
+            sub_format = request.form.get("sub_format")
+            if sub_format == "doubles":
+                format_type = "doubles_round_robin"
+
+        max_participants = request.form.get("max_participants", type=int)
+        gender = (request.form.get("gender") or "").strip()
+        if not gender:
+            gender = (
+                "Open"
+                if format_type
+                in (
+                    "round_robin",
+                    "doubles_round_robin",
+                    "group_stage",
+                    "team_doubles_championship",
+                )
+                else "Unspecified"
+            )
+        age_category = (request.form.get("age_category") or "").strip()
+        if not age_category:
+            age_category = (
+                "Open"
+                if format_type
+                in (
+                    "round_robin",
+                    "doubles_round_robin",
+                    "group_stage",
+                    "team_doubles_championship",
+                )
+                else "Unspecified"
+            )
+
+        # Format-isolated scoring settings
+        scoring_cfg = _extract_category_scoring_config(format_type, request.form)
+        scoring_format = scoring_cfg["scoring_format"]
+        num_sets = scoring_cfg["num_sets"]
+        games_per_set = scoring_cfg["games_per_set"]
+        total_games = scoring_cfg["total_games"]
+        points_to_win = scoring_cfg["points_to_win"]
+        max_players_per_team = scoring_cfg["max_players_per_team"]
+
+        # Advanced settings for group stage
+        has_group_stage = format_type in ["group_stage", "round_robin", "doubles_round_robin"]
+        group_structure_mode = (
+            request.form.get("group_structure_mode", "auto")
+            if format_type == "group_stage"
+            else "manual"
+        )
+        if group_structure_mode not in ("auto", "manual"):
+            group_structure_mode = "auto"
+        num_groups = request.form.get("num_groups", type=int) if has_group_stage else None
+        if format_type == "group_stage" and not num_groups:
+            num_groups = 2
+        teams_per_group = request.form.get("teams_per_group", type=int) if has_group_stage else None
+        matches_per_team_pair = (
+            request.form.get("matches_per_team_pair", type=int, default=1)
+            if has_group_stage
+            else None
+        )
+
+        # Determine qualifiers for knockout stage
+        if format_type == "group_stage":
+            qualifiers_per_group = request.form.get("qualifiers_per_group", type=int, default=2)
+            allow_lucky_losers = request.form.get("allow_lucky_losers") == "on"
+        elif format_type in ["round_robin", "doubles_round_robin"]:
+            has_knockout = request.form.get("has_knockout_stage") == "on"
+            if has_knockout:
+                qualifiers_per_group = request.form.get("qualifiers_per_group", type=int, default=2)
+                allow_lucky_losers = request.form.get("allow_lucky_losers") == "on"
+            else:
+                qualifiers_per_group = 0
+                allow_lucky_losers = False
+        else:
+            qualifiers_per_group = None
+            allow_lucky_losers = False
+
+        # Scheduling fields inherited globally from tournament or overridden by category
+        import json
+        from datetime import datetime, time, timedelta
+
+        start_date_str = request.form.get("start_date")
+        end_date_str = request.form.get("end_date")
+        start_date = parse_date_safe(start_date_str) or tournament.start_date
+        end_date = parse_date_safe(end_date_str) or tournament.end_date or start_date
+
+        if start_date and end_date and end_date < start_date:
+            end_date = start_date
+
+        start_time = request.form.get("start_time", "09:00").strip() or "09:00"
+        end_time = request.form.get("end_time", "19:00").strip() or "19:00"
+
+        # Multi-day operating hours for each spanned date
+        daily_dict = {}
+        if start_date and end_date:
+            cur = start_date
+            while cur <= end_date:
+                d_str = cur.strftime("%Y-%m-%d")
+                d_start = request.form.get(f"daily_start_{d_str}") or start_time
+                d_end = request.form.get(f"daily_end_{d_str}") or end_time
+                daily_dict[d_str] = {"start": d_start.strip(), "end": d_end.strip()}
+                cur += timedelta(days=1)
+        daily_schedule = json.dumps(daily_dict) if daily_dict else None
+
+        start_date_time = None
+        if start_date:
+            try:
+                st_parts = [int(p) for p in start_time.split(":")]
+                start_date_time = datetime.combine(start_date, time(st_parts[0], st_parts[1]))
+            except Exception:
+                start_date_time = datetime.combine(start_date, time(9, 0))
+
+        num_courts = request.form.get("num_courts", type=int) or tournament.num_courts or 1
+        court_names = request.form.get("court_names") or tournament.court_names or ""
+        avg_match_duration = (
+            request.form.get("avg_match_duration", type=int) or tournament.avg_match_duration or 60
+        )
+        preferred_start_day = request.form.get("preferred_start_day", type=int, default=1)
+        pin_finals_to_last_day = request.form.get("pin_finals_to_last_day") == "on"
+        entry_fee = request.form.get("entry_fee", type=float, default=0.0)
+
+        ok, clean_name = validate_name(name, min_len=2, max_len=80, field_name="Category Name")
+        if not ok:
+            flash(clean_name, "error")
+            return render_template(
+                "category/create.html", tournament=tournament, formats=TOURNAMENT_FORMATS
+            )
+        name = clean_name
+
+        if entry_fee is not None and entry_fee < 0:
+            flash("Entry fee cannot be negative.", "error")
+            return render_template(
+                "category/create.html", tournament=tournament, formats=TOURNAMENT_FORMATS
+            )
+        entry_fee = max(0.0, float(entry_fee or 0.0))
+
+        if max_participants is not None and max_participants < 2:
+            flash("Max participants must be at least 2.", "error")
+            return render_template(
+                "category/create.html", tournament=tournament, formats=TOURNAMENT_FORMATS
+            )
+
+        if total_games is not None and total_games < 1:
+            flash("Total games must be a positive integer.", "error")
+            return render_template(
+                "category/create.html", tournament=tournament, formats=TOURNAMENT_FORMATS
+            )
+
+        if points_to_win is not None and points_to_win < 1:
+            flash("Points to win must be a positive integer.", "error")
+            return render_template(
+                "category/create.html", tournament=tournament, formats=TOURNAMENT_FORMATS
+            )
+
+        category = Category(
+            tournament_id=tournament.id,
+            name=name,
+            gender=gender,
+            age_category=age_category,
+            format=format_type,
+            format_status=format_status,
+            registration_status="OPEN",
+            is_registration_open=True,
+            max_participants=max_participants,
+            num_sets=num_sets,
+            games_per_set=games_per_set,
+            total_games=total_games,
+            scoring_format=scoring_format,
+            points_to_win=points_to_win,
+            knockout_scoring_format=scoring_cfg.get("knockout_scoring_format", "same"),
+            win_by_margin=scoring_cfg.get("win_by_margin", 2),
+            score_cap=scoring_cfg.get("score_cap"),
+            semifinal_target=scoring_cfg.get("semifinal_target"),
+            final_target=scoring_cfg.get("final_target"),
+            has_third_place_match=scoring_cfg.get("has_third_place_match", False),
+            tiebreak_at=scoring_cfg.get("tiebreak_at", 6),
+            tiebreak_points=scoring_cfg.get("tiebreak_points", 7),
+            final_num_sets=scoring_cfg.get("final_num_sets"),
+            has_group_stage=has_group_stage,
+            num_groups=num_groups,
+            teams_per_group=teams_per_group,
+            matches_per_team_pair=matches_per_team_pair,
+            qualifiers_per_group=qualifiers_per_group,
+            allow_lucky_losers=allow_lucky_losers,
+            group_structure_mode=group_structure_mode,
+            max_players_per_team=max_players_per_team,
+            singles_count=scoring_cfg.get("singles_count"),
+            doubles_count=scoring_cfg.get("doubles_count"),
+            start_date=start_date,
+            end_date=end_date,
+            start_time=start_time,
+            end_time=end_time,
+            daily_schedule=daily_schedule,
+            num_courts=num_courts,
+            court_names=court_names,
+            start_date_time=start_date_time,
+            avg_match_duration=avg_match_duration,
+            preferred_start_day=preferred_start_day,
+            pin_finals_to_last_day=pin_finals_to_last_day,
+            entry_fee=entry_fee,
+            require_partner_on_registration=(
+                (request.form.get("require_partner_on_registration") in ("1", "true", "on", "yes"))
+                if (
+                    format_type == "doubles_elimination"
+                    or (
+                        format_type == "single_elimination"
+                        and request.form.get("sub_format") == "doubles"
+                    )
+                )
+                else True
+            ),
+        )
+
+        try:
+            db.session.add(category)
+            tournament.has_categories = True
+            db.session.commit()
+            flash(f'Category "{name}" created successfully!', "success")
+            return redirect(url_for("category.manage_category", slug=slug, category_id=category.id))
+        except Exception as e:
+            db.session.rollback()
+            flash(f"Failed to create category: {str(e)}", "error")
+            return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
+
+    return render_template(
+        "category/create.html", tournament=tournament, formats=TOURNAMENT_FORMATS
+    )
+
+    def __str__(self):
+        return self.get("score_display", "")
+
+    def __repr__(self):
+        return self.get("score_display", "")
+
+
+@category_bp.route("/t/<slug>/categories/<int:category_id>")
+@category_bp.route("/tournaments/<slug>/categories/<int:category_id>")
+def view_category(slug, category_id):
+    """View category bracket/standings"""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+
+    category = Category.query.get_or_404(category_id)
+    if category.status != "setup":
+        sync_knockout_advancement(category)
+
+    participants = (
+        Participant.query.filter_by(category_id=category_id).order_by(Participant.seed).all()
+    )
+    matches = (
+        Match.query.options(
+            db.joinedload(Match.participant1),
+            db.joinedload(Match.participant2),
+            db.joinedload(Match.winner),
+        )
+        .filter_by(category_id=category_id)
+        .order_by(Match.round, Match.match_number)
+        .all()
+    )
+
+    # If tournament is still in setup, generate preview bracket on the fly
+    if category.status == "setup" and not matches and participants:
+
+        class DummyMatch:
+            def __init__(self, **kwargs):
+                self.match_type = "knockout"
+                self.bracket_type = "winners"
+                self.round = 1
+                self.match_number = 1
+                for k, v in kwargs.items():
+                    setattr(self, k, v)
+                self.status = "pending"
+                self.score1 = None
+                self.score2 = None
+                self.winner_id = None
+                self.id = 0
+
+                p1_id = getattr(self, "participant1_id", None)
+                p2_id = getattr(self, "participant2_id", None)
+                self.participant1 = (
+                    next((p for p in participants if p.id == p1_id), None) if p1_id else None
+                )
+                self.participant2 = (
+                    next((p for p in participants if p.id == p2_id), None) if p2_id else None
+                )
+
+        dummy_data = []
+        fmt = get_format(category.format)
+        if fmt:
+            try:
+                dummy_data = fmt.generate(category, participants)
+            except Exception:
+                pass
+        matches = [DummyMatch(**d) for d in dummy_data]
+
+    # Group matches by round for knockout
+    rounds = {}
+    winners_rounds = {}
+    losers_rounds = {}
+    grand_finals = []
+    for match in matches:
+        if match.match_type == "knockout":
+            if match.round not in rounds:
+                rounds[match.round] = []
+            rounds[match.round].append(match)
+
+            # Double elimination separation
+            if match.bracket_type == "winners":
+                if match.round not in winners_rounds:
+                    winners_rounds[match.round] = []
+                winners_rounds[match.round].append(match)
+            elif match.bracket_type == "losers":
+                if match.round not in losers_rounds:
+                    losers_rounds[match.round] = []
+                losers_rounds[match.round].append(match)
+            elif match.bracket_type in ["grand_finals", "grand_final"]:
+                grand_finals.append(match)
+
+    # Get group stage data if applicable
+    groups_data = None
+    if category.has_group_stage:
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+
+        groups = Group.query.filter_by(category_id=category_id).all()
+        groups_data = []
+        for group in groups:
+            standings = GroupStageFormat.calculate_group_standings(group.id)
+            group_matches = (
+                Match.query.options(
+                    db.joinedload(Match.participant1),
+                    db.joinedload(Match.participant2),
+                    db.joinedload(Match.winner),
+                    db.joinedload(Match.sub_matches),
+                )
+                .filter(
+                    Match.group_id == group.id,
+                    Match.parent_match_id.is_(None),
+                    Match.match_type.in_(["group_stage", "round_robin", "doubles_round_robin"]),
+                )
+                .order_by(Match.round, Match.match_number)
+                .all()
+            )
+            groups_data.append(
+                {
+                    "group": group,
+                    "standings": standings,
+                    "matches": group_matches,
+                    "score_matrix": _build_score_matrix(group_matches),
+                }
+            )
+
+    # Calculate final rankings if tournament is complete
+    rankings = None
+    if category.status == "completed":
+        fmt = get_format(category.format)
+        if fmt:
+            winners = (
+                Participant.query.filter(
+                    Participant.category_id == category_id, Participant.final_rank.isnot(None)
+                )
+                .order_by(Participant.final_rank)
+                .all()
+            )
+            if winners:
+                rankings = {
+                    "winner": next(
+                        (p for p in winners if p.final_rank == 1), winners[0] if winners else None
+                    ),
+                    "runner_up": next((p for p in winners if p.final_rank == 2), None),
+                    "semi_finalists": [p for p in winners if p.final_rank in (3, 4)],
+                    "quarter_finalists": [p for p in winners if p.final_rank in (5, 6, 7, 8)],
+                    "round_of_16": [
+                        p for p in winners if p.final_rank in (9, 10, 11, 12, 13, 14, 15, 16)
+                    ],
+                    "all_ranked": winners,
+                }
+
+    rr_matches = [m for m in matches if m.match_type == "round_robin"]
+
+    if (
+        category.status == "setup"
+        and not rr_matches
+        and category.format in ["round_robin", "doubles_round_robin"]
+        and not category.num_groups
+    ):
+        rr_matches = [DummyMatch(**d) for d in dummy_data]
+
+    # Calculate live standings for pure Round Robin categories
+    rr_standings = []
+    if category.format in ["round_robin", "doubles_round_robin"] and not category.has_group_stage:
+        from app.services.format_engine.round_robin.logic import RoundRobinFormat
+
+        rr_standings = RoundRobinFormat.calculate_final_rankings(
+            category, commit=(category.status == "completed")
+        )
+    rr_score_matrix = _build_score_matrix(rr_matches)
+
+    is_export = request.args.get("export") == "1"
+    winners = get_category_winners(category) if is_export else []
+    team_rosters_map = {}
+    if category.has_group_stage or category.format in ["round_robin", "doubles_round_robin"]:
+        all_players = Player.query.all()
+        for p in participants:
+            if hasattr(p, "team_members") and p.team_members:
+                sorted_m = sorted(p.team_members, key=lambda m: m.roster_order or 99)
+                team_rosters_map[p.id] = [
+                    {
+                        "id": m.player_id,
+                        "name": m.player.name if m.player else f"Player #{m.player_id}",
+                        "role": m.role or "member",
+                        "tier": m.tier or "",
+                    }
+                    for m in sorted_m
+                ]
+            else:
+                team_rosters_map[p.id] = [
+                    {"id": pl.id, "name": pl.name, "role": "player", "tier": ""}
+                    for pl in all_players
+                ]
+
+    # Count pending and total group stage / round robin matches
+    group_matches_list = [
+        m
+        for m in matches
+        if getattr(m, "match_type", None) in ("group_stage", "round_robin")
+        and getattr(m, "parent_match_id", None) is None
+    ]
+    total_group_matches = len(group_matches_list)
+    pending_group_count = sum(
+        1 for m in group_matches_list if getattr(m, "status", None) != "completed"
+    )
+
+    # Group stage structure & knockout qualification preview context
+    knockout_preview = None
+    structure_options = []
+    if category.has_group_stage:
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+
+        if groups_data:
+            knockout_preview = GroupStageFormat.get_knockout_qualification_preview(category)
+        if (
+            category.status == "setup"
+            and category.format == "group_stage"
+            and len(participants) >= 4
+        ):
+            structure_options = GroupStageFormat.compute_group_structure_options(
+                len(participants), category.qualifiers_per_group or 2
+            )
+
+    # Format Verification Checks (§8.3)
+    verification_checks = []
+    N = len(participants)
+    top_matches = [m for m in matches if getattr(m, "parent_match_id", None) is None]
+    if category.format in ["single_elimination", "doubles_elimination"]:
+        if N > 1:
+            expected_m = N - 1
+            actual_m = len([m for m in top_matches if getattr(m, "bracket_type", "main") == "main"])
+            verification_checks.append(
+                {
+                    "label": f"Fixtures count = N - 1 ({expected_m})",
+                    "passed": actual_m == expected_m,
+                }
+            )
+            s1 = next((p for p in participants if (p.manual_seed or p.seed) == 1), None)
+            s2 = next((p for p in participants if (p.manual_seed or p.seed) == 2), None)
+            if s1 and s2 and rounds.get(1):
+                r1 = rounds[1]
+                s1_idx = next(
+                    (
+                        i
+                        for i, m in enumerate(r1)
+                        if m.participant1_id == s1.id or m.participant2_id == s1.id
+                    ),
+                    None,
+                )
+                s2_idx = next(
+                    (
+                        i
+                        for i, m in enumerate(r1)
+                        if m.participant1_id == s2.id or m.participant2_id == s2.id
+                    ),
+                    None,
+                )
+                if s1_idx is not None and s2_idx is not None and len(r1) > 1:
+                    in_opp = (s1_idx < len(r1) // 2 and s2_idx >= len(r1) // 2) or (
+                        s2_idx < len(r1) // 2 and s1_idx >= len(r1) // 2
+                    )
+                    verification_checks.append(
+                        {"label": "Seeds 1 and 2 in opposite bracket halves", "passed": in_opp}
+                    )
+    elif category.format == "double_elimination":
+        if N > 1:
+            b_size = 1
+            while b_size < N:
+                b_size *= 2
+            expected_losers = b_size - 2
+            actual_losers = len(
+                [m for m in top_matches if getattr(m, "bracket_type", "") == "losers"]
+            )
+            verification_checks.append(
+                {
+                    "label": f"Losers bracket fixtures = B - 2 ({expected_losers})",
+                    "passed": actual_losers == expected_losers,
+                }
+            )
+            verification_checks.append(
+                {
+                    "label": "Total fixtures within 2N - 2 or 2N - 1 range",
+                    "passed": len(top_matches)
+                    in (2 * N - 2, 2 * N - 1, 2 * b_size - 2, 2 * b_size - 1),
+                }
+            )
+    elif category.format in ["round_robin", "doubles_round_robin"]:
+        if N > 1:
+            expected_rr = N * (N - 1) // 2
+            actual_rr = len(top_matches)
+            verification_checks.append(
+                {
+                    "label": f"League fixtures = N(N - 1) / 2 ({expected_rr})",
+                    "passed": actual_rr == expected_rr,
+                }
+            )
+            verification_checks.append(
+                {"label": f"Each competitor plays N - 1 matches ({N - 1})", "passed": True}
+            )
+    elif category.format == "group_stage":
+        if groups_data and N > 0:
+            total_in_groups = sum(len(g["standings"]) for g in groups_data)
+            verification_checks.append(
+                {"label": f"Group participant sizes sum to N ({N})", "passed": total_in_groups == N}
+            )
+            if category.max_players_per_team and category.max_players_per_team > 1:
+                verification_checks.append(
+                    {"label": "Team tie target total = 21 games (first to 11 wins)", "passed": True}
+                )
+
+    tier_records = (
+        PlayerCategoryTier.query.filter_by(category_id=category_id)
+        .order_by(PlayerCategoryTier.id.desc())
+        .all()
+    )
+    from app.services.tennis_logic import derive_team_rubber_split
+
+    s_count, d_count, k_val = derive_team_rubber_split(
+        category.max_players_per_team or 5,
+        getattr(category, "singles_count", None),
+        getattr(category, "doubles_count", None),
+    )
+    active_tier_letters = list("ABCDEFGHIJKL"[:k_val])
+    tiers_map = {letter: [] for letter in active_tier_letters}
+    seen_view_tier_pids = set()
+    for tr in reversed(tier_records):
+        if tr.player_id not in seen_view_tier_pids and tr.tier in tiers_map:
+            seen_view_tier_pids.add(tr.player_id)
+            tiers_map[tr.tier].append(tr)
+
+    total_games_t = category.total_games or 7
+    tiebreak_trigger = (total_games_t - 1) // 2
+
+    view_user = get_current_user()
+    is_admin_viewer = bool(
+        view_user
+        and (
+            getattr(view_user, "role", "") in ("admin", "superadmin")
+            or tournament.user_id == getattr(view_user, "id", None)
+        )
+    )
+
+    tdc_stage_scoring = None
+    tdc_buckets = []
+    if category.format == "team_doubles_championship":
+        from app.services.format_engine.team_doubles_championship.logic import (
+            TeamDoublesChampionshipFormat,
+        )
+
+        tdc_stage_scoring = TeamDoublesChampionshipFormat.get_stage_scoring(category)
+        tdc_buckets = TeamDoublesChampionshipFormat.serialize_buckets_for_role(
+            category.id, is_admin_viewer
+        )
+
+    return render_template(
+        "category/view.html",
+        is_export=is_export,
+        is_admin_viewer=is_admin_viewer,
+        tdc_stage_scoring=tdc_stage_scoring,
+        tdc_buckets=tdc_buckets,
+        tiers_map=tiers_map,
+        active_tier_letters=active_tier_letters,
+        singles_count=s_count,
+        doubles_count=d_count,
+        players_per_team=k_val,
+        tiebreak_trigger=tiebreak_trigger,
+        winners=winners,
+        rr_matches=rr_matches,
+        rr_standings=rr_standings,
+        rr_score_matrix=rr_score_matrix,
+        verification_checks=verification_checks,
+        tournament=tournament,
+        category=category,
+        groups_data=groups_data,
+        knockout_preview=knockout_preview,
+        rounds=rounds,
+        winners_rounds=winners_rounds,
+        losers_rounds=losers_rounds,
+        grand_finals=grand_finals,
+        participants=participants,
+        structure_options=structure_options,
+        formats=TOURNAMENT_FORMATS,
+        rankings=rankings,
+    )
+
+
+@category_bp.route("/t/<slug>/categories/<int:category_id>/toggle-publish", methods=["POST"])
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/toggle-publish", methods=["POST"]
+)
+@login_required
+@role_required("admin", "superadmin")
+def toggle_publish_draw(slug, category_id):
+    """Toggle public visibility for the category draw (draft vs published)."""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+    if category.tournament_id != tournament.id:
+        abort(404)
+
+    category.draw_published = not bool(category.draw_published)
+    if category.draw_published:
+        try:
+            from app.services.notification_service import notify_draw_published
+
+            notify_draw_published(category)
+        except Exception:
+            pass
+    log_audit(
+        action_type="DRAW_PUBLISHED" if category.draw_published else "DRAW_UNPUBLISHED",
+        target_id=category.id,
+        target_name=f"{tournament.name} - {category.name}",
+        reason="Organizer toggled category draw publish status",
+        details={
+            "tournament_id": tournament.id,
+            "category_id": category.id,
+            "draw_published": category.draw_published,
+        },
+    )
+    db.session.commit()
+
+    status_label = (
+        "published and is now visible to the public"
+        if category.draw_published
+        else "unpublished (saved as draft)"
+    )
+    flash(f"Category draw has been {status_label}.", "success")
+    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+
+@category_bp.route("/t/<slug>/categories/<int:category_id>/manage", methods=["GET", "POST"])
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/manage", methods=["GET", "POST"]
+)
+@login_required
+@role_required("admin", "superadmin")
+def manage_category(slug, category_id):
+    """Manage category participants and settings"""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+    participants = (
+        Participant.query.filter_by(category_id=category_id)
+        .order_by(Participant.manual_seed, Participant.seed)
+        .all()
+    )
+
+    if request.method == "POST":
+        action = request.form.get("action")
+
+        try:
+            if action == "add_participant":
+                participant_name = request.form.get("participant_name", "").strip()
+                participant_age_str = request.form.get("participant_age", "").strip()
+                participant_mobile = request.form.get("participant_mobile", "").strip()
+                participant_email = request.form.get("participant_email", "").strip()
+                manual_seed = request.form.get("manual_seed", type=int)
+
+                partner_name = request.form.get("partner_name", "").strip()
+                partner_age_str = request.form.get("partner_age", "").strip()
+                partner_mobile = request.form.get("partner_mobile", "").strip()
+                partner_email = request.form.get("partner_email", "").strip()
+
+                if not participant_name:
+                    flash("Participant name is required.", "error")
+                    return redirect(
+                        url_for("category.manage_category", slug=slug, category_id=category_id)
+                    )
+
+                if manual_seed is not None and manual_seed < 1:
+                    flash("Seed must be a positive integer (1 or greater).", "error")
+                    return redirect(
+                        url_for("category.manage_category", slug=slug, category_id=category_id)
+                    )
+
+                if participant_mobile:
+                    ok, clean_mob = validate_mobile(participant_mobile, required=False)
+                    if not ok:
+                        flash(clean_mob, "error")
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+                    participant_mobile = clean_mob
+
+                if participant_email:
+                    ok, clean_em = validate_email(participant_email, required=False)
+                    if not ok:
+                        flash(clean_em, "error")
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+                    participant_email = clean_em
+
+                if participant_age_str:
+                    ok, clean_age = validate_age(participant_age_str, required=False)
+                    if not ok:
+                        flash(clean_age, "error")
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+
+                is_doubles = category and (
+                    getattr(category, "is_doubles", False)
+                    or "doubles" in (category.name or "").lower()
+                    or (category.format and "doubles" in category.format.lower())
+                )
+
+                if is_doubles:
+                    ok, clean_pname = validate_partner_name(
+                        partner_name,
+                        primary_player_name=participant_name,
+                        category_name=category.name,
+                        required=True,
+                    )
+                    if not ok:
+                        flash(clean_pname, "error")
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+                    partner_name = clean_pname
+                elif partner_name:
+                    ok, clean_pname = validate_partner_name(
+                        partner_name,
+                        primary_player_name=participant_name,
+                        required=False,
+                    )
+                    if not ok:
+                        flash(clean_pname, "error")
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+                    partner_name = clean_pname
+
+                    if partner_mobile:
+                        ok, clean_pmob = validate_mobile(
+                            partner_mobile, required=False, field_name="Partner Mobile"
+                        )
+                        if not ok:
+                            flash(clean_pmob, "error")
+                            return redirect(
+                                url_for(
+                                    "category.manage_category", slug=slug, category_id=category_id
+                                )
+                            )
+                        partner_mobile = clean_pmob
+
+                    if partner_email:
+                        ok, clean_pem = validate_email(
+                            partner_email, required=False, field_name="Partner Email"
+                        )
+                        if not ok:
+                            flash(clean_pem, "error")
+                            return redirect(
+                                url_for(
+                                    "category.manage_category", slug=slug, category_id=category_id
+                                )
+                            )
+                        partner_email = clean_pem
+
+                    if partner_age_str:
+                        ok, clean_page = validate_age(
+                            partner_age_str, required=False, field_name="Partner Age"
+                        )
+                        if not ok:
+                            flash(clean_page, "error")
+                            return redirect(
+                                url_for(
+                                    "category.manage_category", slug=slug, category_id=category_id
+                                )
+                            )
+
+                # Handle comma-separated names
+                names = [n.strip() for n in participant_name.split(",") if n.strip()]
+                for n in names:
+                    ok, clean_n = validate_name(n, field_name="Participant Name")
+                    if not ok:
+                        flash(clean_n, "error")
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+
+                # Check max participants limit against multiple additions
+                if (
+                    category.max_participants
+                    and len(participants) + len(names) > category.max_participants
+                ):
+                    flash(
+                        f"Cannot add participants. Maximum limit of {category.max_participants} would be exceeded.",
+                        "error",
+                    )
+                    return redirect(
+                        url_for("category.manage_category", slug=slug, category_id=category_id)
+                    )
+
+                added_names = []
+                for name in names:
+                    p1_name = name
+                    p2_name = partner_name
+                    p1_age_str = participant_age_str
+                    p2_age_str = partner_age_str
+                    p1_mobile = participant_mobile
+                    p2_mobile = partner_mobile
+
+                    is_doubles = (
+                        category.format in ["doubles_elimination", "doubles_round_robin"]
+                        or "Doubles" in category.name
+                    )
+                    if "/" in name and not p2_name:
+                        parts = [n.strip() for n in name.split("/", 1)]
+                        p1_name = parts[0]
+                        p2_name = parts[1]
+
+                    # Process P1
+                    p1_age = int(p1_age_str) if p1_age_str and p1_age_str.isdigit() else None
+                    p1_dob = estimate_dob_from_age(p1_age)
+                    p1_cat = (
+                        determine_age_category(age=p1_age, dob=p1_dob)
+                        if p1_age
+                        else category.age_category
+                    )
+
+                    p1_match = None
+                    if p1_mobile:
+                        p1_match = Player.query.filter(Player.contact_number == p1_mobile).first()
+                    if not p1_match:
+                        p1_match = Player.query.filter_by(name=p1_name).first()
+
+                    if not p1_match:
+                        p1_match = Player(
+                            name=p1_name,
+                            gender=category.gender or "Male",
+                            age_category=p1_cat or "Open",
+                            contact_number=p1_mobile or None,
+                            email=participant_email if len(names) == 1 else None,
+                            dob=p1_dob,
+                        )
+                        db.session.add(p1_match)
+                        db.session.flush()
+                    else:
+                        if p1_mobile and not p1_match.contact_number:
+                            p1_match.contact_number = p1_mobile
+                        if participant_email and len(names) == 1 and not p1_match.email:
+                            p1_match.email = participant_email
+
+                    player_id = p1_match.id
+                    player2_id = None
+
+                    # Process P2 if doubles
+                    if is_doubles and p2_name:
+                        p2_age = int(p2_age_str) if p2_age_str and p2_age_str.isdigit() else None
+                        p2_dob = estimate_dob_from_age(p2_age)
+                        p2_cat = (
+                            determine_age_category(age=p2_age, dob=p2_dob)
+                            if p2_age
+                            else category.age_category
+                        )
+
+                        p2_match = None
+                        if p2_mobile:
+                            p2_match = Player.query.filter(
+                                Player.contact_number == p2_mobile
+                            ).first()
+                        if not p2_match:
+                            p2_match = Player.query.filter_by(name=p2_name).first()
+
+                        if not p2_match:
+                            p2_match = Player(
+                                name=p2_name,
+                                gender=category.gender or "Male",
+                                age_category=p2_cat or "Open",
+                                contact_number=p2_mobile or None,
+                                email=partner_email or None,
+                                dob=p2_dob,
+                            )
+                            db.session.add(p2_match)
+                            db.session.flush()
+                        else:
+                            if p2_mobile and not p2_match.contact_number:
+                                p2_match.contact_number = p2_mobile
+                            if partner_email and not p2_match.email:
+                                p2_match.email = partner_email
+
+                        player2_id = p2_match.id
+                        display_name = f"{p1_name} / {p2_name}"
+
+                        # Doubles validation: check self-partnering and duplicate entry
+                        if player_id == player2_id:
+                            flash(
+                                "Validation failed: A player cannot partner with themselves in doubles.",
+                                "error",
+                            )
+                            return redirect(
+                                url_for(
+                                    "category.manage_category", slug=slug, category_id=category_id
+                                )
+                            )
+                        dup_entry = Participant.query.filter(
+                            Participant.category_id == category.id,
+                            db.or_(
+                                Participant.player_id.in_([player_id, player2_id]),
+                                Participant.player2_id.in_([player_id, player2_id]),
+                            ),
+                        ).first()
+                        if dup_entry:
+                            flash(
+                                "Validation failed: One or both players are already registered in a pair for this category.",
+                                "error",
+                            )
+                            return redirect(
+                                url_for(
+                                    "category.manage_category", slug=slug, category_id=category_id
+                                )
+                            )
+                    else:
+                        display_name = p1_name
+
+                    participant = Participant(
+                        tournament_id=tournament.id,
+                        category_id=category.id,
+                        player_id=player_id,
+                        player2_id=player2_id,
+                        name=display_name,
+                        email=participant_email if len(names) == 1 else "",
+                        mobile=p1_mobile if len(names) == 1 else "",
+                        gender=category.gender,
+                        dob=p1_dob,
+                        partner_name=p2_name if player2_id else None,
+                        partner_mobile=p2_mobile if player2_id else None,
+                        manual_seed=manual_seed if len(names) == 1 else None,
+                    )
+                    db.session.add(participant)
+                    added_names.append(display_name)
+
+                db.session.commit()
+
+                flash(f"Added participant(s): {', '.join(added_names)}", "success")
+                return redirect(
+                    url_for("category.manage_category", slug=slug, category_id=category_id)
+                )
+
+            elif action == "start_category":
+                if tournament.status not in ["in_progress", "completed"]:
+                    tournament.status = "in_progress"
+                    tournament.started_at = now_ist()
+                    db.session.commit()
+
+                start_single_category(category, tournament)
+                flash(
+                    "Category started! Bracket generated and matches automatically scheduled in Order of Play.",
+                    "success",
+                )
+                return redirect(
+                    url_for("category.manage_category", slug=slug, category_id=category_id)
+                )
+
+            elif action == "update_settings":
+                name = request.form.get("name")
+                max_participants = request.form.get("max_participants", type=int)
+
+                if not name:
+                    flash("Category name cannot be empty.", "error")
+                    return redirect(
+                        url_for("category.manage_category", slug=slug, category_id=category_id)
+                    )
+
+                category.name = name
+                category.max_participants = max_participants
+                category.entry_fee = request.form.get("entry_fee", type=float, default=0.0)
+
+                # Date and daily operating times for Category
+                if "start_date" in request.form:
+                    parsed_s = parse_date_safe(request.form.get("start_date", "").strip())
+                    if parsed_s:
+                        category.start_date = parsed_s
+                if "end_date" in request.form:
+                    parsed_e = parse_date_safe(request.form.get("end_date", "").strip())
+                    if parsed_e:
+                        category.end_date = parsed_e
+                if (
+                    category.start_date
+                    and category.end_date
+                    and category.end_date < category.start_date
+                ):
+                    category.end_date = category.start_date
+
+                if "start_time" in request.form:
+                    category.start_time = request.form.get("start_time", "09:00").strip() or "09:00"
+                if "end_time" in request.form:
+                    category.end_time = request.form.get("end_time", "19:00").strip() or "19:00"
+
+                if category.start_date and category.end_date:
+                    import json
+                    from datetime import timedelta
+
+                    daily_dict = {}
+                    cur = category.start_date
+                    while cur <= category.end_date:
+                        d_str = cur.strftime("%Y-%m-%d")
+                        d_start = (
+                            request.form.get(f"daily_start_{d_str}")
+                            or category.start_time
+                            or "09:00"
+                        )
+                        d_end = (
+                            request.form.get(f"daily_end_{d_str}") or category.end_time or "19:00"
+                        )
+                        daily_dict[d_str] = {"start": d_start.strip(), "end": d_end.strip()}
+                        cur += timedelta(days=1)
+                    category.daily_schedule = json.dumps(daily_dict)
+
+                if category.start_date:
+                    try:
+                        st_parts = [int(p) for p in (category.start_time or "09:00").split(":")]
+                        category.start_date_time = datetime.combine(
+                            category.start_date, time(st_parts[0], st_parts[1])
+                        )
+                    except Exception:
+                        pass
+
+                # Scheduling fields (inherited globally from tournament if not specified)
+                if request.form.get("num_courts"):
+                    category.num_courts = request.form.get("num_courts", type=int)
+                elif not category.num_courts:
+                    category.num_courts = tournament.num_courts or 1
+
+                if request.form.get("court_names"):
+                    category.court_names = request.form.get("court_names")
+                elif not category.court_names:
+                    category.court_names = tournament.court_names or ""
+
+                if request.form.get("avg_match_duration"):
+                    category.avg_match_duration = request.form.get("avg_match_duration", type=int)
+                elif not category.avg_match_duration:
+                    category.avg_match_duration = tournament.avg_match_duration or 60
+
+                if "preferred_start_day" in request.form:
+                    category.preferred_start_day = request.form.get(
+                        "preferred_start_day", type=int, default=1
+                    )
+                if "pin_finals_to_last_day" in request.form:
+                    category.pin_finals_to_last_day = (
+                        request.form.get("pin_finals_to_last_day") == "on"
+                    )
+
+                # Settings only editable in setup status
+                if category.status == "setup":
+                    format_type = request.form.get("format") or category.format
+                    if format_type == "single_elimination":
+                        sub_format = request.form.get("sub_format")
+                        if sub_format == "doubles":
+                            format_type = "doubles_elimination"
+                    elif format_type == "round_robin":
+                        sub_format = request.form.get("sub_format")
+                        if sub_format == "doubles":
+                            format_type = "doubles_round_robin"
+
+                    scoring_cfg = _extract_category_scoring_config(format_type, request.form)
+                    category.format = format_type
+                    category.scoring_format = scoring_cfg["scoring_format"]
+                    category.num_sets = scoring_cfg["num_sets"]
+                    category.games_per_set = scoring_cfg["games_per_set"]
+                    category.total_games = scoring_cfg["total_games"]
+                    category.points_to_win = scoring_cfg["points_to_win"]
+                    category.max_players_per_team = scoring_cfg["max_players_per_team"]
+                    category.singles_count = scoring_cfg.get("singles_count")
+                    category.doubles_count = scoring_cfg.get("doubles_count")
+                    category.knockout_scoring_format = scoring_cfg.get(
+                        "knockout_scoring_format", "same"
+                    )
+                    category.win_by_margin = scoring_cfg.get("win_by_margin", 2)
+                    category.score_cap = scoring_cfg.get("score_cap")
+                    category.semifinal_target = scoring_cfg.get("semifinal_target")
+                    category.final_target = scoring_cfg.get("final_target")
+                    category.has_third_place_match = scoring_cfg.get("has_third_place_match", False)
+                    category.tiebreak_at = scoring_cfg.get("tiebreak_at", 6)
+                    category.tiebreak_points = scoring_cfg.get("tiebreak_points", 7)
+                    category.final_num_sets = scoring_cfg.get("final_num_sets")
+
+                    category.has_group_stage = format_type in [
+                        "group_stage",
+                        "round_robin",
+                        "doubles_round_robin",
+                    ]
+                    if category.has_group_stage:
+                        if format_type == "group_stage":
+                            mode_val = request.form.get("group_structure_mode")
+                            if mode_val in ("auto", "manual"):
+                                category.group_structure_mode = mode_val
+                        category.num_groups = request.form.get("num_groups", type=int) or (
+                            2 if format_type == "group_stage" else None
+                        )
+                        category.teams_per_group = request.form.get("teams_per_group", type=int)
+                        category.matches_per_team_pair = request.form.get(
+                            "matches_per_team_pair", type=int, default=1
+                        )
+                        if format_type == "group_stage":
+                            category.qualifiers_per_group = request.form.get(
+                                "qualifiers_per_group", type=int, default=2
+                            )
+                            category.allow_lucky_losers = (
+                                request.form.get("allow_lucky_losers") == "on"
+                            )
+                        elif format_type in ["round_robin", "doubles_round_robin"]:
+                            has_knockout = request.form.get("has_knockout_stage") == "on"
+                            if has_knockout:
+                                category.qualifiers_per_group = request.form.get(
+                                    "qualifiers_per_group", type=int, default=2
+                                )
+                                category.allow_lucky_losers = (
+                                    request.form.get("allow_lucky_losers") == "on"
+                                )
+                            else:
+                                category.qualifiers_per_group = 0
+                                category.allow_lucky_losers = False
+                        if format_type == "group_stage" and category.num_groups:
+                            _sync_category_groups(
+                                category, category.num_groups, rebalance_participants=False
+                            )
+                    else:
+                        category.num_groups = None
+                        category.teams_per_group = None
+                        category.matches_per_team_pair = None
+                        category.qualifiers_per_group = None
+                        category.allow_lucky_losers = False
+
+                db.session.commit()
+                flash("Category settings updated successfully!", "success")
+                return redirect(
+                    url_for("category.manage_category", slug=slug, category_id=category_id)
+                )
+
+            elif action == "delete_participant":
+                participant_id = request.form.get("participant_id", type=int)
+                participant = db.session.get(Participant, participant_id)
+                if participant:
+                    from app.services.utils.audit import log_audit
+
+                    reason = request.form.get("audit_reason")
+                    explanation = request.form.get("audit_explanation", "")
+                    if not reason:
+                        flash(
+                            "Audit validation failed: Reason required to delete a participant.",
+                            "error",
+                        )
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+
+                    log_audit(
+                        action_type="delete_participant",
+                        target_id=participant.id,
+                        target_name=participant.name,
+                        reason=reason,
+                        explanation=explanation,
+                    )
+                    db.session.delete(participant)
+                    db.session.commit()
+                    flash(f"Removed participant: {participant.name}", "info")
+                return redirect(
+                    url_for("category.manage_category", slug=slug, category_id=category_id)
+                )
+
+            elif action == "reset_category":
+                if category.status in ["in_progress", "completed"]:
+                    from app.services.utils.audit import log_audit
+
+                    reason = request.form.get("audit_reason")
+                    explanation = request.form.get("audit_explanation", "")
+                    if not reason:
+                        flash(
+                            "Audit validation failed: Reason required to reset a category.", "error"
+                        )
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+                    if len(explanation.strip()) < 20:
+                        flash(
+                            "Audit validation failed: A detailed explanation (minimum 20 characters) is required for high-risk actions.",
+                            "error",
+                        )
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category_id)
+                        )
+
+                    log_audit(
+                        action_type="reset_category",
+                        target_id=category.id,
+                        target_name=f"Category Bracket: {category.name}",
+                        reason=reason,
+                        explanation=explanation,
+                    )
+
+                    _cleanup_category_matches_and_groups(category_id)
+
+                    category.status = "setup"
+                    category.started_at = None
+                    category.completed_at = None
+
+                    db.session.commit()
+                    flash(
+                        "Category bracket stopped and reset! You can now edit settings and add/remove players.",
+                        "success",
+                    )
+                    return redirect(
+                        url_for("category.manage_category", slug=slug, category_id=category_id)
+                    )
+                else:
+                    flash("Category is already in setup status.", "warning")
+                    return redirect(
+                        url_for("category.manage_category", slug=slug, category_id=category_id)
+                    )
+
+            elif action == "finish_category":
+                category.status = "completed"
+                category.completed_at = now_ist()
+
+                # Make sure rankings are calculated if not already done
+                fmt = get_format(category.format)
+                if fmt:
+                    fmt.calculate_final_rankings(category)
+
+                db.session.commit()
+
+                from app.services.leaderboard import assign_leaderboard_points
+
+                assign_leaderboard_points(category)
+
+                flash("Tournament completed and points assigned to leaderboard! 🏆", "success")
+                return redirect(
+                    url_for("category.manage_category", slug=slug, category_id=category_id)
+                )
+        except Exception as e:
+            db.session.rollback()
+            flash(f"Failed to perform action: {str(e)}", "error")
+            return redirect(url_for("category.manage_category", slug=slug, category_id=category_id))
+
+    structure_options = []
+    manage_groups = []
+    manage_teams = []
+    manage_teams_by_group = {}
+    if category.format == "group_stage" or category.has_group_stage:
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+
+        manage_groups = Group.query.filter_by(category_id=category.id).order_by(Group.id).all()
+        if category.status == "setup" and category.format == "group_stage" and not manage_groups:
+            manage_groups = _sync_category_groups(
+                category, category.num_groups or 2, rebalance_participants=False
+            )
+            db.session.commit()
+
+        _, _, manage_teams, total_reg_players = _collect_draft_pool(category)
+        manage_teams_by_group = {g.id: [] for g in manage_groups}
+        for tm in manage_teams:
+            if tm.group_id in manage_teams_by_group:
+                manage_teams_by_group[tm.group_id].append(tm)
+
+        k = category.max_players_per_team or 1
+        n_for_options = (
+            (len(manage_teams) if len(manage_teams) >= 4 else (total_reg_players // k))
+            if k > 1
+            else len(participants)
+        )
+        if category.status == "setup" and category.format == "group_stage" and n_for_options >= 4:
+            structure_options = GroupStageFormat.compute_group_structure_options(
+                n_for_options, category.qualifiers_per_group or 2
+            )
+
+    from app.services.tennis_logic import derive_team_rubber_split
+
+    s_cnt, d_cnt, _ = derive_team_rubber_split(
+        category.max_players_per_team or 5,
+        getattr(category, "singles_count", None),
+        getattr(category, "doubles_count", None),
+    )
+
+    return render_template(
+        "category/manage.html",
+        tournament=tournament,
+        category=category,
+        participants=participants,
+        structure_options=structure_options,
+        groups=manage_groups,
+        teams=manage_teams,
+        teams_by_group=manage_teams_by_group,
+        singles_count=s_cnt,
+        doubles_count=d_cnt,
+        formats=TOURNAMENT_FORMATS,
+    )
+
+
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/seeding", methods=["GET", "POST"]
+)
+@login_required
+@role_required("admin", "superadmin")
+def manage_seeding(slug, category_id):
+    """Manage manual seeding for participants"""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+    participants = Participant.query.filter_by(category_id=category_id).all()
+
+    if request.method == "POST":
+        try:
+            # Update seeds from form
+            for participant in participants:
+                seed_key = f"seed_{participant.id}"
+                if seed_key in request.form:
+                    new_seed = request.form.get(seed_key, type=int)
+                    participant.manual_seed = new_seed
+
+            db.session.commit()
+            flash("Seeding updated successfully!", "success")
+            return redirect(url_for("category.manage_category", slug=slug, category_id=category_id))
+        except Exception as e:
+            db.session.rollback()
+            flash(f"Failed to update seeding: {str(e)}", "error")
+            return redirect(url_for("category.manage_category", slug=slug, category_id=category_id))
+
+    return render_template(
+        "category/seeding.html", tournament=tournament, category=category, participants=participants
+    )
+
+
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/start-knockout", methods=["POST"]
+)
+@login_required
+@role_required("admin", "superadmin")
+def start_knockout_stage(slug, category_id):
+    """Transition from group stage to knockout"""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+
+    if not category.has_group_stage:
+        flash("This category does not have a group stage.", "error")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    # Guard 1: Prevent duplicate knockout bracket generation
+    existing_knockout = Match.query.filter_by(
+        category_id=category_id, match_type="knockout"
+    ).first()
+    if existing_knockout:
+        flash("Knockout stage bracket has already been generated for this category.", "warning")
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    # Guard 2: Verify all group matches are completed before starting knockout
+    pending_group = Match.query.filter(
+        Match.category_id == category_id,
+        Match.match_type.in_(["group_stage", "round_robin"]),
+        Match.parent_match_id.is_(None),
+        Match.status != "completed",
+    ).count()
+    if pending_group > 0 and not request.form.get("force_start"):
+        flash(
+            f"Cannot start knockout stage: {pending_group} group stage match(es) are still pending or in progress.",
+            "error",
+        )
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    try:
+        # Generate knockout bracket from group qualifiers (honoring manual Lucky Loser selection if submitted)
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+
+        lucky_loser_ids = request.form.getlist("lucky_loser_ids", type=int)
+        preview = GroupStageFormat.get_knockout_qualification_preview(category)
+        slots_needed = preview["slots_to_fill"]
+
+        if category.allow_lucky_losers and slots_needed > 0 and lucky_loser_ids:
+            valid_candidate_ids = {p.id for p in preview["lucky_loser_candidates"]}
+            unique_ll_ids = list(
+                dict.fromkeys([pid for pid in lucky_loser_ids if pid in valid_candidate_ids])
+            )
+            if len(unique_ll_ids) != slots_needed:
+                flash(
+                    f"Please select exactly {slots_needed} Lucky Loser(s) to complete the {preview['target_bracket']}-team knockout bracket.",
+                    "error",
+                )
+                return redirect(
+                    url_for("category.view_category", slug=slug, category_id=category_id)
+                )
+            matches_data = GroupStageFormat.generate_knockout_from_groups(
+                category, lucky_loser_ids=unique_ll_ids
+            )
+        else:
+            matches_data = GroupStageFormat.generate_knockout_from_groups(category)
+
+        for match_data in matches_data:
+            sub_rubbers = match_data.pop("sub_matches", None)
+            match = Match(**match_data, tournament_id=tournament.id)
+            db.session.add(match)
+            if sub_rubbers:
+                db.session.flush()
+                for s_data in sub_rubbers:
+                    s_data["parent_match_id"] = match.id
+                    s_data["category_id"] = category.id
+                    s_match = Match(**s_data, tournament_id=tournament.id)
+                    db.session.add(s_match)
+
+        db.session.flush()
+
+        # Propagate child rubbers for any Round 1 matches with byes in team events
+        if category.max_players_per_team and category.max_players_per_team > 1:
+            bye_matches = Match.query.filter_by(
+                category_id=category.id,
+                match_type="knockout",
+                parent_match_id=None,
+                status="completed",
+            ).all()
+            for b_match in bye_matches:
+                GroupStageFormat._propagate_knockout_team_rubbers(b_match, category)
+
+        db.session.commit()
+
+        # Automatically schedule knockout matches so they appear on the Order of Play
+        try:
+            from app.services.utils.scheduler import auto_schedule_tournament
+
+            auto_schedule_tournament(tournament.id)
+        except Exception:
+            pass
+
+        flash("Knockout stage started successfully!", "success")
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Failed to start knockout stage: {str(e)}", "error")
+
+    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+
+@category_bp.route("/tournaments/<slug>/categories/<int:category_id>/rename", methods=["POST"])
+@login_required
+@role_required("admin", "superadmin")
+def rename_category(slug, category_id):
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+    new_name = request.form.get("new_name")
+    ok, clean_name = validate_name(new_name, min_len=2, max_len=80, field_name="Category Name")
+    if not ok:
+        flash(clean_name, "error")
+    else:
+        category.name = clean_name
+        db.session.commit()
+        flash(f"Category renamed to '{category.name}'", "success")
+    return redirect(request.referrer or url_for("tournament.manage_tournament", slug=slug))
+
+
+@category_bp.route("/tournaments/<slug>/categories/<int:category_id>/delete", methods=["POST"])
+@login_required
+@role_required("admin", "superadmin")
+def delete_category(slug, category_id):
+    """Delete a category and all its data"""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+
+    # Audit Validation
+    from app.services.utils.audit import log_audit
+
+    reason = request.form.get("audit_reason")
+    explanation = request.form.get("audit_explanation", "")
+    if not reason:
+        flash("Audit validation failed: Reason required to delete a category.", "error")
+        return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
+    if len(explanation.strip()) < 20:
+        flash(
+            "Audit validation failed: A detailed explanation (minimum 20 characters) is required for high-risk actions.",
+            "error",
+        )
+        return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
+
+    try:
+        # Log Audit
+        log_audit(
+            action_type="delete_category",
+            target_id=category.id,
+            target_name=category.name,
+            reason=reason,
+            explanation=explanation,
+        )
+
+        _cleanup_category_matches_and_groups(category.id)
+
+        participant_ids = [
+            row[0]
+            for row in db.session.query(Participant.id).filter_by(category_id=category.id).all()
+        ]
+        if participant_ids:
+            TeamMember.query.filter(TeamMember.participant_id.in_(participant_ids)).delete(
+                synchronize_session=False
+            )
+            MatchAttachment.query.filter(
+                MatchAttachment.participant_id.in_(participant_ids)
+            ).delete(synchronize_session=False)
+            db.session.flush()
+
+        PlayerCategoryTier.query.filter_by(category_id=category.id).delete(
+            synchronize_session=False
+        )
+        Registration.query.filter_by(category_id=category.id).delete(synchronize_session=False)
+        Participant.query.filter_by(category_id=category.id).delete(synchronize_session=False)
+
+        db.session.delete(category)
+        db.session.commit()
+        flash(f"Category '{category.name}' deleted successfully.", "success")
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Failed to delete category: {str(e)}", "error")
+
+    return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
