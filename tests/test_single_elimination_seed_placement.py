@@ -498,3 +498,90 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
         self.assertNotIn("<sup>6</sup>", html)
         self.assertIn(".oop-status-badge.completed", html)
         self.assertIn('<span class="oop-status-badge completed">Completed</span>', html)
+
+    def test_12_late_entry_fills_unseeded_byes_first_and_top_seeds_last(self):
+        """Late entrants fill unseeded BYEs first, then lowest seeds, leaving Seed 1 BYE last."""
+        from app.services.format_engine.single_elimination.logic import (
+            SingleEliminationFormat,
+            place_late_entrant_in_bye_slot,
+        )
+
+        def _persist_draw(tourney, category, p_list):
+            for m_dict in SingleEliminationFormat.generate(category, p_list):
+                db.session.add(
+                    Match(
+                        tournament_id=tourney.id,
+                        category_id=category.id,
+                        round=m_dict["round"],
+                        match_number=m_dict["match_number"],
+                        participant1_id=m_dict.get("participant1_id"),
+                        participant2_id=m_dict.get("participant2_id"),
+                        winner_id=m_dict.get("winner_id"),
+                        status=m_dict.get("status", "pending"),
+                        score1=m_dict.get("score1"),
+                        score2=m_dict.get("score2"),
+                        bracket_type=m_dict.get("bracket_type", "main"),
+                        match_type=m_dict.get("match_type", "knockout"),
+                        is_bye=bool(m_dict.get("is_bye", False)),
+                    )
+                )
+            db.session.commit()
+
+        # 10 players in 16-draw with 4 seeds -> 6 BYEs (Seeds 1..4 + 2 unseeded BYEs)
+        t, cat, players = self._make_players(10, seed_count=4, prefix="LATE16")
+        _persist_draw(t, cat, players)
+
+        def _add_late(idx):
+            p = Participant(tournament_id=t.id, category_id=cat.id, name=f"Late Entrant {idx}")
+            db.session.add(p)
+            db.session.flush()
+            return p
+
+        # First 2 late entrants fill the 2 unseeded BYEs (Seeds 1..4 keep their BYEs)
+        opp_seeds_order = []
+        for i in range(1, 7):
+            late_p = _add_late(i)
+            placed, match = place_late_entrant_in_bye_slot(cat.id, late_p)
+            self.assertTrue(placed)
+            self.assertFalse(match.is_bye)
+            self.assertEqual(match.status, "pending")
+            self.assertIsNone(match.winner_id)
+            opp_id = match.participant2_id if match.participant1_id == late_p.id else match.participant1_id
+            opp = db.session.get(Participant, opp_id)
+            opp_seeds_order.append(opp.manual_seed)
+
+            # Corresponding Round 2 slot was cleared
+            r2 = Match.query.filter_by(
+                category_id=cat.id, round=2, match_number=(match.match_number + 1) // 2
+            ).first()
+            cleared_slot = r2.participant1_id if match.match_number % 2 == 1 else r2.participant2_id
+            self.assertIsNone(cleared_slot)
+
+        self.assertEqual(opp_seeds_order, [None, None, 4, 3, 2, 1])
+
+        # 7th late entrant finds no eligible BYE slots left
+        extra_p = _add_late(7)
+        placed_extra, reason = place_late_entrant_in_bye_slot(cat.id, extra_p)
+        self.assertFalse(placed_extra)
+        self.assertEqual(reason, "no_bye")
+
+        # End-to-end controller add_participant places into eligible BYE slot
+        t2, cat2, players2 = self._make_players(6, seed_count=2, prefix="LATECTRL")
+        _persist_draw(t2, cat2, players2)
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+
+        resp = client.post(
+            f"/tournaments/{t2.url_slug}/categories/{cat2.id}/manage",
+            data={"action": "add_participant", "participant_name": "Late Controller Player"},
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("replaced BYE", resp.get_data(as_text=True))
+        # 6 players in 8-draw had 2 BYEs (Seed 1 & Seed 2); Seed 2's BYE is filled first, Seed 1 keeps BYE
+        remaining_byes = Match.query.filter_by(category_id=cat2.id, round=1, is_bye=True).all()
+        self.assertEqual(len(remaining_byes), 1)
+        s1_id = remaining_byes[0].participant1_id or remaining_byes[0].participant2_id
+        self.assertEqual(db.session.get(Participant, s1_id).manual_seed, 1)

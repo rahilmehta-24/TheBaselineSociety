@@ -754,6 +754,8 @@ def manage_tournament(slug):
                         return redirect(url_for("tournament.manage_tournament", slug=slug))
 
                 added_names = []
+                placed_notes = []
+                no_bye_warning = False
 
                 for name in names:
                     p1_name = name
@@ -855,11 +857,36 @@ def manage_tournament(slug):
                         payment_method=late_payment_method,
                     )
                     db.session.add(participant)
+                    db.session.flush()
                     added_names.append(display_name)
+
+                    if target_category:
+                        from app.services.format_engine.single_elimination.logic import (
+                            place_late_entrant_in_bye_slot,
+                        )
+
+                        placed, bye_res = place_late_entrant_in_bye_slot(
+                            target_category.id, participant
+                        )
+                        if placed:
+                            placed_notes.append(
+                                f"{display_name} -> Round 1 Match #{bye_res.match_number} (replaced BYE)"
+                            )
+                        elif bye_res == "no_bye":
+                            no_bye_warning = True
 
                 db.session.commit()
 
-                flash(f"Added participant(s): {', '.join(added_names)}", "success")
+                msg = f"Added participant(s): {', '.join(added_names)}"
+                if placed_notes:
+                    msg += f" | Placed into draw: {'; '.join(placed_notes)}"
+                flash(msg, "success")
+                if no_bye_warning:
+                    flash(
+                        "Draw already exists with no remaining eligible Round 1 BYE slots; "
+                        "late entrant was added to the roster only.",
+                        "warning",
+                    )
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
 
             elif action == "delete_participant":
