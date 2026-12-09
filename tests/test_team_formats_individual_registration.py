@@ -283,6 +283,41 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         self.assertIn("Rahil Mehta", mgr_html)
         self.assertNotIn("<span>rahil24</span>", mgr_html)
 
+    def test_06_update_schedule_settings_no_unpack_error(self):
+        """Schedule & Courts update validates dates and operating hours without NoneType unpack error."""
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+
+        resp = client.post(
+            f"/tournaments/{self.tournament.url_slug}/manage",
+            data={
+                "action": "update_schedule_settings",
+                "start_date": "2026-12-24",
+                "end_date": "2026-12-27",
+                "num_courts": "4",
+                "court_names": "Court 1, Court 2, Court 3, Court 4",
+                "court_operating_start": "08:30",
+                "court_operating_end": "20:30",
+                "avg_match_duration": "45",
+                "court_buffer_minutes": "10",
+                "min_rest_minutes": "20",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertNotIn("cannot unpack non-iterable NoneType object", html)
+        self.assertIn("updated successfully", html)
+
+        db.session.refresh(self.tournament)
+        self.assertEqual(self.tournament.start_date, date(2026, 12, 24))
+        self.assertEqual(self.tournament.end_date, date(2026, 12, 27))
+        self.assertEqual(self.tournament.num_courts, 4)
+        self.assertEqual(self.tournament.court_operating_start, "08:30")
+        self.assertEqual(self.tournament.court_operating_end, "20:30")
+        self.assertEqual(self.tournament.avg_match_duration, 45)
+
 
 if __name__ == "__main__":
     unittest.main()
