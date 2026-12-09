@@ -196,6 +196,9 @@
                                 <button type="button" class="btn btn-secondary btn-small rename-category-btn" title="Rename Category" aria-label="Rename Category {{ category.name | e }}" data-category-id="{{ category.id }}" data-category-name="{{ category.name | e }}" style="padding: 0.4rem 0.65rem;">
                                     <svg class="icon icon-xs"><use href="#icon-edit"></use></svg>
                                 </button>
+                                <button type="button" class="btn btn-secondary btn-small delete-category-btn" title="Delete Category" aria-label="Delete Category {{ category.name | e }}" data-category-id="{{ category.id }}" data-category-name="{{ category.name | e }}" data-player-count="{{ category.participants|length }}" style="padding: 0.4rem 0.6rem; color: var(--accent-danger); font-weight: 700; line-height: 1;">
+                                    &times;
+                                </button>
                                 {% if category.status != 'setup' %}
                                 <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" title="View Bracket" aria-label="View Bracket for {{ category.name | e }}" style="padding: 0.4rem 0.65rem;">
                                     <svg class="icon icon-xs"><use href="#icon-trophy"></use></svg>
@@ -1948,7 +1951,41 @@
     </div>
 </div>
 
-<!-- JAVASCRIPT: TAB SWITCHER, DYNAMIC SCHEDULE, RENAME & SHARE -->
+<!-- DELETE CATEGORY MODAL -->
+<div id="deleteCategoryModal" role="dialog" aria-modal="true" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.52); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-danger); border-radius: var(--radius-lg); width: 100%; max-width: 460px; padding: 1.5rem; box-shadow: var(--shadow-md);">
+        <h3 style="margin: 0 0 0.5rem; font-size: 1.2rem; color: var(--accent-danger); font-weight: 700; display: flex; align-items: center; gap: 0.4rem;">
+            Delete Category
+        </h3>
+        <p id="deleteCategorySubtitle" style="margin: 0 0 1rem; font-size: 0.85rem; color: var(--text-secondary);"></p>
+
+        <form id="deleteCategoryForm" method="POST" data-turbo="false" style="display: flex; flex-direction: column; gap: 0.9rem;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div>
+                <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.35rem;">Reason *</label>
+                <select name="audit_reason" class="form-input" required style="width: 100%; padding: 0.5rem; font-size: 0.9rem;">
+                    <option value="Created by Mistake">Created by Mistake</option>
+                    <option value="Duplicate Category">Duplicate Category</option>
+                    <option value="Cancelled Division">Cancelled Division</option>
+                    <option value="Other">Other</option>
+                </select>
+            </div>
+            <div>
+                <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.35rem;">Explanation (min 20 characters) *</label>
+                <textarea id="deleteCategoryExplanation" name="audit_explanation" class="form-input" required minlength="20" rows="2" placeholder="Explain why this category is being deleted..." style="width: 100%; padding: 0.5rem; font-size: 0.9rem;"></textarea>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.4rem;">
+                <button type="button" onclick="closeDeleteCategoryModal()" class="btn btn-secondary" style="padding: 0.45rem 1rem; font-size: 0.85rem;">
+                    Cancel
+                </button>
+                <button type="submit" class="btn btn-primary" style="padding: 0.45rem 1.25rem; font-size: 0.85rem; font-weight: 600; background: var(--accent-danger); border-color: var(--accent-danger);">
+                    Delete Category
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
 <script>
 function openRenameModal(categoryId, currentName) {
     const modal = document.getElementById('renameCategoryModal');
@@ -1971,6 +2008,28 @@ function renameCategory(categoryId, currentName) {
     openRenameModal(categoryId, currentName);
 }
 
+function openDeleteCategoryModal(categoryId, categoryName, playerCount) {
+    const modal = document.getElementById('deleteCategoryModal');
+    const form = document.getElementById('deleteCategoryForm');
+    const subtitle = document.getElementById('deleteCategorySubtitle');
+    const explanation = document.getElementById('deleteCategoryExplanation');
+    if (!modal || !form || !subtitle) return;
+
+    form.action = `/tournaments/{{ tournament.url_slug }}/categories/${categoryId}/delete`;
+    const countNum = parseInt(playerCount || '0', 10);
+    subtitle.textContent = countNum > 0
+        ? `Permanently delete "${categoryName}"? This will also remove ${countNum} enrolled participant(s) and any matches in this division.`
+        : `Permanently delete "${categoryName}"? This action cannot be undone.`;
+    if (explanation) explanation.value = '';
+    modal.style.display = 'flex';
+    if (explanation) setTimeout(() => explanation.focus(), 50);
+}
+
+function closeDeleteCategoryModal() {
+    const modal = document.getElementById('deleteCategoryModal');
+    if (modal) modal.style.display = 'none';
+}
+
 // Global click handler using event delegation so it NEVER breaks on apostrophes or special chars:
 document.addEventListener('click', function(e) {
     const btn = e.target.closest('.rename-category-btn');
@@ -1980,15 +2039,29 @@ document.addEventListener('click', function(e) {
         const name = btn.getAttribute('data-category-name');
         openRenameModal(id, name);
     }
+    const delBtn = e.target.closest('.delete-category-btn');
+    if (delBtn) {
+        e.preventDefault();
+        openDeleteCategoryModal(
+            delBtn.getAttribute('data-category-id'),
+            delBtn.getAttribute('data-category-name'),
+            delBtn.getAttribute('data-player-count')
+        );
+    }
     const modal = document.getElementById('renameCategoryModal');
     if (modal && e.target === modal) {
         closeRenameModal();
+    }
+    const delModal = document.getElementById('deleteCategoryModal');
+    if (delModal && e.target === delModal) {
+        closeDeleteCategoryModal();
     }
 });
 
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         closeRenameModal();
+        closeDeleteCategoryModal();
     }
 });
 

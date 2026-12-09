@@ -318,6 +318,40 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         self.assertEqual(self.tournament.court_operating_end, "20:30")
         self.assertEqual(self.tournament.avg_match_duration, 45)
 
+    def test_07_delete_category_button_and_endpoint(self):
+        """Manage page renders X delete button and POST delete_category removes the category."""
+        temp_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Temp Delete Division",
+            format="single_elimination",
+            gender="Open",
+            age_category="Open",
+        )
+        db.session.add(temp_cat)
+        db.session.commit()
+        temp_id = temp_cat.id
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+
+        mgr_resp = client.get(f"/tournaments/{self.tournament.url_slug}/manage")
+        self.assertEqual(mgr_resp.status_code, 200)
+        mgr_html = mgr_resp.get_data(as_text=True)
+        self.assertIn("delete-category-btn", mgr_html)
+        self.assertIn('id="deleteCategoryModal"', mgr_html)
+
+        del_resp = client.post(
+            f"/tournaments/{self.tournament.url_slug}/categories/{temp_id}/delete",
+            data={
+                "audit_reason": "Created by Mistake",
+                "audit_explanation": "Removing temporary division created by mistake.",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(del_resp.status_code, 200)
+        self.assertIsNone(db.session.get(Category, temp_id))
+
 
 if __name__ == "__main__":
     unittest.main()
