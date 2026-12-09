@@ -62,7 +62,7 @@
         <div id="gender-age-row" class="form-group" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 1rem;">
             <div id="gender-field-wrap">
                 <label for="gender">Gender *</label>
-                <select id="gender" name="gender" class="form-input" required onchange="toggleAgeCategory(this, 'age_category')">
+                <select id="gender" name="gender" class="form-input" required onchange="toggleAgeCategory(this, 'age_category', true)">
                     <option value="">Select Gender</option>
                     <option value="Boys">Boys</option>
                     <option value="Girls">Girls</option>
@@ -648,17 +648,35 @@
             luckyLosersField.checked = false;
         }
     }
-    function toggleAgeCategory(genderSelect, categoryId) {
+    function toggleAgeCategory(genderSelect, categoryId, isUserChange = false) {
         const categorySelect = document.getElementById(categoryId);
-        if (!categorySelect) return;
+        if (!categorySelect || !genderSelect) return;
         const categoryGroup = categorySelect.parentElement;
-        if (genderSelect.value === 'Mix') {
+        const gender = genderSelect.value;
+
+        if (gender === 'Mix') {
             categoryGroup.style.display = 'none';
             categorySelect.required = false;
             categorySelect.value = 'Open';
+
+            // Default Match Format to Doubles for Mix
+            const doublesRadio = document.querySelector('input[name="sub_format"][value="doubles"]');
+            if (doublesRadio) {
+                doublesRadio.checked = true;
+            }
+            const doublesPartnerWrap = document.getElementById('doubles-partner-policy-wrap');
+            const formatVal = document.getElementById('format')?.value;
+            if (doublesPartnerWrap) {
+                doublesPartnerWrap.style.display = (formatVal === 'single_elimination') ? 'block' : 'none';
+            }
         } else {
             categoryGroup.style.display = 'block';
             categorySelect.required = true;
+            if (gender === 'Mens' || gender === 'Womens') {
+                categorySelect.value = 'Open';
+            } else if ((gender === 'Boys' || gender === 'Girls') && isUserChange) {
+                categorySelect.value = '';
+            }
         }
     }
 

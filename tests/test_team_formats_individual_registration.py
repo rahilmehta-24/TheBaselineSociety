@@ -204,6 +204,21 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
             self.assertIsNotNone(reg)
             self.assertEqual(reg.amount_due, 700.0)
 
+    def test_04_category_create_gender_age_defaults(self):
+        """Category create form includes Mens/Womens->Open, Mix->Doubles, Boys/Girls->all ages."""
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+
+        resp = client.get(f"/tournaments/{self.tournament.url_slug}/categories/new")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("toggleAgeCategory(this, 'age_category', true)", html)
+        self.assertIn("gender === 'Mens' || gender === 'Womens'", html)
+        self.assertIn('input[name="sub_format"][value="doubles"]', html)
+        for age_opt in ("U8", "U10", "U12", "U14", "U16", "U18", "Open"):
+            self.assertIn(f'<option value="{age_opt}">{age_opt}</option>', html)
+
 
 if __name__ == "__main__":
     unittest.main()
