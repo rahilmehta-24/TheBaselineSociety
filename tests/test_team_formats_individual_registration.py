@@ -352,6 +352,46 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         self.assertEqual(del_resp.status_code, 200)
         self.assertIsNone(db.session.get(Category, temp_id))
 
+    def test_08_pending_header_shows_only_registering_player(self):
+        """Pending card header shows only registering player name, not partner name."""
+        from app.domain.models import Registration
+
+        p1 = Player(
+            name="Priyanshu Shukla",
+            gender="Male",
+            age_category="Open",
+            contact_number="7698667507",
+        )
+        db.session.add(p1)
+        db.session.flush()
+
+        reg = Registration(
+            tournament_id=self.tournament.id,
+            category_id=self.cat_se_paired.id,
+            user_id=self.admin.id,
+            player_id=p1.id,
+            partner_name="Vatsal Parikh",
+            partner_mobile="9999988888",
+            status="pending",
+            amount_due=1400.0,
+            transaction_id="UTR633844745602",
+            payment_status="pending",
+            payment_method="online",
+        )
+        db.session.add(reg)
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+
+        resp = client.get(f"/tournaments/{self.tournament.url_slug}/manage")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        header_block = html.split("Priyanshu Shukla")[1].split("Total Fee:")[0]
+        self.assertNotIn("Vatsal Parikh", header_block)
+        self.assertIn("Partner: Vatsal Parikh", html)
+
 
 if __name__ == "__main__":
     unittest.main()

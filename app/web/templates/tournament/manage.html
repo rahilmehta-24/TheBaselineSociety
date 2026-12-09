@@ -456,10 +456,6 @@
                                     <div style="flex: 1; min-width: 0;">
                                         <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
                                             <span>{{ display_player_name }}</span>
-                                            {% if group.partner_name %}
-                                            <span style="color: var(--text-muted); font-weight: 400;">&amp;</span>
-                                            <span style="color: var(--text-primary);">{{ group.partner_name }}</span>
-                                            {% endif %}
                                             {% if group.registrations|length > 1 %}
                                             <span style="font-size: 0.72rem; background: rgba(15, 61, 46, 0.08); border: 1px solid rgba(15, 61, 46, 0.2); color: var(--accent-primary); padding: 1px 7px; border-radius: 4px; font-weight: 700;">
                                                 {{ group.registrations|length }} Categories Registered
