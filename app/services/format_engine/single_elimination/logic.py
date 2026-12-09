@@ -563,3 +563,70 @@ class SingleEliminationFormat(TournamentFormat):
         for seed in previous_round[half_idx:]:
             seeding.extend([bracket_size + 1 - seed, seed])
         return seeding
+
+
+def place_late_entrant_in_bye_slot(category_id: int, participant: Participant):
+    """
+    Place a late entrant into an eligible Round 1 BYE match when a knockout draw already exists.
+    Unseeded BYEs are filled first (randomly); seeded BYEs are filled in descending seed order
+    so top seeds (Seed 1, Seed 2, ...) keep their BYEs until last.
+    Returns (True, match) if placed, (False, "no_bye") if draw exists with no eligible BYEs,
+    or (False, None) if no knockout draw exists yet.
+    """
+    ko_matches = Match.query.filter_by(
+        category_id=category_id, match_type="knockout", bracket_type="main"
+    ).all()
+    if not ko_matches:
+        return False, None
+
+    r2_by_num = {m.match_number: m for m in ko_matches if (m.round or 1) == 2}
+    eligible: list[tuple[Match, int | None]] = []
+
+    for m in ko_matches:
+        if (m.round or 1) != 1 or not m.is_bye:
+            continue
+        p1_id, p2_id = m.participant1_id, m.participant2_id
+        if (p1_id is None) == (p2_id is None):
+            continue
+        r2 = r2_by_num.get((m.match_number + 1) // 2)
+        if r2 is not None and r2.status != "pending":
+            continue
+        existing_id = p1_id or p2_id
+        existing_p = db.session.get(Participant, existing_id) if existing_id else None
+        seed_val = None
+        if existing_p is not None:
+            raw_s = existing_p.manual_seed or existing_p.seed
+            if raw_s is not None:
+                seed_val = int(raw_s)
+        eligible.append((m, seed_val))
+
+    if not eligible:
+        return False, "no_bye"
+
+    unseeded_byes = [m for m, s in eligible if s is None]
+    if unseeded_byes:
+        chosen = random.choice(unseeded_byes)
+    else:
+        max_seed = max(s for _, s in eligible if s is not None)
+        lowest_seed_byes = [m for m, s in eligible if s == max_seed]
+        chosen = random.choice(lowest_seed_byes)
+
+    if chosen.participant1_id is None:
+        chosen.participant1_id = participant.id
+    else:
+        chosen.participant2_id = participant.id
+
+    chosen.is_bye = False
+    chosen.winner_id = None
+    chosen.status = "pending"
+    chosen.score1 = None
+    chosen.score2 = None
+
+    r2 = r2_by_num.get((chosen.match_number + 1) // 2)
+    if r2 is not None:
+        if chosen.match_number % 2 == 1:
+            r2.participant1_id = None
+        else:
+            r2.participant2_id = None
+
+    return True, chosen
