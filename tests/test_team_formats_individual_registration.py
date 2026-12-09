@@ -391,6 +391,8 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         header_block = html.split("Priyanshu Shukla")[1].split("Total Fee:")[0]
         self.assertNotIn("Vatsal Parikh", header_block)
         self.assertIn("Partner: Vatsal Parikh", html)
+        self.assertIn("max-height: calc(100dvh - 2rem);", html)
+        self.assertIn("white-space: nowrap;", html)
 
 
 if __name__ == "__main__":
