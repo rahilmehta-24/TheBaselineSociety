@@ -219,6 +219,70 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         for age_opt in ("U8", "U10", "U12", "U14", "U16", "U18", "Open"):
             self.assertIn(f'<option value="{age_opt}">{age_opt}</option>', html)
 
+    def test_05_full_name_prefill_sync_and_pending_display(self):
+        """Registration pre-fills Full Name (not username), updates Player shell, and manage shows Full Name."""
+        u = User(
+            username="rahil24",
+            email="rahil24@test.com",
+            full_name="Rahil Mehta",
+            role="player",
+            phone_number="9016516653",
+        )
+        u.set_password("pass123")
+        db.session.add(u)
+        db.session.flush()
+
+        # Simulate shell player initialized with username before full_name was synced
+        p_shell = Player(
+            user_id=u.id,
+            name="rahil24",
+            email="rahil24@test.com",
+            contact_number="9016516653",
+            gender="Male",
+            age_category="Open",
+        )
+        db.session.add(p_shell)
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = u.id
+
+        # 1. GET /register shows "Rahil Mehta" (not "rahil24")
+        get_resp = client.get(f"/tournaments/{self.tournament.url_slug}/register")
+        self.assertEqual(get_resp.status_code, 200)
+        get_html = get_resp.get_data(as_text=True)
+        reg_as_name = get_html.split("Registering As")[1].split("Mobile:")[0]
+        self.assertIn("Rahil Mehta", reg_as_name)
+        self.assertNotIn("rahil24", reg_as_name)
+
+        # 2. POST /register updates Player.name from "rahil24" to "Rahil Mehta"
+        post_resp = client.post(
+            f"/tournaments/{self.tournament.url_slug}/register",
+            data={
+                "guest_name": "Rahil Mehta",
+                "guest_age": "24",
+                "guest_mobile": "9016516653",
+                "guest_email": "rahil24@test.com",
+                "guest_gender": "Male",
+                "category_id": [str(self.cat_tdc.id)],
+                "transaction_id": "UTR670985494751",
+            },
+            follow_redirects=False,
+        )
+        self.assertIn(post_resp.status_code, (200, 302))
+        db.session.refresh(p_shell)
+        self.assertEqual(p_shell.name, "Rahil Mehta")
+
+        # 3. Admin manage page displays "Rahil Mehta" in Pending Registrations
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+        mgr_resp = client.get(f"/tournaments/{self.tournament.url_slug}/manage")
+        self.assertEqual(mgr_resp.status_code, 200)
+        mgr_html = mgr_resp.get_data(as_text=True)
+        self.assertIn("Rahil Mehta", mgr_html)
+        self.assertNotIn("<span>rahil24</span>", mgr_html)
+
 
 if __name__ == "__main__":
     unittest.main()

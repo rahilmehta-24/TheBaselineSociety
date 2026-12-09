@@ -371,7 +371,7 @@
                             Registering As</div>
                         <div
                             style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-top: 0.15rem;">
-                            {{ player.name }}
+                            {{ current_user.full_name if (current_user and current_user.full_name and player.name == current_user.username) else player.name }}
                         </div>
                         <div style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.25rem;">
                             {{ player.gender }} &bull; {{ player.age_category }} &bull; Mobile: {{ player.contact_number
@@ -384,13 +384,23 @@
                         Edit Profile
                     </a>
                 </div>
-                {% if not player.contact_number or not (player.email or (current_user and current_user.email)) %}
+                {% set needs_full_name = current_user and not current_user.full_name and player.name == current_user.username %}
+                {% if needs_full_name or not player.contact_number or not (player.email or (current_user and current_user.email)) %}
                 <div
                     style="margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed var(--border-color); display: flex; flex-direction: column; gap: 0.75rem;">
                     <div style="font-size: 0.85rem; color: var(--accent-warning); font-weight: 600;">
-                        ⚠️ Mobile number and Email are mandatory for registration confirmation & notifications:
+                        ⚠️ Please complete your profile details for registration confirmation & notifications:
                     </div>
                     <div class="form-row">
+                        {% if needs_full_name %}
+                        <div class="form-group" style="margin: 0; flex: 1;">
+                            <label class="form-label"
+                                style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Full
+                                Name *</label>
+                            <input type="text" name="guest_name" class="form-input" required minlength="2" maxlength="100"
+                                placeholder="e.g. Rahil Mehta" style="width: 100%;">
+                        </div>
+                        {% endif %}
                         {% if not player.contact_number %}
                         <div class="form-group" style="margin: 0; flex: 1;">
                             <label class="form-label"
@@ -448,8 +458,9 @@
                     <label class="form-label"
                         style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Full
                         Name *</label>
+                    {% set prefill_full_name = (current_user.full_name if current_user and current_user.full_name else (player.name if player and (not current_user or player.name != current_user.username) else '')) %}
                     <input type="text" name="guest_name" class="form-input" required minlength="2" maxlength="100"
-                        placeholder="e.g. Alex Morgan" value="{{ current_user.username if current_user else '' }}"
+                        placeholder="e.g. Alex Morgan" value="{{ prefill_full_name }}"
                         style="width: 100%;">
                 </div>
 

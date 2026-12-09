@@ -376,6 +376,12 @@ def register_for_tournament(slug):
                     from app.services.user_service import ensure_user_profile
 
                     new_player = ensure_user_profile(current_u.id)
+
+            if new_player and participant_name:
+                if not new_player.name or new_player.name == current_u.username:
+                    new_player.name = participant_name
+                if not current_u.full_name:
+                    current_u.full_name = participant_name
         else:
             # Guest registration: use anonymous proxy user to satisfy Registration.user_id FK
             anon_user = User.query.filter_by(username="anonymous_registrations").first()
