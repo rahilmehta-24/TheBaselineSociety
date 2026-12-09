@@ -467,3 +467,34 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
                 p_map[m["participant1_id"]].group_id,
                 p_map[m["participant2_id"]].group_id,
             )
+
+    def test_11_category_order_of_play_winner_score_and_completed_badge(self):
+        """Category Order of Play highlights winner, shows Score column, and styles Completed."""
+        t, cat, players = self._make_players(4, seed_count=2, prefix="OOP")
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            round=1,
+            match_number=1,
+            participant1_id=players[0].id,
+            participant2_id=players[1].id,
+            winner_id=players[1].id,
+            score1="6-7(6)",
+            score2="7-6(6)",
+            status="completed",
+            match_type="knockout",
+        )
+        db.session.add(m)
+        db.session.commit()
+
+        client = self.app.test_client()
+        resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/order-of-play")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn(">Score</th>", html)
+        self.assertIn("oop-winner-pill", html)
+        self.assertIn("oop-score-badge", html)
+        self.assertIn("6-7(6)", html)
+        self.assertNotIn("<sup>6</sup>", html)
+        self.assertIn(".oop-status-badge.completed", html)
+        self.assertIn('<span class="oop-status-badge completed">Completed</span>', html)

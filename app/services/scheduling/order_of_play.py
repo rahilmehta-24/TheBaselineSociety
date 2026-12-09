@@ -595,6 +595,10 @@ def get_category_order_of_play(tournament_slug: str, category_id: int) -> dict[s
             r_time = rb.scheduled_time.strftime("%H:%M") if rb.scheduled_time else "TBD"
             rubber_chips.append(f"{r_label} · {r_court} · {r_time}")
 
+        winner_id = getattr(m, "winner_id", None) if ui_status == "completed" else None
+        p1_is_winner = bool(winner_id and m.participant1_id and winner_id == m.participant1_id)
+        p2_is_winner = bool(winner_id and m.participant2_id and winner_id == m.participant2_id)
+
         return {
             "match": m,
             "match_id": m.id,
@@ -607,6 +611,8 @@ def get_category_order_of_play(tournament_slug: str, category_id: int) -> dict[s
             "court": m.court_name or "Unassigned",
             "p1": p1_name,
             "p2": p2_name,
+            "p1_is_winner": p1_is_winner,
+            "p2_is_winner": p2_is_winner,
             "feeds": feeds,
             "rubbers": rubber_chips,
             "status": ui_status,
