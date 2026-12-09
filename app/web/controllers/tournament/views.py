@@ -31,6 +31,7 @@ from app.domain.models import (
     Tournament,
     TournamentSettings,
     TournamentStaff,
+    User,
     db,
     determine_age_category,
     estimate_dob_from_age,
@@ -1593,6 +1594,13 @@ def manage_tournament(slug):
         g["categories_display"] = " & ".join(
             r.category.name for r in g["registrations"] if r.category
         )
+        pl = g.get("player")
+        disp_name = pl.name if pl else "Guest"
+        if pl and pl.user_id:
+            usr = db.session.get(User, pl.user_id)
+            if usr and usr.full_name and (not pl.name or pl.name == usr.username):
+                disp_name = usr.full_name
+        g["display_name"] = disp_name
     staff_members = TournamentStaff.query.filter_by(tournament_id=tournament.id).all()
     import_batches = (
         ParticipantImportBatch.query.filter_by(tournament_id=tournament.id)

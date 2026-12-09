@@ -443,15 +443,16 @@
                         {% for group in grouped_pending_registrations %}
                         <div class="pending-player-card">
                             <!-- Master Header for the Player -->
+                            {% set display_player_name = (group.display_name or (group.player.name if group.player else 'Guest')) %}
                             <div class="pending-player-header">
                                 <div class="pending-player-info">
                                     <!-- Player Avatar Initial -->
                                     <div style="width: 2.3rem; height: 2.3rem; border-radius: 50%; background: var(--accent-primary); color: #FDFBF6; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0;">
-                                        {{ (group.player.name[:2] if group.player and group.player.name else 'PL') | upper }}
+                                        {{ (display_player_name[:2] if display_player_name else 'PL') | upper }}
                                     </div>
                                     <div style="flex: 1; min-width: 0;">
                                         <div style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap;">
-                                            <span>{{ group.player.name if group.player else 'Guest' }}</span>
+                                            <span>{{ display_player_name }}</span>
                                             {% if group.partner_name %}
                                             <span style="color: var(--text-muted); font-weight: 400;">&amp;</span>
                                             <span style="color: var(--text-primary);">{{ group.partner_name }}</span>
@@ -490,7 +491,7 @@
                                     <button type="button" class="btn btn-small btn-primary open-approval-modal-btn"
                                         data-reg-id="{{ group.registrations[0].id if group.registrations|length == 1 else '' }}"
                                         data-reg-ids="{{ group.reg_ids_csv }}"
-                                        data-player-name="{{ group.player.name if group.player else 'Player' }}"
+                                        data-player-name="{{ display_player_name }}"
                                         data-partner-name="{{ group.partner_name or '' }}"
                                         data-category-name="{{ group.categories_display }}"
                                         data-amount-due="{{ '%.0f'|format(group.total_amount_due) }}"
@@ -512,7 +513,7 @@
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <input type="hidden" name="action" value="reject_registration">
                                         <input type="hidden" name="registration_ids" value="{{ group.reg_ids_csv }}">
-                                        <button type="submit" class="btn btn-small btn-secondary" style="color: var(--accent-danger); padding: 0.38rem 0.65rem; font-size: 0.82rem; white-space: nowrap;" onclick="return confirm('Reject registration for {{ group.player.name }}?');">
+                                        <button type="submit" class="btn btn-small btn-secondary" style="color: var(--accent-danger); padding: 0.38rem 0.65rem; font-size: 0.82rem; white-space: nowrap;" onclick="return confirm('Reject registration for {{ display_player_name }}?');">
                                             {% if group.registrations|length > 1 %}Reject All{% else %}Reject{% endif %}
                                         </button>
                                     </form>
@@ -540,7 +541,7 @@
                                                     <svg class="icon icon-xs" style="width: 12px; height: 12px;"><use href="#icon-users"></use></svg> Partner: {{ reg.partner_name or reg.player2.name }}
                                                     <button type="button" class="open-edit-partner-btn"
                                                         data-registration-id="{{ reg.id }}"
-                                                        data-player-name="{{ group.player.name if group.player else 'Player' }}"
+                                                        data-player-name="{{ display_player_name }}"
                                                         data-partner-name="{{ reg.partner_name or (reg.player2.name if reg.player2 else '') }}"
                                                         data-partner-mobile="{{ reg.partner_mobile or (reg.player2.contact_number if reg.player2 else '') }}"
                                                         data-category-name="{{ reg.category.name if reg.category else 'General' }}"
@@ -552,7 +553,7 @@
                                                 {% elif is_reg_doubles %}
                                                 <button type="button" class="open-edit-partner-btn"
                                                     data-registration-id="{{ reg.id }}"
-                                                    data-player-name="{{ group.player.name if group.player else 'Player' }}"
+                                                    data-player-name="{{ display_player_name }}"
                                                     data-partner-name=""
                                                     data-partner-mobile=""
                                                     data-category-name="{{ reg.category.name if reg.category else 'General' }}"
@@ -567,7 +568,7 @@
                                                 {% if reg.partner_name or (reg.player2 and reg.player2.name) %}
                                                 <span>&bull;</span>
                                                 <span style="color: var(--text-secondary); font-weight: 500;">
-                                                    Team: <strong>{{ group.player.name if group.player else 'Player' }} &amp; {{ reg.partner_name or reg.player2.name }}</strong>
+                                                    Team: <strong>{{ display_player_name }} &amp; {{ reg.partner_name or reg.player2.name }}</strong>
                                                 </span>
                                                 {% elif is_reg_doubles %}
                                                 <span>&bull;</span>
@@ -584,7 +585,7 @@
                                         {% if group.registrations|length > 1 %}
                                         <button type="button" class="btn btn-small btn-primary open-approval-modal-btn"
                                             data-reg-id="{{ reg.id }}"
-                                            data-player-name="{{ group.player.name if group.player else 'Player' }}"
+                                            data-player-name="{{ display_player_name }}"
                                             data-partner-name="{{ reg.partner_name or (reg.player2.name if reg.player2 else '') }}"
                                             data-category-name="{{ reg.category.name if reg.category else 'General' }}"
                                             data-amount-due="{{ '%.0f'|format(reg.amount_due) }}"
