@@ -1229,28 +1229,41 @@ def manage_tournament(slug):
                             "%Y-%m-%d"
                         )
                 if start_date_str or end_date_str:
-                    ok, dates_or_err = validate_tournament_dates(start_date_str, end_date_str)
+                    parsed_start = parse_date_safe(start_date_str) or tournament.start_date
+                    parsed_end = parse_date_safe(end_date_str) or tournament.end_date
+                    ok, date_err = validate_tournament_dates(parsed_start, parsed_end)
                     if not ok:
-                        flash(dates_or_err, "error")
-                        return redirect(url_for("tournament.manage_tournament", slug=slug))
-                    tournament.start_date, tournament.end_date = dates_or_err
+                        flash(date_err, "error")
+                        return redirect(
+                            url_for("tournament.manage_tournament", slug=slug) + "#schedule"
+                        )
+                    tournament.start_date = parsed_start
+                    tournament.end_date = parsed_end
 
                 num_courts_val = request.form.get("num_courts", type=int, default=1)
-                tournament.num_courts = max(1, num_courts_val) if num_courts_val else 1
+                resolved_num_courts = max(1, num_courts_val) if num_courts_val else 1
+                tournament.num_courts = resolved_num_courts
                 tournament.court_names = request.form.get("court_names", "").strip()
+
+                avg_dur = request.form.get("avg_match_duration", type=int, default=60)
+                resolved_avg_dur = max(15, min(360, avg_dur if avg_dur else 60))
+                tournament.avg_match_duration = resolved_avg_dur
 
                 court_operating_start = request.form.get("court_operating_start", "08:00").strip()
                 court_operating_end = request.form.get("court_operating_end", "20:00").strip()
-                ok, hours_or_err = validate_operating_hours(
-                    court_operating_start, court_operating_end
+                ok, hours_err = validate_operating_hours(
+                    court_operating_start,
+                    court_operating_end,
+                    resolved_num_courts,
+                    resolved_avg_dur,
                 )
                 if not ok:
-                    flash(hours_or_err, "error")
-                    return redirect(url_for("tournament.manage_tournament", slug=slug))
-                tournament.court_operating_start, tournament.court_operating_end = hours_or_err
-
-                avg_dur = request.form.get("avg_match_duration", type=int, default=60)
-                tournament.avg_match_duration = max(10, min(360, avg_dur if avg_dur else 60))
+                    flash(hours_err, "error")
+                    return redirect(
+                        url_for("tournament.manage_tournament", slug=slug) + "#schedule"
+                    )
+                tournament.court_operating_start = court_operating_start
+                tournament.court_operating_end = court_operating_end
 
                 buffer_mins = request.form.get("court_buffer_minutes", type=int, default=10)
                 tournament.court_buffer_minutes = max(
