@@ -1022,3 +1022,103 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertIn(b"cannot be today or in the future", resp_future.data)
+
+    # -------------------------------------------------------------------------
+    # 28. Dynamic CSV Template per Category (with Mobile Number & Date of Birth)
+    # -------------------------------------------------------------------------
+    def test_28_dynamic_csv_template_with_mobile_and_dob(self):
+        import csv as csv_mod
+        from app.services.bulk_import_service import generate_csv_template, validate_and_parse_csv
+
+        tourn, cat_singles, cat_doubles = self._create_sample_tournament()
+        cat_team = Category(
+            tournament_id=tourn.id,
+            name="Surprise Team Doubles",
+            format="team_doubles_championship",
+            is_registration_open=True,
+            registration_status="OPEN",
+            entry_fee=500.0,
+        )
+        db.session.add(cat_team)
+        db.session.commit()
+
+        self._login("organizer1")
+        manage_resp = self.client.get(f"/tournaments/{tourn.url_slug}/manage")
+        self.assertEqual(manage_resp.status_code, 200)
+        self.assertIn(b'import/template" data-turbo="false" download', manage_resp.data)
+
+        resp = self.client.get(f"/tournaments/{tourn.url_slug}/import/template")
+        self.assertEqual(resp.status_code, 200)
+
+        rows = list(csv_mod.DictReader(io.StringIO(resp.data.decode("utf-8"))))
+        self.assertEqual(len(rows), 3)
+
+        # Verify Mobile Number and Date of Birth headers exist and are populated
+        for r in rows:
+            self.assertTrue(r.get("Mobile Number"))
+            self.assertTrue(r.get("Date of Birth"))
+
+        by_cat = {r["Tournament Category"]: r for r in rows}
+        self.assertEqual(by_cat[cat_singles.name]["Registration Type"], "Singles")
+        self.assertEqual(by_cat[cat_singles.name]["Doubles Partner Identifier"], "")
+
+        self.assertEqual(by_cat[cat_doubles.name]["Registration Type"], "Doubles")
+        self.assertTrue(by_cat[cat_doubles.name]["Doubles Partner Identifier"])
+
+        self.assertEqual(by_cat[cat_team.name]["Registration Type"], "Singles")
+        self.assertEqual(by_cat[cat_team.name]["Doubles Partner Identifier"], "")
+
+        # Generated template itself should pass validation with 0 invalid/duplicate rows
+        result = validate_and_parse_csv(
+            tourn,
+            resp.data,
+            "template.csv",
+            self.organizer.id,
+        )
+        self.assertEqual(result["valid_count"], 3, msg=result.get("preview_errors"))
+        self.assertEqual(result["invalid_count"], 0)
+        self.assertEqual(result["duplicate_count"], 0)
+
+        # Fallback when tournament has 0 categories
+        fallback_rows = list(csv_mod.DictReader(io.StringIO(generate_csv_template(None))))
+        self.assertEqual(len(fallback_rows), 2)
+        self.assertIn("Mobile Number", fallback_rows[0])
+        self.assertIn("Date of Birth", fallback_rows[0])
+
+    # -------------------------------------------------------------------------
+    # 29. Bulk Import Mobile Number & Date of Birth Validation & Persistence
+    # -------------------------------------------------------------------------
+    def test_29_bulk_import_mobile_and_dob_validation_and_persistence(self):
+        from datetime import date
+        from app.services.bulk_import_service import validate_and_parse_csv, execute_import_batch
+
+        tourn, cat_singles, _ = self._create_sample_tournament()
+        csv_content = (
+            "First Name,Last Name,Email,Mobile Number,Date of Birth,Tournament Category,Registration Type\n"
+            f"Aarav,Mehta,aarav@example.com,9876540001,1998-04-15,{cat_singles.name},Singles\n"
+            f"Vivaan,Shah,vivaan@example.com,9876540002,20/05/1996,{cat_singles.name},Singles\n"
+            f"Bad,Dob,bad@example.com,9876540003,not-a-date,{cat_singles.name},Singles\n"
+            f"Future,Dob,future@example.com,9876540004,2099-01-01,{cat_singles.name},Singles\n"
+        )
+        result = validate_and_parse_csv(
+            tourn,
+            csv_content.encode("utf-8"),
+            "mobile_dob.csv",
+            self.organizer.id,
+        )
+        self.assertEqual(result["valid_count"], 2)
+        self.assertEqual(result["invalid_count"], 2)
+
+        ok, msg, imported = execute_import_batch(result["batch_id"], self.organizer.id)
+        self.assertTrue(ok, msg)
+        self.assertEqual(imported, 2)
+
+        p1 = Participant.query.filter_by(tournament_id=tourn.id, mobile="9876540001").first()
+        self.assertIsNotNone(p1)
+        self.assertEqual(p1.dob, date(1998, 4, 15))
+        self.assertEqual(p1.player.dob, date(1998, 4, 15))
+
+        p2 = Participant.query.filter_by(tournament_id=tourn.id, mobile="9876540002").first()
+        self.assertIsNotNone(p2)
+        self.assertEqual(p2.dob, date(1996, 5, 20))
+        self.assertEqual(p2.player.dob, date(1996, 5, 20))

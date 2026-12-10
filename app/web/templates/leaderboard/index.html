@@ -65,7 +65,7 @@
             <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-bar-chart"></use></svg>
             <span>Export Leaderboard Data</span>
         </div>
-        <form method="GET" action="{{ url_for('leaderboard.export_leaderboard') }}" style="display: flex; gap: 1rem; width: 100%; align-items: flex-end; flex-wrap: wrap;">
+        <form method="GET" action="{{ url_for('leaderboard.export_leaderboard') }}" data-turbo="false" style="display: flex; gap: 1rem; width: 100%; align-items: flex-end; flex-wrap: wrap;">
             <div class="form-group" style="flex: 1; min-width: 180px; margin: 0;">
                 <label class="form-label" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem;">Start Date</label>
                 <input type="date" name="start_date" class="form-input" style="width: 100%; height: 42px;" required>
