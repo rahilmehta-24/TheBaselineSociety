@@ -61,7 +61,7 @@
                             {{ t.status.replace('_', ' ').title() }}
                         {% endif %}
                     </span>
-                    <span class="tournament-type-pill">{{ t.tournament_type.title() if t.tournament_type else 'Tennis' }}</span>
+                    <span class="tournament-type-pill">{{ t.tournament_type.replace('_', ' ').title() if t.tournament_type else 'Tennis' }}</span>
                 </div>
                 <h3 class="tournament-card-title">{{ t.name }}</h3>
                 {% set card_director = (t.owner.full_name or t.owner.username) if t.owner else t.creator_name %}
@@ -109,45 +109,222 @@
     </section>
     {% endif %}
 
-    <!-- Tournament Formats Section -->
-    <section class="formats-section" style="margin-bottom: 3.5rem;">
-        <div class="section-header-row">
-            <div>
-                <span class="section-eyebrow">Match Regulations</span>
-                <h2 class="section-title" style="margin: 0.2rem 0;">Draw Formats</h2>
-                <p class="section-subtitle">Governed competition structures for singles knockouts, group stages, and round-robin fixtures.</p>
+    {% macro render_match_card(m, is_live=false, is_completed=false) %}
+    {% set match_url = url_for('category.view_category', slug=m.tournament.url_slug, category_id=m.category_id) if m.category_id else url_for('tournament.view_tournament', slug=m.tournament.url_slug) %}
+    <a href="{{ match_url }}" class="homepage-match-card{% if is_live %} is-live{% endif %}">
+        <div class="match-card-top">
+            <span class="match-card-context" title="{{ m.tournament.name }}{% if m.category %} · {{ m.category.name }}{% endif %}">
+                {{ m.tournament.name }}{% if m.category %} · {{ m.category.name }}{% endif %}
+            </span>
+            {% if m.court_name %}
+            <span class="match-court-pill">{{ m.court_name }}</span>
+            {% elif is_live %}
+            <span class="match-court-pill is-live-pill"><span class="live-dot"></span> Live</span>
+            {% elif m.scheduled_time %}
+            <span class="match-court-pill">{{ m.scheduled_time|ist('%d %b, %H:%M') }}</span>
+            {% else %}
+            <span class="match-court-pill">Round {{ m.round }}</span>
+            {% endif %}
+        </div>
+        <div class="match-card-players">
+            <div class="match-player-row{% if is_completed and m.winner_id == m.participant1_id %} is-winner{% endif %}">
+                <span class="match-player-name">{{ m.participant1.name if m.participant1 else 'TBD' }}</span>
+                {% if is_completed and m.winner_id == m.participant1_id %}
+                <span class="match-winner-tag" aria-label="Winner">W</span>
+                {% endif %}
+            </div>
+            <div class="match-player-row{% if is_completed and m.winner_id == m.participant2_id %} is-winner{% endif %}">
+                <span class="match-player-name">{{ m.participant2.name if m.participant2 else 'TBD' }}</span>
+                {% if is_completed and m.winner_id == m.participant2_id %}
+                <span class="match-winner-tag" aria-label="Winner">W</span>
+                {% endif %}
             </div>
         </div>
-        <div class="formats-carousel-track" id="formatsCarouselTrack">
+        <div class="match-card-footer">
+            {% set formatted_score = m|display_match_score %}
+            {% if formatted_score %}
+            <span class="match-scoreline tabular-nums">{{ formatted_score }}</span>
+            {% elif is_live %}
+            <span class="match-scoreline-muted"><span class="live-dot"></span> Match in progress</span>
+            {% else %}
+            <span class="match-scoreline-muted">Scheduled · Round {{ m.round }}</span>
+            {% endif %}
+            <span class="match-card-link">Draw &rarr;</span>
+        </div>
+    </a>
+    {% endmacro %}
+
+    <!-- Live & Results Section -->
+    {% set primary_matches = live_matches if live_matches else upcoming_matches %}
+    {% set primary_is_live = (live_matches|length > 0) %}
+    {% set default_tab = 'primary' if (primary_matches or not recent_matches) else 'results' %}
+    <section class="live-results-section" style="margin-bottom: 3rem;">
+        <div class="section-header-row">
+            <div>
+                <span class="section-eyebrow">Court Activity</span>
+                <h2 class="section-title" style="margin: 0.2rem 0;">Live &amp; Results</h2>
+                <p class="section-subtitle">Real-time court scores, upcoming fixtures, and completed match results.</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <a href="{{ url_for('main.tournament_list') }}" class="view-all-link">
+                    <span>View All Matches</span>
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                </a>
+            </div>
+        </div>
+
+        <div class="match-tabs" role="tablist" aria-label="Match Activity">
+            <button type="button"
+                    role="tab"
+                    id="tab-btn-primary"
+                    aria-selected="{{ 'true' if default_tab == 'primary' else 'false' }}"
+                    aria-controls="tab-panel-primary"
+                    class="match-tab-btn{% if default_tab == 'primary' %} active{% endif %}"
+                    onclick="switchMatchTab('primary')">
+                {% if primary_is_live %}
+                <span class="live-dot"></span>
+                <span>Live Now</span>
+                {% else %}
+                <span>Next Up</span>
+                {% endif %}
+                <span class="match-tab-count tabular-nums">{{ primary_matches|length }}</span>
+            </button>
+            <button type="button"
+                    role="tab"
+                    id="tab-btn-results"
+                    aria-selected="{{ 'true' if default_tab == 'results' else 'false' }}"
+                    aria-controls="tab-panel-results"
+                    class="match-tab-btn{% if default_tab == 'results' %} active{% endif %}"
+                    onclick="switchMatchTab('results')">
+                <span>Recent Results</span>
+                <span class="match-tab-count tabular-nums">{{ recent_matches|length }}</span>
+            </button>
+        </div>
+
+        <div id="tab-panel-primary" role="tabpanel" aria-labelledby="tab-btn-primary" class="match-tab-panel{% if default_tab != 'primary' %} is-hidden{% endif %}">
+            {% if primary_matches %}
+            <div class="matches-grid">
+                {% for m in primary_matches %}
+                {{ render_match_card(m, is_live=primary_is_live, is_completed=false) }}
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="matches-empty-state">
+                <p>No live or upcoming fixtures scheduled right now. Check <a href="{{ url_for('main.tournament_list') }}">open tournaments</a> for upcoming draws.</p>
+            </div>
+            {% endif %}
+        </div>
+
+        <div id="tab-panel-results" role="tabpanel" aria-labelledby="tab-btn-results" class="match-tab-panel{% if default_tab != 'results' %} is-hidden{% endif %}">
+            {% if recent_matches %}
+            <div class="matches-grid">
+                {% for m in recent_matches %}
+                {{ render_match_card(m, is_live=false, is_completed=true) }}
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="matches-empty-state">
+                <p>No completed match results recorded yet.</p>
+            </div>
+            {% endif %}
+        </div>
+    </section>
+
+    <!-- Leaderboard Snapshot Section -->
+    {% if has_started_tournament and leaderboard_tabs %}
+    <section class="leaderboard-snapshot-section" style="margin-bottom: 3rem;">
+        <div class="section-header-row">
+            <div>
+                <span class="section-eyebrow">Society Standings</span>
+                <h2 class="section-title" style="margin: 0.2rem 0;">Leaderboard</h2>
+                <p class="section-subtitle">Top-ranked players across sanctioned Society events.</p>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                <a href="{{ url_for('leaderboard.view_leaderboard') }}" class="view-all-link">
+                    <span>Full Leaderboard</span>
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                </a>
+            </div>
+        </div>
+
+        <div class="leaderboard-category-bubbles" role="tablist" aria-label="Leaderboard Age Categories">
+            {% for tab in leaderboard_tabs %}
+            <button type="button"
+                    role="tab"
+                    id="lb-btn-{{ tab.key }}"
+                    data-lb-key="{{ tab.key }}"
+                    aria-selected="{{ 'true' if loop.first else 'false' }}"
+                    aria-controls="lb-panel-{{ tab.key }}"
+                    class="leaderboard-bubble-btn{% if loop.first %} active{% endif %}"
+                    onclick="switchLeaderboardCategory('{{ tab.key }}')">
+                {{ tab.label }}
+            </button>
+            {% endfor %}
+        </div>
+
+        <div class="leaderboard-snapshot-card">
+            <table class="leaderboard-snapshot-table">
+                <thead>
+                    <tr>
+                        <th scope="col" class="col-rank">Rank</th>
+                        <th scope="col" class="col-player">Player</th>
+                        <th scope="col" class="col-academy">Academy</th>
+                        <th scope="col" class="col-record">W–L</th>
+                        <th scope="col" class="col-points">Points</th>
+                    </tr>
+                </thead>
+                {% for tab in leaderboard_tabs %}
+                <tbody id="lb-panel-{{ tab.key }}"
+                       role="tabpanel"
+                       aria-labelledby="lb-btn-{{ tab.key }}"
+                       class="leaderboard-cat-panel{% if not loop.first %} is-hidden{% endif %}">
+                    {% for player in tab.players %}
+                    <tr>
+                        <td class="col-rank tabular-nums">
+                            <span class="rank-pill rank-{{ loop.index }}">#{{ loop.index }}</span>
+                        </td>
+                        <td class="col-player">
+                            <div class="snapshot-player-name">{{ player.name }}</div>
+                            <div class="snapshot-player-sub mobile-only-inline">{{ player.academy or 'Independent' }}</div>
+                        </td>
+                        <td class="col-academy">{{ player.academy or 'Independent' }}</td>
+                        <td class="col-record tabular-nums">{{ player.matches_won or 0 }}–{{ player.matches_lost or 0 }}</td>
+                        <td class="col-points tabular-nums"><strong>{{ (player.total_points or 0)|int }}</strong> <span class="pts-label">pts</span></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                {% endfor %}
+            </table>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Browse by Format Chip Row -->
+    <section class="format-chips-section" style="margin-bottom: 3rem;">
+        <div class="format-chips-header">
+            <span class="format-chips-label">Browse by format</span>
+        </div>
+        <div class="format-chips-row">
             {% for format_key, format_info in formats.items() %}
             {% if format_key not in ['double_elimination', 'doubles_elimination'] %}
-            <div class="format-card clickable carousel-card" onclick="openFormatModal('{{ format_key }}')" role="button" tabindex="0" onkeydown="if(event.key==='Enter')openFormatModal('{{ format_key }}')" style="position: relative;">
-                {% if format_info.badge or format_info.is_locked %}
-                <span class="badge" style="position: absolute; top: 12px; right: 12px; background: rgba(217, 119, 6, 0.15); color: #B45309; border: 1px solid rgba(217, 119, 6, 0.35); padding: 3px 8px; border-radius: 9999px; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">{{ format_info.badge or 'Coming Soon' }}</span>
-                {% endif %}
-                <div class="format-icon-badge">
+            <button type="button" class="format-chip" onclick="openFormatModal('{{ format_key }}')">
+                <span class="format-chip-icon">
                     {% if format_key == 'single_elimination' %}
-                        <svg class="tp-icon format-svg-icon" aria-hidden="true"><use href="#icon-bracket"></use></svg>
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-bracket"></use></svg>
                     {% elif format_key == 'round_robin' %}
-                        <svg class="tp-icon format-svg-icon" aria-hidden="true"><use href="#icon-repeat"></use></svg>
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-repeat"></use></svg>
                     {% elif format_key == 'group_stage' %}
-                        <svg class="tp-icon format-svg-icon" aria-hidden="true"><use href="#icon-grid"></use></svg>
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-grid"></use></svg>
                     {% else %}
-                        <svg class="tp-icon format-svg-icon" aria-hidden="true"><use href="#icon-trophy"></use></svg>
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trophy"></use></svg>
                     {% endif %}
-                </div>
-                <h3 class="format-name">{{ format_info.name }}</h3>
-                <p class="format-description">{{ format_info.description }}</p>
-                <div class="format-card-action">
-                    <span>View Rules</span>
-                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-                </div>
-            </div>
+                </span>
+                <span class="format-chip-name">{{ format_info.name }}</span>
+                <span class="format-chip-action">View Rules</span>
+            </button>
             {% endif %}
             {% endfor %}
         </div>
-        <!-- Mobile Carousel Pagination Dots -->
-        <div class="carousel-dots-indicator mobile-only" id="formatsCarouselDots" role="tablist" aria-label="Formats Carousel Pagination"></div>
     </section>
 </div>
 
@@ -280,12 +457,40 @@
         }
     }
 
+    function switchMatchTab(tabName) {
+        const isPrimary = tabName === 'primary';
+        const btnPrimary = document.getElementById('tab-btn-primary');
+        const btnResults = document.getElementById('tab-btn-results');
+        const panelPrimary = document.getElementById('tab-panel-primary');
+        const panelResults = document.getElementById('tab-panel-results');
+        if (!btnPrimary || !btnResults || !panelPrimary || !panelResults) return;
+
+        btnPrimary.classList.toggle('active', isPrimary);
+        btnPrimary.setAttribute('aria-selected', isPrimary ? 'true' : 'false');
+        btnResults.classList.toggle('active', !isPrimary);
+        btnResults.setAttribute('aria-selected', !isPrimary ? 'true' : 'false');
+
+        panelPrimary.classList.toggle('is-hidden', !isPrimary);
+        panelResults.classList.toggle('is-hidden', isPrimary);
+    }
+
+    function switchLeaderboardCategory(key) {
+        const buttons = document.querySelectorAll('.leaderboard-bubble-btn');
+        const panels = document.querySelectorAll('.leaderboard-cat-panel');
+        buttons.forEach((btn) => {
+            const active = btn.getAttribute('data-lb-key') === key;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        panels.forEach((panel) => {
+            panel.classList.toggle('is-hidden', panel.id !== 'lb-panel-' + key);
+        });
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
-        setupCarouselPagination('formatsCarouselTrack', 'formatsCarouselDots');
         setupCarouselPagination('tournamentsCarouselTrack', 'tournamentsCarouselDots');
     });
     document.addEventListener('turbo:load', () => {
-        setupCarouselPagination('formatsCarouselTrack', 'formatsCarouselDots');
         setupCarouselPagination('tournamentsCarouselTrack', 'tournamentsCarouselDots');
     });
 </script>
