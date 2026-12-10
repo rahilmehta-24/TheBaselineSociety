@@ -393,6 +393,11 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         self.assertIn("Partner: Vatsal Parikh", html)
         self.assertIn("max-height: calc(100dvh - 2rem);", html)
         self.assertIn("white-space: nowrap;", html)
+        # Paired doubles category shows 'teams', individual-entry categories show 'players'
+        paired_block = html.split("SE Doubles Paired")[1].split("Manage")[0]
+        singular_block = html.split("SE Doubles Singular")[1].split("Manage")[0]
+        self.assertIn("</strong> teams", paired_block)
+        self.assertIn("</strong> players", singular_block)
 
 
 if __name__ == "__main__":
