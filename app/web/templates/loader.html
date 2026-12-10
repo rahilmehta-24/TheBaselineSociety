@@ -108,6 +108,14 @@
             if (e.defaultPrevented) return;
             const form = e.target;
             if (form.tagName === 'FORM' && form.target !== '_blank') {
+                const action = form.getAttribute('action') || '';
+                if (
+                    form.dataset.turbo === 'false' ||
+                    action.includes('/export') ||
+                    action.includes('export_')
+                ) {
+                    return;
+                }
                 showLoader();
             }
         });
@@ -124,6 +132,8 @@
                     anchor.target === '_blank' ||
                     href.includes('export_') ||
                     href.includes('/export') ||
+                    href.includes('/import/template') ||
+                    href.includes('/import/') && href.includes('/errors') ||
                     href.includes('.pdf') ||
                     href.includes('.csv')
                 ) {

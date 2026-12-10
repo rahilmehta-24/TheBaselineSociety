@@ -6,6 +6,7 @@ idempotency, and transactional participant creation.
 
 from app.services.utils.time_utils import now_utc
 import csv
+from datetime import date, datetime
 import hashlib
 import io
 import json
@@ -33,11 +34,30 @@ COLUMN_ALIASES = {
     "first_name": ["first name", "firstname", "first", "first_name"],
     "last_name": ["last name", "lastname", "last", "last_name"],
     "email": ["email", "e-mail", "email address", "email_address"],
-    "phone": ["phone number", "phone", "mobile", "contact number", "contact", "phone_number"],
+    "phone": [
+        "mobile number",
+        "mobile_number",
+        "mobile no",
+        "phone number",
+        "phone",
+        "mobile",
+        "contact number",
+        "contact",
+        "phone_number",
+    ],
+    "dob": [
+        "date of birth",
+        "date_of_birth",
+        "dob",
+        "birth date",
+        "birthdate",
+        "birth_date",
+    ],
     "category": ["tournament category", "category", "category name", "event", "category_name"],
     "registration_type": ["registration type", "type", "event type", "registration_type"],
     "doubles_partner": [
         "doubles partner identifier or email",
+        "doubles partner identifier",
         "doubles partner",
         "partner identifier",
         "partner",
@@ -64,9 +84,42 @@ def sanitize_for_csv_injection(val: Any) -> str:
     return s
 
 
-def generate_csv_template() -> str:
+_SAMPLE_PLAYERS = [
+    ("Roger", "Federer", "1981-08-08"),
+    ("Rafael", "Nadal", "1986-06-03"),
+    ("Novak", "Djokovic", "1987-05-22"),
+    ("Carlos", "Alcaraz", "2003-05-05"),
+    ("Jannik", "Sinner", "2001-08-16"),
+    ("Iga", "Swiatek", "2001-05-31"),
+    ("Coco", "Gauff", "2004-03-13"),
+    ("Aryna", "Sabalenka", "1998-05-05"),
+    ("Elena", "Rybakina", "1999-06-17"),
+    ("Alexander", "Zverev", "1997-04-20"),
+]
+
+
+def _parse_dob(raw_dob: str) -> Optional[date]:
+    """Parse an optional Date of Birth string (YYYY-MM-DD, DD/MM/YYYY, or DD-MM-YYYY)."""
+    cleaned = (raw_dob or "").strip()
+    if not cleaned:
+        return None
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+        try:
+            parsed = datetime.strptime(cleaned, fmt).date()
+            if parsed > date.today():
+                raise ValueError(f"Date of Birth '{cleaned}' cannot be in the future.")
+            return parsed
+        except ValueError as exc:
+            if "future" in str(exc):
+                raise
+            continue
+    raise ValueError(f"Invalid Date of Birth '{cleaned}'. Use YYYY-MM-DD (e.g., 1995-08-08).")
+
+
+def generate_csv_template(tournament: Optional[Tournament] = None) -> str:
     """
-    Generates a UTF-8 CSV template string with headers and sample rows.
+    Generates a UTF-8 CSV template string with headers and dynamic sample rows
+    (one example per category in the tournament, or 2 default rows if none).
     """
     output = io.StringIO()
     writer = csv.writer(output)
@@ -74,7 +127,8 @@ def generate_csv_template() -> str:
         "First Name",
         "Last Name",
         "Email",
-        "Phone Number",
+        "Mobile Number",
+        "Date of Birth",
         "Tournament Category",
         "Registration Type",
         "Doubles Partner Identifier",
@@ -82,12 +136,50 @@ def generate_csv_template() -> str:
         "Notes",
     ]
     writer.writerow(headers)
+
+    categories = (
+        sorted(tournament.categories, key=lambda c: c.id)
+        if tournament is not None and getattr(tournament, "categories", None)
+        else []
+    )
+
+    if categories:
+        for idx, category in enumerate(categories, start=1):
+            base_first, base_last, sample_dob = _SAMPLE_PLAYERS[(idx - 1) % len(_SAMPLE_PLAYERS)]
+            suffix = "" if idx <= len(_SAMPLE_PLAYERS) else f" {idx}"
+            first_name = f"{base_first}{suffix}"
+            last_name = base_last
+            email = f"player{idx}@example.com"
+            mobile = f"98765{10000 + idx}"
+
+            requires_partner = bool(getattr(category, "requires_partner_registration", False))
+            reg_type = "Doubles" if requires_partner else "Singles"
+            partner_val = f"Partner {idx}" if requires_partner else ""
+            note = "Example - Partner required" if requires_partner else "Example - Individual entry"
+
+            writer.writerow(
+                [
+                    first_name,
+                    last_name,
+                    email,
+                    mobile,
+                    sample_dob,
+                    sanitize_for_csv_injection(category.name),
+                    reg_type,
+                    partner_val,
+                    "Pro",
+                    sanitize_for_csv_injection(note),
+                ]
+            )
+        return output.getvalue()
+
     writer.writerow(
         [
             "Roger",
             "Federer",
             "roger@example.com",
             "9876543210",
+            "1981-08-08",
             "Men's Singles",
             "Singles",
             "",
@@ -101,6 +193,7 @@ def generate_csv_template() -> str:
             "Nadal",
             "rafael@example.com",
             "9876543211",
+            "1986-06-03",
             "Men's Doubles",
             "Doubles",
             "Carlos Alcaraz",
@@ -200,6 +293,7 @@ def validate_and_parse_csv(
         last_name = (row.get(mapping.get("last_name", "")) or "").strip()
         email = (row.get(mapping.get("email", "")) or "").strip()
         phone = (row.get(mapping.get("phone", "")) or "").strip()
+        dob_raw = (row.get(mapping.get("dob", "")) or "").strip()
         cat_name = (row.get(mapping.get("category", "")) or "").strip()
         reg_type = (row.get(mapping.get("registration_type", "")) or "").strip() or "Singles"
         partner = (row.get(mapping.get("doubles_partner", "")) or "").strip()
@@ -213,6 +307,7 @@ def validate_and_parse_csv(
             "full_name": f"{first_name} {last_name}".strip(),
             "email": email.lower() if email else "",
             "phone": phone,
+            "dob": dob_raw,
             "category_name": cat_name,
             "registration_type": reg_type,
             "doubles_partner": partner,
@@ -231,11 +326,20 @@ def validate_and_parse_csv(
             invalid_rows.append(row_data)
             continue
 
-        # 2. Email format validation if provided
+        # 2. Email & DOB format validation if provided
         if email and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
             row_data["error"] = f"Invalid email format: '{email}'."
             invalid_rows.append(row_data)
             continue
+
+        if dob_raw:
+            try:
+                parsed_dob = _parse_dob(dob_raw)
+                row_data["dob"] = parsed_dob.isoformat() if parsed_dob else ""
+            except ValueError as dob_err:
+                row_data["error"] = str(dob_err)
+                invalid_rows.append(row_data)
+                continue
 
         # 3. Category existence & status check
         category = categories_by_name.get(cat_name.lower())
@@ -386,6 +490,8 @@ def execute_import_batch(
                 full_name = row["full_name"]
                 email = row.get("email") or ""
                 phone = row.get("phone") or ""
+                dob_str = row.get("dob") or ""
+                parsed_dob = date.fromisoformat(dob_str) if dob_str else None
                 partner = row.get("doubles_partner") or None
                 notes = row.get("notes") or ""
                 level = row.get("player_level") or None
@@ -407,6 +513,7 @@ def execute_import_batch(
                         name=full_name,
                         email=email or None,
                         contact_number=phone or None,
+                        dob=parsed_dob,
                         skill_level=level,
                         bio=notes or None,
                         gender="Male"
@@ -416,6 +523,8 @@ def execute_import_batch(
                     )
                     db.session.add(player)
                     db.session.flush()
+                elif parsed_dob and not player.dob:
+                    player.dob = parsed_dob
 
                 # Build participant name
                 participant_display_name = full_name
@@ -435,6 +544,7 @@ def execute_import_batch(
                     name=participant_display_name,
                     email=email,
                     mobile=phone,
+                    dob=parsed_dob,
                     gender=player.gender,
                     partner_name=partner,
                     payment_status=imported_payment_status,

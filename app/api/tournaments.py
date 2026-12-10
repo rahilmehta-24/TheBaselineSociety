@@ -628,8 +628,9 @@ def download_api_csv_template(slug):
     from app.services.bulk_import_service import generate_csv_template
     from flask import Response
 
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     return Response(
-        generate_csv_template(),
+        generate_csv_template(tournament),
         mimetype="text/csv",
         headers={"Content-Disposition": f"attachment; filename=Template_{slug}.csv"},
     )

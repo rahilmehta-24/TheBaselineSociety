@@ -1142,7 +1142,7 @@
                                     Upload a CSV spreadsheet to bulk-register players. Valid rows can be imported independently of rejected rows.
                                 </p>
                             </div>
-                            <a href="{{ url_for('tournament.download_csv_template', slug=tournament.url_slug) }}" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600;">
+                            <a href="{{ url_for('tournament.download_csv_template', slug=tournament.url_slug) }}" data-turbo="false" download class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600;">
                                 <svg class="icon icon-xs"><use href="#icon-download"></use></svg> Download CSV Template
                             </a>
                         </div>
@@ -1153,7 +1153,7 @@
                             <div style="border: 2px dashed var(--border-color); border-radius: var(--radius-md); padding: 1.5rem; text-align: center; background: var(--bg-secondary);">
                                 <svg class="icon icon-lg" style="color: var(--text-muted); margin-bottom: 0.5rem;"><use href="#icon-upload"></use></svg>
                                 <div style="font-size: 0.9rem; font-weight: 600; color: var(--text-primary); margin-bottom: 0.25rem;">Choose a CSV file to validate and import</div>
-                                <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 1rem;">Supports .csv files up to 5MB (max 1,000 rows). Columns: First Name, Last Name, Email, Phone, Category, etc.</div>
+                                <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 1rem;">Supports .csv files up to 5MB (max 1,000 rows). Columns: First Name, Last Name, Email, Mobile Number, Date of Birth, Category, etc.</div>
                                 <div style="display: inline-flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; justify-content: center;">
                                     <input type="file" name="csv_file" accept=".csv" required style="font-size: 0.85rem;">
                                     <button type="submit" class="btn btn-primary" style="font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
@@ -1209,7 +1209,7 @@
                                 {% endif %}
 
                                 {% if active_batch.invalid_rows > 0 or active_batch.duplicate_rows > 0 %}
-                                <a href="{{ url_for('tournament.download_import_errors', slug=tournament.url_slug, batch_id=active_batch.id) }}" class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600;">
+                                <a href="{{ url_for('tournament.download_import_errors', slug=tournament.url_slug, batch_id=active_batch.id) }}" data-turbo="false" download class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 600;">
                                     <svg class="icon icon-xs"><use href="#icon-download"></use></svg> Download Error Report CSV
                                 </a>
                                 {% endif %}
@@ -1277,7 +1277,7 @@
                                         </td>
                                         <td style="padding: 0.5rem 0.75rem; text-align: right; white-space: nowrap;">
                                             {% if b.invalid_rows > 0 or b.duplicate_rows > 0 %}
-                                            <a href="{{ url_for('tournament.download_import_errors', slug=tournament.url_slug, batch_id=b.id) }}" class="btn btn-secondary btn-small" title="Download Error Report" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">
+                                            <a href="{{ url_for('tournament.download_import_errors', slug=tournament.url_slug, batch_id=b.id) }}" data-turbo="false" download class="btn btn-secondary btn-small" title="Download Error Report" style="padding: 0.25rem 0.5rem; font-size: 0.75rem;">
                                                 <svg class="icon icon-xs"><use href="#icon-download"></use></svg> Errors
                                             </a>
                                             {% endif %}

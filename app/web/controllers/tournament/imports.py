@@ -34,7 +34,7 @@ def download_csv_template(slug):
     from app.services.bulk_import_service import generate_csv_template
     from flask import Response
 
-    csv_data = generate_csv_template()
+    csv_data = generate_csv_template(tournament)
     return Response(
         csv_data,
         mimetype="text/csv",
