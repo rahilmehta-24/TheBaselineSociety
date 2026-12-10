@@ -118,7 +118,8 @@
                         <div class="tournament-meta tabular-nums">
                             <span class="meta-item">
                                 <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
-                                {{ tournament.participants|length }} entrants
+                                {% set people_count = tournament.unique_registered_people_count %}
+                                {{ people_count }} {{ 'player' if people_count == 1 else 'players' }} registered
                             </span>
                             <span class="meta-item">
                                 <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-calendar"></use></svg>

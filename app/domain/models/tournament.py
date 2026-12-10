@@ -84,6 +84,38 @@ class Tournament(db.Model):
         "TournamentSettings", backref="tournament", uselist=False, cascade="all, delete-orphan"
     )
 
+    @property
+    def unique_registered_people_count(self) -> int:
+        """Count unique individual people registered across all categories (pending + approved, including partners)."""
+        seen_keys: set[str] = set()
+
+        def _add_person(pid, mobile, name):
+            if pid:
+                seen_keys.add(f"pid:{pid}")
+                return
+            mob = (mobile or "").strip()
+            if mob:
+                seen_keys.add(f"mob:{mob}")
+                return
+            nm = (name or "").strip().lower()
+            if nm and nm not in ("tbd", "bye"):
+                seen_keys.add(f"name:{nm}")
+
+        for p in self.participants or []:
+            _add_person(p.player_id, p.mobile, p.name)
+            if p.player2_id or p.partner_name:
+                _add_person(p.player2_id, p.partner_mobile, p.partner_name)
+
+        for r in getattr(self, "registrations", None) or []:
+            if r.status in ("pending", "approved"):
+                p_mob = r.player.contact_number if r.player else None
+                p_name = r.player.name if r.player else None
+                _add_person(r.player_id, p_mob, p_name)
+                if r.player2_id or r.partner_name:
+                    _add_person(r.player2_id, r.partner_mobile, r.partner_name)
+
+        return len(seen_keys)
+
 
 class Category(db.Model):
     __tablename__ = "categories"

@@ -399,6 +399,81 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         self.assertIn("</strong> teams", paired_block)
         self.assertIn("</strong> players", singular_block)
 
+    def test_09_unique_registered_people_count_on_tournament_list(self):
+        """Tournament list shows unique registered people across categories (pending + approved, incl. partners)."""
+        from app.domain.models import Participant, Registration
+
+        t_count = Tournament(
+            name="Unique People Count Open",
+            url_slug="unique-people-count-open",
+            start_date=date(2026, 12, 20),
+            end_date=date(2026, 12, 22),
+            status="registration",
+            registration_status="OPEN",
+            has_categories=True,
+            user_id=self.admin.id,
+        )
+        db.session.add(t_count)
+        db.session.flush()
+
+        c1 = Category(tournament_id=t_count.id, name="Singles", format="single_elimination")
+        c2 = Category(tournament_id=t_count.id, name="Doubles", format="doubles_elimination")
+        c3 = Category(
+            tournament_id=t_count.id, name="Team Game", format="team_doubles_championship"
+        )
+        db.session.add_all([c1, c2, c3])
+        db.session.flush()
+
+        p_main = Player(name="Main Player", gender="Male", age_category="Open", contact_number="9000011111")
+        p_partner = Player(name="Partner Player", gender="Male", age_category="Open", contact_number="9000022222")
+        p_rejected = Player(name="Rejected Player", gender="Male", age_category="Open", contact_number="9000033333")
+        db.session.add_all([p_main, p_partner, p_rejected])
+        db.session.flush()
+
+        # 1 approved + 2 pending registrations for p_main (with p_partner in doubles), plus 1 rejected
+        db.session.add_all(
+            [
+                Participant(tournament_id=t_count.id, category_id=c1.id, player_id=p_main.id, name=p_main.name),
+                Registration(
+                    tournament_id=t_count.id,
+                    category_id=c2.id,
+                    user_id=self.admin.id,
+                    player_id=p_main.id,
+                    player2_id=p_partner.id,
+                    partner_name=p_partner.name,
+                    status="pending",
+                    amount_due=1000.0,
+                ),
+                Registration(
+                    tournament_id=t_count.id,
+                    category_id=c3.id,
+                    user_id=self.admin.id,
+                    player_id=p_main.id,
+                    status="pending",
+                    amount_due=600.0,
+                ),
+                Registration(
+                    tournament_id=t_count.id,
+                    category_id=c1.id,
+                    user_id=self.admin.id,
+                    player_id=p_rejected.id,
+                    status="rejected",
+                    amount_due=600.0,
+                ),
+            ]
+        )
+        db.session.commit()
+
+        # Only p_main and p_partner count -> 2 unique people (not 3 entries, not rejected)
+        self.assertEqual(t_count.unique_registered_people_count, 2)
+
+        client = self.app.test_client()
+        resp = client.get("/tournaments")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        card_block = html.split("Unique People Count Open")[1].split("View Tournament")[0]
+        self.assertIn("2 players registered", card_block)
+
 
 if __name__ == "__main__":
     unittest.main()
