@@ -980,6 +980,109 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         # Should render IST 24-hr format "Nov 30, 16:54" and not raw UTC "11:24"
         self.assertIn("Nov 30, 16:54", html)
 
+    def test_20_approve_grouped_categories_does_not_leak_partner_to_singles_or_team_game(self):
+        """Approving a grouped multi-category registration must not copy doubles partner onto Singles or Team Game."""
+        cat_singles = Category(
+            tournament_id=self.tournament.id,
+            name="Men's Singles",
+            format="single_elimination",
+            status="registration",
+        )
+        cat_doubles = Category(
+            tournament_id=self.tournament.id,
+            name="Men's DOUBLES - Knock Out",
+            format="doubles_elimination",
+            status="registration",
+        )
+        cat_team = Category(
+            tournament_id=self.tournament.id,
+            name="Surprise Doubles - Team Game",
+            format="team_doubles_championship",
+            status="registration",
+        )
+        db.session.add_all([cat_singles, cat_doubles, cat_team])
+        db.session.flush()
+
+        player = Player(
+            name="Sarang Adalja",
+            contact_number="9876543211",
+            gender="Male",
+            age_category="Open",
+        )
+        db.session.add(player)
+        db.session.flush()
+
+        r_singles = Registration(
+            tournament_id=self.tournament.id,
+            category_id=cat_singles.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=500.0,
+            payment_method="online",
+            payment_status="pending",
+        )
+        r_doubles = Registration(
+            tournament_id=self.tournament.id,
+            category_id=cat_doubles.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            partner_name="Krutarth Shah",
+            partner_mobile="9898039683",
+            status="pending",
+            amount_due=1000.0,
+            payment_method="online",
+            payment_status="pending",
+        )
+        r_team = Registration(
+            tournament_id=self.tournament.id,
+            category_id=cat_team.id,
+            user_id=self.admin.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=500.0,
+            payment_method="online",
+            payment_status="pending",
+        )
+        db.session.add_all([r_singles, r_doubles, r_team])
+        db.session.commit()
+
+        resp = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={
+                "action": "approve_registration",
+                "registration_ids": f"{r_singles.id},{r_doubles.id},{r_team.id}",
+                "partner_name": "Krutarth Shah",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+
+        p_singles = Participant.query.filter_by(
+            tournament_id=self.tournament.id, category_id=cat_singles.id, player_id=player.id
+        ).first()
+        p_doubles = Participant.query.filter_by(
+            tournament_id=self.tournament.id, category_id=cat_doubles.id, player_id=player.id
+        ).first()
+        p_team = Participant.query.filter_by(
+            tournament_id=self.tournament.id, category_id=cat_team.id, player_id=player.id
+        ).first()
+
+        self.assertIsNotNone(p_singles)
+        self.assertIsNone(p_singles.partner_name)
+        self.assertIsNone(p_singles.player2_id)
+        self.assertEqual(p_singles.name, "Sarang Adalja")
+
+        self.assertIsNotNone(p_doubles)
+        self.assertEqual(p_doubles.partner_name, "Krutarth Shah")
+        self.assertEqual(p_doubles.partner_mobile, "9898039683")
+        self.assertEqual(p_doubles.name, "Sarang Adalja / Krutarth Shah")
+
+        self.assertIsNotNone(p_team)
+        self.assertIsNone(p_team.partner_name)
+        self.assertIsNone(p_team.player2_id)
+        self.assertEqual(p_team.name, "Sarang Adalja")
+
 
 if __name__ == "__main__":
     unittest.main()
