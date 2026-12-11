@@ -521,8 +521,13 @@ def manage_tournament(slug):
                     if not reg or reg.status != "pending":
                         continue
 
-                    # If partner name provided in approval modal, update registration
-                    if modal_partner_name:
+                    # Only apply modal partner fields to categories that accept a doubles partner
+                    cat_accepts_partner = bool(
+                        not reg.category
+                        or reg.category.is_doubles
+                        or reg.category.requires_partner_registration
+                    )
+                    if modal_partner_name and cat_accepts_partner:
                         ok_p, clean_pname = validate_partner_name(
                             modal_partner_name,
                             primary_player_name=reg.player.name if reg.player else None,
@@ -1522,13 +1527,21 @@ def manage_tournament(slug):
             if participant.player_id:
                 player_id_alias[participant.player_id] = grp
 
-        is_doubles = bool(
-            (participant.category and participant.category.is_doubles)
-            or participant.partner_name
-            or (" / " in (participant.name or ""))
-        )
-        p2_display = participant.partner_name or (
-            participant.name.split("/")[1].strip() if "/" in (participant.name or "") else ""
+        if participant.category:
+            is_doubles = bool(participant.category.is_doubles)
+        else:
+            is_doubles = bool(participant.partner_name or (" / " in (participant.name or "")))
+        p2_display = (
+            (
+                participant.partner_name
+                or (
+                    participant.name.split("/")[1].strip()
+                    if "/" in (participant.name or "")
+                    else ""
+                )
+            )
+            if is_doubles
+            else ""
         )
         can_delete = bool(
             (not tournament.has_categories and tournament.status in ("setup", "registration"))

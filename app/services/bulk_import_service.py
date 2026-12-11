@@ -492,7 +492,11 @@ def execute_import_batch(
                 phone = row.get("phone") or ""
                 dob_str = row.get("dob") or ""
                 parsed_dob = date.fromisoformat(dob_str) if dob_str else None
-                partner = row.get("doubles_partner") or None
+                cat_accepts_partner = bool(
+                    getattr(category, "is_doubles", False)
+                    or getattr(category, "requires_partner_registration", False)
+                )
+                partner = (row.get("doubles_partner") or None) if cat_accepts_partner else None
                 notes = row.get("notes") or ""
                 level = row.get("player_level") or None
 
