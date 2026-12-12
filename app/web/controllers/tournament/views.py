@@ -840,6 +840,22 @@ def manage_tournament(slug):
                             db.session.add(p2_player)
                             db.session.flush()
 
+                    dup_participant = Participant.query.filter(
+                        Participant.tournament_id == tournament.id,
+                        Participant.category_id == category_id,
+                        db.or_(
+                            Participant.player_id == p1_player.id,
+                            Participant.player2_id == p1_player.id,
+                        ),
+                    ).first()
+                    if dup_participant:
+                        cat_label = target_category.name if target_category else tournament.name
+                        flash(
+                            f"The player has already registered for '{cat_label}' ({p1_name}). Duplicate entry is not allowed.",
+                            "error",
+                        )
+                        continue
+
                     display_name = f"{p1_name} / {p2_name}" if p2_name else p1_name
                     late_payment_method = (
                         request.form.get("payment_method", "online").strip().lower()

@@ -1122,3 +1122,76 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         self.assertIsNotNone(p2)
         self.assertEqual(p2.dob, date(1996, 5, 20))
         self.assertEqual(p2.player.dob, date(1996, 5, 20))
+
+    # -------------------------------------------------------------------------
+    # 30. Duplicate Category Registration Blocked Across Self-Reg & Manual Add
+    # -------------------------------------------------------------------------
+    def test_30_duplicate_category_registration_blocked_with_message(self):
+        tourn, cat_singles, _ = self._create_sample_tournament()
+        tourn.is_published = True
+        db.session.commit()
+
+        # 1) Guest registers for cat_singles (free category -> auto-approved)
+        guest_payload = {
+            "category_id": str(cat_singles.id),
+            "guest_name": "Karan Patel",
+            "guest_mobile": "9876599999",
+            "guest_email": "karan@example.com",
+            "guest_gender": "Male",
+            "guest_dob": "1999-03-10",
+            "payment_method": "free",
+            "academy_choice": "other",
+            "other_academy_name": "Ace Club",
+        }
+        resp1 = self.client.post(
+            f"/t/{tourn.url_slug}/register", data=guest_payload, follow_redirects=True
+        )
+        self.assertEqual(resp1.status_code, 200)
+        self.assertEqual(
+            Participant.query.filter_by(
+                tournament_id=tourn.id, category_id=cat_singles.id
+            ).count(),
+            1,
+        )
+
+        # 2) Guest attempts to register again for the same category -> blocked with message
+        resp2 = self.client.post(
+            f"/t/{tourn.url_slug}/register", data=guest_payload, follow_redirects=True
+        )
+        self.assertEqual(resp2.status_code, 200)
+        import html as html_lib
+
+        html2 = html_lib.unescape(resp2.get_data(as_text=True))
+        self.assertIn(
+            "The player has already registered for one or more selected categories", html2
+        )
+        self.assertIn(cat_singles.name, html2)
+        self.assertEqual(
+            Participant.query.filter_by(
+                tournament_id=tourn.id, category_id=cat_singles.id
+            ).count(),
+            1,
+        )
+
+        # 3) Organizer attempts manual add_participant for same player & category -> blocked
+        self._login(self.organizer.username)
+        resp3 = self.client.post(
+            f"/t/{tourn.url_slug}/manage",
+            data={
+                "action": "add_participant",
+                "participant_name": "Karan Patel",
+                "participant_mobile": "9876599999",
+                "participant_gender": "Male",
+                "category_id": str(cat_singles.id),
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp3.status_code, 200)
+        html3 = resp3.get_data(as_text=True)
+        self.assertIn("The player has already registered for", html3)
+        self.assertEqual(
+            Participant.query.filter_by(
+                tournament_id=tourn.id, category_id=cat_singles.id
+            ).count(),
+            1,
+        )

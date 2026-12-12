@@ -235,28 +235,21 @@ class ParticipantsExportAdapter:
                         player_to_category_ids[f"name_{p.name.strip().lower()}"]
                     )
 
-                # Build category badge list
+                # Build category badge list (scoped strictly to the current category section)
                 category_tags: List[Dict[str, Any]] = []
-                # Keep current category first, followed by others sorted by category ID
-                sorted_cat_ids = sorted(
-                    associated_cat_ids,
-                    key=lambda cid: (0 if cid == cat.id else 1, cid),
-                )
-
-                for cid in sorted_cat_ids:
-                    cat_obj = category_by_id.get(cid)
-                    if cat_obj:
-                        pal = cat_palette_map.get(cid, cls.TAG_PALETTES[0])
-                        category_tags.append(
-                            {
-                                "id": cid,
-                                "name": cat_obj.name,
-                                "bg": pal["bg"],
-                                "text": pal["text"],
-                                "border": pal["border"],
-                                "is_current": (cid == cat.id),
-                            }
-                        )
+                cat_obj = category_by_id.get(cat.id)
+                if cat_obj:
+                    pal = cat_palette_map.get(cat.id, cls.TAG_PALETTES[0])
+                    category_tags.append(
+                        {
+                            "id": cat.id,
+                            "name": cat_obj.name,
+                            "bg": pal["bg"],
+                            "text": pal["text"],
+                            "border": pal["border"],
+                            "is_current": True,
+                        }
+                    )
 
                 # Match registration for payment details if available
                 matching_reg = reg_by_cat_and_player.get((cat.id, p.player_id))
@@ -267,16 +260,25 @@ class ParticipantsExportAdapter:
                 seed_str = str(seed_val) if seed_val else ""
                 seed_display = f"#{seed_str}" if seed_str else ""
 
-                # Doubles / partner handling
-                is_doubles = bool(
-                    p.partner_name
-                    or p.player2_id
-                    or getattr(cat, "is_doubles", False)
-                )
-                partner_display = p.partner_name or ""
-                if not partner_display and "/" in p.name:
-                    parts = p.name.split("/", 1)
-                    partner_display = parts[1].strip()
+                # Doubles / partner handling strictly governed by category.is_doubles
+                is_doubles = bool(getattr(cat, "is_doubles", False))
+                if is_doubles:
+                    display_name = p.name
+                    partner_display = p.partner_name or ""
+                    if not partner_display and "/" in (p.name or ""):
+                        parts = p.name.split("/", 1)
+                        partner_display = parts[1].strip()
+                else:
+                    display_name = (
+                        p.player.name
+                        if (p.player and p.player.name)
+                        else (
+                            p.name.split("/")[0].strip()
+                            if "/" in (p.name or "")
+                            else (p.name or "")
+                        )
+                    )
+                    partner_display = ""
 
                 # Contact info
                 contact_mobile = p.mobile or (p.player.contact_number if p.player else "")
@@ -286,7 +288,7 @@ class ParticipantsExportAdapter:
                     {
                         "serial_number": idx + 1,
                         "id": p.id,
-                        "name": p.name,
+                        "name": display_name,
                         "partner_name": partner_display,
                         "is_doubles": is_doubles,
                         "seed": seed_str,
@@ -300,7 +302,7 @@ class ParticipantsExportAdapter:
                         "payment_is_paid": payment_badge["is_paid"],
                         "category_tags": category_tags,
                         "total_tags_count": len(category_tags),
-                        "group_name": (p.group.name if getattr(p, "group", None) else ""),
+                        "group_name": "",
                         "checked_in": bool(p.checked_in),
                     }
                 )
@@ -312,13 +314,6 @@ class ParticipantsExportAdapter:
             )
 
             group_summary = ""
-            if cat.format == "group_stage" or cat.has_group_stage:
-                if cat.num_groups and cat.qualifiers_per_group:
-                    group_summary = (
-                        f"{cat.num_groups} Groups · Top {cat.qualifiers_per_group} to Knockouts"
-                    )
-                elif cat.num_groups:
-                    group_summary = f"{cat.num_groups} Groups"
 
             processed_categories.append(
                 {

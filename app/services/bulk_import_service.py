@@ -412,6 +412,29 @@ def validate_and_parse_csv(
             duplicate_rows.append(row_data)
             continue
 
+        player_filters = [Player.name == row_data["full_name"]]
+        if email:
+            player_filters.append(Player.email == email)
+        if phone:
+            player_filters.append(Player.contact_number == phone)
+        matched_player = Player.query.filter(db.or_(*player_filters)).first()
+        if matched_player:
+            existing_reg = Registration.query.filter(
+                Registration.tournament_id == tournament.id,
+                Registration.category_id == category.id,
+                Registration.status.in_(("pending", "approved")),
+                db.or_(
+                    Registration.player_id == matched_player.id,
+                    Registration.player2_id == matched_player.id,
+                ),
+            ).first()
+            if existing_reg:
+                row_data["error"] = (
+                    f"Player '{row_data['full_name']}' is already registered/participating in '{category.name}'."
+                )
+                duplicate_rows.append(row_data)
+                continue
+
         valid_rows.append(row_data)
 
     # Compile error data for rejected rows (invalid + duplicate)

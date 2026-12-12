@@ -45,6 +45,32 @@ from app.web.controllers.tournament import tournament_bp
 from app.web.controllers.tournament.helpers import _user_can_access_internal_academy_tournament
 
 
+def _get_player_registered_category_ids(tournament_id, player_id):
+    """Return set of category IDs in which player_id already has a Participant or active Registration."""
+    if not player_id:
+        return set()
+    part_rows = (
+        db.session.query(Participant.category_id)
+        .filter(
+            Participant.tournament_id == tournament_id,
+            Participant.category_id.isnot(None),
+            db.or_(Participant.player_id == player_id, Participant.player2_id == player_id),
+        )
+        .all()
+    )
+    reg_rows = (
+        db.session.query(Registration.category_id)
+        .filter(
+            Registration.tournament_id == tournament_id,
+            Registration.category_id.isnot(None),
+            Registration.status.in_(("pending", "approved")),
+            db.or_(Registration.player_id == player_id, Registration.player2_id == player_id),
+        )
+        .all()
+    )
+    return {cid for (cid,) in part_rows} | {cid for (cid,) in reg_rows}
+
+
 @tournament_bp.route("/t/<slug>/register", methods=["GET", "POST"])
 @tournament_bp.route("/tournaments/<slug>/register", methods=["GET", "POST"])
 def register_for_tournament(slug):
@@ -418,6 +444,36 @@ def register_for_tournament(slug):
                 if participant_email and not new_player.email:
                     new_player.email = participant_email
 
+        # 2. DUPLICATE CATEGORY REGISTRATION GUARD
+        existing_cat_ids = _get_player_registered_category_ids(tournament.id, new_player.id)
+        duplicate_cats = []
+        for cat in selected_categories:
+            if cat.id in existing_cat_ids:
+                duplicate_cats.append(cat.name)
+                continue
+            contact_filters = []
+            if participant_mobile:
+                contact_filters.append(Participant.mobile == participant_mobile)
+            if participant_email:
+                contact_filters.append(
+                    db.func.lower(Participant.email) == participant_email.lower()
+                )
+            if contact_filters:
+                dup_contact = Participant.query.filter(
+                    Participant.tournament_id == tournament.id,
+                    Participant.category_id == cat.id,
+                    db.or_(*contact_filters),
+                ).first()
+                if dup_contact:
+                    duplicate_cats.append(cat.name)
+
+        if duplicate_cats:
+            flash(
+                f"The player has already registered for one or more selected categories ({', '.join(duplicate_cats)}). Duplicate entry is not allowed.",
+                "error",
+            )
+            return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
         # 3. AUTO PROFILE CREATION FOR DOUBLES PARTNERS
         partner_players = {}
         for cat_id, p_info in partners_data.items():
@@ -518,7 +574,7 @@ def register_for_tournament(slug):
                         f"Registration failed for {cat.name}: A player cannot partner with themselves in a doubles event.",
                         "error",
                     )
-                    return redirect(url_for("tournament.register_tournament", slug=slug))
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
                 if p2_id:
                     dup_reg = Participant.query.filter(
                         Participant.category_id == cat.id,
@@ -532,7 +588,7 @@ def register_for_tournament(slug):
                             f"Registration failed for {cat.name}: One or both players are already registered in this doubles event.",
                             "error",
                         )
-                        return redirect(url_for("tournament.register_tournament", slug=slug))
+                        return redirect(url_for("tournament.register_for_tournament", slug=slug))
 
             cat_fee = getattr(
                 cat,
@@ -633,6 +689,10 @@ def register_for_tournament(slug):
     if tournament.academy_id and getattr(tournament, "is_internal", False):
         default_academy_choice = str(tournament.academy_id)
 
+    registered_category_ids = (
+        _get_player_registered_category_ids(tournament.id, player.id) if player else set()
+    )
+
     return render_template(
         "tournament/register.html",
         tournament=tournament,
@@ -642,4 +702,5 @@ def register_for_tournament(slug):
         admin_telemetry=admin_telemetry,
         registered_academies=registered_academies,
         default_academy_choice=default_academy_choice,
+        registered_category_ids=registered_category_ids,
     )
