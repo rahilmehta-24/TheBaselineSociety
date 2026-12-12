@@ -30,7 +30,7 @@
                 </p>
             </div>
 
-            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.65rem;">
+            <div class="academy-hero-actions" style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.65rem;">
                 {% if current_user %}
                     {% if not is_member %}
                         {% if active_membership_elsewhere %}
@@ -72,7 +72,7 @@
 
     {% if is_member or can_manage %}
     <!-- Academy Coaching Hierarchy Summary Strip -->
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+    <div class="academy-stats-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
         <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem 1.15rem;">
             <div style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); font-weight: 700;">Head Coach / Owner</div>
             {% set hc_user = head_coaches[0].user if head_coaches else academy.owner %}
@@ -99,7 +99,7 @@
         </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.5rem; align-items: start;">
+    <div class="academy-main-grid" style="display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 1.5rem; align-items: start;">
         <!-- Announcements Column -->
         <div>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">

@@ -382,8 +382,16 @@ def view_tournament(slug):
         for category in tournament.categories:
             for participant in category.participants:
                 if participant.name not in player_stats:
+                    p_age = None
+                    if participant.player and getattr(participant.player, "age", None) is not None:
+                        p_age = participant.player.age
+                    elif getattr(participant, "dob", None):
+                        from app.services.utils.validation import calculate_age_from_dob
+
+                        p_age = calculate_age_from_dob(participant.dob)
                     player_stats[participant.name] = {
                         "name": participant.name,
+                        "age": p_age,
                         "categories": [],
                         "total_matches": 0,
                         "total_wins": 0,

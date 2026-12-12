@@ -510,14 +510,13 @@
         <div
             style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden;">
             <div style="overflow-x: auto;">
-                <table id="playerTable" class="data-table" style="width: 100%; border-collapse: collapse;">
+                <table id="playerTable" class="data-table player-registry-mobile-table" style="width: 100%; border-collapse: collapse;">
                     <thead>
                         <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-color);">
                             <th style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
                                 onclick="sortTable(0)">Player Name ↕</th>
-                            <th
-                                style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;">
-                                Categories</th>
+                            <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
+                                onclick="sortTable(1)">Age ↕</th>
                             <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
                                 onclick="sortTable(2)">Matches ↕</th>
                             <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
@@ -533,27 +532,21 @@
                         {% for player in player_registry %}
                         <tr class="player-row"
                             style="border-bottom: 1px solid var(--border-color); transition: background 0.2s;">
-                            <td style="padding: 1rem; font-weight: 600; color: var(--text-primary);">{{ player.name }}
+                            <td data-label="Player" class="pr-cell-name" style="padding: 1rem; font-weight: 600; color: var(--text-primary);">{{ player.name }}
                             </td>
-                            <td style="padding: 1rem;">
-                                {% for cat in player.categories %}
-                                <span
-                                    style="display: inline-block; background: var(--bg-secondary); color: var(--text-secondary); border: 1px solid var(--border-color); padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; margin-right: 0.5rem; margin-bottom: 0.25rem;">{{
-                                    cat }}</span>
-                                {% endfor %}
-                            </td>
-                            <td style="padding: 1rem; text-align: center; color: var(--text-primary);">{{
+                            <td data-label="Age" class="pr-cell-stat" style="padding: 1rem; text-align: center; color: var(--text-primary);">{{ player.age if player.age is not none else '—' }}</td>
+                            <td data-label="Matches" class="pr-cell-stat" style="padding: 1rem; text-align: center; color: var(--text-primary);">{{
                                 player.total_matches }}</td>
-                            <td style="padding: 1rem; text-align: center; color: var(--text-primary);">{{
+                            <td data-label="Wins" class="pr-cell-stat" style="padding: 1rem; text-align: center; color: var(--text-primary);">{{
                                 player.total_wins }}</td>
-                            <td style="padding: 1rem; text-align: center; color: var(--text-primary);">
+                            <td data-label="Win %" class="pr-cell-stat" style="padding: 1rem; text-align: center; color: var(--text-primary);">
                                 {% if player.total_matches > 0 %}
                                 {{ ((player.total_wins / player.total_matches) * 100)|round(1) }}%
                                 {% else %}
                                 0%
                                 {% endif %}
                             </td>
-                            <td style="padding: 1rem;">
+                            <td data-label="Best Placement" class="pr-cell-place" style="padding: 1rem;">
                                 {% if player.placements %}
                                 {% set best = player.placements[0] %}
                                 {% if best[0] == 'Champion' %}
