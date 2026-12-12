@@ -18,8 +18,8 @@
             {% for data in dashboard_data %}
             {% set player = data.player %}
             <div class="card" style="margin-bottom: 2rem;">
-                <div class="card-header" style="display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, var(--bg-card), var(--bg-secondary)); flex-wrap: wrap; gap: 1rem;">
-                    <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                <div class="card-header player-dashboard-header" style="display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, var(--bg-card), var(--bg-secondary)); flex-wrap: wrap; gap: 1rem;">
+                    <div class="player-header-identity" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                         <div class="avatar" style="width: 60px; height: 60px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; color: white; flex-shrink: 0;">
                             {{ player.name[:2]|upper }}
                         </div>
@@ -28,7 +28,7 @@
                             <p style="margin: 0; color: var(--text-muted); font-size: 0.9rem;">Reg No: <strong style="color: var(--accent-primary);">{{ player.registration_no or 'Pending' }}</strong></p>
                         </div>
                     </div>
-                    <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <div class="player-header-actions" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                         <a href="{{ url_for('player.view_player', player_id=player.id) }}" class="btn btn-secondary btn-small" style="display: inline-flex; align-items: center; gap: 0.35rem;">
                             <svg class="tp-icon" aria-hidden="true"><use href="#icon-eye"></use></svg> View Public Profile
                         </a>

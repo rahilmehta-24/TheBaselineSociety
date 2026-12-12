@@ -118,7 +118,7 @@
                 <form method="POST" action="{{ url_for('academy.members', slug=academy.url_slug) }}" style="display: flex; flex-direction: column; gap: 0.75rem;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="action" value="add_manual">
-                    <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.65rem;">
+                    <div class="academy-add-member-grid" style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 0.65rem;">
                         <input type="email" name="email" class="form-input" required placeholder="Registered user email">
                         <select name="role" class="form-input">
                             <option value="member">Player (Member)</option>
@@ -159,11 +159,11 @@
     <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow-sm);">
         <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
             <h3 style="margin: 0; font-size: 1.05rem; font-weight: 700;">Current Squad &amp; Coaching Staff ({{ roster_rows|length }})</h3>
-            <input type="text" id="rosterFilterInput" class="form-input" style="max-width: 260px;" placeholder="Filter by name, gender, coach..." oninput="filterRosterRows(this.value)">
+            <input type="text" id="rosterFilterInput" class="form-input roster-filter-input" style="max-width: 260px;" placeholder="Filter by name, gender, coach..." oninput="filterRosterRows(this.value)">
         </div>
 
         <div style="overflow-x: auto;">
-            <table class="data-table" style="width: 100%; border-collapse: collapse;">
+            <table class="data-table roster-mobile-table" style="width: 100%; border-collapse: collapse;">
                 <thead>
                     <tr style="background: var(--bg-secondary); border-bottom: 1px solid var(--border-color);">
                         <th style="padding: 0.7rem 1rem; text-align: left; font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted);">Name</th>
@@ -177,27 +177,27 @@
                     {% for row in roster_rows %}
                     {% set m = row.member %}
                     <tr class="roster-row" style="border-bottom: 1px solid var(--border-subtle); {{ 'background: rgba(201, 165, 92, 0.08);' if m.role in ['owner', 'head_coach'] else '' }}">
-                        <td style="padding: 0.75rem 1rem; font-weight: 700; color: var(--text-primary);">
+                        <td data-label="Name" class="rm-cell-name" style="padding: 0.75rem 1rem; font-weight: 700; color: var(--text-primary);">
                             {{ row.user.full_name or row.user.username }}
                             {% if m.user_id == academy.owner_id %}
                                 <span style="display: inline-block; margin-left: 0.3rem; font-size: 0.68rem; padding: 0.1rem 0.45rem; border-radius: 9999px; background: rgba(201,165,92,0.25); color: #7A5F1E;">Primary Lead</span>
                             {% endif %}
                         </td>
-                        <td style="padding: 0.75rem 1rem; font-size: 0.84rem; color: var(--text-secondary);">
+                        <td data-label="Details" class="rm-cell-meta" style="padding: 0.75rem 1rem; font-size: 0.84rem; color: var(--text-secondary);">
                             {{ row.gender or '—' }}
                             {% if row.dob %}
                                 &bull; {{ row.dob.strftime('%Y-%m-%d') }}
                                 (<strong>{{ row.age }} yrs</strong>{% if row.age_category %}, {{ row.age_category }}{% endif %})
                             {% endif %}
                         </td>
-                        <td style="padding: 0.75rem 1rem; font-size: 0.82rem; color: var(--text-secondary);">
+                        <td data-label="Contact" class="rm-cell-contact" style="padding: 0.75rem 1rem; font-size: 0.82rem; color: var(--text-secondary);">
                             {{ row.user.email }}
                             {% if row.player and row.player.contact_number %}
                                 <div style="color: var(--text-muted); font-size: 0.76rem;">{{ row.player.contact_number }}</div>
                             {% endif %}
                         </td>
-                        <td style="padding: 0.75rem 1rem;">
-                            <form method="POST" action="{{ url_for('academy.members', slug=academy.url_slug) }}" style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
+                        <td data-label="Role &amp; Coach" class="rm-cell-controls" style="padding: 0.75rem 1rem;">
+                            <form method="POST" action="{{ url_for('academy.members', slug=academy.url_slug) }}" class="rm-controls-form" style="display: flex; gap: 0.45rem; align-items: center; flex-wrap: wrap;">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <input type="hidden" name="action" value="update_member">
                                 <input type="hidden" name="member_id" value="{{ m.id }}">
@@ -224,7 +224,7 @@
                                 <button type="submit" class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;">Save</button>
                             </form>
                         </td>
-                        <td style="padding: 0.75rem 1rem; text-align: right;">
+                        <td data-label="Remove" class="rm-cell-remove" style="padding: 0.75rem 1rem; text-align: right;">
                             {% if m.user_id != academy.owner_id %}
                             <form method="POST" action="{{ url_for('academy.members', slug=academy.url_slug) }}" style="display: inline;" onsubmit="return confirm('Remove {{ row.user.full_name or row.user.username }} from {{ academy.name }}?');">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
