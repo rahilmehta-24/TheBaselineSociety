@@ -257,22 +257,26 @@
                 {% for cat in categories %}
                 {% set is_closed = (not cat.is_registration_open) or (cat.registration_status == 'CLOSED') %}
                 {% set is_full = cat.max_participants and (cat.participants|length >= cat.max_participants) %}
+                {% set is_already_registered = cat.id in (registered_category_ids or []) %}
                 {% set remaining_slots = (cat.max_participants - cat.participants|length) if cat.max_participants else
                 None %}
                 <label class="category-option-card"
-                    style="{% if is_closed or is_full %}opacity: 0.6; cursor: not-allowed;{% else %}cursor: pointer;{% endif %}">
+                    style="{% if is_closed or is_full or is_already_registered %}opacity: 0.6; cursor: not-allowed;{% else %}cursor: pointer;{% endif %}">
                     <input type="checkbox" name="category_id" value="{{ cat.id }}" data-name="{{ cat.name|lower }}"
                         data-is-doubles="{{ 'true' if cat.is_doubles else 'false' }}"
                         data-require-partner="{{ 'true' if cat.requires_partner_registration else 'false' }}"
                         data-fee="{{ cat.entry_fee or 0 }}" data-multiplier="{{ cat.fee_multiplier }}"
                         onchange="updateForm()"
                         style="margin-top: 0.2rem; width: 18px; height: 18px; accent-color: var(--accent-primary); cursor: pointer; flex-shrink: 0;"
-                        {% if is_closed or is_full %}disabled{% endif %}>
+                        {% if is_closed or is_full or is_already_registered %}disabled{% endif %}>
                     <div style="flex: 1; min-width: 0;">
                         <div
                             style="display: flex; align-items: flex-start; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.25rem; flex-wrap: wrap;">
                             <div class="category-option-name">{{ cat.name }}</div>
-                            {% if is_closed %}
+                            {% if is_already_registered %}
+                            <span
+                                style="font-size: 0.7rem; font-weight: 700; color: #0F3D2E; background: rgba(15, 61, 46, 0.12); padding: 0.1rem 0.45rem; border-radius: 9999px; flex-shrink: 0;">Already Registered</span>
+                            {% elif is_closed %}
                             <span
                                 style="font-size: 0.7rem; font-weight: 700; color: #ef4444; background: rgba(239, 68, 68, 0.1); padding: 0.1rem 0.4rem; border-radius: 9999px; flex-shrink: 0;">Closed</span>
                             {% elif is_full %}
