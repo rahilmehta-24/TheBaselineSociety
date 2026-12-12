@@ -400,7 +400,7 @@ def export_participants_pdf(slug):
         .filter(Registration.tournament_id == tournament.id)
         .first()
     )
-    cache_key = f"participants_pdf_{tournament.url_slug}_{p_stats[0]}_{p_stats[1]}_{reg_stats[0]}_{reg_stats[1]}"
+    cache_key = f"participants_pdf_v2_{tournament.url_slug}_{p_stats[0]}_{p_stats[1]}_{reg_stats[0]}_{reg_stats[1]}"
 
     cached_pdf = (
         None if current_app.config.get("TESTING") else DrawPdfService.get_cached_pdf(cache_key)

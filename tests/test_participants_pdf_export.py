@@ -279,13 +279,9 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
             self.assertEqual(liam_row["payment_label"], "Online - Paid")
             self.assertNotIn("UPI_TXN_SECRET", liam_row["payment_label"])
 
-            # Liam should have tags for all 4 categories!
+            # Liam's row in Boys U-14 Singles should only display that category's tag
             tag_names = [t["name"] for t in liam_row["category_tags"]]
-            self.assertEqual(len(tag_names), 4)
-            self.assertIn("Boys U-14 Singles", tag_names)
-            self.assertIn("Boys U-16 Singles", tag_names)
-            self.assertIn("Boys U-18 Singles", tag_names)
-            self.assertIn("Mens Doubles", tag_names)
+            self.assertEqual(tag_names, ["Boys U-14 Singles"])
 
             # Noah row should have 1 category tag and 'Cash - Paid'
             noah_row = next(p for p in u14_cat["participants"] if p["name"] == "Noah Smith")
@@ -388,6 +384,125 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
             self.assertEqual(Participant.query.count(), p_count_before)
             self.assertEqual(Registration.query.count(), r_count_before)
             self.assertEqual(Category.query.count(), c_count_before)
+
+    def test_10_category_isolation_and_no_group_labels(self):
+        """Singles & Surprise Doubles hide partner names; group_name & group_summary are omitted."""
+        from app.domain.models import Group
+
+        with self.app.app_context():
+            t = Tournament(
+                name="Blossom Roster Test",
+                url_slug="blossom-roster-test",
+                user_id=self.organizer_id,
+                status="registration",
+            )
+            db.session.add(t)
+            db.session.flush()
+
+            c_singles = Category(
+                tournament_id=t.id,
+                name="Men's Singles",
+                format="single_elimination",
+                entry_fee=600.0,
+            )
+            c_doubles = Category(
+                tournament_id=t.id,
+                name="Men's DOUBLES - Knock Out",
+                format="doubles_elimination",
+                entry_fee=500.0,
+            )
+            c_surprise = Category(
+                tournament_id=t.id,
+                name="Surprise Doubles - Team Game",
+                format="team_doubles_championship",
+                entry_fee=600.0,
+            )
+            c_rr = Category(
+                tournament_id=t.id,
+                name="U10 Round Robin",
+                format="round_robin",
+                has_group_stage=True,
+                num_groups=3,
+                qualifiers_per_group=2,
+                entry_fee=600.0,
+            )
+            db.session.add_all([c_singles, c_doubles, c_surprise, c_rr])
+            db.session.flush()
+
+            grp = Group(category_id=c_surprise.id, name="Group A")
+            db.session.add(grp)
+            db.session.flush()
+
+            p1 = Player(name="Rahil Mehta", gender="Male", age_category="Open")
+            db.session.add(p1)
+            db.session.flush()
+
+            # Simulate legacy polluted rows with partner_name and " / Tapan Patel" on Singles & Surprise Doubles
+            ps = Participant(
+                tournament_id=t.id,
+                category_id=c_singles.id,
+                player_id=p1.id,
+                name="Rahil Mehta / Tapan Patel",
+                partner_name="Tapan Patel",
+            )
+            pd = Participant(
+                tournament_id=t.id,
+                category_id=c_doubles.id,
+                player_id=p1.id,
+                name="Rahil Mehta / Tapan Patel",
+                partner_name="Tapan Patel",
+            )
+            pt = Participant(
+                tournament_id=t.id,
+                category_id=c_surprise.id,
+                player_id=p1.id,
+                group_id=grp.id,
+                name="Rahil Mehta / Tapan Patel",
+                partner_name="Tapan Patel",
+            )
+            pr = Participant(
+                tournament_id=t.id,
+                category_id=c_rr.id,
+                player_id=p1.id,
+                group_id=grp.id,
+                name="Rahil Mehta",
+            )
+            db.session.add_all([ps, pd, pt, pr])
+            db.session.commit()
+
+            data = ParticipantsExportAdapter.adapt(t)
+            by_name = {c["name"]: c for c in data["categories"]}
+
+            # Men's Singles: individual name only, no partner, single tag
+            s_row = by_name["Men's Singles"]["participants"][0]
+            self.assertEqual(s_row["name"], "Rahil Mehta")
+            self.assertFalse(s_row["is_doubles"])
+            self.assertEqual(s_row["partner_name"], "")
+            self.assertEqual([tg["name"] for tg in s_row["category_tags"]], ["Men's Singles"])
+
+            # Men's DOUBLES: pair name & partner preserved, single tag
+            d_row = by_name["Men's DOUBLES - Knock Out"]["participants"][0]
+            self.assertEqual(d_row["name"], "Rahil Mehta / Tapan Patel")
+            self.assertTrue(d_row["is_doubles"])
+            self.assertEqual(d_row["partner_name"], "Tapan Patel")
+            self.assertEqual(
+                [tg["name"] for tg in d_row["category_tags"]], ["Men's DOUBLES - Knock Out"]
+            )
+
+            # Surprise Doubles: individual name only, no partner, no group_name
+            t_row = by_name["Surprise Doubles - Team Game"]["participants"][0]
+            self.assertEqual(t_row["name"], "Rahil Mehta")
+            self.assertFalse(t_row["is_doubles"])
+            self.assertEqual(t_row["partner_name"], "")
+            self.assertEqual(t_row["group_name"], "")
+            self.assertEqual(
+                [tg["name"] for tg in t_row["category_tags"]], ["Surprise Doubles - Team Game"]
+            )
+
+            # Round Robin: no group_name and no group_summary
+            rr_cat = by_name["U10 Round Robin"]
+            self.assertEqual(rr_cat["group_summary"], "")
+            self.assertEqual(rr_cat["participants"][0]["group_name"], "")
 
 
 if __name__ == "__main__":
