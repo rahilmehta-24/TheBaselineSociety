@@ -142,7 +142,9 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
             },
         }
         for size, expected_map in exact_tables.items():
-            _, _, players = self._make_players(size, seed_count=len(expected_map), prefix=f"EX{size}")
+            _, _, players = self._make_players(
+                size, seed_count=len(expected_map), prefix=f"EX{size}"
+            )
             plan = generate_draw_plan(
                 players, draw_size=size, seed_count=len(expected_map), rng_seed=f"EXACT-{size}"
             )
@@ -442,8 +444,12 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
             3: SimpleNamespace(id=3, seed=3, group_id=101),  # Seed 3 (slot 4, Match 2 p2)
             4: SimpleNamespace(id=4, seed=4, group_id=102),  # Seed 4 (slot 5, Match 3 p1)
             5: SimpleNamespace(id=5, seed=None, group_id=102),  # Match 1 p2 (vs Seed 1)
-            6: SimpleNamespace(id=6, seed=None, group_id=101),  # Match 2 p1 (vs Seed 3 -> COLLISION!)
-            7: SimpleNamespace(id=7, seed=None, group_id=102),  # Match 3 p2 (vs Seed 4 -> COLLISION!)
+            6: SimpleNamespace(
+                id=6, seed=None, group_id=101
+            ),  # Match 2 p1 (vs Seed 3 -> COLLISION!)
+            7: SimpleNamespace(
+                id=7, seed=None, group_id=102
+            ),  # Match 3 p2 (vs Seed 4 -> COLLISION!)
             8: SimpleNamespace(id=8, seed=None, group_id=101),  # Match 4 p1 (vs Seed 2)
         }
         matches = [
@@ -546,7 +552,11 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
             self.assertFalse(match.is_bye)
             self.assertEqual(match.status, "pending")
             self.assertIsNone(match.winner_id)
-            opp_id = match.participant2_id if match.participant1_id == late_p.id else match.participant1_id
+            opp_id = (
+                match.participant2_id
+                if match.participant1_id == late_p.id
+                else match.participant1_id
+            )
             opp = db.session.get(Participant, opp_id)
             opp_seeds_order.append(opp.manual_seed)
 

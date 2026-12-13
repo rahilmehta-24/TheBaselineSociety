@@ -227,7 +227,9 @@ def export_order_of_play_pdf(slug):
         .filter(Match.tournament_id == tournament.id)
         .first()
     )
-    court_part = slugify(selected_court, separator="-", lowercase=False) if selected_court else "all"
+    court_part = (
+        slugify(selected_court, separator="-", lowercase=False) if selected_court else "all"
+    )
     cache_key = f"oop_pdf_{tournament.url_slug}_{date_part}_{court_part}_{session_filter}_{oop_stats[0]}_{oop_stats[1]}_{oop_stats[2]}_{oop_stats[3]}"
 
     cached_pdf = (

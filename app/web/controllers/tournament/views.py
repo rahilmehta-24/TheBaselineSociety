@@ -1140,7 +1140,9 @@ def manage_tournament(slug):
                 new_closes_at = parse_datetime_safe(reg_closes_str) if reg_closes_str else None
                 if not new_closes_at:
                     flash("Please select a valid new registration deadline.", "error")
-                    return redirect(url_for("tournament.manage_tournament", slug=slug) + "#settings")
+                    return redirect(
+                        url_for("tournament.manage_tournament", slug=slug) + "#settings"
+                    )
 
                 tz_offset = request.form.get("tz_offset", type=int)
                 if tz_offset is not None:
@@ -1413,7 +1415,9 @@ def manage_tournament(slug):
                 if "name" in request.form:
                     raw_t_name = request.form.get("name", "").strip()
                     if raw_t_name:
-                        ok_tn, clean_t_name = validate_name(raw_t_name, field_name="Tournament Name")
+                        ok_tn, clean_t_name = validate_name(
+                            raw_t_name, field_name="Tournament Name"
+                        )
                         if not ok_tn:
                             flash(clean_t_name, "error")
                             return redirect(
@@ -1424,11 +1428,16 @@ def manage_tournament(slug):
                 if "logo" in request.files:
                     logo_file = request.files.get("logo")
                     if logo_file and logo_file.filename:
-                        new_logo_url, logo_err = save_uploaded_logo(logo_file)
-                        if logo_err:
-                            flash(logo_err, "warning")
-                        elif new_logo_url:
-                            tournament.logo_url = new_logo_url
+                        from app.services.utils.uploads import save_uploaded_logo
+
+                        try:
+                            new_logo_url = save_uploaded_logo(
+                                logo_file, subfolder="tournaments/logos"
+                            )
+                            if new_logo_url:
+                                tournament.logo_url = new_logo_url
+                        except ValueError as e:
+                            flash(str(e), "warning")
 
                 if "is_published_present" in request.form:
                     tournament.is_published = request.form.get("is_published") == "on"

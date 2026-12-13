@@ -104,7 +104,9 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
             age_category="Open",
             is_registration_open=True,
         )
-        db.session.add_all([cls.cat_group_stage, cls.cat_tdc, cls.cat_se_singular, cls.cat_se_paired])
+        db.session.add_all(
+            [cls.cat_group_stage, cls.cat_tdc, cls.cat_se_singular, cls.cat_se_paired]
+        )
         db.session.commit()
 
     @classmethod
@@ -198,9 +200,7 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
             self.assertEqual(resp.status_code, 201, resp.get_json())
             data = resp.get_json()
             self.assertTrue(data["success"])
-            reg = Registration.query.filter_by(
-                category_id=cat.id, player_id=self.player.id
-            ).first()
+            reg = Registration.query.filter_by(category_id=cat.id, player_id=self.player.id).first()
             self.assertIsNotNone(reg)
             self.assertEqual(reg.amount_due, 700.0)
 
@@ -424,16 +424,27 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         db.session.add_all([c1, c2, c3])
         db.session.flush()
 
-        p_main = Player(name="Main Player", gender="Male", age_category="Open", contact_number="9000011111")
-        p_partner = Player(name="Partner Player", gender="Male", age_category="Open", contact_number="9000022222")
-        p_rejected = Player(name="Rejected Player", gender="Male", age_category="Open", contact_number="9000033333")
+        p_main = Player(
+            name="Main Player", gender="Male", age_category="Open", contact_number="9000011111"
+        )
+        p_partner = Player(
+            name="Partner Player", gender="Male", age_category="Open", contact_number="9000022222"
+        )
+        p_rejected = Player(
+            name="Rejected Player", gender="Male", age_category="Open", contact_number="9000033333"
+        )
         db.session.add_all([p_main, p_partner, p_rejected])
         db.session.flush()
 
         # 1 approved + 2 pending registrations for p_main (with p_partner in doubles), plus 1 rejected
         db.session.add_all(
             [
-                Participant(tournament_id=t_count.id, category_id=c1.id, player_id=p_main.id, name=p_main.name),
+                Participant(
+                    tournament_id=t_count.id,
+                    category_id=c1.id,
+                    player_id=p_main.id,
+                    name=p_main.name,
+                ),
                 Registration(
                     tournament_id=t_count.id,
                     category_id=c2.id,
