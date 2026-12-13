@@ -1410,6 +1410,57 @@ def manage_tournament(slug):
                         tournament.academy_id = None
                         tournament.is_internal = False
 
+                if "name" in request.form:
+                    raw_t_name = request.form.get("name", "").strip()
+                    if raw_t_name:
+                        ok_tn, clean_t_name = validate_name(raw_t_name, field_name="Tournament Name")
+                        if not ok_tn:
+                            flash(clean_t_name, "error")
+                            return redirect(
+                                url_for("tournament.manage_tournament", slug=slug) + "#settings"
+                            )
+                        tournament.name = clean_t_name
+
+                if "logo" in request.files:
+                    logo_file = request.files.get("logo")
+                    if logo_file and logo_file.filename:
+                        new_logo_url, logo_err = save_uploaded_logo(logo_file)
+                        if logo_err:
+                            flash(logo_err, "warning")
+                        elif new_logo_url:
+                            tournament.logo_url = new_logo_url
+
+                if "is_published_present" in request.form:
+                    tournament.is_published = request.form.get("is_published") == "on"
+
+                if "registration_status" in request.form:
+                    reg_st = request.form.get("registration_status", "").strip().upper()
+                    if reg_st in ("DRAFT", "UPCOMING", "OPEN", "CLOSED"):
+                        tournament.registration_status = reg_st
+
+                tz_offset = request.form.get("tz_offset", type=int)
+                if "registration_opens_at" in request.form:
+                    raw_opens = request.form.get("registration_opens_at", "").strip()
+                    if raw_opens:
+                        opens_dt = parse_datetime_safe(raw_opens)
+                        if opens_dt:
+                            if tz_offset is not None:
+                                opens_dt = opens_dt + timedelta(minutes=tz_offset)
+                            tournament.registration_opens_at = opens_dt
+                    else:
+                        tournament.registration_opens_at = None
+
+                if "registration_closes_at" in request.form:
+                    raw_closes = request.form.get("registration_closes_at", "").strip()
+                    if raw_closes:
+                        closes_dt = parse_datetime_safe(raw_closes)
+                        if closes_dt:
+                            if tz_offset is not None:
+                                closes_dt = closes_dt + timedelta(minutes=tz_offset)
+                            tournament.registration_closes_at = closes_dt
+                    else:
+                        tournament.registration_closes_at = None
+
                 if "payment_upi_id" in request.form:
                     upi_val = request.form.get("payment_upi_id", "").strip()
                     if upi_val:
