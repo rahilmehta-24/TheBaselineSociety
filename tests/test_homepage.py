@@ -38,7 +38,9 @@ class HomepageTestCase(unittest.TestCase):
     def tearDown(self):
         db.session.rollback()
 
-    def _create_tournament_with_players(self, name="Club Open", slug="club-open", is_internal=False):
+    def _create_tournament_with_players(
+        self, name="Club Open", slug="club-open", is_internal=False
+    ):
         t = Tournament(
             name=name,
             url_slug=slug,

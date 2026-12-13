@@ -1148,9 +1148,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         )
         self.assertEqual(resp1.status_code, 200)
         self.assertEqual(
-            Participant.query.filter_by(
-                tournament_id=tourn.id, category_id=cat_singles.id
-            ).count(),
+            Participant.query.filter_by(tournament_id=tourn.id, category_id=cat_singles.id).count(),
             1,
         )
 
@@ -1167,9 +1165,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         )
         self.assertIn(cat_singles.name, html2)
         self.assertEqual(
-            Participant.query.filter_by(
-                tournament_id=tourn.id, category_id=cat_singles.id
-            ).count(),
+            Participant.query.filter_by(tournament_id=tourn.id, category_id=cat_singles.id).count(),
             1,
         )
 
@@ -1190,8 +1186,6 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         html3 = resp3.get_data(as_text=True)
         self.assertIn("The player has already registered for", html3)
         self.assertEqual(
-            Participant.query.filter_by(
-                tournament_id=tourn.id, category_id=cat_singles.id
-            ).count(),
+            Participant.query.filter_by(tournament_id=tourn.id, category_id=cat_singles.id).count(),
             1,
         )

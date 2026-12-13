@@ -1044,9 +1044,33 @@
                             </p>
                         </div>
 
-                        <form method="POST">
+                        <form method="POST" enctype="multipart/form-data" onsubmit="const tz = this.querySelector('input[name=tz_offset]'); if (tz) tz.value = new Date().getTimezoneOffset();">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="action" value="update_description">
+                            <input type="hidden" name="tz_offset" value="">
+                            <input type="hidden" name="is_published_present" value="1">
+
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                                <div>
+                                    <label for="manage_tournament_name" class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-primary);">
+                                        Tournament Name *
+                                    </label>
+                                    <input type="text" id="manage_tournament_name" name="name" class="form-input" maxlength="100" required
+                                        value="{{ tournament.name }}" style="width: 100%; padding: 0.45rem;">
+                                </div>
+                                <div>
+                                    <label for="manage_tournament_logo" class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-primary);">
+                                        Tournament Logo (Optional)
+                                    </label>
+                                    <input type="file" id="manage_tournament_logo" name="logo" class="form-input" accept="image/*" style="width: 100%; padding: 0.35rem; font-size: 0.82rem;">
+                                    {% if tournament.logo_url %}
+                                    <div style="margin-top: 0.35rem; display: flex; align-items: center; gap: 0.5rem;">
+                                        <img src="{{ tournament.logo_url }}" alt="Current logo" style="height: 28px; width: auto; border-radius: 4px; border: 1px solid var(--border-color);">
+                                        <span style="font-size: 0.72rem; color: var(--text-muted);">Current logo</span>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </div>
                             
                             <div style="margin-bottom: 1rem;">
                                 <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-primary);">
@@ -1096,6 +1120,37 @@
                                     <input type="text" id="manage_payment_upi" name="payment_upi_id" class="form-input"
                                         value="{{ tournament.payment_upi_id or '' }}" placeholder="e.g. yourname@okhdfcbank" style="width: 100%; padding: 0.45rem;">
                                     <small style="display: block; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.74rem;">Optional for free tournaments; required for players to pay online.</small>
+                                </div>
+                                <div>
+                                    <label for="manage_registration_status" class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-primary);">
+                                        Registration Status
+                                    </label>
+                                    <select id="manage_registration_status" name="registration_status" class="form-input" style="width: 100%; padding: 0.45rem;">
+                                        <option value="DRAFT" {{ 'selected' if tournament.registration_status == 'DRAFT' else '' }}>Draft (Hidden)</option>
+                                        <option value="UPCOMING" {{ 'selected' if tournament.registration_status == 'UPCOMING' else '' }}>Upcoming</option>
+                                        <option value="OPEN" {{ 'selected' if tournament.registration_status == 'OPEN' else '' }}>Open</option>
+                                        <option value="CLOSED" {{ 'selected' if tournament.registration_status == 'CLOSED' else '' }}>Closed</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="manage_reg_opens_at" class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-primary);">
+                                        Registration Opens At
+                                    </label>
+                                    <input type="datetime-local" id="manage_reg_opens_at" name="registration_opens_at" class="form-input"
+                                        value="{{ tournament.registration_opens_at.strftime('%Y-%m-%dT%H:%M') if tournament.registration_opens_at else '' }}" style="width: 100%; padding: 0.45rem;">
+                                </div>
+                                <div>
+                                    <label for="manage_reg_closes_at" class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-primary);">
+                                        Registration Closes At
+                                    </label>
+                                    <input type="datetime-local" id="manage_reg_closes_at" name="registration_closes_at" class="form-input"
+                                        value="{{ tournament.registration_closes_at.strftime('%Y-%m-%dT%H:%M') if tournament.registration_closes_at else '' }}" style="width: 100%; padding: 0.45rem;">
+                                </div>
+                                <div style="display: flex; align-items: center; padding-top: 1.25rem;">
+                                    <label style="display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.84rem; font-weight: 600; color: var(--text-primary); cursor: pointer;">
+                                        <input type="checkbox" name="is_published" {{ 'checked' if tournament.is_published is not false else '' }}>
+                                        <span>Publish Tournament Publicly</span>
+                                    </label>
                                 </div>
                             </div>
 

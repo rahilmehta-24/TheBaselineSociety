@@ -296,9 +296,7 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         superadmin = self._create_user("sa_tourn", "sa_tourn@test.com", role="superadmin")
         self._create_user("hc_vikram", "vikram.hc@test.com", role="user", full_name="Vikram")
         acad_member = self._create_user("acad_kid", "kid@test.com", role="user", full_name="Kabir")
-        self._create_user(
-            "outsider_x", "out@test.com", role="user", full_name="Outsider"
-        )
+        self._create_user("outsider_x", "out@test.com", role="user", full_name="Outsider")
         db.session.commit()
 
         acad = create_academy_directly(

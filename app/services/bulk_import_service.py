@@ -155,7 +155,9 @@ def generate_csv_template(tournament: Optional[Tournament] = None) -> str:
             requires_partner = bool(getattr(category, "requires_partner_registration", False))
             reg_type = "Doubles" if requires_partner else "Singles"
             partner_val = f"Partner {idx}" if requires_partner else ""
-            note = "Example - Partner required" if requires_partner else "Example - Individual entry"
+            note = (
+                "Example - Partner required" if requires_partner else "Example - Individual entry"
+            )
 
             writer.writerow(
                 [
@@ -371,7 +373,8 @@ def validate_and_parse_csv(
         # 5. Doubles validation
         needs_partner = bool(getattr(category, "requires_partner_registration", False)) or (
             "doubles" in reg_type.lower()
-            and (category.format or "").lower() not in getattr(category, "INDIVIDUAL_TEAM_FORMATS", ())
+            and (category.format or "").lower()
+            not in getattr(category, "INDIVIDUAL_TEAM_FORMATS", ())
         )
         if needs_partner:
             if not partner:

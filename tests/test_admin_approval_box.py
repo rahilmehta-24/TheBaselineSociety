@@ -1107,6 +1107,56 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertIsNotNone(self.tournament.registration_closes_at)
         self.assertEqual(self.tournament.registration_status, "OPEN")
 
+    def test_22_manage_tournament_and_category_settings_parity(self):
+        """Manage Tournament and Manage Category settings can update all Create-form fields."""
+        # 1) Tournament Settings parity
+        resp_t = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={
+                "action": "update_description",
+                "name": "Updated Summer Open",
+                "registration_status": "UPCOMING",
+                "registration_opens_at": "2026-12-15T09:00",
+                "registration_closes_at": "2026-12-22T18:00",
+                "is_published_present": "1",
+                "is_published": "on",
+                "tz_offset": "-330",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_t.status_code, 200)
+        db.session.refresh(self.tournament)
+        self.assertEqual(self.tournament.name, "Updated Summer Open")
+        self.assertEqual(self.tournament.registration_status, "UPCOMING")
+        self.assertIsNotNone(self.tournament.registration_opens_at)
+        self.assertIsNotNone(self.tournament.registration_closes_at)
+        self.assertTrue(self.tournament.is_published)
+
+        # 2) Category Settings parity
+        resp_c = self.client.post(
+            f"/tournaments/{self.tournament.url_slug}/categories/{self.category.id}/manage",
+            data={
+                "action": "update_settings",
+                "name": "Boys U14 Singles",
+                "max_participants": "32",
+                "entry_fee": "750",
+                "gender": "Boys",
+                "age_category": "U14",
+                "require_partner_present": "1",
+                "require_partner_on_registration": "1",
+                "format": "single_elimination",
+                "sub_format": "singles",
+                "scoring_format": "games",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_c.status_code, 200)
+        db.session.refresh(self.category)
+        self.assertEqual(self.category.name, "Boys U14 Singles")
+        self.assertEqual(self.category.gender, "Boys")
+        self.assertEqual(self.category.age_category, "U14")
+        self.assertTrue(self.category.require_partner_on_registration)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -351,6 +351,27 @@
                     </div>
                 </div>
 
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
+                    <div class="form-group" style="margin: 0;">
+                        <label for="manage_cat_gender" class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Division Gender</label>
+                        <select id="manage_cat_gender" name="gender" class="form-input" style="width: 100%;" onchange="const ac = document.getElementById('manage_cat_age_wrap'); if(ac) ac.style.display = this.value === 'Mix' ? 'none' : 'block';">
+                            <option value="Boys" {{ 'selected' if category.gender == 'Boys' else '' }}>Boys</option>
+                            <option value="Girls" {{ 'selected' if category.gender == 'Girls' else '' }}>Girls</option>
+                            <option value="Mens" {{ 'selected' if category.gender == 'Mens' else '' }}>Men's</option>
+                            <option value="Womens" {{ 'selected' if category.gender == 'Womens' else '' }}>Women's</option>
+                            <option value="Mix" {{ 'selected' if category.gender == 'Mix' else '' }}>Mixed / Open</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="manage_cat_age_wrap" style="margin: 0; display: {{ 'none' if category.gender == 'Mix' else 'block' }};">
+                        <label for="manage_cat_age" class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Age Category</label>
+                        <select id="manage_cat_age" name="age_category" class="form-input" style="width: 100%;">
+                            {% for ac in ['U8', 'U10', 'U12', 'U14', 'U16', 'U18', 'Open', 'Unspecified'] %}
+                            <option value="{{ ac }}" {{ 'selected' if category.age_category == ac else '' }}>{{ ac }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
                 {% if category.status == 'setup' %}
                 <div class="form-group" style="margin: 0;">
                     <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Competition Format *</label>
@@ -376,6 +397,14 @@
                             </label>
                         </div>
                     </div>
+                </div>
+
+                <div id="manage-doubles-partner-policy" style="display: {% if category.format == 'doubles_elimination' %}block{% else %}none{% endif %};">
+                    <input type="hidden" name="require_partner_present" value="1">
+                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                        <input type="checkbox" name="require_partner_on_registration" value="1" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.require_partner_on_registration %}checked{% endif %}>
+                        <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Require Doubles Partner at Registration</span>
+                    </label>
                 </div>
 
                 <div class="form-group" id="scoring-format-container" style="margin: 0; display: {% if category.format == 'group_stage' %}none{% else %}block{% endif %};">
@@ -512,6 +541,25 @@
                     {% set structure_next_target = 'manage' %}
                     {% include "components/group_structure_recommender.html" %}
                     {% endif %}
+                    {% if category.format in ['round_robin', 'doubles_round_robin'] %}
+                    <div class="form-group" style="margin: 0;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" name="has_knockout_stage" id="has_knockout_stage" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.qualifiers_per_group and category.qualifiers_per_group > 0 %}checked{% endif %}>
+                            <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Include Knockout Stage after Round Robin</span>
+                        </label>
+                    </div>
+                    {% endif %}
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Group Structure Mode</label>
+                        <div style="display: flex; gap: 1.5rem;">
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
+                                <input type="radio" name="group_structure_mode" value="auto" {{ 'checked' if category.group_structure_mode == 'auto' else '' }}> Auto-Recommend
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
+                                <input type="radio" name="group_structure_mode" value="manual" {{ 'checked' if category.group_structure_mode != 'auto' else '' }}> Manual
+                            </label>
+                        </div>
+                    </div>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0.75rem;">
                         <div class="form-group" style="margin: 0;">
                             <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Number of Groups *</label>
@@ -521,6 +569,25 @@
                         <div class="form-group" id="manage-teams-per-group-container" style="margin: 0; display: {% if category.format == 'group_stage' %}none{% else %}block{% endif %};">
                             <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Teams Per Group *</label>
                             <input type="number" id="teams_per_group" name="teams_per_group" class="form-input" min="2" value="{{ category.teams_per_group or '' }}" placeholder="e.g. 4" style="width: 100%;">
+                        </div>
+                    </div>
+                    {% if category.format in ['round_robin', 'doubles_round_robin'] %}
+                    <div class="form-group" style="margin: 0;">
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" name="has_knockout_stage" id="has_knockout_stage" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.qualifiers_per_group and category.qualifiers_per_group > 0 %}checked{% endif %}>
+                            <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Include Knockout Stage after Round Robin</span>
+                        </label>
+                    </div>
+                    {% endif %}
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Group Structure Mode</label>
+                        <div style="display: flex; gap: 1.5rem;">
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
+                                <input type="radio" name="group_structure_mode" value="auto" {{ 'checked' if category.group_structure_mode == 'auto' else '' }}> Auto-Recommend
+                            </label>
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
+                                <input type="radio" name="group_structure_mode" value="manual" {{ 'checked' if category.group_structure_mode != 'auto' else '' }}> Manual
+                            </label>
                         </div>
                     </div>
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0.75rem;">
@@ -971,6 +1038,12 @@
         
         if (knockoutSubformatFields) {
             knockoutSubformatFields.style.display = (format === 'single_elimination' || format === 'round_robin') ? 'block' : 'none';
+        }
+        const partnerPolicyWrap = document.getElementById('manage-doubles-partner-policy');
+        if (partnerPolicyWrap) {
+            const subChecked = document.querySelector('input[name="sub_format"]:checked');
+            const subVal = subChecked ? subChecked.value : 'singles';
+            partnerPolicyWrap.style.display = (format === 'single_elimination' && subVal === 'doubles') ? 'block' : 'none';
         }
 
         if (format === 'group_stage') {

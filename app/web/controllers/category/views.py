@@ -1071,9 +1071,24 @@ def manage_category(slug, category_id):
                         url_for("category.manage_category", slug=slug, category_id=category_id)
                     )
 
-                category.name = name
+                category.name = name.strip()
                 category.max_participants = max_participants
                 category.entry_fee = request.form.get("entry_fee", type=float, default=0.0)
+
+                if "gender" in request.form:
+                    raw_gender = request.form.get("gender", "").strip()
+                    if raw_gender in ("Boys", "Girls", "Mens", "Womens", "Mix"):
+                        category.gender = raw_gender
+                if "age_category" in request.form:
+                    raw_age_cat = request.form.get("age_category", "").strip()
+                    if category.gender == "Mix":
+                        category.age_category = "Unspecified"
+                    elif raw_age_cat:
+                        category.age_category = raw_age_cat
+                if "require_partner_present" in request.form:
+                    category.require_partner_on_registration = request.form.get(
+                        "require_partner_on_registration"
+                    ) in ("1", "on", "true")
 
                 # Date and daily operating times for Category
                 if "start_date" in request.form:
