@@ -1135,6 +1135,31 @@ def manage_tournament(slug):
                 flash("Tournament registration is now closed. Status returned to setup.", "info")
                 return redirect(url_for("tournament.manage_tournament", slug=slug))
 
+            elif action == "extend_registration_deadline":
+                reg_closes_str = request.form.get("registration_closes_at", "").strip()
+                new_closes_at = parse_datetime_safe(reg_closes_str) if reg_closes_str else None
+                if not new_closes_at:
+                    flash("Please select a valid new registration deadline.", "error")
+                    return redirect(url_for("tournament.manage_tournament", slug=slug) + "#settings")
+
+                tz_offset = request.form.get("tz_offset", type=int)
+                if tz_offset is not None:
+                    new_closes_at = new_closes_at + timedelta(minutes=tz_offset)
+
+                tournament.registration_closes_at = new_closes_at
+                tournament.registration_status = "OPEN"
+                if tournament.status == "setup":
+                    tournament.status = "registration"
+                db.session.commit()
+
+                from app.services.utils.time_utils import format_datetime_ist
+
+                flash(
+                    f"Registration deadline extended to {format_datetime_ist(new_closes_at, '%d %b %Y, %H:%M IST')}.",
+                    "success",
+                )
+                return redirect(url_for("tournament.manage_tournament", slug=slug) + "#settings")
+
             elif action == "start_tournament":
                 if tournament.status not in ["setup", "registration"]:
                     flash("Tournament is already started.", "warning")

@@ -1083,6 +1083,30 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertIsNone(p_team.player2_id)
         self.assertEqual(p_team.name, "Sarang Adalja")
 
+    def test_21_extend_registration_deadline(self):
+        """Organizer can extend registration_closes_at when tournament is in registration."""
+        self.tournament.status = "registration"
+        self.tournament.registration_status = "OPEN"
+        db.session.commit()
+
+        resp = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={
+                "action": "extend_registration_deadline",
+                "registration_closes_at": "2026-12-20T18:30",
+                "tz_offset": "-330",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("Registration deadline extended to", html)
+        self.assertIn("Extend Registration Deadline", html)
+
+        db.session.refresh(self.tournament)
+        self.assertIsNotNone(self.tournament.registration_closes_at)
+        self.assertEqual(self.tournament.registration_status, "OPEN")
+
 
 if __name__ == "__main__":
     unittest.main()
