@@ -227,6 +227,7 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
             full_name="Rahil Mehta",
             role="player",
             phone_number="9016516653",
+            profile_completed=True,
         )
         u.set_password("pass123")
         db.session.add(u)
