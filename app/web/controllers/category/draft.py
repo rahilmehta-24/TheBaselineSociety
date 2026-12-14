@@ -50,14 +50,24 @@ def team_draft_view(slug, category_id):
 
     tier_records, unassigned_players, teams, total_players = _collect_draft_pool(category)
 
-    # Group existing tiers into buckets (dynamic up to k=12)
-    from app.services.tennis_logic import derive_team_rubber_split
+    # Group existing tiers into buckets (dynamic up to k=12, or A/B/C for Team Doubles Championship)
+    is_tdc = category.format == "team_doubles_championship"
+    tdc_stage_scoring = None
+    if is_tdc:
+        from app.services.format_engine.team_doubles_championship.logic import (
+            TeamDoublesChampionshipFormat,
+        )
 
-    s_count, d_count, k = derive_team_rubber_split(
-        category.max_players_per_team or 5,
-        getattr(category, "singles_count", None),
-        getattr(category, "doubles_count", None),
-    )
+        s_count, d_count, k = 0, 1, 3
+        tdc_stage_scoring = TeamDoublesChampionshipFormat.get_stage_scoring(category)
+    else:
+        from app.services.tennis_logic import derive_team_rubber_split
+
+        s_count, d_count, k = derive_team_rubber_split(
+            category.max_players_per_team or 5,
+            getattr(category, "singles_count", None),
+            getattr(category, "doubles_count", None),
+        )
     active_tier_letters = list("ABCDEFGHIJKL"[:k])
     tiers_map = {letter: [] for letter in active_tier_letters}
     for tr in tier_records:
@@ -76,7 +86,11 @@ def team_draft_view(slug, category_id):
     full_teams = total_players // k if total_players >= k else 0
     leftover_players = total_players % k if total_players > 0 else 0
     players_needed_for_next = (k - leftover_players) if leftover_players > 0 else 0
-    calculated_teams = max(2, full_teams) if total_players >= k else 2
+    dummy_slots_needed = (3 - leftover_players) % 3 if (is_tdc and total_players > 0) else 0
+    if is_tdc:
+        calculated_teams = max(2, (total_players + 2) // 3) if total_players >= 2 else 2
+    else:
+        calculated_teams = max(2, full_teams) if total_players >= k else 2
     teams_per_group = max(1, calculated_teams // num_groups)
 
     qualifiers_per_group = category.qualifiers_per_group or 2
@@ -143,6 +157,9 @@ def team_draft_view(slug, category_id):
         draft_progress=draft_progress,
         singles_count=s_count,
         doubles_count=d_count,
+        is_tdc=is_tdc,
+        dummy_slots_needed=dummy_slots_needed,
+        tdc_stage_scoring=tdc_stage_scoring,
     )
 
 
@@ -449,9 +466,11 @@ def create_manual_teams(slug, category_id):
         if category.status != "setup":
             raise ValueError("Cannot modify teams once matches are in progress.")
 
-        # Validate complete team size (K players) and unique team names
+        # Validate complete team size (K players; TDC allows 2 real players + auto Dummy Slot 3)
+        is_tdc = category.format == "team_doubles_championship"
         seen_names = set()
-        expected_k = len(tier_letters)
+        expected_k = 3 if is_tdc else len(tier_letters)
+        min_k = 2 if is_tdc else expected_k
         for idx, t in enumerate(teams_payload, start=1):
             t_name = (t.get("name") or f"Team {idx}").strip() or f"Team {idx}"
             t_key = t_name.lower()
@@ -459,7 +478,7 @@ def create_manual_teams(slug, category_id):
                 raise ValueError(f"Duplicate team name detected: '{t_name}'.")
             seen_names.add(t_key)
             p_ids = [pid for pid in t["member_ids"] if pid is not None]
-            if len(p_ids) < expected_k:
+            if len(p_ids) < min_k:
                 raise ValueError(
                     f"'{t_name}' is incomplete ({len(p_ids)}/{expected_k} players assigned)."
                 )
@@ -530,6 +549,14 @@ def create_manual_teams(slug, category_id):
                 if p_tier:
                     p_tier.is_drafted = True
                     p_tier.role = tier_role
+
+            if is_tdc:
+                from app.services.format_engine.team_doubles_championship.logic import (
+                    TeamDoublesChampionshipFormat,
+                )
+
+                db.session.flush()
+                TeamDoublesChampionshipFormat.ensure_three_slot_roster(team_p)
 
             created_teams.append(team_p)
 

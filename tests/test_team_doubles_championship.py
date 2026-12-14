@@ -12,6 +12,7 @@ from app.domain.models import (
     Category,
     Group,
     Match,
+    Participant,
     Player,
     PlayerCategoryTier,
     Tournament,
@@ -272,3 +273,39 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(m.status, "in_progress")
         self.assertEqual((m.score1, m.score2), ("14", "12"))
         self.assertEqual((m.p1_player1_id, m.p1_player2_id, m.p1_out_player_id), saved_p1)
+
+    def test_08_draft_board_renders_three_stage_workflow_for_tdc(self):
+        t, cat = self._setup_category("tdc-t08", num_a=2, num_b=2, num_c=1)
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+
+        resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/draft")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("1. Tournament Setup", html)
+        self.assertIn("2. Team Formation", html)
+        self.assertIn("3. Schedule &amp; Launch", html)
+        self.assertIn("Admin-Only Buckets (A, B, C)", html)
+        self.assertIn("Auto-Form 3-Player Squads", html)
+        self.assertIn("1 Dummy slot(s) auto-added", html)
+
+    def test_09_tdc_actions_redirect_to_draft_board_when_requested(self):
+        t, cat = self._setup_category("tdc-t09", num_a=2, num_b=2, num_c=1)
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+
+        resp = client.post(
+            f"/t/{t.url_slug}/categories/{cat.id}/team-doubles/action",
+            data={
+                "action": "form_squads",
+                "num_groups": 1,
+                "return_to": "draft",
+                "next_stage": "teams",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(f"/tournaments/{t.url_slug}/categories/{cat.id}/draft#teams", resp.location)
+        self.assertEqual(Participant.query.filter_by(category_id=cat.id).count(), 2)

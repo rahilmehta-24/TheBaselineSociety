@@ -308,14 +308,14 @@
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem;">
                 <h3 style="margin: 0; font-size: 1.25rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
                     <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-settings"></use></svg>
-                    <span>{% if category.format == 'group_stage' %}Step 1 Setup — Rules, Structure &amp; Group Timings{% else %}Division Rules &amp; Format Configuration{% endif %}</span>
+                    <span>{% if category.format in ['group_stage', 'team_doubles_championship'] %}Step 1 Setup — Rules, Structure &amp; Group Timings{% else %}Division Rules &amp; Format Configuration{% endif %}</span>
                 </h3>
-                {% if category.format == 'group_stage' %}
+                {% if category.format in ['group_stage', 'team_doubles_championship'] %}
                 <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-primary btn-small" style="font-weight: 700; padding: 0.35rem 0.85rem;">Step 2: Pool &amp; Squads →</a>
                 {% endif %}
             </div>
 
-            {% if category.format == 'group_stage' %}
+            {% if category.format in ['group_stage', 'team_doubles_championship'] %}
             <!-- Sub-section Tabs inside Step 1 -->
             <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.25rem; padding: 0.5rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
                 <button type="button" id="step1TabBtn-rules_tab" onclick="switchStep1SubTab('rules_tab')" class="step1-subtab-btn" style="padding: 0.45rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 700; cursor: pointer; background: var(--accent-primary); color: #FDFBF6; border: 1px solid var(--accent-primary);">
@@ -532,7 +532,7 @@
 
                 {% if category.status == 'setup' %}
                 <div id="step1SubPane-structure_tab" style="display: {% if category.format == 'group_stage' %}none{% else %}flex{% endif %}; flex-direction: column; gap: 1rem;">
-                <div id="group-stage-fields" style="display: {% if category.format in ['group_stage', 'round_robin', 'doubles_round_robin'] %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.85rem; background: var(--bg-secondary); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                <div id="group-stage-fields" style="display: {% if category.format in ['group_stage', 'team_doubles_championship', 'round_robin', 'doubles_round_robin'] %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.85rem; background: var(--bg-secondary); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
                     {% if category.format == 'group_stage' and structure_options %}
                     {% set structure_team_count = structure_options[0].group_sizes|sum %}
                     {% set structure_next_target = 'manage' %}
@@ -661,7 +661,7 @@
                         </div>
                     </div>
                 </div>
-                {% if category.format == 'group_stage' %}
+                {% if category.format in ['group_stage', 'team_doubles_championship'] %}
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem;">
                     <button type="button" onclick="switchStep1SubTab('rules_tab')" class="btn btn-secondary btn-small" style="font-weight: 600;">← Back to 1A: Rules &amp; Team Size</button>
                     <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" style="font-weight: 600;">Continue to Step 2: Pool &amp; Squads →</a>
@@ -690,7 +690,7 @@
                 </button>
             </form>
 
-            {% if category.format == 'group_stage' %}
+            {% if category.format in ['group_stage', 'team_doubles_championship'] %}
             <!-- 1C. Group Session Start Timings & Courts -->
             <div id="step1SubPane-timings_tab" style="display: none; margin-top: 1rem;">
                 {% if groups %}
