@@ -668,11 +668,22 @@ def auto_schedule_tournament(
             intra_disjoint = True
             all_tie_keys: set[str] = set()
             for rb in sub_matches:
-                rks = _get_rubber_player_keys(rb)
-                if intra_seen.intersection(rks):
+                # Check intra-tie player disjointness using explicitly allotted rubber players
+                # (unallotted rubbers fall back to team captain on Participant, which would falsely collide)
+                explicit_rks = {
+                    f"player_{pid}"
+                    for pid in (
+                        rb.p1_player1_id,
+                        rb.p1_player2_id,
+                        rb.p2_player1_id,
+                        rb.p2_player2_id,
+                    )
+                    if pid
+                }
+                if explicit_rks and intra_seen.intersection(explicit_rks):
                     intra_disjoint = False
-                intra_seen.update(rks)
-                all_tie_keys.update(rks)
+                intra_seen.update(explicit_rks)
+                all_tie_keys.update(_get_rubber_player_keys(rb))
 
             team_mode = (
                 getattr(cat, "team_scheduling_mode", None) if cat else None
