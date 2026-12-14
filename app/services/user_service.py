@@ -378,7 +378,14 @@ def register_user(
         calculate_canonical_age_category,
         calculate_profile_completion_percentage,
     )
-    from app.services.utils.validation import validate_username, validate_email, validate_password
+    from app.services.utils.validation import (
+        normalize_gender,
+        normalize_phone,
+        normalize_skill_level,
+        validate_email,
+        validate_password,
+        validate_username,
+    )
 
     username = (username or "").strip()
     email = (email or "").strip().lower()
@@ -428,8 +435,8 @@ def register_user(
                 status_code=400,
             )
 
-    # 5. Prevent Duplicate Registrations
-    if User.query.filter_by(username=username).first():
+    # 5. Prevent Duplicate Registrations (case-insensitive)
+    if User.query.filter(db.func.lower(User.username) == username.lower()).first():
         return UserCreationResult(
             success=False,
             message="Username already exists.",
@@ -437,7 +444,7 @@ def register_user(
             status_code=400,
         )
 
-    if User.query.filter_by(email=email).first():
+    if User.query.filter(db.func.lower(User.email) == email.lower()).first():
         return UserCreationResult(
             success=False,
             message="Email already exists.",
@@ -530,13 +537,14 @@ def register_user(
                 avatar_url=avatar_url,
             )
 
+            norm_gender = normalize_gender(gender)
             new_player = Player(
                 user_id=actual_user_id,
                 name=display_name,
-                gender=gender if gender in ("Male", "Female", "Other") else None,
+                gender=norm_gender if norm_gender in ("Male", "Female", "Other") else None,
                 dob=dob,
                 email=email,
-                contact_number=contact_number.strip() if contact_number else None,
+                contact_number=normalize_phone(contact_number),
                 nationality=nationality.strip() if nationality else None,
                 height=height.strip() if height else None,
                 weight=weight.strip() if weight else None,
@@ -552,9 +560,9 @@ def register_user(
                 age_category=canonical_age,
                 profile_status="complete" if pct_calc["is_complete"] else "incomplete",
                 primary_sport=primary_sport or "Tennis",
-                skill_level=skill_level,
+                skill_level=normalize_skill_level(skill_level),
                 emergency_contact_name=emergency_contact_name,
-                emergency_contact_phone=emergency_contact_phone,
+                emergency_contact_phone=normalize_phone(emergency_contact_phone),
                 total_points=0.0,
                 matches_played=0,
                 matches_won=0,
@@ -669,20 +677,26 @@ def complete_player_profile(
         player.dob = dob
         player.age_category = calculate_canonical_age_category(dob)
 
+    from app.services.utils.validation import (
+        normalize_gender,
+        normalize_phone,
+        normalize_skill_level,
+    )
+
     if gender:
-        player.gender = gender.strip()
+        player.gender = normalize_gender(gender)
 
     if primary_sport:
         player.primary_sport = primary_sport.strip()
 
     if skill_level:
-        player.skill_level = skill_level.strip()
+        player.skill_level = normalize_skill_level(skill_level)
 
     if emergency_contact_name:
         player.emergency_contact_name = emergency_contact_name.strip()
 
     if emergency_contact_phone:
-        player.emergency_contact_phone = emergency_contact_phone.strip()
+        player.emergency_contact_phone = normalize_phone(emergency_contact_phone)
 
     if preferred_competition_category:
         player.preferred_competition_category = preferred_competition_category.strip()

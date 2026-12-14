@@ -13,6 +13,123 @@ RE_TRANSACTION_ID = re.compile(r"^[a-zA-Z0-9]{8,30}$")
 RE_USERNAME = re.compile(r"^[a-zA-Z0-9_.-]{3,30}$")
 RE_TIME_HHMM = re.compile(r"^(?:[01]\d|2[0-3]):[0-5]\d$")
 
+RE_INDIAN_10 = re.compile(r"^[6-9]\d{9}$")
+RE_INDIAN_12 = re.compile(r"^91([6-9]\d{9})$")
+
+_GENDER_MAP = {
+    "m": "Male",
+    "male": "Male",
+    "boy": "Male",
+    "boys": "Male",
+    "men": "Male",
+    "man": "Male",
+    "f": "Female",
+    "female": "Female",
+    "girl": "Female",
+    "girls": "Female",
+    "women": "Female",
+    "woman": "Female",
+    "o": "Other",
+    "other": "Other",
+}
+
+_SKILL_LEVEL_MAP = {
+    "beginner": "Beginner",
+    "intermediate": "Intermediate",
+    "advanced": "Advanced",
+    "pro": "Pro",
+    "professional": "Pro",
+}
+
+
+def blank_to_none(val: Optional[str]) -> Optional[str]:
+    """Strip whitespace and convert empty/blank strings to None."""
+    if val is None:
+        return None
+    s = str(val).strip()
+    return s if s else None
+
+
+def collapse_spaces(val: Optional[str]) -> Optional[str]:
+    """Strip and collapse internal whitespace runs to single spaces; return None if blank."""
+    if val is None:
+        return None
+    s = " ".join(str(val).strip().split())
+    return s if s else None
+
+
+def normalize_email(val: Optional[str]) -> Optional[str]:
+    """Strip and lowercase an email string; return None if blank."""
+    s = blank_to_none(val)
+    return s.lower() if s is not None else None
+
+
+def normalize_username(val: Optional[str]) -> Optional[str]:
+    """Strip and lowercase a username string; return None if blank."""
+    s = blank_to_none(val)
+    return s.lower() if s is not None else None
+
+
+def normalize_phone(val: Optional[str]) -> Optional[str]:
+    """Canonicalize phone numbers (10-digit Indian mobile or +<digits> international)."""
+    s = blank_to_none(val)
+    if s is None:
+        return None
+    cleaned = s.replace(" ", "").replace("-", "").replace("(", "").replace(")", "").replace(".", "")
+    if not cleaned:
+        return None
+    # Strip +91 / 91 / 0 prefix for 10-digit Indian mobile numbers
+    if cleaned.startswith("+91") and len(cleaned) == 13 and RE_INDIAN_10.match(cleaned[3:]):
+        return cleaned[3:]
+    m12 = RE_INDIAN_12.match(cleaned)
+    if m12:
+        return m12.group(1)
+    if cleaned.startswith("0") and len(cleaned) == 11 and RE_INDIAN_10.match(cleaned[1:]):
+        return cleaned[1:]
+    if RE_INDIAN_10.match(cleaned):
+        return cleaned
+    return cleaned
+
+
+def normalize_gender(val: Optional[str], default: Optional[str] = None) -> Optional[str]:
+    """Normalize gender variants ('m', 'male', 'boys', 'female', etc.) to Male/Female/Other."""
+    s = blank_to_none(val)
+    if s is None:
+        return default
+    mapped = _GENDER_MAP.get(s.lower())
+    return mapped if mapped is not None else s
+
+
+def normalize_skill_level(val: Optional[str]) -> Optional[str]:
+    """Normalize skill level ('Professional' -> 'Pro', case-insensitive match)."""
+    s = blank_to_none(val)
+    if s is None:
+        return None
+    return _SKILL_LEVEL_MAP.get(s.lower(), s)
+
+
+def normalize_court_name(val: Optional[str]) -> Optional[str]:
+    """Trim and collapse spaces on a single court name; return None if blank."""
+    return collapse_spaces(val)
+
+
+def normalize_court_names_csv(val: Optional[str]) -> Optional[str]:
+    """Trim, collapse spaces, and deduplicate comma-separated court names; return None if blank."""
+    s = blank_to_none(val)
+    if s is None:
+        return None
+    seen: set[str] = set()
+    parts: List[str] = []
+    for raw in s.split(","):
+        cleaned = collapse_spaces(raw)
+        if not cleaned:
+            continue
+        key = cleaned.lower()
+        if key not in seen:
+            seen.add(key)
+            parts.append(cleaned)
+    return ", ".join(parts) if parts else None
+
 
 def validate_name(
     name: Optional[str], min_len: int = 2, max_len: int = 80, field_name: str = "Name"
@@ -237,17 +354,15 @@ def validate_mobile(
     mobile: Optional[str], required: bool = True, field_name: str = "Mobile Number"
 ) -> Tuple[bool, Union[str, None]]:
     """Validate phone number (accepts Indian 10-digit format or international format)."""
-    if not mobile or not mobile.strip():
+    cleaned = normalize_phone(mobile)
+    if not cleaned:
         if required:
             return False, f"{field_name} is required."
         return True, None
 
-    cleaned = mobile.strip().replace(" ", "").replace("-", "").replace("(", "").replace(")", "")
-
-    # Try Indian format first
-    indian_match = RE_MOBILE_INDIAN.match(cleaned)
-    if indian_match:
-        return True, indian_match.group(1)  # Returns clean 10-digit number
+    # Try Indian 10-digit format first
+    if RE_INDIAN_10.match(cleaned):
+        return True, cleaned
 
     # Try International format
     if RE_MOBILE_INTL.match(cleaned):
@@ -436,11 +551,11 @@ def validate_score_value(
 
 
 def validate_username(username: Optional[str]) -> Tuple[bool, Optional[str]]:
-    """Validate username for user account."""
+    """Validate username for user account and canonicalize to lowercase."""
     if not username or not username.strip():
         return False, "Username is required."
-    cleaned = username.strip()
-    if not RE_USERNAME.match(cleaned):
+    cleaned = normalize_username(username)
+    if not cleaned or not RE_USERNAME.match(cleaned):
         return (
             False,
             "Username must be 3-30 characters long and can only contain letters, numbers, hyphens, and underscores.",

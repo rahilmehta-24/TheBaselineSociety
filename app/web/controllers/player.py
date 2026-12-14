@@ -2,10 +2,11 @@ from flask import Blueprint, render_template, request, flash, redirect, url_for,
 from app.web.controllers.auth import login_required, get_current_user, role_required
 from app.domain.models import Player, db
 from app.services.utils.validation import (
-    validate_name,
-    validate_mobile,
-    validate_email,
+    normalize_gender,
     validate_dob,
+    validate_email,
+    validate_mobile,
+    validate_name,
 )
 
 player_bp = Blueprint("player", __name__)
@@ -145,7 +146,7 @@ def dashboard():
                 return False, clean_name
             p.name = clean_name
 
-            p.gender = request.form.get("gender", p.gender)
+            p.gender = normalize_gender(request.form.get("gender"), default=p.gender)
 
             dob_str = request.form.get("dob", "").strip()
             if dob_str:

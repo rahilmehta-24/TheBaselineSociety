@@ -824,6 +824,7 @@ def manage_category(slug, category_id):
                         )
                     partner_name = clean_pname
 
+                if partner_name or needs_partner:
                     if partner_mobile:
                         ok, clean_pmob = validate_mobile(
                             partner_mobile, required=False, field_name="Partner Mobile"

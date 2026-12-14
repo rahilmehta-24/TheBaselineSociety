@@ -6,6 +6,8 @@ from flask import flash, g, redirect, render_template, request, session, url_for
 from app.core.security import get_current_user, login_required, role_required
 from app.domain.models import Player, Tournament, TournamentStaff, User, db
 from app.services.utils.validation import (
+    normalize_gender,
+    normalize_skill_level,
     validate_dob,
     validate_email,
     validate_mobile,
@@ -206,11 +208,11 @@ def complete_profile():
 
     if request.method == "POST":
         full_name = request.form.get("full_name", user.full_name or user.username).strip()
-        gender = request.form.get("gender", "").strip()
+        gender = normalize_gender(request.form.get("gender")) or ""
         dob_str = request.form.get("dob", "").strip()
         contact_number = request.form.get("contact_number", "").strip()
         primary_sport = request.form.get("primary_sport", "Tennis").strip()
-        skill_level = request.form.get("skill_level", "").strip()
+        skill_level = normalize_skill_level(request.form.get("skill_level")) or ""
         preferred_competition_category = request.form.get(
             "preferred_competition_category", ""
         ).strip()

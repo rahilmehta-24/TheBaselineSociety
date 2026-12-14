@@ -1,8 +1,20 @@
 """User, Player, Registration, TeamMember, and age-helper ORM models."""
 
-from app.services.utils.time_utils import now_utc
 from datetime import date
+
+from sqlalchemy.orm import validates
+
 from app.domain.models.base import db
+from app.services.utils.time_utils import now_utc
+from app.services.utils.validation import (
+    blank_to_none,
+    collapse_spaces,
+    normalize_email,
+    normalize_gender,
+    normalize_phone,
+    normalize_skill_level,
+    normalize_username,
+)
 
 
 class User(db.Model):
@@ -64,6 +76,27 @@ class User(db.Model):
     @property
     def is_anonymous(self):
         return False
+
+    @validates("username")
+    def _validate_username(self, _key, value):
+        return normalize_username(value) or value
+
+    @validates("email")
+    def _validate_email(self, _key, value):
+        return normalize_email(value) or value
+
+    @validates("phone_number")
+    def _validate_phone_number(self, _key, value):
+        return normalize_phone(value)
+
+    @validates("full_name")
+    def _validate_full_name(self, _key, value):
+        return collapse_spaces(value)
+
+    @validates("account_status")
+    def _validate_account_status(self, _key, value):
+        cleaned = blank_to_none(value)
+        return cleaned.upper() if cleaned else "ACTIVE"
 
 
 class Player(db.Model):
@@ -136,6 +169,33 @@ class Player(db.Model):
                 - ((today.month, today.day) < (self.dob.month, self.dob.day))
             )
         return None
+
+    @validates("name", "academy", "coach", "nationality")
+    def _validate_collapsed_fields(self, key, value):
+        cleaned = collapse_spaces(value)
+        if key == "name" and cleaned is None:
+            return value
+        return cleaned
+
+    @validates("email")
+    def _validate_email(self, _key, value):
+        return normalize_email(value)
+
+    @validates("contact_number", "emergency_contact_phone")
+    def _validate_phones(self, _key, value):
+        return normalize_phone(value)
+
+    @validates("gender")
+    def _validate_gender(self, _key, value):
+        return normalize_gender(value, default="Male")
+
+    @validates("skill_level")
+    def _validate_skill_level(self, _key, value):
+        return normalize_skill_level(value)
+
+    @validates("blood_group", "address", "bio", "avatar_url", "emergency_contact_name")
+    def _validate_nullable_text(self, _key, value):
+        return blank_to_none(value)
 
 
 def calculate_age_from_dob(dob):
@@ -268,3 +328,21 @@ class Registration(db.Model):
     player = db.relationship("Player", foreign_keys=[player_id])
     player2 = db.relationship("Player", foreign_keys=[player2_id])
     academy_snapshot = db.relationship("Academy", foreign_keys=[academy_id_snapshot])
+
+    @validates("partner_name")
+    def _validate_partner_name(self, _key, value):
+        return collapse_spaces(value)
+
+    @validates("partner_mobile")
+    def _validate_partner_mobile(self, _key, value):
+        return normalize_phone(value)
+
+    @validates("transaction_id")
+    def _validate_transaction_id(self, _key, value):
+        cleaned = blank_to_none(value)
+        return cleaned.replace(" ", "").upper() if cleaned else None
+
+    @validates("status", "payment_status", "payment_method")
+    def _validate_lowercase_fields(self, _key, value):
+        cleaned = blank_to_none(value)
+        return cleaned.lower() if cleaned else None

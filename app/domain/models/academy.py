@@ -1,7 +1,15 @@
 """Academy, membership, application, and announcement ORM models."""
 
-from app.services.utils.time_utils import now_utc
+from sqlalchemy.orm import validates
+
 from app.domain.models.base import db
+from app.services.utils.time_utils import now_utc
+from app.services.utils.validation import (
+    blank_to_none,
+    collapse_spaces,
+    normalize_email,
+    normalize_phone,
+)
 
 
 class Academy(db.Model):
@@ -38,6 +46,25 @@ class Academy(db.Model):
     members = db.relationship(
         "AcademyMember", backref="academy", lazy=True, cascade="all, delete-orphan"
     )
+
+    @validates("name", "city", "state", "country")
+    def _validate_collapsed_fields(self, key, value):
+        cleaned = collapse_spaces(value)
+        if key == "name" and cleaned is None:
+            return value
+        return cleaned
+
+    @validates("contact_email")
+    def _validate_contact_email(self, _key, value):
+        return normalize_email(value)
+
+    @validates("contact_phone")
+    def _validate_contact_phone(self, _key, value):
+        return normalize_phone(value)
+
+    @validates("description", "address", "website_url", "sports_offered")
+    def _validate_nullable_text(self, _key, value):
+        return blank_to_none(value)
 
 
 class AcademyMember(db.Model):
@@ -92,6 +119,25 @@ class AcademyApplication(db.Model):
     applicant = db.relationship("User", foreign_keys=[applicant_id], backref="academy_applications")
     reviewer = db.relationship("User", foreign_keys=[reviewed_by_id])
     academy = db.relationship("Academy", foreign_keys=[academy_id])
+
+    @validates("name", "city", "state", "country")
+    def _validate_collapsed_fields(self, key, value):
+        cleaned = collapse_spaces(value)
+        if key == "name" and cleaned is None:
+            return value
+        return cleaned
+
+    @validates("contact_email")
+    def _validate_contact_email(self, _key, value):
+        return normalize_email(value) or value
+
+    @validates("contact_phone")
+    def _validate_contact_phone(self, _key, value):
+        return normalize_phone(value)
+
+    @validates("description", "address", "website_url", "sports_offered")
+    def _validate_nullable_text(self, _key, value):
+        return blank_to_none(value)
 
 
 class AcademyAnnouncement(db.Model):

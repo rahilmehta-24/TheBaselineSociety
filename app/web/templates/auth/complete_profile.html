@@ -91,7 +91,7 @@
                         <option value="Beginner" {% if player and player.skill_level == 'Beginner' %}selected{% endif %}>Beginner</option>
                         <option value="Intermediate" {% if player and player.skill_level == 'Intermediate' %}selected{% endif %}>Intermediate</option>
                         <option value="Advanced" {% if player and player.skill_level == 'Advanced' %}selected{% endif %}>Advanced</option>
-                        <option value="Professional" {% if player and player.skill_level == 'Professional' %}selected{% endif %}>Professional</option>
+                        <option value="Pro" {% if player and player.skill_level in ('Pro', 'Professional') %}selected{% endif %}>Professional</option>
                     </select>
                 </div>
 

@@ -596,7 +596,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             self.assertEqual(m_wo_db.status, "completed")
             self.assertEqual(m_wo_db.winner_id, p1.id)
             self.assertEqual(m_wo_db.score1, "W/O")
-            self.assertEqual(m_wo_db.score2, "")
+            self.assertIsNone(m_wo_db.score2)
 
             # 2. Games Mid-match Retirement: P3 retires at 4-6, 1-2 -> P4 wins RET
             res = client.post(

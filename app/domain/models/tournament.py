@@ -1,7 +1,17 @@
 """Tournament, Category, Group, Participant, and Settings ORM models."""
 
-from app.services.utils.time_utils import now_utc
+from sqlalchemy.orm import validates
+
 from app.domain.models.base import db
+from app.services.utils.time_utils import now_utc
+from app.services.utils.validation import (
+    blank_to_none,
+    collapse_spaces,
+    normalize_court_names_csv,
+    normalize_email,
+    normalize_gender,
+    normalize_phone,
+)
 
 
 class Tournament(db.Model):
@@ -122,6 +132,27 @@ class Tournament(db.Model):
                     _add_person(r.player2_id, r.partner_mobile, r.partner_name)
 
         return len(seen_keys)
+
+    @validates("name")
+    def _validate_name(self, _key, value):
+        return collapse_spaces(value) or value
+
+    @validates("payment_upi_id")
+    def _validate_upi_id(self, _key, value):
+        return normalize_email(value)
+
+    @validates("court_names")
+    def _validate_court_names(self, _key, value):
+        return normalize_court_names_csv(value)
+
+    @validates("description", "game_info")
+    def _validate_nullable_text(self, _key, value):
+        return blank_to_none(value)
+
+    @validates("status")
+    def _validate_status(self, _key, value):
+        cleaned = blank_to_none(value)
+        return cleaned.lower() if cleaned else "setup"
 
 
 class Category(db.Model):
@@ -265,6 +296,19 @@ class Category(db.Model):
         """Total entry fee for the team/entry (per-person fee * multiplier)."""
         return float(self.entry_fee or 0.0) * self.fee_multiplier
 
+    @validates("name")
+    def _validate_name(self, _key, value):
+        return collapse_spaces(value) or value
+
+    @validates("court_names")
+    def _validate_court_names(self, _key, value):
+        return normalize_court_names_csv(value)
+
+    @validates("status")
+    def _validate_status(self, _key, value):
+        cleaned = blank_to_none(value)
+        return cleaned.lower() if cleaned else "setup"
+
 
 class Group(db.Model):
     __tablename__ = "groups"
@@ -361,6 +405,30 @@ class Participant(db.Model):
         if hasattr(self, "player") and self.player:
             return self.player.name
         return None
+
+    @validates("name", "partner_name")
+    def _validate_names(self, key, value):
+        cleaned = collapse_spaces(value)
+        if key == "name" and cleaned is None:
+            return value
+        return cleaned
+
+    @validates("email")
+    def _validate_email(self, _key, value):
+        return normalize_email(value)
+
+    @validates("mobile", "partner_mobile")
+    def _validate_mobiles(self, _key, value):
+        return normalize_phone(value)
+
+    @validates("gender")
+    def _validate_gender(self, _key, value):
+        return normalize_gender(value)
+
+    @validates("payment_method", "payment_status")
+    def _validate_payment_fields(self, _key, value):
+        cleaned = blank_to_none(value)
+        return cleaned.lower() if cleaned else None
 
 
 class TournamentSettings(db.Model):

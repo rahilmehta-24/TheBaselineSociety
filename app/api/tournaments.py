@@ -14,9 +14,10 @@ from app.domain.models import (
     User,
 )
 from app.domain.schemas import tournament_schema, category_schema
-from app.services.utils.scheduler import get_order_of_play
+from app.services.format_engine import TOURNAMENT_FORMATS
 from app.services.leaderboard import recalculate_all_group_stats
-from app.services.utils.validation import parse_date_safe, parse_datetime_safe
+from app.services.utils.scheduler import get_order_of_play
+from app.services.utils.validation import blank_to_none, parse_date_safe, parse_datetime_safe
 
 
 @api_bp.route("/tournaments", methods=["GET"])
@@ -108,7 +109,7 @@ def create_tournament_api():
     venue = (data.get("venue") or data.get("venue_name") or "Baseline Tennis Center").strip()
     city = (data.get("city") or "Mumbai").strip()
     surface = data.get("surface") or "Hard"
-    description = (data.get("description") or "").strip()
+    description = blank_to_none(data.get("description"))
     num_courts = int(data.get("num_courts") or 2)
 
     start_date = parse_date_safe(data.get("start_date"))
@@ -135,7 +136,7 @@ def create_tournament_api():
     registration_opens_at = parse_datetime_safe(data.get("registration_opens_at"))
     registration_closes_at = parse_datetime_safe(data.get("registration_closes_at"))
 
-    initial_status = "registration" if registration_status == "OPEN" else "upcoming"
+    initial_status = "registration" if registration_status == "OPEN" else "setup"
 
     tournament = Tournament(
         user_id=user.id,
@@ -161,9 +162,14 @@ def create_tournament_api():
     db.session.flush()
 
     # Automatically add a default Category if requested or default
-    cat_format = data.get("format")
+    cat_format = blank_to_none(data.get("format"))
     if not cat_format or format_status == "NOT_DECIDED":
         cat_format = None
+    elif cat_format not in TOURNAMENT_FORMATS:
+        return (
+            jsonify({"success": False, "message": f"Invalid tournament format: '{cat_format}'"}),
+            400,
+        )
 
     default_cat = Category(
         tournament_id=tournament.id,
@@ -174,7 +180,7 @@ def create_tournament_api():
         max_participants=int(data.get("max_participants") or 32),
         registration_status="OPEN",
         is_registration_open=True,
-        status="registration_open",
+        status="registration",
     )
     db.session.add(default_cat)
     db.session.commit()

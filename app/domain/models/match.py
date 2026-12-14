@@ -1,7 +1,10 @@
 """Match, MatchAttachment, and MatchScoreRevision ORM models."""
 
-from app.services.utils.time_utils import now_utc
+from sqlalchemy.orm import validates
+
 from app.domain.models.base import db
+from app.services.utils.time_utils import now_utc
+from app.services.utils.validation import blank_to_none, normalize_court_name
 
 
 class Match(db.Model):
@@ -94,6 +97,14 @@ class Match(db.Model):
     __table_args__ = (
         db.Index("idx_matches_category_round_num", "category_id", "round", "match_number"),
     )
+
+    @validates("court_name")
+    def _validate_court_name(self, _key, value):
+        return normalize_court_name(value)
+
+    @validates("score1", "score2")
+    def _validate_scores(self, _key, value):
+        return blank_to_none(value)
 
 
 class MatchAttachment(db.Model):
