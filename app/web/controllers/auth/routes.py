@@ -490,7 +490,45 @@ def profile():
     users = []
     if user.role == "superadmin":
         users = User.query.order_by(User.username).all()
-    return render_template("auth/profile.html", user=user, users=users)
+    from app.services.profile_unification_service import find_claimable_guest_players
+
+    claimable_guests = find_claimable_guest_players(user)
+    return render_template(
+        "auth/profile.html",
+        user=user,
+        users=users,
+        claimable_guests=claimable_guests,
+    )
+
+
+@auth_bp.route("/profile/claim-player", methods=["POST"])
+@login_required
+def claim_guest_player():
+    user = get_current_user()
+    source_player_id = request.form.get("source_player_id", type=int)
+    if not source_player_id:
+        flash("No guest profile selected.", "error")
+        return redirect(url_for("auth.profile"))
+
+    from app.services.profile_unification_service import claim_guest_player_for_user
+
+    ok, msg = claim_guest_player_for_user(user, source_player_id)
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("auth.profile"))
+
+
+@auth_bp.route("/profile/link-account", methods=["POST"])
+@login_required
+def link_account():
+    user = get_current_user()
+    identifier = request.form.get("identifier", "")
+    password = request.form.get("password", "")
+
+    from app.services.profile_unification_service import link_secondary_user_account
+
+    ok, msg = link_secondary_user_account(user, identifier, password)
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("auth.profile"))
 
 
 @auth_bp.route("/profile/clear_database", methods=["POST"])

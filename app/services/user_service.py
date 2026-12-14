@@ -473,9 +473,16 @@ def register_user(
 
         actual_user_id = user.id
 
-        # Check for unassigned records with this email or existing data
+        # Check for unassigned records with this email or Name + DOB
+        unassigned_filters = [Player.email.ilike(email)]
+        if full_name and dob:
+            clean_fn = " ".join(full_name.strip().split())
+            if clean_fn:
+                unassigned_filters.append(
+                    db.and_(db.func.lower(Player.name) == clean_fn.lower(), Player.dob == dob)
+                )
         unassigned_player = Player.query.filter(
-            Player.user_id.is_(None), Player.email.ilike(email)
+            Player.user_id.is_(None), db.or_(*unassigned_filters)
         ).first()
 
         existing_record_count = check_user_existing_data(actual_user_id)
