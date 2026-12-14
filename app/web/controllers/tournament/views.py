@@ -1679,14 +1679,7 @@ def manage_tournament(slug):
             }
         )
 
-    cat_player_sum = (
-        sum(c.player_count for c in tournament.categories) if tournament.has_categories else 0
-    )
-    total_players = max(
-        len(enrolled_players_grouped),
-        cat_player_sum,
-        getattr(tournament, "unique_registered_people_count", 0) or 0,
-    )
+    total_players = len(enrolled_players_grouped)
 
     parsed_daily_hours = {}
     if tournament.daily_operating_hours:
