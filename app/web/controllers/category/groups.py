@@ -72,6 +72,34 @@ def update_group_timings(slug, category_id):
                 g.session_label = session_str or None
 
         db.session.commit()
+
+        if request.form.get("launch_after_save") == "1":
+            teams_count = Participant.query.filter_by(category_id=category.id).count()
+            if teams_count < 2:
+                flash(
+                    "Timings saved! Please finalize all teams in Step 3 before launching fixtures.",
+                    "warning",
+                )
+                return redirect(
+                    url_for("category.team_draft_view", slug=slug, category_id=category_id)
+                    + "#timings"
+                )
+            from app.web.controllers.category import start_single_category
+            from app.services.utils.time_utils import now_utc
+
+            start_single_category(category, tournament)
+            if tournament.status not in ["in_progress", "completed"]:
+                tournament.status = "in_progress"
+                tournament.started_at = now_utc()
+                db.session.commit()
+            flash(
+                "Group timings saved and fixtures launched! Proceed with Captain Lineup Allotment.",
+                "success",
+            )
+            return redirect(
+                url_for("category.view_category", slug=slug, category_id=category_id, tab="lineups")
+            )
+
         flash("Group session timings and court assignments saved!", "success")
     except Exception as e:
         db.session.rollback()

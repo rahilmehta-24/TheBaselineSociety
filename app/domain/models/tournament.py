@@ -236,6 +236,17 @@ class Category(db.Model):
         return 2 if self.requires_partner_registration else 1
 
     @property
+    def player_count(self) -> int:
+        """Actual individual player count (summing TeamMember rows for team formats, else Participant count)."""
+        if self.format in ("group_stage", "team_doubles_championship"):
+            member_total = sum(len(p.team_members or []) for p in self.participants)
+            if member_total > 0:
+                return member_total
+        if self.is_doubles:
+            return sum(2 if (p.player2_id or p.partner_name) else 1 for p in self.participants)
+        return len(self.participants)
+
+    @property
     def team_entry_fee(self) -> float:
         """Total entry fee for the team/entry (per-person fee * multiplier)."""
         return float(self.entry_fee or 0.0) * self.fee_multiplier

@@ -324,9 +324,6 @@
                 <button type="button" id="step1TabBtn-structure_tab" onclick="switchStep1SubTab('structure_tab')" class="step1-subtab-btn" style="padding: 0.45rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 700; cursor: pointer; background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border-color);">
                     1B. Group Structure ({{ category.num_groups or 2 }} Groups)
                 </button>
-                <button type="button" id="step1TabBtn-timings_tab" onclick="switchStep1SubTab('timings_tab')" class="step1-subtab-btn" style="padding: 0.45rem 0.9rem; border-radius: var(--radius-sm); font-size: 0.85rem; font-weight: 700; cursor: pointer; background: var(--bg-card); color: var(--text-secondary); border: 1px solid var(--border-color);">
-                    1C. Group Timings ({{ groups|length if groups is defined else (category.num_groups or 2) }})
-                </button>
             </div>
             {% endif %}
 
@@ -667,7 +664,7 @@
                 {% if category.format == 'group_stage' %}
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.25rem;">
                     <button type="button" onclick="switchStep1SubTab('rules_tab')" class="btn btn-secondary btn-small" style="font-weight: 600;">← Back to 1A: Rules &amp; Team Size</button>
-                    <button type="button" onclick="switchStep1SubTab('timings_tab')" class="btn btn-secondary btn-small" style="font-weight: 600;">Next: 1C Group Timings →</button>
+                    <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" style="font-weight: 600;">Continue to Step 2: Pool &amp; Squads →</a>
                 </div>
                 {% endif %}
                 </div>
@@ -682,7 +679,7 @@
                     </p>
                     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                         <button type="button" onclick="switchStep1SubTab('rules_tab')" class="btn btn-secondary btn-small">← Back to 1A: Rules</button>
-                        <button type="button" onclick="switchStep1SubTab('timings_tab')" class="btn btn-secondary btn-small">1C: View Group Timings →</button>
+                        <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small">Continue to Step 2: Pool &amp; Squads →</a>
                     </div>
                 </div>
                 {% endif %}

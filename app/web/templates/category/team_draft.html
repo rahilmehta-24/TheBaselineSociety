@@ -216,7 +216,7 @@
             <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ active_tier_letters|length }} Tiers</span>
         </button>
         <button type="button" class="tab-btn" id="tabBtnTeams" onclick="switchStage('teams')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--text-muted); padding: 0.5rem 1.25rem; border-bottom: 3px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
-            <span>2B. Team Formation (Chits / Auto-Fill)</span>
+            <span>2B. Team Formation (Manual Chits)</span>
             <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ calculated_teams }} Teams</span>
         </button>
         <button type="button" class="tab-btn" id="tabBtnTimings" onclick="switchStage('timings')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--text-muted); padding: 0.5rem 1.25rem; border-bottom: 3px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
@@ -355,29 +355,16 @@
                 <div>
                     <h3 style="margin: 0; font-size: 1.3rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
                         <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
-                        <span>2B. Team Formation (Manual Chits &amp; 1-Click Random Auto-Fill)</span>
+                        <span>2B. Team Formation (Manual Paper Chit Draw)</span>
                     </h3>
                     <p style="margin: 0.25rem 0 0 0; color: var(--text-muted); font-size: 0.85rem;">
-                        Enter chits manually with per-card <strong>Save Progress</strong> (even before all chits are drawn), or click <strong>1-Click Random Auto-Fill</strong> to create balanced teams across different groups.
+                        Enter chits manually with per-card <strong>Save Progress</strong> (even before all chits are drawn) to form balanced teams across groups.
                     </p>
                 </div>
                 {% if category.status == 'setup' %}
-                <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-                    <div style="display: flex; gap: 0.35rem; background: var(--bg-secondary); padding: 0.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                        <button type="button" id="btnModeManual" onclick="switchTeamMode('manual')" class="btn btn-primary" style="font-size: 0.85rem; font-weight: 700;">
-                            Manual Chits
-                        </button>
-                        <button type="button" id="btnModeAuto" onclick="switchTeamMode('auto')" class="btn btn-secondary" style="font-size: 0.85rem; font-weight: 700;">
-                            Auto-Fill Mode
-                        </button>
-                    </div>
-                    <form method="POST" action="{{ url_for('category.auto_create_teams_endpoint', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn" style="background: rgba(201, 165, 92, 0.22); color: #78350F; border: 1.5px solid #C9A55C; font-size: 0.85rem; font-weight: 800;">
-                            🎲 1-Click Auto-Fill Random Teams &amp; Groups
-                        </button>
-                    </form>
-                </div>
+                <span style="font-size: 0.82rem; font-weight: 700; color: var(--accent-primary); background: rgba(15, 61, 46, 0.08); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm);">
+                    Manual Chit Draw
+                </span>
                 {% else %}
                 <span style="font-size: 0.82rem; font-weight: 700; color: #7A5F1E; background: rgba(201, 165, 92, 0.16); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.35rem;">
                     <svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg> Team Formation Locked (Matches Started)
@@ -507,28 +494,6 @@
                 {% endif %}
             </div>
 
-            <!-- MODE B: AUTO-CREATE TEAMS -->
-            <div id="modeAutoView" style="display: none;">
-                <div style="background: rgba(15, 138, 95, 0.08); border-left: 4px solid #047857; padding: 1.25rem; border-radius: var(--radius-sm); margin-bottom: 1.5rem;">
-                    <div style="font-weight: 800; color: #065F46; font-size: 1.05rem; display: flex; align-items: center; gap: 0.5rem;">
-                        <svg class="tp-icon" style="color: #065F46;"><use href="#icon-layers"></use></svg>
-                        <span>1-Click Random Balanced Team Draft</span>
-                    </div>
-                    <p style="font-size: 0.9rem; color: var(--text-secondary); margin: 0.5rem 0 0 0;">
-                        Shuffles players inside Tiers A–{{ active_tier_letters[-1] if active_tier_letters else 'E' }}, forms {{ calculated_teams }} balanced teams (1 player per tier), and randomly assigns them across different groups in one click.
-                    </p>
-                </div>
-
-                <div style="text-align: center; padding: 1.75rem 1rem;">
-                    <form method="POST" action="{{ url_for('category.auto_create_teams_endpoint', slug=tournament.url_slug, category_id=category.id) }}">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-primary btn-large" style="font-size: 1.05rem; padding: 0.85rem 2rem; border-radius: var(--radius-md); font-weight: 700; box-shadow: var(--shadow-sm); display: inline-flex; align-items: center; gap: 8px;">
-                            <svg class="tp-icon"><use href="#icon-layers"></use></svg>
-                            <span>🎲 1-Click Auto-Fill {{ calculated_teams }} Random Teams</span>
-                        </button>
-                    </form>
-                </div>
-            </div>
         </div>
 
         <!-- 2B end (formed teams by group + swaps live cleanly in 2C below) -->
@@ -582,9 +547,6 @@
                         <small style="color: var(--text-muted);">Teams are visible group-by-group below. Use the Swap card above or any team's group selector before starting.</small>
                     </div>
                     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-                        <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#timings_tab" class="btn btn-secondary" style="font-size: 0.8rem; font-weight: 600;">
-                            ⏱ Configure 1C Group Timings
-                        </a>
                         {% if category.status == 'setup' %}
                         <form method="POST" action="{{ url_for('category.reset_teams', slug=tournament.url_slug, category_id=category.id) }}" onsubmit="return confirm('Reset all teams? This will clear team allocations.');" style="margin: 0;">
                             <button type="submit" class="btn btn-secondary" style="font-size: 0.8rem; color: var(--accent-danger); display: inline-flex; align-items: center; gap: 4px;">
@@ -677,24 +639,67 @@
 
                 <div style="margin-top: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
                     <button type="button" onclick="switchStage('teams')" class="btn btn-secondary" style="font-size: 0.88rem;">← Back to 2B: Team Formation</button>
-                    <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#timings_tab" class="btn btn-secondary" style="font-size: 0.88rem;">Go to 1C: Group Timings →</a>
                 </div>
             </div>
         {% else %}
             <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 2rem; text-align: center; margin-bottom: 1.5rem;">
                 <h3 style="margin: 0 0 0.4rem; color: var(--text-primary);">No Finalized Teams Yet</h3>
                 <p style="margin: 0 0 1.25rem; color: var(--text-muted); font-size: 0.9rem;">
-                    Draft your squads in <strong>2B. Team Formation</strong> (Manual Ballot Chits or 1-Click Auto-Fill) to view them grouped here and swap teams across groups.
+                    Draft your squads in <strong>2B. Team Formation</strong> (Manual Paper Chit Draw) to view them grouped here and swap teams across groups.
                 </p>
                 <div style="display: flex; justify-content: center; gap: 0.6rem; flex-wrap: wrap;">
                     <button type="button" onclick="switchStage('teams')" class="btn btn-primary" style="font-weight: 700;">← Go to 2B: Form Teams Now</button>
-                    <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#timings_tab" class="btn btn-secondary">Configure 1C: Group Timings</a>
                 </div>
             </div>
         {% endif %}
 
-        <!-- Launch Category Action -->
-        {% if category.status == 'setup' %}
+        <!-- Group Timings & Launch Category Action -->
+        {% if groups %}
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-top: 1.5rem;">
+            <h4 style="margin: 0 0 0.4rem 0; font-size: 1.15rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+                <svg class="tp-icon" style="color: var(--accent-secondary);" aria-hidden="true"><use href="#icon-clock"></use></svg>
+                <span>Step 4: Group Timings &amp; Launch</span>
+            </h4>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.25rem;">
+                Set start times, courts, and session labels for each group, then save as draft or launch fixtures directly into Lineups &amp; Play.
+            </p>
+            <form method="POST" action="{{ url_for('category.update_group_timings', slug=tournament.url_slug, category_id=category.id) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem; margin-bottom: 1.25rem;">
+                    {% for g in groups %}
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem;">
+                        <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 0.65rem;">{{ g.name }}</div>
+                        <div style="display: flex; flex-direction: column; gap: 0.6rem;">
+                            <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">
+                                Start Time
+                                <input type="text" name="start_time_{{ g.id }}" value="{{ g.start_time or '' }}" placeholder="e.g. 09:00 AM" class="form-control" style="margin-top: 0.25rem;">
+                            </label>
+                            <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">
+                                Assigned Courts
+                                <input type="text" name="assigned_courts_{{ g.id }}" value="{{ g.assigned_courts or '' }}" placeholder="e.g. Court 1, Court 2" class="form-control" style="margin-top: 0.25rem;">
+                            </label>
+                            <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">
+                                Session Label
+                                <input type="text" name="session_label_{{ g.id }}" value="{{ g.session_label or '' }}" placeholder="e.g. Morning Session" class="form-control" style="margin-top: 0.25rem;">
+                            </label>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;">
+                    <button type="submit" class="btn btn-secondary" style="font-weight: 600;">
+                        Save Timings Draft
+                    </button>
+                    {% if category.status == 'setup' %}
+                    <button type="submit" name="launch_after_save" value="1" class="btn btn-primary btn-large" style="font-size: 1rem; padding: 0.75rem 1.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem;" onclick="return confirm('Save timings, generate fixtures, and proceed to Lineups & Play?');">
+                        <svg class="tp-icon" aria-hidden="true"><use href="#icon-bracket"></use></svg>
+                        <span>Save Timings &amp; Launch Fixtures &rarr;</span>
+                    </button>
+                    {% endif %}
+                </div>
+            </form>
+        </div>
+        {% elif category.status == 'setup' %}
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; text-align: center;">
             <h4 style="margin: 0 0 0.5rem 0; font-size: 1.15rem; color: var(--text-primary); display: flex; align-items: center; justify-content: center; gap: 0.5rem;">
                 <svg class="tp-icon" style="color: var(--accent-secondary);" aria-hidden="true"><use href="#icon-trophy"></use></svg>

@@ -431,7 +431,7 @@
             <div style="background: var(--bg-secondary); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); padding: 1.5rem; text-align: center; margin-bottom: 1.5rem;">
                 <div style="font-weight: 700; color: var(--text-primary); margin-bottom: 0.35rem;">No Teams Formed Yet</div>
                 <p style="margin: 0 0 0.85rem; font-size: 0.84rem; color: var(--text-muted);">
-                    Assign approved players into Skill Tiers and draw chits (or 1-Click Auto-Fill) to build teams.
+                    Assign approved players into Skill Tiers and draw chits to build teams.
                 </p>
                 {% if is_admin_viewer %}
                 <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-primary btn-small" style="font-weight: 700;">Go to Step 2: Assign Tiers &amp; Form Teams →</a>
@@ -2777,8 +2777,8 @@ async function toggleMatchStatus(matchId, checkbox) {
 
 <script>
 // JSON lookups for team rosters and existing rubber assignments
-const teamRostersLookup = {{ (team_rosters_map|tojson) if team_rosters_map else '{}' }};
-const fixtureRubbersLookup = {
+window.teamRostersLookup = {{ (team_rosters_map|tojson) if team_rosters_map else '{}' }};
+window.fixtureRubbersLookup = {
 {% if groups_data %}
     {% for grp in groups_data %}
         {% for fixture in grp.matches %}
