@@ -147,6 +147,16 @@ def register_for_tournament(slug):
 
     player = None
     if current_u:
+        if not current_u.profile_completed and current_u.role not in ("admin", "superadmin"):
+            flash(
+                "Please complete your player profile before registering for a tournament.", "info"
+            )
+            return redirect(
+                url_for(
+                    "auth.complete_profile",
+                    next=url_for("tournament.register_for_tournament", slug=slug),
+                )
+            )
         player = Player.query.filter_by(user_id=current_u.id).first()
         if not player:
             from app.services.user_service import ensure_user_profile

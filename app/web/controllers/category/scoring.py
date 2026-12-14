@@ -432,6 +432,46 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
             r_doubles_2.p2_player1_id = r3_p2_1
             r_doubles_2.p2_player2_id = r3_p2_2
 
+    # P0 Lineup Validation: no incomplete doubles pairs, no self-pairing, no player reuse across rubbers
+    for side_idx, can_edit_side in ((1, can_edit_p1), (2, can_edit_p2)):
+        if not can_edit_side:
+            continue
+        side_players = []
+        for sub_m in sub_matches:
+            is_singles_r = str(sub_m.rubber_type or "").startswith("singles")
+            p_a = sub_m.p1_player1_id if side_idx == 1 else sub_m.p2_player1_id
+            p_b = sub_m.p1_player2_id if side_idx == 1 else sub_m.p2_player2_id
+            if not is_singles_r:
+                if (p_a is None) ^ (p_b is None):
+                    db.session.rollback()
+                    flash(
+                        "Incomplete doubles pair: select both players for each doubles rubber.",
+                        "error",
+                    )
+                    return redirect(
+                        url_for("category.view_category", slug=slug, category_id=category_id)
+                        + f"#fixture-{fixture.id}"
+                    )
+                if p_a is not None and p_a == p_b:
+                    db.session.rollback()
+                    flash("A player cannot be paired with themselves in doubles.", "error")
+                    return redirect(
+                        url_for("category.view_category", slug=slug, category_id=category_id)
+                        + f"#fixture-{fixture.id}"
+                    )
+            for pid in (p_a, p_b) if not is_singles_r else (p_a,):
+                if pid is not None:
+                    if pid in side_players:
+                        db.session.rollback()
+                        flash(
+                            "A player cannot play multiple rubbers in the same team tie.", "error"
+                        )
+                        return redirect(
+                            url_for("category.view_category", slug=slug, category_id=category_id)
+                            + f"#fixture-{fixture.id}"
+                        )
+                    side_players.append(pid)
+
     try:
         from app.services.utils.audit import log_audit
 

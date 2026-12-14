@@ -473,7 +473,12 @@ def view_category(slug, category_id):
     is_export = request.args.get("export") == "1"
     winners = get_category_winners(category) if is_export else []
     team_rosters_map = {}
-    if category.has_group_stage or category.format in ["round_robin", "doubles_round_robin"]:
+    if category.has_group_stage or category.format in [
+        "group_stage",
+        "round_robin",
+        "doubles_round_robin",
+        "team_doubles_championship",
+    ]:
         all_players = Player.query.all()
         for p in participants:
             if hasattr(p, "team_members") and p.team_members:
@@ -667,6 +672,7 @@ def view_category(slug, category_id):
         losers_rounds=losers_rounds,
         grand_finals=grand_finals,
         participants=participants,
+        team_rosters_map=team_rosters_map,
         structure_options=structure_options,
         formats=TOURNAMENT_FORMATS,
         rankings=rankings,
@@ -1057,6 +1063,15 @@ def manage_category(slug, category_id):
                     "Category started! Bracket generated and matches automatically scheduled in Order of Play.",
                     "success",
                 )
+                if category.format == "group_stage":
+                    return redirect(
+                        url_for(
+                            "category.view_category",
+                            slug=slug,
+                            category_id=category_id,
+                            tab="lineups",
+                        )
+                    )
                 return redirect(
                     url_for("category.manage_category", slug=slug, category_id=category_id)
                 )

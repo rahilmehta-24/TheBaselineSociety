@@ -57,7 +57,7 @@ def update_group_timings(slug, category_id):
                 + "#timings_tab"
             )
         return redirect(
-            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
+            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#schedule"
         )
 
     try:
@@ -72,6 +72,59 @@ def update_group_timings(slug, category_id):
                 g.session_label = session_str or None
 
         db.session.commit()
+
+        if request.form.get("launch_after_save") == "1":
+            teams = Participant.query.filter_by(category_id=category.id).all()
+            if len(teams) < 2:
+                flash(
+                    "Timings saved! Please finalize at least 2 teams in Team Formation before launching fixtures.",
+                    "warning",
+                )
+                return redirect(
+                    url_for("category.team_draft_view", slug=slug, category_id=category_id)
+                    + "#schedule"
+                )
+            if groups:
+                valid_group_ids = {g.id for g in groups}
+                unassigned_teams = [t for t in teams if t.group_id not in valid_group_ids]
+                if unassigned_teams:
+                    flash(
+                        f"Timings saved! {len(unassigned_teams)} team(s) are not assigned to a group. Assign all teams before launching.",
+                        "warning",
+                    )
+                    return redirect(
+                        url_for("category.team_draft_view", slug=slug, category_id=category_id)
+                        + "#teams"
+                    )
+                group_counts = {g.id: 0 for g in groups}
+                for t in teams:
+                    group_counts[t.group_id] = group_counts.get(t.group_id, 0) + 1
+                underfilled = [g.name for g in groups if group_counts.get(g.id, 0) < 2]
+                if underfilled:
+                    flash(
+                        f"Timings saved! Every group needs at least 2 teams before launch (check: {', '.join(underfilled)}).",
+                        "warning",
+                    )
+                    return redirect(
+                        url_for("category.team_draft_view", slug=slug, category_id=category_id)
+                        + "#teams"
+                    )
+            from app.web.controllers.category import start_single_category
+            from app.services.utils.time_utils import now_utc
+
+            start_single_category(category, tournament)
+            if tournament.status not in ["in_progress", "completed"]:
+                tournament.status = "in_progress"
+                tournament.started_at = now_utc()
+                db.session.commit()
+            flash(
+                "Group timings saved and fixtures launched! Proceed with Captain Lineup Allotment.",
+                "success",
+            )
+            return redirect(
+                url_for("category.view_category", slug=slug, category_id=category_id, tab="lineups")
+            )
+
         flash("Group session timings and court assignments saved!", "success")
     except Exception as e:
         db.session.rollback()
@@ -82,7 +135,7 @@ def update_group_timings(slug, category_id):
             url_for("category.manage_category", slug=slug, category_id=category_id) + "#timings_tab"
         )
     return redirect(
-        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
+        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#schedule"
     )
 
 
@@ -103,9 +156,10 @@ def swap_team_groups(slug, category_id):
     def _back():
         if next_target == "draft_timings":
             return redirect(
-                url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
+                url_for("category.team_draft_view", slug=slug, category_id=category_id)
+                + "#schedule"
             )
-        if next_target == "draft":
+        if next_target in ("draft", "draft_teams"):
             return redirect(
                 url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
             )
@@ -237,8 +291,10 @@ def assign_team_group(slug, category_id):
     if request.is_json:
         return jsonify({"success": True, "message": f"Moved {team.name} to {grp.name}."})
     flash(f"Moved {team.name} to {grp.name}.", "success")
+    next_target = payload.get("next_target", "draft_teams")
+    target_hash = "#schedule" if next_target == "draft_timings" else "#teams"
     return redirect(
-        url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
+        url_for("category.team_draft_view", slug=slug, category_id=category_id) + target_hash
     )
 
 
