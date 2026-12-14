@@ -1391,16 +1391,16 @@
             </div>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
                 {% for fixture in group_info.matches %}
-                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-sm);" id="fixture-{{ fixture.id }}">
+                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; display: flex; flex-direction: column; justify-content: flex-start; box-shadow: var(--shadow-sm);" id="fixture-{{ fixture.id }}">
                     <!-- Tie Card Header (2 Clean, Non-Wrapping Rows) -->
                     <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem;">
                         <!-- Header Row 1: Title, Round & Status Badges (Lineup & Match) -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span style="font-weight: 800; font-size: 0.82rem; color: var(--text-primary); background: var(--bg-tertiary); padding: 0.2rem 0.55rem; border-radius: 6px; letter-spacing: 0.05em; text-transform: uppercase;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
+                                <span style="font-weight: 800; font-size: 0.82rem; color: var(--text-primary); background: var(--bg-tertiary); padding: 0.2rem 0.55rem; border-radius: 6px; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;">
                                     Tie #{{ fixture.match_number }}
                                 </span>
-                                <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted);">
+                                <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); white-space: nowrap;">
                                     Round {{ fixture.round }}
                                 </span>
                             </div>
@@ -1423,7 +1423,8 @@
                                     </span>
                                 {% endif %}
 
-                                <span class="status-badge status-{{ fixture.status }}" style="font-size: 0.72rem; padding: 0.2rem 0.55rem; border-radius: 9999px; text-transform: capitalize; font-weight: 600; white-space: nowrap; flex-shrink: 0;">
+                                {% set status_pill_style = 'background: rgba(5, 150, 105, 0.14); color: #065F46; border: 1px solid rgba(5, 150, 105, 0.35);' if fixture.status == 'completed' else ('background: rgba(234, 179, 8, 0.18); color: #854D0E; border: 1px solid rgba(202, 138, 4, 0.45);' if fixture.status == 'in_progress' else 'background: rgba(220, 38, 38, 0.12); color: #991B1B; border: 1px solid rgba(220, 38, 38, 0.35);') %}
+                                <span class="status-badge status-{{ fixture.status }}" style="font-size: 0.72rem; padding: 0.2rem 0.55rem; border-radius: 9999px; text-transform: capitalize; font-weight: 600; white-space: nowrap; flex-shrink: 0; {{ status_pill_style }}">
                                     {{ fixture.status.replace('_', ' ').title() }}
                                 </span>
                             </div>
@@ -1475,7 +1476,6 @@
                             <span style="font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; color: #78350F; background: rgba(201,165,92,0.25); padding: 1px 6px; border-radius: 9999px;">VS</span>
                             <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 1.05rem; font-weight: 800; color: var(--accent-primary); font-family: monospace; letter-spacing: 0.04em; white-space: nowrap;" class="tabular-nums">
                                 {{ fixture.score1 or 0 }} – {{ fixture.score2 or 0 }}
-                                <span style="font-size: 0.7rem; color: var(--text-muted); font-weight: normal; margin-left: 2px;" title="Target: First to {{ tie_target_clinch }} games wins tie">/ {{ tie_target_clinch }}</span>
                             </div>
                         </div>
 
@@ -1585,8 +1585,11 @@
 
                                 <!-- Inline Score Progress / Details Column -->
                                 {% if is_admin_viewer %}
+                                {% set p1_modal_label = (r.p1_player1.name ~ (' / ' ~ r.p1_player2.name if r.p1_player2 else '')) if r.p1_player1 else (fixture.participant1.name if fixture.participant1 else 'P1') %}
+                                {% set p2_modal_label = (r.p2_player1.name ~ (' / ' ~ r.p2_player2.name if r.p2_player2 else '')) if r.p2_player1 else (fixture.participant2.name if fixture.participant2 else 'P2') %}
                                 <div style="flex-shrink: 0; border-left: 1px solid var(--border-color); padding-left: 0.6rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
                                     <div style="display: inline-flex; align-items: center; gap: 0.25rem;">
+                                        {% if r.status != 'completed' and fixture.status != 'completed' %}
                                         <input type="number" min="0" max="30"
                                             id="tie-r-{{ r.id }}-p1"
                                             data-fixture-id="{{ fixture.id }}"
@@ -1608,27 +1611,30 @@
                                             oninput="onInlineTieScoreChange({{ fixture.id }}, {{ r.id }}, {{ tiebreak_trigger or 3 }})"
                                             style="width: 44px; padding: 0.22rem 0.25rem; text-align: center; font-weight: 800; font-size: 0.82rem;"
                                             title="P2 Games">
+                                        {% endif %}
                                         <button type="button"
                                             class="btn btn-secondary btn-small"
                                             style="padding: 0.25rem 0.45rem; font-size: 0.72rem; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.2rem;"
                                             title="Open detailed score modal (walkover, retirement, schedule)"
-                                            onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ (r.p1_player1.name if r.p1_player1 else (fixture.participant1.name if fixture.participant1 else 'P1'))|escape }}', {{ r.participant1_id or 'null' }}, '{{ (r.p2_player1.name if r.p2_player1 else (fixture.participant2.name if fixture.participant2 else 'P2'))|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'games', 1, {{ category.total_games or 7 }}, null, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'rubber')">
+                                            onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ p1_modal_label|escape }}', {{ r.participant1_id or 'null' }}, '{{ p2_modal_label|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'games', 1, {{ category.total_games or 7 }}, null, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'rubber')">
                                             <svg class="icon icon-xs"><use href="#icon-edit"></use></svg>
                                         </button>
                                     </div>
+                                    {% if r.status != 'completed' and fixture.status != 'completed' %}
                                     <div id="tie-r-{{ r.id }}-tb-wrap" style="display: none; align-items: center; gap: 0.2rem; background: rgba(201,165,92,0.18); border: 1px solid rgba(122,95,30,0.35); padding: 0.18rem 0.35rem; border-radius: 6px; font-size: 0.7rem; font-weight: 700; color: #78350F;">
                                         <span>7-pt TB:</span>
                                         <input type="number" min="0" max="30" id="tie-r-{{ r.id }}-tb1" class="form-input" placeholder="7" style="width: 38px; padding: 0.12rem; text-align: center; font-size: 0.75rem; font-weight: 700;">
                                         <span>–</span>
                                         <input type="number" min="0" max="30" id="tie-r-{{ r.id }}-tb2" class="form-input" placeholder="4" style="width: 38px; padding: 0.12rem; text-align: center; font-size: 0.75rem; font-weight: 700;">
                                     </div>
+                                    {% endif %}
                                 </div>
                                 {% endif %}
                             </div>
                         </div>
                         {% endfor %}
 
-                        {% if is_admin_viewer and fixture.sub_matches %}
+                        {% if is_admin_viewer and fixture.sub_matches and fixture.status != 'completed' %}
                         <div class="tie-inline-score-form" style="margin-top: 0.35rem; padding-top: 0.6rem; border-top: 1px dashed var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
                             <span id="tie-progress-status-{{ fixture.id }}" style="font-size: 0.74rem; color: var(--text-muted); font-weight: 600;">
                                 Sum = {{ category.total_games or 7 }} games ({{ tiebreak_trigger or 3 }}–{{ tiebreak_trigger or 3 }} triggers 7-pt TB) or partial live score
@@ -2961,41 +2967,67 @@ function closeLineupModal() {
 window.openLineupModal = openLineupModal;
 window.closeLineupModal = closeLineupModal;
 
+function syncUniqueLineupSelects(selects) {
+    const chosen = new Set(selects.map(s => s && s.value).filter(Boolean));
+    selects.forEach(s => {
+        if (!s) return;
+        const ownVal = s.value;
+        Array.from(s.options).forEach(opt => {
+            if (!opt.value) return;
+            const baseText = opt.textContent.replace(' (Selected)', '');
+            if (opt.value !== ownVal && chosen.has(opt.value)) {
+                opt.disabled = true;
+                opt.textContent = baseText + ' (Selected)';
+            } else {
+                opt.disabled = false;
+                opt.textContent = baseText;
+            }
+        });
+    });
+}
+
 function validateLineupDuplicates() {
     const warnBox = document.getElementById('lineupWarningBox');
-    if (!warnBox) return;
 
     const dynWrap = document.getElementById('dynamicRubbersContainer');
     const useDyn = dynWrap && dynWrap.style.display !== 'none';
 
-    const t1_picks = useDyn
-        ? Array.from(document.querySelectorAll('.dyn-lineup-t1')).map(el => el.value).filter(Boolean)
+    const t1Selects = useDyn
+        ? Array.from(document.querySelectorAll('.dyn-lineup-t1'))
         : [
-            document.getElementById('select_r1_p1')?.value,
-            document.getElementById('select_r2_p1_1')?.value,
-            document.getElementById('select_r2_p1_2')?.value,
-            document.getElementById('select_r3_p1_1')?.value,
-            document.getElementById('select_r3_p1_2')?.value
+            document.getElementById('select_r1_p1'),
+            document.getElementById('select_r2_p1_1'),
+            document.getElementById('select_r2_p1_2'),
+            document.getElementById('select_r3_p1_1'),
+            document.getElementById('select_r3_p1_2')
         ].filter(Boolean);
 
-    const t2_picks = useDyn
-        ? Array.from(document.querySelectorAll('.dyn-lineup-t2')).map(el => el.value).filter(Boolean)
+    const t2Selects = useDyn
+        ? Array.from(document.querySelectorAll('.dyn-lineup-t2'))
         : [
-            document.getElementById('select_r1_p2')?.value,
-            document.getElementById('select_r2_p2_1')?.value,
-            document.getElementById('select_r2_p2_2')?.value,
-            document.getElementById('select_r3_p2_1')?.value,
-            document.getElementById('select_r3_p2_2')?.value
+            document.getElementById('select_r1_p2'),
+            document.getElementById('select_r2_p2_1'),
+            document.getElementById('select_r2_p2_2'),
+            document.getElementById('select_r3_p2_1'),
+            document.getElementById('select_r3_p2_2')
         ].filter(Boolean);
+
+    syncUniqueLineupSelects(t1Selects);
+    syncUniqueLineupSelects(t2Selects);
+
+    const t1_picks = t1Selects.map(el => el.value).filter(Boolean);
+    const t2_picks = t2Selects.map(el => el.value).filter(Boolean);
 
     const hasT1Dup = new Set(t1_picks).size !== t1_picks.length;
     const hasT2Dup = new Set(t2_picks).size !== t2_picks.length;
 
-    if (hasT1Dup || hasT2Dup) {
-        warnBox.style.display = 'block';
-        warnBox.innerHTML = `<strong>Notice:</strong> One or more players appear in multiple rubbers. To uphold fair play, verify captain nomination slips before confirming.`;
-    } else {
-        warnBox.style.display = 'none';
+    if (warnBox) {
+        if (hasT1Dup || hasT2Dup) {
+            warnBox.style.display = 'block';
+            warnBox.innerHTML = `<strong>Notice:</strong> Each player can only be selected once per tie.`;
+        } else {
+            warnBox.style.display = 'none';
+        }
     }
 }
 

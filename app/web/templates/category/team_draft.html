@@ -200,36 +200,44 @@
     </div>
     {% endif %}
 
-    <!-- Group & Knockout Structure Recommender -->
-    {% set structure_team_count = teams|length if teams|length >= 2 else calculated_teams %}
-    {% set structure_next_target = 'draft' %}
-    {% include "components/group_structure_recommender.html" %}
-
-    <!-- Step 2 Sub-Section Tabs: Step 1 Link | 2A Player Roster by Tiers | 2B Team Formation | Timings -->
+    <!-- 3-Stage Draft Board Tabs: 1. Tournament Setup | 2. Team Formation | 3. Schedule & Launch -->
     <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 2px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap; align-items: center;">
-        <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#rules" style="text-decoration: none; font-size: 0.88rem; font-weight: 700; color: var(--text-secondary); padding: 0.45rem 0.9rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); display: inline-flex; align-items: center; gap: 0.35rem;">
-            <span>← Step 1: Players &amp; Rules</span>
-            {% if category.status != 'setup' %}<svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg>{% endif %}
-        </a>
-        <button type="button" class="tab-btn active" id="tabBtnTiers" onclick="switchStage('tiers')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--primary); padding: 0.5rem 1.25rem; border-bottom: 3px solid var(--primary); cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
-            <span>2A. Player Roster by Tiers</span>
+        <button type="button" class="tab-btn active" id="tabBtnSetup" onclick="switchStage('setup')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--primary); padding: 0.5rem 1.25rem; border-bottom: 3px solid var(--primary); cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
+            <span>1. Tournament Setup</span>
             <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ active_tier_letters|length }} Tiers</span>
         </button>
         <button type="button" class="tab-btn" id="tabBtnTeams" onclick="switchStage('teams')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--text-muted); padding: 0.5rem 1.25rem; border-bottom: 3px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
-            <span>2B. Team Formation (Manual Chits)</span>
-            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ calculated_teams }} Teams</span>
+            <span>2. Team Formation</span>
+            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ teams|length if teams else calculated_teams }} Teams</span>
         </button>
-        <button type="button" class="tab-btn" id="tabBtnTimings" onclick="switchStage('timings')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--text-muted); padding: 0.5rem 1.25rem; border-bottom: 3px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
-            <span>2C. View Teams &amp; Swap Groups</span>
-            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ teams|length if teams else groups|length }} {% if teams %}Teams{% else %}Groups{% endif %}</span>
+        <button type="button" class="tab-btn" id="tabBtnSchedule" onclick="switchStage('schedule')" style="background: none; border: none; font-size: 1rem; font-weight: 700; color: var(--text-muted); padding: 0.5rem 1.25rem; border-bottom: 3px solid transparent; cursor: pointer; display: flex; align-items: center; gap: 0.5rem;">
+            <span>3. Schedule &amp; Launch</span>
+            <span class="badge" style="background: var(--bg-secondary); padding: 0.2rem 0.5rem; border-radius: 9999px; font-size: 0.75rem;">{{ groups|length }} Groups</span>
         </button>
     </div>
 
     <!-- ========================================================================= -->
-    <!-- STAGE 2A: PLAYER ROSTER BY TIERS (ADMIN ASSIGNED) -->
+    <!-- STAGE 1: TOURNAMENT SETUP (SECTION A: RULES & GROUPS | SECTION B: TIERS)  -->
     <!-- ========================================================================= -->
-    <div id="stageTiers" class="stage-section">
-        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
+    <div id="stageSetup" class="stage-section">
+        <!-- Section A: Rules & Groups (Collapsible) -->
+        <details open style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;">
+            <summary style="cursor: pointer; font-size: 1.15rem; font-weight: 800; color: var(--text-primary); display: flex; justify-content: space-between; align-items: center; list-style: none;">
+                <span>Section A: Rules &amp; Groups ({{ num_groups }} Groups · {{ players_per_team }} Players/Team · {{ category.total_games or 7 }} Games)</span>
+                <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#rules" class="btn btn-secondary btn-small" style="font-size: 0.8rem; font-weight: 600;" onclick="event.stopPropagation();">Edit Rules &amp; Players</a>
+            </summary>
+            <div style="margin-top: 1rem;">
+                {% set structure_team_count = teams|length if teams|length >= 2 else calculated_teams %}
+                {% set structure_next_target = 'draft' %}
+                {% include "components/group_structure_recommender.html" %}
+            </div>
+        </details>
+
+        <!-- Section B: Player Tiers (Collapsible) -->
+        <details open style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
+            <summary style="cursor: pointer; font-size: 1.15rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.75rem;">
+                Section B: Player Tiers — Live Distribution ({{ total_players }} Registered · {{ full_teams }} Teams Possible · {{ leftover_players }} Remaining)
+            </summary>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
                 <div>
                     <h3 style="margin: 0; font-size: 1.25rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
@@ -327,26 +335,23 @@
             </div>
 
             <!-- Proceed / Previous Navigation for Step 2A -->
-            <div style="margin-top: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-                <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#participants" class="btn btn-secondary" style="font-weight: 600;">
-                    ← Back to Step 1: Players &amp; Rules
-                </a>
+            <div style="margin-top: 2rem; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 1rem;">
                 {% if category.status == 'setup' %}
                 <button type="button" onclick="saveAndProceedToTeams()" class="btn btn-primary btn-large" style="display: flex; align-items: center; gap: 0.5rem; font-weight: 700;">
-                    <span>Save Tiers &amp; Go to 2B: Team Formation</span>
+                    <span>Save Setup &amp; Continue to Team Formation</span>
                     <svg class="tp-icon tp-icon-sm"><use href="#icon-arrow-right"></use></svg>
                 </button>
                 {% else %}
                 <button type="button" onclick="switchStage('teams')" class="btn btn-secondary" style="font-weight: 700;">
-                    View 2B: Formed Teams →
+                    View Team Formation →
                 </button>
                 {% endif %}
             </div>
-        </div>
+        </details>
     </div>
 
     <!-- ========================================================================= -->
-    <!-- STAGE 2B: TEAM FORMATION (MANUAL PAPER CHIT DRAW + SAVE PROGRESS vs 1-CLICK AUTO-FILL) -->
+    <!-- STAGE 2: TEAM FORMATION (SECTION A: BALLOT CHIT DRAW | SECTION B: GROUPS) -->
     <!-- ========================================================================= -->
     <div id="stageTeams" class="stage-section" style="display: none;">
         <!-- Formation Mode Switcher -->
@@ -477,18 +482,12 @@
                 <div style="margin-top: 1rem; padding: 1rem 1.25rem; background: rgba(15, 138, 95, 0.08); border: 1px solid rgba(15, 138, 95, 0.28); border-radius: var(--radius-md); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
                     <div>
                         <strong style="color: #065F46; font-size: 0.95rem;">{{ teams|length }} Teams Formed &amp; Ready!</strong>
-                        <div style="font-size: 0.82rem; color: var(--text-secondary);">Review group-wise squads &amp; swap teams in 2C, or generate ties right away.</div>
+                        <div style="font-size: 0.82rem; color: var(--text-secondary);">Review group-wise squads &amp; swap teams in Section B below, or continue to Schedule &amp; Launch.</div>
                     </div>
                     <div style="display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-                        <button type="button" onclick="switchStage('timings')" class="btn btn-secondary" style="font-weight: 700;">
-                            2C: View Teams &amp; Swap Groups →
+                        <button type="button" onclick="switchStage('schedule')" class="btn btn-primary" style="font-weight: 700;">
+                            Continue to Schedule &amp; Launch &rarr;
                         </button>
-                        <form method="POST" action="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
-                            <input type="hidden" name="action" value="start_category">
-                            <button type="submit" class="btn btn-primary" style="font-weight: 700;" onclick="return confirm('Generate group ties and move to Lineups & Score Progress?');">
-                                Launch Fixtures &amp; Go to Lineups →
-                            </button>
-                        </form>
                     </div>
                 </div>
                 {% endif %}
@@ -496,28 +495,22 @@
 
         </div>
 
-        <!-- 2B end (formed teams by group + swaps live cleanly in 2C below) -->
-    </div>
-
-    <!-- ========================================================================= -->
-    <!-- STAGE 2C: VIEW TEAMS BY GROUP & SWAP GROUPS -->
-    <!-- ========================================================================= -->
-    <div id="stageTimings" class="stage-section" style="display: none;">
+        <!-- Section B: Group Allocation (Snake Distribution & Manual Swaps) -->
         {% if teams %}
             {% if category.status == 'setup' %}
             <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
                 <div style="margin-bottom: 0.85rem;">
                     <h3 style="margin: 0; font-size: 1.2rem; color: var(--text-primary); display: flex; align-items: center; gap: 6px;">
                         <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-repeat"></use></svg>
-                        <span>Swap Any Two Teams (Within or Across Groups)</span>
+                        <span>Section B: Group Allocation &amp; Manual Swaps</span>
                     </h3>
                     <p style="margin: 0.25rem 0 0 0; color: var(--text-muted); font-size: 0.85rem;">
-                        Exchange any two finalized squads within the same group or across groups before generating fixtures, or use the dropdown on any team card below.
+                        Teams are snake-allocated into groups below. Exchange any two squads or adjust group assignments before scheduling.
                     </p>
                 </div>
                 <form method="POST" action="{{ url_for('category.swap_team_groups', slug=tournament.url_slug, category_id=category.id) }}" style="display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <input type="hidden" name="next_target" value="draft_timings">
+                    <input type="hidden" name="next_target" value="draft_teams">
                     <select name="team_a_id" class="form-input" required style="flex: 1; min-width: 190px;">
                         <option value="">-- Select Team A --</option>
                         {% for tm in teams %}
@@ -583,7 +576,7 @@
                                 {% if category.status == 'setup' and groups|length > 1 %}
                                 <form method="POST" action="{{ url_for('category.assign_team_group', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <input type="hidden" name="next_target" value="draft_timings">
+                                    <input type="hidden" name="next_target" value="draft_teams">
                                     <input type="hidden" name="participant_id" value="{{ team.id }}">
                                     <select name="group_id" onchange="this.form.submit()" class="form-input" style="padding: 0.15rem 0.4rem; font-size: 0.75rem; width: auto;" title="Move team to group">
                                         {% for target_g in groups %}
@@ -621,7 +614,7 @@
                                 <span>{{ team.name }}</span>
                                 <form method="POST" action="{{ url_for('category.assign_team_group', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <input type="hidden" name="next_target" value="draft_timings">
+                                    <input type="hidden" name="next_target" value="draft_teams">
                                     <input type="hidden" name="participant_id" value="{{ team.id }}">
                                     <select name="group_id" onchange="this.form.submit()" class="form-input" style="padding: 0.15rem 0.4rem; font-size: 0.75rem; width: auto;">
                                         <option value="">Assign Group...</option>
@@ -638,20 +631,24 @@
                 {% endif %}
 
                 <div style="margin-top: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
-                    <button type="button" onclick="switchStage('teams')" class="btn btn-secondary" style="font-size: 0.88rem;">← Back to 2B: Team Formation</button>
+                    <button type="button" onclick="switchStage('setup')" class="btn btn-secondary" style="font-size: 0.88rem;">← Back to Tournament Setup</button>
+                    <button type="button" onclick="switchStage('schedule')" class="btn btn-primary btn-large" style="font-weight: 700;">Finalize Teams &amp; Continue to Schedule →</button>
                 </div>
             </div>
         {% else %}
-            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 2rem; text-align: center; margin-bottom: 1.5rem;">
-                <h3 style="margin: 0 0 0.4rem; color: var(--text-primary);">No Finalized Teams Yet</h3>
-                <p style="margin: 0 0 1.25rem; color: var(--text-muted); font-size: 0.9rem;">
-                    Draft your squads in <strong>2B. Team Formation</strong> (Manual Paper Chit Draw) to view them grouped here and swap teams across groups.
+            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; text-align: center; margin-bottom: 1.5rem;">
+                <h4 style="margin: 0 0 0.4rem; color: var(--text-primary);">Group Allocation Appears Here</h4>
+                <p style="margin: 0; color: var(--text-muted); font-size: 0.9rem;">
+                    Finalize your squads in <strong>Section A: Ballot Chit Draw</strong> above to see snake-allocated groups and swap controls.
                 </p>
-                <div style="display: flex; justify-content: center; gap: 0.6rem; flex-wrap: wrap;">
-                    <button type="button" onclick="switchStage('teams')" class="btn btn-primary" style="font-weight: 700;">← Go to 2B: Form Teams Now</button>
-                </div>
             </div>
         {% endif %}
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- STAGE 3: SCHEDULE & LAUNCH (TIMINGS, COURTS, SESSIONS, LAUNCH)            -->
+    <!-- ========================================================================= -->
+    <div id="stageSchedule" class="stage-section" style="display: none;">
 
         <!-- Group Timings & Launch Category Action -->
         {% if groups %}
@@ -686,16 +683,21 @@
                     </div>
                     {% endfor %}
                 </div>
-                <div style="display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;">
-                    <button type="submit" class="btn btn-secondary" style="font-weight: 600;">
-                        Save Timings Draft
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                    <button type="button" onclick="switchStage('teams')" class="btn btn-secondary" style="font-weight: 600;">
+                        &larr; Back to Team Formation
                     </button>
-                    {% if category.status == 'setup' %}
-                    <button type="submit" name="launch_after_save" value="1" class="btn btn-primary btn-large" style="font-size: 1rem; padding: 0.75rem 1.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem;" onclick="return confirm('Save timings, generate fixtures, and proceed to Lineups & Play?');">
-                        <svg class="tp-icon" aria-hidden="true"><use href="#icon-bracket"></use></svg>
-                        <span>Save Timings &amp; Launch Fixtures &rarr;</span>
-                    </button>
-                    {% endif %}
+                    <div style="display: flex; gap: 0.75rem; flex-wrap: wrap;">
+                        <button type="submit" class="btn btn-secondary" style="font-weight: 600;">
+                            Save Schedule Draft
+                        </button>
+                        {% if category.status == 'setup' %}
+                        <button type="submit" name="launch_after_save" value="1" class="btn btn-primary btn-large" style="font-size: 1rem; padding: 0.75rem 1.75rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem;" onclick="return confirm('Save timings, validate groups, generate fixtures, and launch tournament?');">
+                            <svg class="tp-icon" aria-hidden="true"><use href="#icon-bracket"></use></svg>
+                            <span>Launch Tournament &rarr;</span>
+                        </button>
+                        {% endif %}
+                    </div>
                 </div>
             </form>
         </div>
@@ -750,6 +752,7 @@ let selectedPlayerForModal = null;
 const cardSavedTimestamps = {{ (draft_progress.get('card_timestamps', {}) if draft_progress else {}) | tojson }};
 
 function switchStage(stage) {
+    const normalized = (stage === 'tiers') ? 'setup' : ((stage === 'timings') ? 'schedule' : stage);
     document.querySelectorAll('.stage-section').forEach(el => el.style.display = 'none');
     document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.style.color = 'var(--text-muted)';
@@ -757,24 +760,24 @@ function switchStage(stage) {
     });
 
     try {
-        history.replaceState(null, null, '#' + stage);
+        history.replaceState(null, null, '#' + normalized);
     } catch (e) {}
 
-    if (stage === 'tiers') {
-        document.getElementById('stageTiers').style.display = 'block';
-        document.getElementById('tabBtnTiers').style.color = 'var(--primary)';
-        document.getElementById('tabBtnTiers').style.borderBottomColor = 'var(--primary)';
-    } else if (stage === 'teams') {
+    if (normalized === 'setup') {
+        document.getElementById('stageSetup').style.display = 'block';
+        document.getElementById('tabBtnSetup').style.color = 'var(--primary)';
+        document.getElementById('tabBtnSetup').style.borderBottomColor = 'var(--primary)';
+    } else if (normalized === 'teams') {
         document.getElementById('stageTeams').style.display = 'block';
         document.getElementById('tabBtnTeams').style.color = 'var(--primary)';
         document.getElementById('tabBtnTeams').style.borderBottomColor = 'var(--primary)';
         populateChitDropdownsFromDOM();
         updateChitDropdownAvailability();
         updateAllCardBadges();
-    } else if (stage === 'timings') {
-        document.getElementById('stageTimings').style.display = 'block';
-        document.getElementById('tabBtnTimings').style.color = 'var(--primary)';
-        document.getElementById('tabBtnTimings').style.borderBottomColor = 'var(--primary)';
+    } else if (normalized === 'schedule') {
+        document.getElementById('stageSchedule').style.display = 'block';
+        document.getElementById('tabBtnSchedule').style.color = 'var(--primary)';
+        document.getElementById('tabBtnSchedule').style.borderBottomColor = 'var(--primary)';
     }
 }
 
@@ -1159,11 +1162,15 @@ function syncStageFromHash() {
     const hash = (window.location.hash || '').toLowerCase();
     if (hash === '#teams' || hash === '#stageteams') {
         switchStage('teams');
-    } else if (hash === '#timings' || hash === '#stagetimings') {
-        switchStage('timings');
-    } else if (hash === '#tiers' || hash === '#stagetiers') {
-        switchStage('tiers');
+        return true;
+    } else if (hash === '#schedule' || hash === '#stageschedule' || hash === '#timings' || hash === '#stagetimings') {
+        switchStage('schedule');
+        return true;
+    } else if (hash === '#setup' || hash === '#stagesetup' || hash === '#tiers' || hash === '#stagetiers') {
+        switchStage('setup');
+        return true;
     }
+    return false;
 }
 
 document.addEventListener('DOMContentLoaded', function() {
@@ -1171,7 +1178,32 @@ document.addEventListener('DOMContentLoaded', function() {
     populateChitDropdownsFromDOM();
     updateChitDropdownAvailability();
     updateAllCardBadges();
-    syncStageFromHash();
+
+    const matchedHash = syncStageFromHash();
+    const savedStage = sessionStorage.getItem('teamDraftActiveStage');
+    const savedScrollY = sessionStorage.getItem('teamDraftScrollY');
+    if (!matchedHash && savedStage) {
+        switchStage(savedStage);
+    }
+    if (savedScrollY !== null) {
+        const y = parseInt(savedScrollY, 10);
+        if (!Number.isNaN(y)) {
+            requestAnimationFrame(() => window.scrollTo(0, y));
+        }
+    }
+    sessionStorage.removeItem('teamDraftActiveStage');
+    sessionStorage.removeItem('teamDraftScrollY');
+
+    document.querySelectorAll('.stage-section form').forEach(formEl => {
+        formEl.addEventListener('submit', function() {
+            const activeSection = formEl.closest('.stage-section');
+            let stageKey = 'setup';
+            if (activeSection && activeSection.id === 'stageTeams') stageKey = 'teams';
+            else if (activeSection && activeSection.id === 'stageSchedule') stageKey = 'schedule';
+            sessionStorage.setItem('teamDraftActiveStage', stageKey);
+            sessionStorage.setItem('teamDraftScrollY', String(window.scrollY));
+        });
+    });
 });
 
 window.addEventListener('hashchange', syncStageFromHash);

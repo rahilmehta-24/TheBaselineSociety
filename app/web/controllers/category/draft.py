@@ -449,6 +449,25 @@ def create_manual_teams(slug, category_id):
         if category.status != "setup":
             raise ValueError("Cannot modify teams once matches are in progress.")
 
+        # Validate complete team size (K players) and unique team names
+        seen_names = set()
+        expected_k = len(tier_letters)
+        for idx, t in enumerate(teams_payload, start=1):
+            t_name = (t.get("name") or f"Team {idx}").strip() or f"Team {idx}"
+            t_key = t_name.lower()
+            if t_key in seen_names:
+                raise ValueError(f"Duplicate team name detected: '{t_name}'.")
+            seen_names.add(t_key)
+            p_ids = [pid for pid in t["member_ids"] if pid is not None]
+            if len(p_ids) < expected_k:
+                raise ValueError(
+                    f"'{t_name}' is incomplete ({len(p_ids)}/{expected_k} players assigned)."
+                )
+            if len(p_ids) > expected_k:
+                raise ValueError(
+                    f"'{t_name}' exceeds maximum team size ({len(p_ids)}/{expected_k})."
+                )
+
         # Clear existing team participants in setup mode
         existing_teams = Participant.query.filter_by(category_id=category_id).all()
         for p in existing_teams:
@@ -541,7 +560,7 @@ def create_manual_teams(slug, category_id):
             return jsonify({"success": True, "message": msg})
         flash(msg, "success")
         return redirect(
-            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#timings"
+            url_for("category.team_draft_view", slug=slug, category_id=category_id) + "#teams"
         )
     except Exception as e:
         db.session.rollback()

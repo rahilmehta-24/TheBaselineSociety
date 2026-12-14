@@ -365,11 +365,11 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         draft_resp = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}/draft")
         self.assertEqual(draft_resp.status_code, 200)
         draft_html = draft_resp.data.decode("utf-8")
-        self.assertIn("2A. Player Roster by Tiers", draft_html)
-        self.assertIn("2B. Team Formation (Manual Chits)", draft_html)
-        self.assertIn("2C. View Teams &amp; Swap Groups", draft_html)
+        self.assertIn("1. Tournament Setup", draft_html)
+        self.assertIn("2. Team Formation", draft_html)
+        self.assertIn("3. Schedule &amp; Launch", draft_html)
         self.assertIn("2C. View Teams by Group", draft_html)
-        self.assertIn("Swap Any Two Teams", draft_html)
+        self.assertIn("Section B: Group Allocation &amp; Manual Swaps", draft_html)
         self.assertIn("minmax(min(100%, 270px), 1fr)", draft_html)
         # Even after teams are created, previous steps stay unlocked & navigable until matches start
         self.assertIn("Setup Editable", draft_html)
@@ -943,3 +943,148 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
                 category_id=cat_id, player_id=player_ids[0]
             ).one()
             self.assertEqual(p0_row.tier, "B")
+
+    def test_08_p0_validations_incomplete_teams_underfilled_group_and_lineup_reuse(self):
+        """P0 guards: reject incomplete teams, duplicate team names, underfilled groups on launch, and lineup player reuse."""
+        self._login_as(self.sa_id, "superadmin")
+
+        with self.app.app_context():
+            cat = Category(
+                tournament_id=self.tournament_id,
+                name="P0 Guard Division",
+                format="group_stage",
+                has_group_stage=True,
+                num_groups=2,
+                qualifiers_per_group=1,
+                max_players_per_team=5,
+                singles_count=1,
+                doubles_count=2,
+                total_games=7,
+            )
+            db.session.add(cat)
+            db.session.flush()
+            cat_id = cat.id
+
+            grp_a = Group(category_id=cat_id, name="Group A")
+            grp_b = Group(category_id=cat_id, name="Group B")
+            db.session.add_all([grp_a, grp_b])
+            db.session.flush()
+
+            players = []
+            for idx in range(10):
+                pl = Player(name=f"P0 Player {idx + 1}", gender="Male", age_category="Open")
+                db.session.add(pl)
+                db.session.flush()
+                players.append(pl.id)
+            db.session.commit()
+
+        # 1. Incomplete team (< K=5) rejected
+        inc_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/teams/create-manual",
+            json={
+                "teams": [
+                    {"name": "Team Alpha", "member_ids": players[:4]},
+                    {"name": "Team Beta", "member_ids": players[5:10]},
+                ]
+            },
+        )
+        self.assertEqual(inc_resp.status_code, 400)
+        self.assertIn("incomplete", inc_resp.get_json()["error"].lower())
+
+        # 2. Duplicate team name rejected
+        dup_name_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/teams/create-manual",
+            json={
+                "teams": [
+                    {"name": "Team Alpha", "member_ids": players[:5]},
+                    {"name": "team alpha", "member_ids": players[5:10]},
+                ]
+            },
+        )
+        self.assertEqual(dup_name_resp.status_code, 400)
+        self.assertIn("duplicate team name", dup_name_resp.get_json()["error"].lower())
+
+        # 3. Valid 2 teams -> 1 team in Group A, 1 team in Group B -> Launch blocked (< 2 teams/group)
+        ok_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/teams/create-manual",
+            json={
+                "teams": [
+                    {"name": "Team Alpha", "member_ids": players[:5]},
+                    {"name": "Team Beta", "member_ids": players[5:10]},
+                ]
+            },
+        )
+        self.assertEqual(ok_resp.status_code, 200)
+
+        launch_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/groups/timings",
+            data={"launch_after_save": "1"},
+            follow_redirects=True,
+        )
+        self.assertEqual(launch_resp.status_code, 200)
+        self.assertIn("Every group needs at least 2 teams", launch_resp.data.decode("utf-8"))
+        with self.app.app_context():
+            self.assertEqual(Category.query.get(cat_id).status, "setup")
+
+        # 4. Lineup player reuse rejected in allot_fixture_lineup
+        with self.app.app_context():
+            teams = Participant.query.filter_by(category_id=cat_id).order_by(Participant.id).all()
+            fixture = Match(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=teams[0].group_id,
+                round=1,
+                match_number=1,
+                participant1_id=teams[0].id,
+                participant2_id=teams[1].id,
+                match_type="team_tie",
+                status="pending",
+            )
+            db.session.add(fixture)
+            db.session.flush()
+            r1 = Match(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=teams[0].group_id,
+                parent_match_id=fixture.id,
+                round=1,
+                match_number=1,
+                rubber_type="singles",
+                rubber_number=1,
+                status="pending",
+            )
+            r2 = Match(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=teams[0].group_id,
+                parent_match_id=fixture.id,
+                round=1,
+                match_number=1,
+                rubber_type="doubles_1",
+                rubber_number=2,
+                status="pending",
+            )
+            db.session.add_all([r1, r2])
+            db.session.commit()
+            fixture_id = fixture.id
+            r1_id = r1.id
+
+        reuse_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/fixtures/{fixture_id}/lineup",
+            data={
+                "r1_p1_player1": players[0],
+                "r1_p2_player1": players[5],
+                "r2_p1_player1": players[0],  # Reused from Singles!
+                "r2_p1_player2": players[1],
+                "r2_p2_player1": players[6],
+                "r2_p2_player2": players[7],
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(reuse_resp.status_code, 200)
+        self.assertIn(
+            "cannot play multiple rubbers in the same team tie",
+            reuse_resp.data.decode("utf-8"),
+        )
+        with self.app.app_context():
+            self.assertIsNone(Match.query.get(r1_id).p1_player1_id)

@@ -672,6 +672,7 @@ def view_category(slug, category_id):
         losers_rounds=losers_rounds,
         grand_finals=grand_finals,
         participants=participants,
+        team_rosters_map=team_rosters_map,
         structure_options=structure_options,
         formats=TOURNAMENT_FORMATS,
         rankings=rankings,
