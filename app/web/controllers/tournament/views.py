@@ -518,6 +518,21 @@ def manage_tournament(slug):
 
                 payment_method = "online"
                 custom_tx_id = request.form.get("transaction_id", "").strip()
+                if custom_tx_id:
+                    import re as _re
+
+                    from app.services.utils.validation import blank_to_none
+
+                    cleaned_tx = (blank_to_none(custom_tx_id) or "").replace(" ", "").upper()
+                    if (
+                        not cleaned_tx
+                        or len(cleaned_tx) < 4
+                        or len(cleaned_tx) > 50
+                        or not _re.match(r"^[A-Z0-9_-]+$", cleaned_tx)
+                    ):
+                        flash("Please enter a valid transaction reference ID.", "error")
+                        return redirect(url_for("tournament.manage_tournament", slug=slug))
+                    custom_tx_id = cleaned_tx
                 modal_partner_name = request.form.get("partner_name", "").strip()
                 modal_partner_mobile = request.form.get("partner_mobile", "").strip()
 
@@ -542,30 +557,34 @@ def manage_tournament(slug):
                             category_name=reg.category.name if reg.category else None,
                             required=False,
                         )
-                        if ok_p:
-                            reg.partner_name = clean_pname
-                            if modal_partner_mobile:
-                                ok_mob, clean_pmob = validate_mobile(
-                                    modal_partner_mobile, required=False
-                                )
-                                if ok_mob:
-                                    reg.partner_mobile = clean_pmob
-                            p2 = None
-                            if reg.partner_mobile:
-                                p2 = Player.query.filter(
-                                    Player.contact_number == reg.partner_mobile
-                                ).first()
-                            if not p2:
-                                p2 = Player.query.filter_by(name=reg.partner_name).first()
-                            if not p2:
-                                p2 = Player(
-                                    name=reg.partner_name,
-                                    contact_number=reg.partner_mobile,
-                                    gender=reg.player.gender if reg.player else "Male",
-                                )
-                                db.session.add(p2)
-                                db.session.flush()
-                            reg.player2_id = p2.id
+                        if not ok_p:
+                            flash(clean_pname, "error")
+                            return redirect(url_for("tournament.manage_tournament", slug=slug))
+                        reg.partner_name = clean_pname
+                        if modal_partner_mobile:
+                            ok_mob, clean_pmob = validate_mobile(
+                                modal_partner_mobile, required=False
+                            )
+                            if not ok_mob:
+                                flash(clean_pmob, "error")
+                                return redirect(url_for("tournament.manage_tournament", slug=slug))
+                            reg.partner_mobile = clean_pmob
+                        p2 = None
+                        if reg.partner_mobile:
+                            p2 = Player.query.filter(
+                                Player.contact_number == reg.partner_mobile
+                            ).first()
+                        if not p2:
+                            p2 = Player.query.filter_by(name=reg.partner_name).first()
+                        if not p2:
+                            p2 = Player(
+                                name=reg.partner_name,
+                                contact_number=reg.partner_mobile,
+                                gender=reg.player.gender if reg.player else "Male",
+                            )
+                            db.session.add(p2)
+                            db.session.flush()
+                        reg.player2_id = p2.id
 
                     reg.status = "approved"
                     reg.payment_status = "paid"
@@ -729,6 +748,7 @@ def manage_tournament(slug):
                         return redirect(url_for("tournament.manage_tournament", slug=slug))
                     partner_name = clean_pname
 
+                if partner_name or needs_partner:
                     if partner_mobile:
                         ok, clean_pmob = validate_mobile(
                             partner_mobile, required=False, field_name="Partner Mobile"
@@ -1679,14 +1699,7 @@ def manage_tournament(slug):
             }
         )
 
-    cat_player_sum = (
-        sum(c.player_count for c in tournament.categories) if tournament.has_categories else 0
-    )
-    total_players = max(
-        len(enrolled_players_grouped),
-        cat_player_sum,
-        getattr(tournament, "unique_registered_people_count", 0) or 0,
-    )
+    total_players = len(enrolled_players_grouped)
 
     parsed_daily_hours = {}
     if tournament.daily_operating_hours:

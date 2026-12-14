@@ -30,13 +30,18 @@ from app.domain.constants import (
     VALID_GENDERS,
 )
 from app.services.rbac_service import has_permission
-from app.services.utils.validation import parse_date_safe
+from app.services.utils.validation import (
+    RE_INDIAN_10,
+    normalize_gender,
+    normalize_phone,
+    parse_date_safe,
+)
 
 
 def _normalize_gender(gender_val: Optional[str]) -> str:
     """Normalizes gender string to canonical VALID_GENDERS value or raises ValueError."""
-    cleaned = (gender_val or "").strip().title()
-    if cleaned not in VALID_GENDERS:
+    cleaned = normalize_gender(gender_val)
+    if not cleaned or cleaned not in VALID_GENDERS:
         raise ValueError(f"Gender must be one of: {', '.join(VALID_GENDERS)}.")
     return cleaned
 
@@ -45,19 +50,14 @@ def _normalize_10_digit_phone(
     phone_val: Optional[str], field_name: str = "Contact Number", required: bool = False
 ) -> Optional[str]:
     """Extracts and validates an exact 10-digit mobile number (stripping spaces/dashes/+91)."""
-    raw = (phone_val or "").strip()
-    if not raw:
+    cleaned = normalize_phone(phone_val)
+    if not cleaned:
         if required:
             raise ValueError(f"{field_name} is required.")
         return None
-    digits = re.sub(r"\D", "", raw)
-    if len(digits) == 11 and digits.startswith("0"):
-        digits = digits[1:]
-    elif len(digits) == 12 and digits.startswith("91"):
-        digits = digits[2:]
-    if len(digits) != 10:
+    if not RE_INDIAN_10.match(cleaned):
         raise ValueError(f"{field_name} must be an exact 10-digit mobile number (e.g. 9876543210).")
-    return digits
+    return cleaned
 
 
 def _promote_organizer_if_needed(user: User, academy_role: str) -> None:

@@ -176,8 +176,15 @@ def register_for_tournament(slug):
     else:
         payment_method = "free"
         transaction_id = None
-    partner_name = data.get("partner_name", "").strip() or None
-    partner_mobile = data.get("partner_mobile", "").strip() or None
+    partner_name = (data.get("partner_name") or "").strip() or None
+    partner_mobile = (data.get("partner_mobile") or "").strip() or None
+    if partner_mobile:
+        ok_pmob, clean_pmob = validate_mobile(
+            partner_mobile, required=False, field_name="Partner Mobile"
+        )
+        if not ok_pmob:
+            return jsonify({"success": False, "message": clean_pmob}), 400
+        partner_mobile = clean_pmob
     player2_id = data.get("player2_id")
 
     needs_partner = bool(getattr(category, "requires_partner_registration", False))

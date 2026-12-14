@@ -113,8 +113,10 @@ def report_match(match_id):
             if not allowed:
                 return jsonify({"success": False, "message": reason}), 400
 
-        score1 = data.get("score1", "")
-        score2 = data.get("score2", "")
+        from app.services.utils.validation import blank_to_none
+
+        score1 = blank_to_none(data.get("score1"))
+        score2 = blank_to_none(data.get("score2"))
 
         match.score1 = score1
         match.score2 = score2

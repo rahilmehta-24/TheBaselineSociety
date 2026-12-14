@@ -23,6 +23,15 @@ from app.domain.models import (
     ParticipantImportBatch,
     User,
 )
+from app.services.utils.validation import (
+    collapse_spaces,
+    normalize_email,
+    normalize_phone,
+    normalize_skill_level,
+    validate_email,
+    validate_mobile,
+    validate_name,
+)
 from app.services.utils.audit import log_audit
 
 
@@ -291,15 +300,16 @@ def validate_and_parse_csv(
                 f"CSV row limit exceeded. Maximum {MAX_CSV_ROWS} rows permitted per import."
             )
 
-        first_name = (row.get(mapping.get("first_name", "")) or "").strip()
-        last_name = (row.get(mapping.get("last_name", "")) or "").strip()
-        email = (row.get(mapping.get("email", "")) or "").strip()
-        phone = (row.get(mapping.get("phone", "")) or "").strip()
+        first_name = collapse_spaces(row.get(mapping.get("first_name", ""))) or ""
+        last_name = collapse_spaces(row.get(mapping.get("last_name", ""))) or ""
+        email = normalize_email(row.get(mapping.get("email", ""))) or ""
+        raw_phone = (row.get(mapping.get("phone", "")) or "").strip()
+        phone = normalize_phone(raw_phone) or ""
         dob_raw = (row.get(mapping.get("dob", "")) or "").strip()
-        cat_name = (row.get(mapping.get("category", "")) or "").strip()
-        reg_type = (row.get(mapping.get("registration_type", "")) or "").strip() or "Singles"
-        partner = (row.get(mapping.get("doubles_partner", "")) or "").strip()
-        level = (row.get(mapping.get("player_level", "")) or "").strip()
+        cat_name = collapse_spaces(row.get(mapping.get("category", ""))) or ""
+        reg_type = collapse_spaces(row.get(mapping.get("registration_type", ""))) or "Singles"
+        partner = collapse_spaces(row.get(mapping.get("doubles_partner", ""))) or ""
+        level = normalize_skill_level(row.get(mapping.get("player_level", ""))) or ""
         notes = (row.get(mapping.get("notes", "")) or "").strip()
 
         row_data = {
@@ -307,7 +317,7 @@ def validate_and_parse_csv(
             "first_name": first_name,
             "last_name": last_name,
             "full_name": f"{first_name} {last_name}".strip(),
-            "email": email.lower() if email else "",
+            "email": email,
             "phone": phone,
             "dob": dob_raw,
             "category_name": cat_name,
@@ -323,16 +333,38 @@ def validate_and_parse_csv(
             invalid_rows.append(row_data)
             continue
 
+        ok_name, clean_full_name = validate_name(
+            row_data["full_name"], min_len=2, max_len=100, field_name="Full Name"
+        )
+        if not ok_name:
+            row_data["error"] = clean_full_name
+            invalid_rows.append(row_data)
+            continue
+        row_data["full_name"] = clean_full_name
+
         if not cat_name:
             row_data["error"] = "Tournament category is required."
             invalid_rows.append(row_data)
             continue
 
-        # 2. Email & DOB format validation if provided
-        if email and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
-            row_data["error"] = f"Invalid email format: '{email}'."
-            invalid_rows.append(row_data)
-            continue
+        # 2. Email, Phone & DOB format validation if provided
+        if email:
+            ok_email, clean_email = validate_email(email, required=False)
+            if not ok_email:
+                row_data["error"] = f"Invalid email format: '{email}'."
+                invalid_rows.append(row_data)
+                continue
+            email = clean_email or ""
+            row_data["email"] = email
+
+        if raw_phone:
+            ok_phone, clean_phone = validate_mobile(raw_phone, required=False)
+            if not ok_phone:
+                row_data["error"] = clean_phone
+                invalid_rows.append(row_data)
+                continue
+            phone = clean_phone or ""
+            row_data["phone"] = phone
 
         if dob_raw:
             try:
@@ -396,16 +428,28 @@ def validate_and_parse_csv(
             continue
         seen_intra_file.add(file_key)
 
-        # 7. Database duplicate check
-        # Look for existing participant in category with same name or email
+        # 7. Database duplicate check (case-insensitive)
+        dup_filters = [db.func.lower(Participant.name) == row_data["full_name"].lower()]
+        if email:
+            dup_filters.append(
+                db.and_(
+                    Participant.email.isnot(None),
+                    Participant.email != "",
+                    db.func.lower(Participant.email) == email.lower(),
+                )
+            )
+        if phone:
+            dup_filters.append(
+                db.and_(
+                    Participant.mobile.isnot(None),
+                    Participant.mobile != "",
+                    Participant.mobile == phone,
+                )
+            )
         existing_participant = Participant.query.filter(
             Participant.tournament_id == tournament.id,
             Participant.category_id == category.id,
-            (
-                (Participant.name == row_data["full_name"])
-                | ((Participant.email != "") & (Participant.email == email))
-                | ((Participant.mobile != "") & (Participant.mobile == phone))
-            ),
+            db.or_(*dup_filters),
         ).first()
 
         if existing_participant:
@@ -415,9 +459,9 @@ def validate_and_parse_csv(
             duplicate_rows.append(row_data)
             continue
 
-        player_filters = [Player.name == row_data["full_name"]]
+        player_filters = [db.func.lower(Player.name) == row_data["full_name"].lower()]
         if email:
-            player_filters.append(Player.email == email)
+            player_filters.append(db.func.lower(Player.email) == email.lower())
         if phone:
             player_filters.append(Player.contact_number == phone)
         matched_player = Player.query.filter(db.or_(*player_filters)).first()
@@ -572,11 +616,11 @@ def execute_import_batch(
                     category_id=category.id,
                     player_id=player.id,
                     name=participant_display_name,
-                    email=email,
-                    mobile=phone,
+                    email=email or None,
+                    mobile=phone or None,
                     dob=parsed_dob,
                     gender=player.gender,
-                    partner_name=partner,
+                    partner_name=partner or None,
                     payment_status=imported_payment_status,
                     payment_method=imported_payment_method,
                 )
@@ -588,7 +632,7 @@ def execute_import_batch(
                     category_id=category.id,
                     user_id=organizer_id,
                     player_id=player.id,
-                    partner_name=partner,
+                    partner_name=partner or None,
                     status="approved",
                     payment_status=imported_payment_status,
                     payment_method=imported_payment_method,

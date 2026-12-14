@@ -1,8 +1,12 @@
 """AuditLog, ParticipantImportBatch, TournamentExpense, and TournamentSponsor ORM models."""
 
-from app.services.utils.time_utils import now_utc
 from datetime import date
+
+from sqlalchemy.orm import validates
+
 from app.domain.models.base import db
+from app.services.utils.time_utils import now_utc
+from app.services.utils.validation import blank_to_none, collapse_spaces, normalize_phone
 
 
 class AuditLog(db.Model):
@@ -73,6 +77,11 @@ class TournamentExpense(db.Model):
         "Tournament", backref=db.backref("expenses", cascade="all, delete-orphan", lazy=True)
     )
 
+    @validates("reference_number")
+    def _validate_reference_number(self, _key, value):
+        cleaned = blank_to_none(value)
+        return cleaned.replace(" ", "").upper() if cleaned else None
+
 
 class TournamentSponsor(db.Model):
     __tablename__ = "tournament_sponsors"
@@ -96,3 +105,14 @@ class TournamentSponsor(db.Model):
     tournament = db.relationship(
         "Tournament", backref=db.backref("sponsors", cascade="all, delete-orphan", lazy=True)
     )
+
+    @validates("name", "contact_person")
+    def _validate_collapsed(self, key, value):
+        cleaned = collapse_spaces(value)
+        if key == "name" and cleaned is None:
+            return value
+        return cleaned
+
+    @validates("contact_phone")
+    def _validate_contact_phone(self, _key, value):
+        return normalize_phone(value)

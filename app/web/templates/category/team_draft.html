@@ -82,20 +82,28 @@
         </div>
 
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1rem; box-shadow: var(--shadow-sm);">
-            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">Players per Team (K)</div>
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">Players per {{ 'Squad' if is_tdc else 'Team' }} (K)</div>
             <div style="font-size: 1.6rem; font-weight: 800; color: #065F46; margin-top: 0.25rem;">
                 {{ players_per_team }}
             </div>
-            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">{{ singles_count if singles_count is defined else 1 }} Singles + {{ doubles_count if doubles_count is defined else 2 }} Doubles</div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">
+                {% if is_tdc %}2 Play Doubles + 1 OUT{% else %}{{ singles_count if singles_count is defined else 1 }} Singles + {{ doubles_count if doubles_count is defined else 2 }} Doubles{% endif %}
+            </div>
         </div>
 
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1rem; box-shadow: var(--shadow-sm);">
-            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">Calculated Teams (N)</div>
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">Calculated {{ 'Squads' if is_tdc else 'Teams' }} (N)</div>
             <div style="font-size: 1.6rem; font-weight: 800; color: var(--accent-secondary-text); margin-top: 0.25rem;">
                 {{ calculated_teams }}
             </div>
             <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">
-                {% if leftover_players > 0 %}
+                {% if is_tdc %}
+                    {% if dummy_slots_needed > 0 %}
+                        {{ dummy_slots_needed }} Dummy slot(s) auto-added
+                    {% else %}
+                        Exact fit ({{ total_players }} ÷ 3)
+                    {% endif %}
+                {% elif leftover_players > 0 %}
                     {{ full_teams }} full + {{ leftover_players }} leftover ({{ players_needed_for_next }} needed)
                 {% else %}
                     Exact fit ({{ total_players }} ÷ {{ players_per_team }})
@@ -109,16 +117,24 @@
                 {{ num_groups }} Groups
             </div>
             <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">
-                ~{{ teams_per_group }} teams/group • {{ 'Lucky Losers ON' if category.allow_lucky_losers else 'Lucky Losers OFF' }}
+                ~{{ teams_per_group }} {{ 'squads' if is_tdc else 'teams' }}/group • {{ 'Lucky Losers ON' if category.allow_lucky_losers else 'Lucky Losers OFF' }}
             </div>
         </div>
 
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1rem; box-shadow: var(--shadow-sm);">
+            {% if is_tdc and tdc_stage_scoring %}
+            <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">Points Scoring</div>
+            <div style="font-size: 1.6rem; font-weight: 800; color: var(--accent-tertiary-text); margin-top: 0.25rem;">
+                {{ tdc_stage_scoring.group.target }} pts
+            </div>
+            <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">Win by +{{ tdc_stage_scoring.group.margin }} • Cap {{ tdc_stage_scoring.group.cap }}</div>
+            {% else %}
             <div style="font-size: 0.75rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.05em;">Total Games (T)</div>
             <div style="font-size: 1.6rem; font-weight: 800; color: var(--accent-tertiary-text); margin-top: 0.25rem;">
                 {{ category.total_games or 7 }}
             </div>
             <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;">Tiebreak at {{ ((category.total_games or 7) - 1) // 2 }}–{{ ((category.total_games or 7) - 1) // 2 }} all</div>
+            {% endif %}
         </div>
     </div>
 
@@ -223,9 +239,56 @@
         <!-- Section A: Rules & Groups (Collapsible) -->
         <details open style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; margin-bottom: 1.5rem;">
             <summary style="cursor: pointer; font-size: 1.15rem; font-weight: 800; color: var(--text-primary); display: flex; justify-content: space-between; align-items: center; list-style: none;">
-                <span>Section A: Rules &amp; Groups ({{ num_groups }} Groups · {{ players_per_team }} Players/Team · {{ category.total_games or 7 }} Games)</span>
+                <span>
+                    {% if is_tdc and tdc_stage_scoring %}
+                    Section A: Rules, Groups &amp; Stage Scoring ({{ num_groups }} Groups · 3 Players/Squad · {{ tdc_stage_scoring.group.target }} pts / Cap {{ tdc_stage_scoring.group.cap }})
+                    {% else %}
+                    Section A: Rules &amp; Groups ({{ num_groups }} Groups · {{ players_per_team }} Players/Team · {{ category.total_games or 7 }} Games)
+                    {% endif %}
+                </span>
                 <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}#rules" class="btn btn-secondary btn-small" style="font-size: 0.8rem; font-weight: 600;" onclick="event.stopPropagation();">Edit Rules &amp; Players</a>
             </summary>
+            {% if is_tdc and tdc_stage_scoring %}
+            <div style="margin-top: 1rem; margin-bottom: 1rem; overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem;">
+                <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.5rem;">Stage Scoring Rules (Points-based)</div>
+                <table style="width: 100%; border-collapse: collapse; font-size: 0.84rem;">
+                    <thead>
+                        <tr style="background: var(--bg-secondary); text-align: left;">
+                            <th style="padding: 0.45rem 0.65rem;">Stage</th>
+                            <th style="padding: 0.45rem 0.65rem;">Target</th>
+                            <th style="padding: 0.45rem 0.65rem;">Win Margin</th>
+                            <th style="padding: 0.45rem 0.65rem;">Cap</th>
+                            <th style="padding: 0.45rem 0.65rem;">Update</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sk, slabel in [('group', 'Group Stage'), ('semifinal', 'Semi-Finals'), ('final', 'Final')] %}
+                        {% set sc = tdc_stage_scoring[sk] %}
+                        <tr style="border-top: 1px solid var(--border-color);">
+                            <td style="padding: 0.45rem 0.65rem;"><strong>{{ slabel }}</strong></td>
+                            <td style="padding: 0.45rem 0.65rem;">{{ sc.target }}</td>
+                            <td style="padding: 0.45rem 0.65rem;">+{{ sc.margin }}</td>
+                            <td style="padding: 0.45rem 0.65rem;">{{ sc.cap }}</td>
+                            <td style="padding: 0.45rem 0.65rem;">
+                                <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}" style="display: inline-flex; gap: 4px; align-items: center; margin: 0;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="action" value="update_stage_scoring">
+                                    <input type="hidden" name="return_to" value="draft">
+                                    <input type="hidden" name="next_stage" value="setup">
+                                    <input type="hidden" name="stage_key" value="{{ sk }}">
+                                    <input type="hidden" name="mode" value="{{ sc.mode }}">
+                                    <input type="number" name="target" value="{{ sc.target }}" min="11" max="30" class="form-input form-input-sm" style="width: 55px;">
+                                    <input type="number" name="margin" value="{{ sc.margin }}" min="1" max="5" class="form-input form-input-sm" style="width: 48px;">
+                                    <input type="number" name="cap" value="{{ sc.cap }}" min="15" max="40" class="form-input form-input-sm" style="width: 55px;">
+                                    <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
             <div style="margin-top: 1rem;">
                 {% set structure_team_count = teams|length if teams|length >= 2 else calculated_teams %}
                 {% set structure_next_target = 'draft' %}
@@ -236,7 +299,11 @@
         <!-- Section B: Player Tiers (Collapsible) -->
         <details open style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem;">
             <summary style="cursor: pointer; font-size: 1.15rem; font-weight: 800; color: var(--text-primary); margin-bottom: 0.75rem;">
+                {% if is_tdc %}
+                Section B: Admin-Only Buckets (A, B, C) — Hidden from Non-Admin Roles ({{ total_players }} Registered · {{ calculated_teams }} Squads)
+                {% else %}
                 Section B: Player Tiers — Live Distribution ({{ total_players }} Registered · {{ full_teams }} Teams Possible · {{ leftover_players }} Remaining)
+                {% endif %}
             </summary>
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem;">
                 <div>
@@ -367,9 +434,21 @@
                     </p>
                 </div>
                 {% if category.status == 'setup' %}
-                <span style="font-size: 0.82rem; font-weight: 700; color: var(--accent-primary); background: rgba(15, 61, 46, 0.08); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm);">
-                    Manual Chit Draw
-                </span>
+                <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                    {% if is_tdc %}
+                    <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0; display: inline-flex;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="action" value="form_squads">
+                        <input type="hidden" name="num_groups" value="{{ num_groups }}">
+                        <input type="hidden" name="return_to" value="draft">
+                        <input type="hidden" name="next_stage" value="teams">
+                        <button type="submit" class="btn btn-primary btn-small" style="font-size: 0.82rem; font-weight: 700;">Auto-Form 3-Player Squads</button>
+                    </form>
+                    {% endif %}
+                    <span style="font-size: 0.82rem; font-weight: 700; color: var(--accent-primary); background: rgba(15, 61, 46, 0.08); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm);">
+                        Manual Chit Draw
+                    </span>
+                </div>
                 {% else %}
                 <span style="font-size: 0.82rem; font-weight: 700; color: #7A5F1E; background: rgba(201, 165, 92, 0.16); padding: 0.35rem 0.75rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.35rem;">
                     <svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg> Team Formation Locked (Matches Started)
@@ -428,10 +507,10 @@
                                     {% endif %}
                                     <div>
                                         <label style="font-size: 0.78rem; font-weight: 700; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">
-                                            Tier {{ let }} {% if let == 'A' %}(Captain){% elif let == 'B' %}({{ 'Partner' if players_per_team == 2 else 'Vice-Captain' }}){% else %}(Member {{ ti - 1 }}){% endif %} *
+                                            {{ 'Bucket' if is_tdc else 'Tier' }} {{ let }} {% if let == 'A' %}(Captain){% elif let == 'B' %}({{ 'Partner' if players_per_team == 2 else 'Vice-Captain' }}){% else %}({{ 'Slot 3 / Dummy if empty' if is_tdc else 'Member ' ~ (ti - 1) }}){% endif %} {% if not (is_tdc and let == 'C') %}*{% endif %}
                                         </label>
-                                        <select name="team_{{ i }}_tier_{{ let }}" class="form-select chit-select" data-tier="{{ let }}" data-team-idx="{{ card_idx }}" data-tier-idx="{{ ti }}" {% if category.status != 'setup' %}disabled{% endif %} onchange="onChitSelectChange({{ card_idx }})" required style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.45rem; font-size: 0.88rem;">
-                                            <option value="">-- Draw Tier {{ let }} Chit --</option>
+                                        <select name="team_{{ i }}_tier_{{ let }}" class="form-select chit-select" data-tier="{{ let }}" data-team-idx="{{ card_idx }}" data-tier-idx="{{ ti }}" {% if category.status != 'setup' %}disabled{% endif %} onchange="onChitSelectChange({{ card_idx }})" {% if not (is_tdc and let == 'C') %}required{% endif %} style="width: 100%; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.45rem; font-size: 0.88rem;">
+                                            <option value="">{{ '-- Auto Dummy (OUT) if empty --' if (is_tdc and let == 'C') else '-- Draw Tier ' ~ let ~ ' Chit --' }}</option>
                                             {% for t in tiers_map.get(let, []) %}
                                             <option value="{{ t.player_id }}" {% if pre_pid == t.player_id %}selected{% endif %}>{{ t.player.name }}</option>
                                             {% else %}

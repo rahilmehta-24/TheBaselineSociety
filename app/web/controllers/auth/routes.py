@@ -6,6 +6,8 @@ from flask import flash, g, redirect, render_template, request, session, url_for
 from app.core.security import get_current_user, login_required, role_required
 from app.domain.models import Player, Tournament, TournamentStaff, User, db
 from app.services.utils.validation import (
+    normalize_gender,
+    normalize_skill_level,
     validate_dob,
     validate_email,
     validate_mobile,
@@ -206,11 +208,11 @@ def complete_profile():
 
     if request.method == "POST":
         full_name = request.form.get("full_name", user.full_name or user.username).strip()
-        gender = request.form.get("gender", "").strip()
+        gender = normalize_gender(request.form.get("gender")) or ""
         dob_str = request.form.get("dob", "").strip()
         contact_number = request.form.get("contact_number", "").strip()
         primary_sport = request.form.get("primary_sport", "Tennis").strip()
-        skill_level = request.form.get("skill_level", "").strip()
+        skill_level = normalize_skill_level(request.form.get("skill_level")) or ""
         preferred_competition_category = request.form.get(
             "preferred_competition_category", ""
         ).strip()
@@ -488,7 +490,45 @@ def profile():
     users = []
     if user.role == "superadmin":
         users = User.query.order_by(User.username).all()
-    return render_template("auth/profile.html", user=user, users=users)
+    from app.services.profile_unification_service import find_claimable_guest_players
+
+    claimable_guests = find_claimable_guest_players(user)
+    return render_template(
+        "auth/profile.html",
+        user=user,
+        users=users,
+        claimable_guests=claimable_guests,
+    )
+
+
+@auth_bp.route("/profile/claim-player", methods=["POST"])
+@login_required
+def claim_guest_player():
+    user = get_current_user()
+    source_player_id = request.form.get("source_player_id", type=int)
+    if not source_player_id:
+        flash("No guest profile selected.", "error")
+        return redirect(url_for("auth.profile"))
+
+    from app.services.profile_unification_service import claim_guest_player_for_user
+
+    ok, msg = claim_guest_player_for_user(user, source_player_id)
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("auth.profile"))
+
+
+@auth_bp.route("/profile/link-account", methods=["POST"])
+@login_required
+def link_account():
+    user = get_current_user()
+    identifier = request.form.get("identifier", "")
+    password = request.form.get("password", "")
+
+    from app.services.profile_unification_service import link_secondary_user_account
+
+    ok, msg = link_secondary_user_account(user, identifier, password)
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("auth.profile"))
 
 
 @auth_bp.route("/profile/clear_database", methods=["POST"])

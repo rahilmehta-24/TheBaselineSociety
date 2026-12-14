@@ -73,6 +73,66 @@
         </a>
     </div>
 
+    <!-- Linked Accounts & Tournament History Unification -->
+    <div class="card" style="max-width: 600px; margin: 0 auto 2rem auto; padding: 2rem; border-top: 4px solid var(--accent-secondary);">
+        <h2 style="margin-bottom: 0.75rem;">Linked Accounts &amp; Tournament History</h2>
+        <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.25rem;">
+            Claim matching guest tournament entries (by Name &amp; Date of Birth) or link another account with the same role to unify your history under one profile.
+        </p>
+
+        {% if claimable_guests %}
+        <div style="margin-bottom: 1.5rem;">
+            <div style="font-weight: 600; margin-bottom: 0.5rem;">Matching Guest Records Found</div>
+            <div style="display: flex; flex-direction: column; gap: 0.75rem;">
+                {% for item in claimable_guests %}
+                <div style="padding: 0.85rem; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-secondary);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                        <div>
+                            <strong>{{ item.player.name }}</strong>
+                            <div style="font-size: 0.8rem; color: var(--text-muted);">
+                                DOB: {{ item.player.dob or 'N/A' }} &bull; Phone: {{ item.player.contact_number or 'N/A' }}
+                            </div>
+                            {% if item.enrollments %}
+                            <ul style="margin: 0.4rem 0 0 1.1rem; font-size: 0.82rem; color: var(--text-secondary);">
+                                {% for en in item.enrollments %}
+                                <li>{{ en.tournament_name }} &mdash; {{ en.category_name }}</li>
+                                {% endfor %}
+                            </ul>
+                            {% endif %}
+                        </div>
+                        <form action="{{ url_for('auth.claim_guest_player') }}" method="POST" style="margin: 0;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="source_player_id" value="{{ item.player.id }}">
+                            <button type="submit" class="btn btn-primary" style="padding: 0.45rem 0.9rem; font-size: 0.85rem;">
+                                Claim &amp; Unify
+                            </button>
+                        </form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if user.role not in ('admin', 'superadmin') %}
+        <form action="{{ url_for('auth.link_account') }}" method="POST" style="display: flex; flex-direction: column; gap: 0.85rem; border-top: 1px solid var(--border-color); padding-top: 1.25rem;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div style="font-weight: 600;">Link Another Account</div>
+            <div class="form-group" style="margin: 0;">
+                <label for="link_identifier" style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Secondary Username or Email</label>
+                <input type="text" id="link_identifier" name="identifier" class="form-input" required placeholder="e.g. player_alt@example.com">
+            </div>
+            <div class="form-group" style="margin: 0;">
+                <label for="link_password" style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Secondary Account Password</label>
+                <input type="password" id="link_password" name="password" class="form-input" required placeholder="Verify password to unify">
+            </div>
+            <button type="submit" class="btn btn-secondary" style="padding: 0.6rem 1rem; font-weight: 600;">
+                Verify &amp; Unify Account
+            </button>
+        </form>
+        {% endif %}
+    </div>
+
     <div class="card" style="max-width: 600px; margin: 0 auto 2rem auto; padding: 2rem;">
         <h2 style="margin-bottom: 1.5rem;">Session</h2>
         <div style="display: flex; flex-direction: column; gap: 1.5rem;">
