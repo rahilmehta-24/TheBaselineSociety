@@ -43,6 +43,10 @@ class Match(db.Model):
     is_final_group_round = db.Column(db.Boolean, default=False)
     win_by_margin = db.Column(db.Integer, nullable=True)
     score_cap = db.Column(db.Integer, nullable=True)
+    estimated_duration_minutes = db.Column(db.Integer, nullable=True)
+    actual_duration_minutes = db.Column(db.Integer, nullable=True)
+    rescheduling_history_json = db.Column(db.Text, nullable=True)
+    unscheduled_reason = db.Column(db.Text, nullable=True)
 
     # Match-specific scoring overrides (only for knockout)
     scoring_format = db.Column(db.String(20))  # 'games', 'points', or None to inherit

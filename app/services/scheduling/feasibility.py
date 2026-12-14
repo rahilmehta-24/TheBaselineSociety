@@ -168,7 +168,7 @@ def simulate_duration_sweep(
     """Run duration sweep validation without altering persisted schedule permanently."""
     results = []
     for dur in durations:
-        res = auto_schedule_tournament(tournament_id, planning_duration_override=dur)
+        res = auto_schedule_tournament(tournament_id, planning_duration_override=dur, dry_run=True)
         results.append(
             {
                 "duration_minutes": dur,

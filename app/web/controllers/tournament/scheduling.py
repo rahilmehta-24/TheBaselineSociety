@@ -382,16 +382,51 @@ def toggle_match_status(match_id):
 @login_required
 @role_required("admin", "superadmin")
 def schedule_match(match_id):
-    """Set the scheduled time for a match"""
+    """Set the scheduled time/court for a match with full conflict and boundary validation."""
+    import json
+    from datetime import time as dt_time
+    from datetime import timedelta
+
+    from app.services.scheduling.common import (
+        get_court_names_list,
+        get_court_windows,
+        get_participant_player_keys,
+        get_tournament_daily_schedule,
+    )
+    from app.services.utils.audit import log_audit
+    from app.services.utils.time_utils import now_utc
+
     match = Match.query.get_or_404(match_id)
-    if match.tournament:
-        check_tournament_ownership(match.tournament)
+    tournament = match.tournament
+    if tournament:
+        check_tournament_ownership(tournament)
 
     if match.status == "completed":
         return jsonify({"success": False, "message": "Cannot schedule a completed match."}), 400
 
-    data = request.get_json()
+    data = request.get_json() or {}
     scheduled_time_str = data.get("scheduled_time")
+    new_court = (data.get("court_name") or match.court_name or "").strip() or None
+    override_reason = (data.get("override_reason") or "").strip()
+    expected_version = data.get("expected_schedule_version")
+
+    if (
+        tournament
+        and expected_version is not None
+        and int(expected_version) != int(getattr(tournament, "schedule_version", 1) or 1)
+    ):
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "message": "Schedule was modified by another organizer. Refresh and retry.",
+                }
+            ),
+            409,
+        )
+
+    prev_time = match.scheduled_time.isoformat() if match.scheduled_time else None
+    prev_court = match.court_name
 
     if scheduled_time_str:
         parsed_dt = None
@@ -415,18 +450,141 @@ def schedule_match(match_id):
                     jsonify({"success": False, "message": f"Invalid datetime format: {str(e)}"}),
                     400,
                 )
+
+        cat = match.category
+        dur_mins = (
+            getattr(match, "estimated_duration_minutes", None)
+            or (cat.avg_match_duration if cat else None)
+            or (tournament.avg_match_duration if tournament else None)
+            or 45
+        )
+        end_dt = parsed_dt + timedelta(minutes=dur_mins)
+        target_d = parsed_dt.date()
+
+        conflicts: list[str] = []
+        if tournament:
+            if tournament.start_date and target_d < tournament.start_date:
+                conflicts.append(
+                    f"Date {target_d} is before tournament start ({tournament.start_date})."
+                )
+            if tournament.end_date and target_d > tournament.end_date:
+                conflicts.append(f"Date {target_d} exceeds tournament end ({tournament.end_date}).")
+        if cat:
+            if cat.start_date and target_d < cat.start_date:
+                conflicts.append(f"Date {target_d} is before {cat.name} start ({cat.start_date}).")
+            if cat.end_date and target_d > cat.end_date:
+                conflicts.append(f"Date {target_d} exceeds {cat.name} end ({cat.end_date}).")
+
+        if tournament and new_court:
+            t_days = [target_d]
+            d_sched = get_tournament_daily_schedule(tournament, t_days).get(
+                target_d, {"start": dt_time(8, 0), "end": dt_time(20, 0)}
+            )
+            courts = get_court_names_list(tournament.court_names, tournament.num_courts or 1)
+            cw = get_court_windows(tournament, courts, d_sched["start"], d_sched["end"])
+            if new_court in cw:
+                close_dt = datetime.combine(target_d, cw[new_court]["close"])
+                if end_dt > close_dt:
+                    conflicts.append(
+                        f"Match ends at {end_dt.strftime('%H:%M')} past {new_court} closing ({close_dt.strftime('%H:%M')})."
+                    )
+
+        # Check court & player overlaps on target_d
+        if tournament:
+            court_buf = timedelta(
+                minutes=tournament.court_buffer_minutes
+                if tournament.court_buffer_minutes is not None
+                else 6
+            )
+            rest_buf = timedelta(
+                minutes=tournament.min_rest_minutes
+                if tournament.min_rest_minutes is not None
+                else 15
+            )
+            my_keys = get_participant_player_keys(match.participant1).union(
+                get_participant_player_keys(match.participant2)
+            )
+            same_day_matches = (
+                Match.query.filter_by(tournament_id=tournament.id, parent_match_id=None)
+                .filter(Match.id != match.id, Match.scheduled_time.isnot(None))
+                .all()
+            )
+            for om in same_day_matches:
+                om_d = om.scheduled_date or om.scheduled_time.date()
+                if om_d != target_d:
+                    continue
+                om_end = om.scheduled_end_time or (om.scheduled_time + timedelta(minutes=dur_mins))
+                if (
+                    new_court
+                    and om.court_name == new_court
+                    and parsed_dt < om_end + court_buf
+                    and end_dt + court_buf > om.scheduled_time
+                ):
+                    conflicts.append(
+                        f"Court conflict on {new_court} with Match #{om.match_number} ({om.scheduled_time.strftime('%H:%M')})."
+                    )
+                if my_keys:
+                    om_keys = get_participant_player_keys(om.participant1).union(
+                        get_participant_player_keys(om.participant2)
+                    )
+                    if my_keys.intersection(om_keys):
+                        if parsed_dt < om_end + rest_buf and end_dt + rest_buf > om.scheduled_time:
+                            conflicts.append(
+                                f"Player overlap/recovery conflict with Match #{om.match_number} ({om.scheduled_time.strftime('%H:%M')})."
+                            )
+
+        if conflicts and not override_reason:
+            return jsonify({"success": False, "message": " ".join(conflicts)}), 400
+
         match.scheduled_time = parsed_dt
+        match.scheduled_date = target_d
+        match.scheduled_end_time = end_dt
+        if new_court:
+            match.court_name = new_court
+        match.manual_lock = True
+        match.unscheduled_reason = None
     else:
         match.scheduled_time = None
+        match.scheduled_date = None
+        match.scheduled_end_time = None
+
+    if tournament:
+        tournament.schedule_version = (getattr(tournament, "schedule_version", 1) or 1) + 1
 
     try:
+        hist = []
+        if getattr(match, "rescheduling_history_json", None):
+            try:
+                hist = json.loads(match.rescheduling_history_json) or []
+            except Exception:
+                hist = []
+        hist.append(
+            {
+                "at": now_utc().isoformat(),
+                "prev_time": prev_time,
+                "new_time": match.scheduled_time.isoformat() if match.scheduled_time else None,
+                "prev_court": prev_court,
+                "new_court": match.court_name,
+                "override_reason": override_reason or None,
+            }
+        )
+        match.rescheduling_history_json = json.dumps(hist)
         db.session.commit()
+        if override_reason:
+            log_audit(
+                action_type="MANUAL_SCHEDULE_OVERRIDE",
+                target_id=match.id,
+                target_name=f"Match #{match.match_number}",
+                reason=override_reason,
+                details={"prev_time": prev_time, "new_time": str(match.scheduled_time)},
+            )
         return jsonify(
             {
                 "success": True,
                 "scheduled_time": match.scheduled_time.isoformat()
                 if match.scheduled_time
                 else None,
+                "schedule_version": getattr(tournament, "schedule_version", 1) if tournament else 1,
             }
         )
     except Exception as e:
