@@ -291,9 +291,10 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
         )
         self._login("incomplete_user")
 
-        # Can access registration directly without completing profile
+        # Case B: Authenticated user with incomplete profile is redirected to /profile/complete
         res_auth_incomplete = self.client.get(f"/tournaments/{tournament.url_slug}/register")
-        self.assertEqual(res_auth_incomplete.status_code, 200)
+        self.assertEqual(res_auth_incomplete.status_code, 302)
+        self.assertIn("/profile/complete", res_auth_incomplete.headers["Location"])
 
         # BUT cannot access dashboard, profile, or leaderboard without completed profile
         res_dash = self.client.get("/player/dashboard")
