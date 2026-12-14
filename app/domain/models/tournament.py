@@ -69,6 +69,13 @@ class Tournament(db.Model):
     third_place_gap_minutes = db.Column(db.Integer, default=30)
     championship_final_court = db.Column(db.String(100), default="Court 1")
     published_order_days = db.Column(db.Text, nullable=True)  # JSON list of YYYY-MM-DD strings
+    finale_date = db.Column(db.Date, nullable=True)
+    finale_start_time = db.Column(db.String(5), nullable=True)
+    finale_end_time = db.Column(db.String(5), nullable=True)
+    recovery_policy_json = db.Column(db.Text, nullable=True)
+    blackout_periods_json = db.Column(db.Text, nullable=True)
+    schedule_version = db.Column(db.Integer, default=1, nullable=False)
+    schedule_published_at = db.Column(db.DateTime, nullable=True)
 
     # Relationships
     categories = db.relationship(
@@ -200,6 +207,13 @@ class Category(db.Model):
     draw_published = db.Column(db.Boolean, default=False, nullable=False)
     require_partner_on_registration = db.Column(db.Boolean, default=True, nullable=False)
     stage_scoring_config = db.Column(db.Text, nullable=True)
+    active_days_json = db.Column(db.Text, nullable=True)
+    preferred_courts = db.Column(db.Text, nullable=True)
+    preferred_session = db.Column(db.String(20), nullable=True)
+    category_priority = db.Column(db.Integer, default=1)
+    recovery_override_json = db.Column(db.Text, nullable=True)
+    team_scheduling_mode = db.Column(db.String(30), default="simultaneous_preferred")
+    stage_windows_json = db.Column(db.Text, nullable=True)
 
     # Relationships
     participants = db.relationship(
