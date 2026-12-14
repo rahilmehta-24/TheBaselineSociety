@@ -148,7 +148,9 @@ def register_for_tournament(slug):
     player = None
     if current_u:
         if not current_u.profile_completed and current_u.role not in ("admin", "superadmin"):
-            flash("Please complete your player profile before registering for a tournament.", "info")
+            flash(
+                "Please complete your player profile before registering for a tournament.", "info"
+            )
             return redirect(
                 url_for(
                     "auth.complete_profile",
