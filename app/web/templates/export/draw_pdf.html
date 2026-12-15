@@ -165,44 +165,62 @@
         }
 
         /* Match Card */
-        .match-card {
+        table.match-card-table {
+            width: 100%;
+            border-collapse: collapse;
             border: 1px solid #0F3D2E;
             background-color: #ffffff;
-            margin: 2px 0;
-            border-radius: 2px;
         }
 
-        .match-header {
+        table.bracket-grid table.match-card-table td.match-header-cell {
             background-color: #F4EFE3;
             font-size: 5.5pt;
             font-weight: bold;
             color: #2F4A3E;
-            padding: 1px 4px;
+            padding: 0.5px 4px;
+            border-top: 1px solid #0F3D2E;
+            border-left: 1px solid #0F3D2E;
+            border-right: 1px solid #0F3D2E;
             border-bottom: 0.5px solid #C9A55C;
+            text-align: left;
+            vertical-align: middle;
         }
 
         .match-court {
-            float: right;
             color: #0F3D2E;
         }
 
-        .player-row {
-            padding: 2px 4px;
-            font-size: 6.5pt;
-            border-bottom: 0.5px solid #EAE2D0;
-            white-space: nowrap;
-            overflow: hidden;
-            background-color: #ffffff;
-        }
-
-        .player-row.last {
-            border-bottom: none;
-        }
-
-        .player-row.winner {
+        table.bracket-grid table.match-card-table tr.player-tr.winner td {
             font-weight: bold;
             background-color: #E8E0CC;
             color: #0B2B20;
+        }
+
+        table.bracket-grid table.match-card-table td.player-cell {
+            padding: 1px 4px;
+            font-size: 6.5pt;
+            border-left: 1px solid #0F3D2E;
+            border-bottom: 0.5px solid #EAE2D0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-align: left;
+            vertical-align: middle;
+        }
+
+        table.bracket-grid table.match-card-table td.score-cell {
+            padding: 1px 4px;
+            font-size: 6.5pt;
+            font-weight: bold;
+            color: #0B2B20;
+            border-right: 1px solid #0F3D2E;
+            border-bottom: 0.5px solid #EAE2D0;
+            white-space: nowrap;
+            text-align: right;
+            vertical-align: middle;
+        }
+
+        table.bracket-grid table.match-card-table td.last {
+            border-bottom: 1px solid #0F3D2E;
         }
 
         .seed-badge {
@@ -210,21 +228,6 @@
             font-size: 5.5pt;
             font-weight: bold;
             margin-right: 2px;
-        }
-
-        .score-box {
-            float: right;
-            font-weight: bold;
-            font-size: 6.5pt;
-            margin-left: 4px;
-            color: #0B2B20;
-        }
-
-        .score-bye {
-            float: right;
-            font-style: italic;
-            color: #55695E;
-            font-size: 6pt;
         }
 
         /* Connectors */
@@ -525,37 +528,43 @@
             {% for cell in row %}
                 {% if cell.type == 'match' %}
                     {% set m = cell.data %}
-                    <td rowspan="{{ cell.rowspan }}" style="width: {{ cell.width }}; padding: 0 2px;">
-                        <div class="match-card">
-                            <div class="match-header">
-                                <span>Match #{{ m.match_number }} ({{ m.round_name }})</span>
-                                {% if m.court_name %}
-                                <span class="match-court">Crt: {{ m.court_name }}</span>
-                                {% elif m.scheduled_time %}
-                                <span class="match-court">{{ m.scheduled_time }}</span>
-                                {% endif %}
-                            </div>
+                    <td rowspan="{{ cell.rowspan }}" style="width: {{ cell.width }}; padding: 3px 2px;">
+                        <table class="match-card-table">
+                            <tr>
+                                <td colspan="2" class="match-header-cell">
+                                    <span>Match #{{ m.match_number }} ({{ m.round_name }})</span>
+                                    {% if m.court_name %}
+                                    <span class="match-court">&nbsp;Crt: {{ m.court_name }}</span>
+                                    {% elif m.scheduled_time %}
+                                    <span class="match-court">&nbsp;{{ m.scheduled_time }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
                             <!-- Player 1 -->
-                            <div class="player-row {% if m.p1.is_winner %}winner{% endif %}">
-                                {% if m.p1.seed %}
-                                <span class="seed-badge">[{{ m.p1.seed }}]</span>
-                                {% endif %}
-                                <span style="{% if m.p1.is_bye %}font-style: italic; color: #94a3b8;{% endif %}">{{ m.p1.name }}</span>
-                                {% if m.p1.score %}
-                                <span class="score-box">{{ m.p1.score }}</span>
-                                {% endif %}
-                            </div>
+                            <tr class="player-tr {% if m.p1.is_winner %}winner{% endif %}">
+                                <td class="player-cell" style="width: 74%;">
+                                    {% if m.p1.seed %}
+                                    <span class="seed-badge">[{{ m.p1.seed }}]</span>
+                                    {% endif %}
+                                    <span style="{% if m.p1.is_bye %}font-style: italic; color: #94a3b8;{% endif %}">{{ m.p1.name }}</span>
+                                </td>
+                                <td class="score-cell" style="width: 26%;">
+                                    {% if m.p1.score %}{{ m.p1.score }}{% endif %}
+                                </td>
+                            </tr>
                             <!-- Player 2 -->
-                            <div class="player-row last {% if m.p2.is_winner %}winner{% endif %}">
-                                {% if m.p2.seed %}
-                                <span class="seed-badge">[{{ m.p2.seed }}]</span>
-                                {% endif %}
-                                <span style="{% if m.p2.is_bye %}font-style: italic; color: #94a3b8;{% endif %}">{{ m.p2.name }}</span>
-                                {% if m.p2.score %}
-                                <span class="score-box">{{ m.p2.score }}</span>
-                                {% endif %}
-                            </div>
-                        </div>
+                            <tr class="player-tr {% if m.p2.is_winner %}winner{% endif %}">
+                                <td class="player-cell last" style="width: 74%;">
+                                    {% if m.p2.seed %}
+                                    <span class="seed-badge">[{{ m.p2.seed }}]</span>
+                                    {% endif %}
+                                    <span style="{% if m.p2.is_bye %}font-style: italic; color: #94a3b8;{% endif %}">{{ m.p2.name }}</span>
+                                </td>
+                                <td class="score-cell last" style="width: 26%;">
+                                    {% if m.p2.score %}{{ m.p2.score }}{% endif %}
+                                </td>
+                            </tr>
+                        </table>
                     </td>
                 {% elif cell.type in ('conn', 'conn_stem', 'target_stem', 'target_stem_top') %}
                     <td rowspan="{{ cell.rowspan }}" class="c-col {{ cell.classes }}">&nbsp;</td>

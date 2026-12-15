@@ -86,10 +86,8 @@ class DrawExportAdapter:
 
         raw_score = match.score1 if is_p1 else match.score2
         score_display = ""
-        if raw_score:
+        if raw_score and str(raw_score).strip().lower() != "bye":
             score_display = str(raw_score).strip()
-        elif is_bye:
-            score_display = "Bye"
 
         return {
             "id": participant.id if participant else None,

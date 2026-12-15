@@ -232,14 +232,33 @@ class DrawPdfExportTestCase(unittest.TestCase):
     # -------------------------------------------------------------
     def test_06_non_power_of_two_draw_and_byes(self):
         # 6 players -> 8 bracket size with 2 Byes
+        from app.services.pdf.draw_adapter import DrawExportAdapter
+
         cat_id = self._create_single_elim_category(6, "Non-Power-of-Two 6 Draw")
         self._login("organizer1")
+
+        with self.app.app_context():
+            tourn = Tournament.query.filter_by(url_slug=self.tournament_slug).first()
+            cat = db.session.get(Category, cat_id)
+            data = DrawExportAdapter.adapt(tourn, cat)
+            r1_matches = [
+                cell["data"]
+                for row in data["pages"][0]["grid_cells"]
+                for cell in row
+                if cell.get("type") == "match" and cell["data"]["round"] == 1
+            ]
+            bye_matches = [m for m in r1_matches if m["p1"]["is_bye"] or m["p2"]["is_bye"]]
+            self.assertEqual(len(bye_matches), 2)
+            for bm in bye_matches:
+                self.assertEqual(bm["p1"]["score"], "")
+                self.assertEqual(bm["p2"]["score"], "")
 
         res = self.client.get(f"/tournaments/{self.tournament_slug}/category/{cat_id}/export_pdf")
         self.assertEqual(res.status_code, 200)
         reader = PdfReader(BytesIO(res.data))
         text = reader.pages[0].extract_text()
         self.assertIn("Bye", text)
+        self.assertNotIn("Bye Bye", text)
         self.assertIn("Player 1", text)
         self.assertIn("Non-Power-of-Two 6 Draw", text)
 
