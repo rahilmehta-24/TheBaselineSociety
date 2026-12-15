@@ -613,6 +613,9 @@
                         <span style="font-size: 0.78rem; color: var(--text-secondary);">
                             Pay cash at the tournament registration desk
                         </span>
+                        <span style="font-size: 0.74rem; font-weight: 600; color: #B45309;">
+                            Cash payment must be done by EOD today.
+                        </span>
                     </label>
                 </div>
             </div>
@@ -752,7 +755,7 @@
                 submitBtn.textContent = 'Submit Cash Registration';
             }
             if (infoText) {
-                infoText.textContent = 'Cash on Arrival registrations can be approved by the organizer and marked paid when cash is received at the desk.';
+                infoText.textContent = 'Cash on Arrival registrations can be approved by the organizer and marked paid when cash is received at the desk. Cash payment must be done by EOD today.';
             }
         } else if (hasOnlinePaymentUpi) {
             if (onlineSection) onlineSection.style.display = 'block';
