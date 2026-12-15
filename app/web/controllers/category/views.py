@@ -914,9 +914,18 @@ def manage_category(slug, category_id):
 
                     p1_match = None
                     if p1_mobile:
-                        p1_match = Player.query.filter(Player.contact_number == p1_mobile).first()
+                        p1_match = Player.query.filter(
+                            Player.contact_number == p1_mobile,
+                            db.func.lower(Player.name) == p1_name.strip().lower(),
+                        ).first()
                     if not p1_match:
-                        p1_match = Player.query.filter_by(name=p1_name).first()
+                        p1_match = Player.query.filter(
+                            db.func.lower(Player.name) == p1_name.strip().lower(),
+                            db.or_(
+                                Player.contact_number.is_(None),
+                                Player.contact_number == (p1_mobile or None),
+                            ),
+                        ).first()
 
                     if not p1_match:
                         p1_match = Player(
@@ -951,10 +960,17 @@ def manage_category(slug, category_id):
                         p2_match = None
                         if p2_mobile:
                             p2_match = Player.query.filter(
-                                Player.contact_number == p2_mobile
+                                Player.contact_number == p2_mobile,
+                                db.func.lower(Player.name) == p2_name.strip().lower(),
                             ).first()
                         if not p2_match:
-                            p2_match = Player.query.filter_by(name=p2_name).first()
+                            p2_match = Player.query.filter(
+                                db.func.lower(Player.name) == p2_name.strip().lower(),
+                                db.or_(
+                                    Player.contact_number.is_(None),
+                                    Player.contact_number == (p2_mobile or None),
+                                ),
+                            ).first()
 
                         if not p2_match:
                             p2_match = Player(

@@ -320,6 +320,70 @@ class DatabaseStandardizationTestCase(unittest.TestCase):
         names = {db.session.get(Player, r.player_id).name for r in regs}
         self.assertEqual(names, {"Diyansh Shah", "Navya Shah"})
 
+    def test_admin_can_add_siblings_with_same_phone_and_email_to_same_category(self):
+        admin = User(
+            username="org_sib_admin",
+            email="org_sib_admin@example.com",
+            role="admin",
+            is_email_verified=True,
+        )
+        admin.set_password("StrongPass123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        tourn = Tournament(
+            name="ACTF Sibling Test",
+            url_slug="actf-sibling-test",
+            user_id=admin.id,
+            status="registration",
+            registration_status="OPEN",
+            has_categories=True,
+            start_date=date(2026, 12, 24),
+            end_date=date(2026, 12, 27),
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="UNDER 12 FEEDING POINT (FULL COURT) - Boys",
+            format="round_robin",
+            status="registration",
+            registration_status="OPEN",
+            is_registration_open=True,
+        )
+        db.session.add(cat)
+        db.session.commit()
+
+        login_resp = self.client.post(
+            "/login",
+            data={"username": "org_sib_admin", "password": "StrongPass123!"},
+            follow_redirects=False,
+        )
+        self.assertIn(login_resp.status_code, (200, 302))
+
+        for name in ("Vir Virvadiya", "Vihaan Virvadiya"):
+            resp = self.client.post(
+                f"/tournaments/{tourn.url_slug}/manage",
+                data={
+                    "action": "add_participant",
+                    "category_id": str(cat.id),
+                    "participant_name": name,
+                    "participant_mobile": "9978992404",
+                    "participant_email": "mansivirvadiya0404@gmail.com",
+                    "participant_age": "11",
+                    "participant_gender": "Male",
+                    "payment_method": "online",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(resp.status_code, 302)
+
+        parts = Participant.query.filter_by(tournament_id=tourn.id, category_id=cat.id).all()
+        self.assertEqual(len(parts), 2)
+        self.assertNotEqual(parts[0].player_id, parts[1].player_id)
+        self.assertEqual({p.name for p in parts}, {"Vir Virvadiya", "Vihaan Virvadiya"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -570,12 +570,19 @@ def manage_tournament(slug):
                                 return redirect(url_for("tournament.manage_tournament", slug=slug))
                             reg.partner_mobile = clean_pmob
                         p2 = None
-                        if reg.partner_mobile:
+                        if reg.partner_mobile and reg.partner_name:
                             p2 = Player.query.filter(
-                                Player.contact_number == reg.partner_mobile
+                                Player.contact_number == reg.partner_mobile,
+                                db.func.lower(Player.name) == reg.partner_name.strip().lower(),
                             ).first()
-                        if not p2:
-                            p2 = Player.query.filter_by(name=reg.partner_name).first()
+                        if not p2 and reg.partner_name:
+                            p2 = Player.query.filter(
+                                db.func.lower(Player.name) == reg.partner_name.strip().lower(),
+                                db.or_(
+                                    Player.contact_number.is_(None),
+                                    Player.contact_number == reg.partner_mobile,
+                                ),
+                            ).first()
                         if not p2:
                             p2 = Player(
                                 name=reg.partner_name,
@@ -805,12 +812,21 @@ def manage_tournament(slug):
                         p1_name = parts[0]
                         p2_name = parts[1]
 
-                    # Auto-create or fetch Player 1
+                    # Auto-create or fetch Player 1 (require matching Name when matching by phone)
                     p1_player = None
                     if p1_mobile:
-                        p1_player = Player.query.filter(Player.contact_number == p1_mobile).first()
+                        p1_player = Player.query.filter(
+                            Player.contact_number == p1_mobile,
+                            db.func.lower(Player.name) == p1_name.strip().lower(),
+                        ).first()
                     if not p1_player:
-                        p1_player = Player.query.filter_by(name=p1_name).first()
+                        p1_player = Player.query.filter(
+                            db.func.lower(Player.name) == p1_name.strip().lower(),
+                            db.or_(
+                                Player.contact_number.is_(None),
+                                Player.contact_number == (p1_mobile or None),
+                            ),
+                        ).first()
 
                     p1_age = None
                     if p1_age_str:
@@ -851,10 +867,17 @@ def manage_tournament(slug):
 
                         if p2_mobile:
                             p2_player = Player.query.filter(
-                                Player.contact_number == p2_mobile
+                                Player.contact_number == p2_mobile,
+                                db.func.lower(Player.name) == p2_name.strip().lower(),
                             ).first()
                         if not p2_player:
-                            p2_player = Player.query.filter_by(name=p2_name).first()
+                            p2_player = Player.query.filter(
+                                db.func.lower(Player.name) == p2_name.strip().lower(),
+                                db.or_(
+                                    Player.contact_number.is_(None),
+                                    Player.contact_number == (p2_mobile or None),
+                                ),
+                            ).first()
 
                         if not p2_player:
                             p2_player = Player(
@@ -1021,10 +1044,17 @@ def manage_tournament(slug):
                     if partner_name:
                         if partner_mobile:
                             p2_player = Player.query.filter(
-                                Player.contact_number == partner_mobile
+                                Player.contact_number == partner_mobile,
+                                db.func.lower(Player.name) == partner_name.strip().lower(),
                             ).first()
                         if not p2_player:
-                            p2_player = Player.query.filter_by(name=partner_name).first()
+                            p2_player = Player.query.filter(
+                                db.func.lower(Player.name) == partner_name.strip().lower(),
+                                db.or_(
+                                    Player.contact_number.is_(None),
+                                    Player.contact_number == (partner_mobile or None),
+                                ),
+                            ).first()
                         if not p2_player:
                             p2_player = Player(
                                 name=partner_name,
@@ -1089,10 +1119,17 @@ def manage_tournament(slug):
                 if partner_name:
                     if partner_mobile:
                         p2_player = Player.query.filter(
-                            Player.contact_number == partner_mobile
+                            Player.contact_number == partner_mobile,
+                            db.func.lower(Player.name) == partner_name.strip().lower(),
                         ).first()
                     if not p2_player:
-                        p2_player = Player.query.filter_by(name=partner_name).first()
+                        p2_player = Player.query.filter(
+                            db.func.lower(Player.name) == partner_name.strip().lower(),
+                            db.or_(
+                                Player.contact_number.is_(None),
+                                Player.contact_number == (partner_mobile or None),
+                            ),
+                        ).first()
                     if not p2_player:
                         p2_player = Player(
                             name=partner_name,
