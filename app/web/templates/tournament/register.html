@@ -955,9 +955,9 @@
             if (totalAmountSpan) totalAmountSpan.innerText = '₹' + totalFee.toFixed(2);
 
             {% if tournament.payment_upi_id %}
-            const upiId = "{{ tournament.payment_upi_id }}";
-            const tName = "{{ tournament.name|urlencode }}";
-            const upiString = `upi://pay?pa=${upiId}&pn=${tName}&am=${totalFee.toFixed(2)}&cu=INR`;
+            const upiId = ({{ tournament.payment_upi_id|tojson }} || '').trim();
+            const tName = encodeURIComponent(({{ tournament.name|tojson }} || '').trim());
+            const upiString = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${tName}&am=${totalFee.toFixed(2)}&cu=INR`;
             const qrImg = document.getElementById('upi_qr_img');
             if (qrImg) {
                 qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(upiString)}`;
