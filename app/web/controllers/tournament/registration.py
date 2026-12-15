@@ -71,6 +71,26 @@ def _get_player_registered_category_ids(tournament_id, player_id):
     return {cid for (cid,) in part_rows} | {cid for (cid,) in reg_rows}
 
 
+def cancel_registrations_for_participant(participant):
+    """Cancel approved registrations tied to a removed Participant so player/partner can re-register."""
+    if not participant or not participant.category_id:
+        return
+    player_ids = [pid for pid in (participant.player_id, participant.player2_id) if pid]
+    if not player_ids:
+        return
+    matching_regs = Registration.query.filter(
+        Registration.tournament_id == participant.tournament_id,
+        Registration.category_id == participant.category_id,
+        Registration.status == "approved",
+        db.or_(
+            Registration.player_id.in_(player_ids),
+            Registration.player2_id.in_(player_ids),
+        ),
+    ).all()
+    for reg in matching_regs:
+        reg.status = "cancelled"
+
+
 @tournament_bp.route("/t/<slug>/register", methods=["GET", "POST"])
 @tournament_bp.route("/tournaments/<slug>/register", methods=["GET", "POST"])
 def register_for_tournament(slug):

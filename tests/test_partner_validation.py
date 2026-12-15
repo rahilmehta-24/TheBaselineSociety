@@ -216,10 +216,14 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
             os.remove(cls.db_path)
 
     def setUp(self):
+        from app.domain.models import Participant, Player
+
         self.client = self.app.test_client()
+        Participant.query.delete()
         Registration.query.delete()
         Category.query.delete()
         Tournament.query.delete()
+        Player.query.delete()
         User.query.delete()
         db.session.commit()
 
@@ -319,3 +323,190 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         reg = Registration.query.filter_by(category_id=self.doubles_cat.id).first()
         assert reg is not None
         assert reg.partner_name == "Rohit Sharma"
+
+    def test_grouped_approval_does_not_leak_partner_into_surprise_doubles(self):
+        """Grouped approval must not copy doubles partner into individual-entry Surprise Doubles."""
+        from app.domain.models import Participant, Player
+
+        surprise_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Surprise Doubles - Team Game",
+            gender="Open",
+            format="single_elimination",
+            entry_fee=500.0,
+            require_partner_on_registration=False,
+            registration_status="OPEN",
+            is_registration_open=True,
+        )
+        self.org_user.role = "admin"
+        player = Player(name="Rahil Mehta", contact_number="9876543210", gender="Male")
+        db.session.add_all([surprise_cat, player])
+        db.session.flush()
+
+        reg_doubles = Registration(
+            tournament_id=self.tournament.id,
+            category_id=self.doubles_cat.id,
+            user_id=self.org_user.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=500.0,
+        )
+        reg_surprise = Registration(
+            tournament_id=self.tournament.id,
+            category_id=surprise_cat.id,
+            user_id=self.org_user.id,
+            player_id=player.id,
+            status="pending",
+            amount_due=500.0,
+        )
+        db.session.add_all([reg_doubles, reg_surprise])
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.org_user.id
+            sess["_user_id"] = str(self.org_user.id)
+
+        res = self.client.post(
+            "/tournaments/mumbai-open/manage",
+            data={
+                "action": "approve_registration",
+                "registration_ids": f"{reg_doubles.id},{reg_surprise.id}",
+                "approval_mode": "approve_entry",
+                "partner_name": "Tapan Patel",
+                "partner_mobile": "9601833746",
+            },
+            follow_redirects=True,
+        )
+        assert res.status_code == 200
+
+        p_doubles = Participant.query.filter_by(category_id=self.doubles_cat.id).first()
+        p_surprise = Participant.query.filter_by(category_id=surprise_cat.id).first()
+        assert p_doubles is not None
+        assert p_doubles.name == "Rahil Mehta / Tapan Patel"
+        assert p_doubles.partner_name == "Tapan Patel"
+        assert p_doubles.player2_id is not None
+
+        assert p_surprise is not None
+        assert p_surprise.name == "Rahil Mehta"
+        assert p_surprise.partner_name is None
+        assert p_surprise.player2_id is None
+        db.session.refresh(reg_surprise)
+        assert reg_surprise.player2_id is None
+        assert reg_surprise.partner_name is None
+
+    def test_delete_participant_cancels_registration_allowing_reregistration(self):
+        """Removing a Participant must cancel its approved Registration so player/partner can re-register."""
+        from app.domain.models import Participant, Player
+
+        surprise_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Surprise Doubles - Team Game",
+            gender="Open",
+            format="single_elimination",
+            entry_fee=500.0,
+            require_partner_on_registration=False,
+            registration_status="OPEN",
+            is_registration_open=True,
+        )
+        self.org_user.role = "admin"
+        p1 = Player(name="Rahil Mehta", contact_number="9876543210", gender="Male")
+        p2 = Player(name="Tapan Patel", contact_number="9601833746", gender="Male")
+        db.session.add_all([surprise_cat, p1, p2])
+        db.session.flush()
+
+        reg = Registration(
+            tournament_id=self.tournament.id,
+            category_id=surprise_cat.id,
+            user_id=self.org_user.id,
+            player_id=p1.id,
+            player2_id=p2.id,
+            partner_name="Tapan Patel",
+            status="approved",
+            amount_due=500.0,
+        )
+        part = Participant(
+            tournament_id=self.tournament.id,
+            category_id=surprise_cat.id,
+            player_id=p1.id,
+            player2_id=p2.id,
+            partner_name="Tapan Patel",
+            name="Rahil Mehta / Tapan Patel",
+        )
+        db.session.add_all([reg, part])
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.org_user.id
+            sess["_user_id"] = str(self.org_user.id)
+
+        del_res = self.client.post(
+            "/tournaments/mumbai-open/manage",
+            data={
+                "action": "delete_participant",
+                "participant_id": part.id,
+                "audit_reason": "Wrong pair entry",
+            },
+            follow_redirects=True,
+        )
+        assert del_res.status_code == 200
+        db.session.refresh(reg)
+        assert reg.status == "cancelled"
+
+        # Now Tapan Patel can register on /register as a guest for Surprise Doubles - Team Game
+        with self.client.session_transaction() as sess:
+            sess.clear()
+        reg_res = self.client.post(
+            "/t/mumbai-open/register",
+            data={
+                "category_id": [surprise_cat.id],
+                "guest_name": "Tapan Patel",
+                "guest_mobile": "9601833746",
+                "guest_email": "1812tapanp@gmail.com",
+                "guest_age": "28",
+                "guest_gender": "Male",
+                "payment_method": "cash",
+            },
+            follow_redirects=True,
+        )
+        assert reg_res.status_code == 200
+        assert "Duplicate entry is not allowed" not in reg_res.get_data(as_text=True)
+        new_reg = Registration.query.filter_by(
+            category_id=surprise_cat.id, player_id=p2.id, status="pending"
+        ).first()
+        assert new_reg is not None
+
+    def test_duplicate_add_participant_does_not_flash_empty_success(self):
+        """Duplicate add_participant must flash error only, without empty 'Added participant(s):'."""
+        surprise_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Surprise Doubles - Team Game",
+            gender="Open",
+            format="single_elimination",
+            entry_fee=500.0,
+            require_partner_on_registration=False,
+        )
+        self.org_user.role = "admin"
+        db.session.add(surprise_cat)
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.org_user.id
+            sess["_user_id"] = str(self.org_user.id)
+
+        payload = {
+            "action": "add_participant",
+            "category_id": surprise_cat.id,
+            "participant_name": "Tapan Patel",
+            "participant_age": "28",
+            "participant_mobile": "9601833746",
+            "participant_gender": "Male",
+        }
+        res1 = self.client.post("/tournaments/mumbai-open/manage", data=payload, follow_redirects=True)
+        assert res1.status_code == 200
+        assert "Added participant(s): Tapan Patel" in res1.get_data(as_text=True)
+
+        res2 = self.client.post("/tournaments/mumbai-open/manage", data=payload, follow_redirects=True)
+        assert res2.status_code == 200
+        html2 = res2.get_data(as_text=True)
+        assert "Duplicate entry is not allowed" in html2
+        assert "Added participant(s):" not in html2

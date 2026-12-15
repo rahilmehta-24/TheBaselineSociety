@@ -1055,10 +1055,11 @@ def manage_category(slug, category_id):
 
                 db.session.commit()
 
-                msg = f"Added participant(s): {', '.join(added_names)}"
-                if placed_notes:
-                    msg += f" | Placed into draw: {'; '.join(placed_notes)}"
-                flash(msg, "success")
+                if added_names:
+                    msg = f"Added participant(s): {', '.join(added_names)}"
+                    if placed_notes:
+                        msg += f" | Placed into draw: {'; '.join(placed_notes)}"
+                    flash(msg, "success")
                 if no_bye_warning:
                     flash(
                         "Draw already exists with no remaining eligible Round 1 BYE slots; "
@@ -1308,6 +1309,11 @@ def manage_category(slug, category_id):
                         reason=reason,
                         explanation=explanation,
                     )
+                    from app.web.controllers.tournament.registration import (
+                        cancel_registrations_for_participant,
+                    )
+
+                    cancel_registrations_for_participant(participant)
                     db.session.delete(participant)
                     db.session.commit()
                     flash(f"Removed participant: {participant.name}", "info")

@@ -551,13 +551,16 @@ def manage_tournament(slug):
                     if not reg or reg.status != "pending":
                         continue
 
-                    # Only apply modal partner fields to categories that accept a doubles partner
+                    # Only apply partner fields to categories that actually require a partner on registration
                     cat_accepts_partner = bool(
                         not reg.category
-                        or reg.category.is_doubles
                         or reg.category.requires_partner_registration
                     )
-                    if modal_partner_name and cat_accepts_partner:
+                    if not cat_accepts_partner:
+                        reg.partner_name = None
+                        reg.partner_mobile = None
+                        reg.player2_id = None
+                    elif modal_partner_name and cat_accepts_partner:
                         ok_p, clean_pname = validate_partner_name(
                             modal_partner_name,
                             primary_player_name=reg.player.name if reg.player else None,
@@ -616,8 +619,11 @@ def manage_tournament(slug):
                         reg.transaction_id = custom_tx_id
 
                     # Create Participant
+                    eff_partner_name = reg.partner_name if cat_accepts_partner else None
+                    eff_partner_mobile = reg.partner_mobile if cat_accepts_partner else None
+                    eff_player2_id = reg.player2_id if cat_accepts_partner else None
                     participant_name = (
-                        f"{reg.player.name}{' / ' + reg.partner_name if reg.partner_name else ''}"
+                        f"{reg.player.name}{' / ' + eff_partner_name if eff_partner_name else ''}"
                     )
                     if not player_display_name:
                         player_display_name = reg.player.name if reg.player else participant_name
@@ -627,9 +633,9 @@ def manage_tournament(slug):
                         category_id=reg.category_id,
                         name=participant_name,
                         player_id=reg.player_id,
-                        player2_id=reg.player2_id,
-                        partner_name=reg.partner_name,
-                        partner_mobile=reg.partner_mobile,
+                        player2_id=eff_player2_id,
+                        partner_name=eff_partner_name,
+                        partner_mobile=eff_partner_mobile,
                         email=reg.player.email or "",
                         mobile=reg.player.contact_number or "",
                         gender=reg.player.gender or "",
@@ -942,12 +948,13 @@ def manage_tournament(slug):
                             db.session.add(p2_player)
                             db.session.flush()
 
+                    dup_player_ids = [p1_player.id] + ([p2_player.id] if p2_player else [])
                     dup_participant = Participant.query.filter(
                         Participant.tournament_id == tournament.id,
                         Participant.category_id == category_id,
                         db.or_(
-                            Participant.player_id == p1_player.id,
-                            Participant.player2_id == p1_player.id,
+                            Participant.player_id.in_(dup_player_ids),
+                            Participant.player2_id.in_(dup_player_ids),
                         ),
                     ).first()
                     if dup_participant:
@@ -1011,10 +1018,11 @@ def manage_tournament(slug):
 
                 db.session.commit()
 
-                msg = f"Added participant(s): {', '.join(added_names)}"
-                if placed_notes:
-                    msg += f" | Placed into draw: {'; '.join(placed_notes)}"
-                flash(msg, "success")
+                if added_names:
+                    msg = f"Added participant(s): {', '.join(added_names)}"
+                    if placed_notes:
+                        msg += f" | Placed into draw: {'; '.join(placed_notes)}"
+                    flash(msg, "success")
                 if no_bye_warning:
                     flash(
                         "Draw already exists with no remaining eligible Round 1 BYE slots; "
@@ -1045,6 +1053,11 @@ def manage_tournament(slug):
                         reason=reason,
                         explanation=explanation,
                     )
+                    from app.web.controllers.tournament.registration import (
+                        cancel_registrations_for_participant,
+                    )
+
+                    cancel_registrations_for_participant(participant)
                     db.session.delete(participant)
                     db.session.commit()
                     flash(f"Removed participant: {participant.name}", "info")
