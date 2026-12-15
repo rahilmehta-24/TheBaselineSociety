@@ -428,11 +428,13 @@ def validate_and_parse_csv(
             continue
         seen_intra_file.add(file_key)
 
-        # 7. Database duplicate check (case-insensitive)
-        dup_filters = [db.func.lower(Participant.name) == row_data["full_name"].lower()]
+        # 7. Database duplicate check (case-insensitive; require matching name when checking shared contact)
+        norm_full_name = row_data["full_name"].lower()
+        dup_filters = [db.func.lower(Participant.name) == norm_full_name]
         if email:
             dup_filters.append(
                 db.and_(
+                    db.func.lower(Participant.name) == norm_full_name,
                     Participant.email.isnot(None),
                     Participant.email != "",
                     db.func.lower(Participant.email) == email.lower(),
@@ -441,6 +443,7 @@ def validate_and_parse_csv(
         if phone:
             dup_filters.append(
                 db.and_(
+                    db.func.lower(Participant.name) == norm_full_name,
                     Participant.mobile.isnot(None),
                     Participant.mobile != "",
                     Participant.mobile == phone,
@@ -459,11 +462,21 @@ def validate_and_parse_csv(
             duplicate_rows.append(row_data)
             continue
 
-        player_filters = [db.func.lower(Player.name) == row_data["full_name"].lower()]
+        player_filters = [db.func.lower(Player.name) == norm_full_name]
         if email:
-            player_filters.append(db.func.lower(Player.email) == email.lower())
+            player_filters.append(
+                db.and_(
+                    db.func.lower(Player.name) == norm_full_name,
+                    db.func.lower(Player.email) == email.lower(),
+                )
+            )
         if phone:
-            player_filters.append(Player.contact_number == phone)
+            player_filters.append(
+                db.and_(
+                    db.func.lower(Player.name) == norm_full_name,
+                    Player.contact_number == phone,
+                )
+            )
         matched_player = Player.query.filter(db.or_(*player_filters)).first()
         if matched_player:
             existing_reg = Registration.query.filter(

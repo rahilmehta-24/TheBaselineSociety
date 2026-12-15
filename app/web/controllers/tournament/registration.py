@@ -398,7 +398,13 @@ def register_for_tournament(slug):
         # 1. VERIFIED USER IDENTITY: Ensure authenticated user owns the registration or assign anonymous proxy user
         if current_u:
             current_u_id = current_u.id
-            if player:
+            clean_p_name = " ".join((participant_name or "").strip().split())
+            if player and (
+                not clean_p_name
+                or not player.name
+                or player.name.strip().lower() == clean_p_name.lower()
+                or player.name == current_u.username
+            ):
                 new_player = player
                 if participant_mobile and not new_player.contact_number:
                     new_player.contact_number = participant_mobile
@@ -406,6 +412,25 @@ def register_for_tournament(slug):
                     new_player.email = participant_email
                 if participant_dob and not new_player.dob:
                     new_player.dob = participant_dob
+            elif clean_p_name:
+                # Registering a different person (e.g., parent registering a sibling)
+                sibling_filters = [db.func.lower(Player.name) == clean_p_name.lower()]
+                if participant_mobile:
+                    sibling_filters.append(Player.contact_number == participant_mobile)
+                new_player = Player.query.filter(db.and_(*sibling_filters)).first()
+                if not new_player:
+                    p_dob = participant_dob or estimate_dob_from_age(participant_age)
+                    new_player = Player(
+                        user_id=None,
+                        name=clean_p_name,
+                        email=participant_email or None,
+                        contact_number=participant_mobile,
+                        gender=participant_gender,
+                        dob=p_dob,
+                        age_category=determine_age_category(age=participant_age, dob=p_dob),
+                    )
+                    db.session.add(new_player)
+                    db.session.flush()
             else:
                 new_player = Player.query.filter_by(user_id=current_u.id).first()
                 if not new_player:
@@ -416,7 +441,7 @@ def register_for_tournament(slug):
             if new_player and participant_name:
                 if not new_player.name or new_player.name == current_u.username:
                     new_player.name = participant_name
-                if not current_u.full_name:
+                if not current_u.full_name and new_player.user_id == current_u.id:
                     current_u.full_name = participant_name
         else:
             # Guest registration: use anonymous proxy user to satisfy Registration.user_id FK
@@ -435,8 +460,12 @@ def register_for_tournament(slug):
                 db.session.flush()
             current_u_id = anon_user.id
 
-            # Create or match unlinked Player profile
-            new_player = Player.query.filter(Player.contact_number == participant_mobile).first()
+            # Create or match unlinked Player profile by Name + Mobile (so siblings sharing a phone stay distinct)
+            clean_guest_name = " ".join((participant_name or "").strip().split())
+            new_player = Player.query.filter(
+                Player.contact_number == participant_mobile,
+                db.func.lower(Player.name) == clean_guest_name.lower(),
+            ).first()
             if not new_player:
                 p_dob = participant_dob or estimate_dob_from_age(participant_age)
                 new_player = Player(
@@ -457,6 +486,7 @@ def register_for_tournament(slug):
         # 2. DUPLICATE CATEGORY REGISTRATION GUARD
         existing_cat_ids = _get_player_registered_category_ids(tournament.id, new_player.id)
         duplicate_cats = []
+        clean_check_name = " ".join((participant_name or "").strip().split()).lower()
         for cat in selected_categories:
             if cat.id in existing_cat_ids:
                 duplicate_cats.append(cat.name)
@@ -468,10 +498,11 @@ def register_for_tournament(slug):
                 contact_filters.append(
                     db.func.lower(Participant.email) == participant_email.lower()
                 )
-            if contact_filters:
+            if contact_filters and clean_check_name:
                 dup_contact = Participant.query.filter(
                     Participant.tournament_id == tournament.id,
                     Participant.category_id == cat.id,
+                    db.func.lower(Participant.name) == clean_check_name,
                     db.or_(*contact_filters),
                 ).first()
                 if dup_contact:

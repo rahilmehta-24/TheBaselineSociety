@@ -262,6 +262,64 @@ class DatabaseStandardizationTestCase(unittest.TestCase):
         self.assertEqual(p1.gender, "Female")
         self.assertEqual(p1.skill_level, "Pro")
 
+    def test_sibling_guest_registrations_share_contact_without_colliding(self):
+        admin = User(
+            username="org_sib",
+            email="org_sib@example.com",
+            role="admin",
+            is_email_verified=True,
+        )
+        admin.set_password("StrongPass123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        tourn = Tournament(
+            name="Sibling Open",
+            url_slug="sibling-open",
+            user_id=admin.id,
+            status="registration",
+            registration_status="OPEN",
+            has_categories=True,
+            start_date=date(2026, 12, 24),
+            end_date=date(2026, 12, 27),
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Boys U10",
+            format="knockout",
+            status="registration",
+            registration_status="OPEN",
+            is_registration_open=True,
+            entry_fee=0.0,
+        )
+        db.session.add(cat)
+        db.session.commit()
+
+        for sib_name, dob_str in [("Diyansh Shah", "2016-08-15"), ("Navya Shah", "2017-05-10")]:
+            resp = self.client.post(
+                f"/tournaments/{tourn.url_slug}/register",
+                data={
+                    "category_id": str(cat.id),
+                    "guest_name": sib_name,
+                    "guest_email": "shahfulva06@gmail.com",
+                    "guest_mobile": "9925685747",
+                    "guest_gender": "Male",
+                    "guest_dob": dob_str,
+                    "payment_method": "free",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(resp.status_code, 302)
+
+        regs = Registration.query.filter_by(tournament_id=tourn.id, category_id=cat.id).all()
+        self.assertEqual(len(regs), 2)
+        self.assertNotEqual(regs[0].player_id, regs[1].player_id)
+        names = {db.session.get(Player, r.player_id).name for r in regs}
+        self.assertEqual(names, {"Diyansh Shah", "Navya Shah"})
+
 
 if __name__ == "__main__":
     unittest.main()
