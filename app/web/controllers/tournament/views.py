@@ -603,6 +603,28 @@ def manage_tournament(slug):
                             db.session.flush()
                         reg.player2_id = p2.id
 
+                    eff_partner_name = reg.partner_name if cat_accepts_partner else None
+                    eff_partner_mobile = reg.partner_mobile if cat_accepts_partner else None
+                    eff_player2_id = reg.player2_id if cat_accepts_partner else None
+                    check_ids = [pid for pid in (reg.player_id, eff_player2_id) if pid]
+                    if reg.category_id and check_ids:
+                        existing_part = Participant.query.filter(
+                            Participant.tournament_id == tournament.id,
+                            Participant.category_id == reg.category_id,
+                            db.or_(
+                                Participant.player_id.in_(check_ids),
+                                Participant.player2_id.in_(check_ids),
+                            ),
+                        ).first()
+                        if existing_part:
+                            cat_label = reg.category.name if reg.category else tournament.name
+                            p_label = reg.player.name if reg.player else "Player"
+                            flash(
+                                f"Cannot approve '{p_label}' for '{cat_label}': player or partner is already in this category.",
+                                "error",
+                            )
+                            continue
+
                     reg.status = "approved"
                     if approval_mode == "cash_received":
                         reg_p_status = "paid"
@@ -619,9 +641,6 @@ def manage_tournament(slug):
                         reg.transaction_id = custom_tx_id
 
                     # Create Participant
-                    eff_partner_name = reg.partner_name if cat_accepts_partner else None
-                    eff_partner_mobile = reg.partner_mobile if cat_accepts_partner else None
-                    eff_player2_id = reg.player2_id if cat_accepts_partner else None
                     participant_name = (
                         f"{reg.player.name}{' / ' + eff_partner_name if eff_partner_name else ''}"
                     )

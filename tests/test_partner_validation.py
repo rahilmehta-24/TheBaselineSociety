@@ -475,6 +475,179 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         ).first()
         assert new_reg is not None
 
+    def test_same_person_can_register_for_different_category(self):
+        """Same person (name + mobile) can register for Category A and then Category B, reusing the same Player."""
+        from app.domain.models import Player
+
+        singles_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Men's Singles",
+            gender="Male",
+            format="single_elimination",
+            entry_fee=600.0,
+            registration_status="OPEN",
+            is_registration_open=True,
+        )
+        surprise_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Surprise Doubles - Team Game",
+            gender="Open",
+            format="single_elimination",
+            entry_fee=500.0,
+            require_partner_on_registration=False,
+            registration_status="OPEN",
+            is_registration_open=True,
+        )
+        db.session.add_all([singles_cat, surprise_cat])
+        db.session.commit()
+
+        base_payload = {
+            "guest_name": "Tapan Patel",
+            "guest_mobile": "9601833746",
+            "guest_email": "1812tapanp@gmail.com",
+            "guest_age": "28",
+            "guest_gender": "Male",
+            "payment_method": "cash",
+        }
+        res1 = self.client.post(
+            "/t/mumbai-open/register",
+            data={**base_payload, "category_id": [singles_cat.id]},
+            follow_redirects=True,
+        )
+        assert res1.status_code == 200
+
+        res2 = self.client.post(
+            "/t/mumbai-open/register",
+            data={**base_payload, "category_id": [surprise_cat.id]},
+            follow_redirects=True,
+        )
+        assert res2.status_code == 200
+        assert "Duplicate entry is not allowed" not in res2.get_data(as_text=True)
+
+        matching_players = Player.query.filter_by(contact_number="9601833746").all()
+        assert len(matching_players) == 1
+        regs = Registration.query.filter_by(player_id=matching_players[0].id).all()
+        assert {r.category_id for r in regs} == {singles_cat.id, surprise_cat.id}
+
+    def test_partner_sibling_shared_phone_does_not_collide(self):
+        """Partner lookup must match (contact_number, lower(name)) so siblings sharing a phone stay distinct."""
+        from app.domain.models import Player
+
+        sibling = Player(name="Shruti Vaidya", contact_number="9904808886", gender="Female")
+        db.session.add(sibling)
+        db.session.commit()
+
+        res = self.client.post(
+            "/t/mumbai-open/register",
+            data={
+                "category_id": [self.doubles_cat.id],
+                "guest_name": "Rahil Mehta",
+                "guest_mobile": "9876543210",
+                "guest_email": "rahil@example.com",
+                "guest_age": "25",
+                "guest_gender": "Male",
+                "payment_method": "cash",
+                f"partner_name_{self.doubles_cat.id}": "Hridhyah Vaidya",
+                f"partner_age_{self.doubles_cat.id}": "10",
+                f"partner_mobile_{self.doubles_cat.id}": "9904808886",
+                f"partner_gender_{self.doubles_cat.id}": "Male",
+            },
+            follow_redirects=True,
+        )
+        assert res.status_code == 200
+        reg = Registration.query.filter_by(category_id=self.doubles_cat.id).first()
+        assert reg is not None
+        assert reg.partner_name == "Hridhyah Vaidya"
+        assert reg.player2_id != sibling.id
+
+    def test_register_rejects_when_doubles_partner_already_in_category(self):
+        """Public /register must reject when the chosen doubles partner is already registered in that category."""
+        from app.domain.models import Participant, Player
+
+        existing_partner = Player(name="Tapan Patel", contact_number="9601833746", gender="Male")
+        db.session.add(existing_partner)
+        db.session.flush()
+        db.session.add(
+            Participant(
+                tournament_id=self.tournament.id,
+                category_id=self.doubles_cat.id,
+                player_id=existing_partner.id,
+                name="Tapan Patel / Someone Else",
+            )
+        )
+        db.session.commit()
+
+        res = self.client.post(
+            "/t/mumbai-open/register",
+            data={
+                "category_id": [self.doubles_cat.id],
+                "guest_name": "Rahil Mehta",
+                "guest_mobile": "9876543210",
+                "guest_email": "rahil@example.com",
+                "guest_age": "25",
+                "guest_gender": "Male",
+                "payment_method": "cash",
+                f"partner_name_{self.doubles_cat.id}": "Tapan Patel",
+                f"partner_age_{self.doubles_cat.id}": "28",
+                f"partner_mobile_{self.doubles_cat.id}": "9601833746",
+                f"partner_gender_{self.doubles_cat.id}": "Male",
+            },
+            follow_redirects=True,
+        )
+        assert res.status_code == 200
+        assert "Doubles partner is already registered" in res.get_data(as_text=True)
+        assert Registration.query.count() == 0
+
+    def test_approve_registration_skips_duplicate_participant(self):
+        """approve_registration must not create a duplicate Participant if player/partner is already in category."""
+        from app.domain.models import Participant, Player
+
+        self.org_user.role = "admin"
+        p1 = Player(name="Rahil Mehta", contact_number="9876543210", gender="Male")
+        p2 = Player(name="Tapan Patel", contact_number="9601833746", gender="Male")
+        db.session.add_all([p1, p2])
+        db.session.flush()
+
+        db.session.add(
+            Participant(
+                tournament_id=self.tournament.id,
+                category_id=self.doubles_cat.id,
+                player_id=p2.id,
+                name="Tapan Patel / Partner",
+            )
+        )
+        reg = Registration(
+            tournament_id=self.tournament.id,
+            category_id=self.doubles_cat.id,
+            user_id=self.org_user.id,
+            player_id=p1.id,
+            player2_id=p2.id,
+            partner_name="Tapan Patel",
+            status="pending",
+            amount_due=500.0,
+        )
+        db.session.add(reg)
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.org_user.id
+            sess["_user_id"] = str(self.org_user.id)
+
+        res = self.client.post(
+            "/tournaments/mumbai-open/manage",
+            data={
+                "action": "approve_registration",
+                "registration_ids": str(reg.id),
+                "approval_mode": "approve_entry",
+            },
+            follow_redirects=True,
+        )
+        assert res.status_code == 200
+        assert "already in this category" in res.get_data(as_text=True)
+        db.session.refresh(reg)
+        assert reg.status == "pending"
+        assert Participant.query.filter_by(category_id=self.doubles_cat.id).count() == 1
+
     def test_duplicate_add_participant_does_not_flash_empty_success(self):
         """Duplicate add_participant must flash error only, without empty 'Added participant(s):'."""
         surprise_cat = Category(

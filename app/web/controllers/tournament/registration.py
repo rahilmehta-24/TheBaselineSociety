@@ -542,6 +542,7 @@ def register_for_tournament(slug):
 
         # 3. AUTO PROFILE CREATION FOR DOUBLES PARTNERS
         partner_players = {}
+        dup_partner_errors = []
         for cat_id, p_info in partners_data.items():
             p_name = p_info["name"]
             p_age = p_info["age"]
@@ -551,14 +552,34 @@ def register_for_tournament(slug):
             p_dob = estimate_dob_from_age(p_age)
             p_cat = determine_age_category(age=p_age, dob=p_dob)
 
-            # Check if partner already exists
-            p_player = Player.query.filter(Player.contact_number == p_mobile).first()
-            if not p_player:
+            # Match partner by (contact_number, lower(name)) so siblings sharing a phone stay distinct
+            clean_p_name = " ".join((p_name or "").strip().split()).lower()
+            p_player = None
+            if p_mobile and clean_p_name:
                 p_player = Player.query.filter(
-                    Player.name == p_name, Player.contact_number == p_mobile
+                    Player.contact_number == p_mobile,
+                    db.func.lower(Player.name) == clean_p_name,
+                ).first()
+            if not p_player and clean_p_name:
+                p_player = Player.query.filter(
+                    db.func.lower(Player.name) == clean_p_name,
+                    Player.contact_number.is_(None),
                 ).first()
 
-            if not p_player:
+            if p_player:
+                partner_existing_cats = _get_player_registered_category_ids(
+                    tournament.id, p_player.id
+                )
+                if cat_id in partner_existing_cats:
+                    cat_obj = next((c for c in selected_categories if c.id == cat_id), None)
+                    cat_label = cat_obj.name if cat_obj else f"Category #{cat_id}"
+                    dup_partner_errors.append(f"{p_name} ({cat_label})")
+                    continue
+                if p_email and not p_player.email:
+                    p_player.email = p_email
+                if p_mobile and not p_player.contact_number:
+                    p_player.contact_number = p_mobile
+            else:
                 p_player = Player(
                     user_id=None,
                     name=p_name,
@@ -570,11 +591,16 @@ def register_for_tournament(slug):
                 )
                 db.session.add(p_player)
                 db.session.flush()
-            else:
-                if p_email and not p_player.email:
-                    p_player.email = p_email
 
             partner_players[cat_id] = p_player
+
+        if dup_partner_errors:
+            db.session.rollback()
+            flash(
+                f"Doubles partner is already registered for the selected category ({', '.join(dup_partner_errors)}). Duplicate entry is not allowed.",
+                "error",
+            )
+            return redirect(url_for("tournament.register_for_tournament", slug=slug))
 
         # Resolve player's Academy affiliation for this tournament entry
         academy_choice = (request.form.get("academy_choice") or "").strip()
