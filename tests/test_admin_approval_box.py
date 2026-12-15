@@ -162,9 +162,9 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertEqual(participant.mobile, "9876543210")
         self.assertEqual(participant.email, "rohan@example.com")
 
-    def test_02_approve_registration_forces_online_only(self):
-        """Admin approval always records Online payment method even if legacy cash param is sent"""
-        player = Player(
+    def test_02_approve_entry_vs_cash_received_and_mark_paid(self):
+        """Admin has two approval options: Approve Entry (cash pending) and Cash Received (cash paid)"""
+        p1 = Player(
             name="Sania Mirza",
             contact_number="9123456780",
             email="sania@example.com",
@@ -172,49 +172,99 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
             age_category="Open",
             dob=date(1996, 5, 15),
         )
-        db.session.add(player)
+        p2 = Player(
+            name="Ankita Raina",
+            contact_number="9123456781",
+            email="ankita@example.com",
+            gender="Female",
+            age_category="Open",
+            dob=date(1993, 1, 11),
+        )
+        db.session.add_all([p1, p2])
         db.session.commit()
 
-        reg = Registration(
+        reg1 = Registration(
             tournament_id=self.tournament.id,
             category_id=self.category.id,
             user_id=self.admin.id,
-            player_id=player.id,
+            player_id=p1.id,
             status="pending",
             amount_due=500.0,
             transaction_id=None,
+            payment_method="cash",
             payment_status="pending",
         )
-        db.session.add(reg)
+        reg2 = Registration(
+            tournament_id=self.tournament.id,
+            category_id=self.category.id,
+            user_id=self.admin.id,
+            player_id=p2.id,
+            status="pending",
+            amount_due=500.0,
+            transaction_id=None,
+            payment_method="cash",
+            payment_status="pending",
+        )
+        db.session.add_all([reg1, reg2])
         db.session.commit()
 
-        # Post approval (legacy cash field should be ignored; always online)
-        resp = self.client.post(
+        # 1. Approve Entry (cash remains pending until collected at desk)
+        resp1 = self.client.post(
             f"/t/{self.tournament.url_slug}/manage",
             data={
                 "action": "approve_registration",
-                "registration_id": reg.id,
+                "registration_id": reg1.id,
                 "payment_method": "cash",
-                "transaction_id": "UTRADMIN998877",
+                "approval_mode": "approve_entry",
             },
             follow_redirects=False,
         )
-        self.assertEqual(resp.status_code, 302)
-        self.assertTrue(resp.headers["Location"].endswith("#players"))
+        self.assertEqual(resp1.status_code, 302)
+        self.assertTrue(resp1.headers["Location"].endswith("#players"))
 
-        # Verify DB records
-        updated_reg = db.session.get(Registration, reg.id)
-        self.assertEqual(updated_reg.status, "approved")
-        self.assertEqual(updated_reg.payment_status, "paid")
-        self.assertEqual(updated_reg.payment_method, "online")
-        self.assertEqual(updated_reg.transaction_id, "UTRADMIN998877")
-
-        participant = Participant.query.filter_by(
-            tournament_id=self.tournament.id, player_id=player.id
+        updated_reg1 = db.session.get(Registration, reg1.id)
+        part1 = Participant.query.filter_by(
+            tournament_id=self.tournament.id, player_id=p1.id
         ).first()
-        self.assertIsNotNone(participant)
-        self.assertEqual(participant.payment_method, "online")
-        self.assertEqual(participant.payment_status, "paid")
+        self.assertEqual(updated_reg1.status, "approved")
+        self.assertEqual(updated_reg1.payment_method, "cash")
+        self.assertEqual(updated_reg1.payment_status, "pending")
+        self.assertIsNotNone(part1)
+        self.assertEqual(part1.payment_method, "cash")
+        self.assertEqual(part1.payment_status, "pending")
+
+        # 2. Mark Cash Received later from Enrolled Players
+        resp_mark = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={"action": "mark_cash_received", "participant_id": part1.id},
+            follow_redirects=False,
+        )
+        self.assertEqual(resp_mark.status_code, 302)
+        db.session.refresh(updated_reg1)
+        db.session.refresh(part1)
+        self.assertEqual(updated_reg1.payment_status, "paid")
+        self.assertEqual(part1.payment_status, "paid")
+
+        # 3. Direct Cash Received approval option
+        resp2 = self.client.post(
+            f"/t/{self.tournament.url_slug}/manage",
+            data={
+                "action": "approve_registration",
+                "registration_id": reg2.id,
+                "approval_mode": "cash_received",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(resp2.status_code, 302)
+        updated_reg2 = db.session.get(Registration, reg2.id)
+        part2 = Participant.query.filter_by(
+            tournament_id=self.tournament.id, player_id=p2.id
+        ).first()
+        self.assertEqual(updated_reg2.status, "approved")
+        self.assertEqual(updated_reg2.payment_method, "cash")
+        self.assertEqual(updated_reg2.payment_status, "paid")
+        self.assertEqual(part2.payment_method, "cash")
+        self.assertEqual(part2.payment_status, "paid")
 
     def test_03_manage_page_renders_approval_modal_and_payment_badges(self):
         """Manage page includes the approval modal elements and data attributes"""
@@ -255,11 +305,12 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
 
-        # Check modal existence (online-only; no cash option in modal)
+        # Check modal existence (online + cash + two-option approval buttons)
         self.assertIn('id="approveRegistrationModal"', html)
         self.assertIn("modalPayMethodOnline", html)
-        self.assertNotIn("modalPayMethodCash", html)
-        self.assertNotIn("modalCashNotesInput", html)
+        self.assertIn("modalPayMethodCash", html)
+        self.assertIn("modalConfirmApproveBtn", html)
+        self.assertIn("modalCashReceivedBtn", html)
         self.assertIn("open-approval-modal-btn", html)
         self.assertIn("UTR9988776655", html)
         # Check legacy enrolled player cash badge still renders read-only
@@ -312,8 +363,8 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertIn("function switchDashboardTab(tabName)", html)
         self.assertIn("switchDashboardTab('categories')", html)
 
-    def test_06_public_registration_renders_online_only_without_cash(self):
-        """Public registration page renders Online (with QR) and omits Cash option"""
+    def test_06_public_registration_renders_online_and_cash_options(self):
+        """Public registration page renders both Online (with QR) and Cash on Arrival options"""
         self._login()
         self.tournament.status = "registration"
         self.tournament.payment_upi_id = "tourney@okhdfcbank"
@@ -325,18 +376,17 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
 
         self.assertIn("playerPayMethodOnlineLabel", html)
         self.assertIn('id="online_payment_section"', html)
-        self.assertNotIn("playerPayMethodCashLabel", html)
-        self.assertNotIn('id="regPayMethodCash"', html)
-        self.assertNotIn('id="cash_payment_section"', html)
+        self.assertIn("playerPayMethodCashLabel", html)
+        self.assertIn('id="playerPayMethodCash"', html)
 
-        # Without payment_upi_id, show notice instead of cash fallback
+        # Without payment_upi_id, Cash option remains available alongside UPI notice
         self.tournament.payment_upi_id = None
         db.session.commit()
         resp_no_upi = self.client.get(f"/t/{self.tournament.url_slug}/register")
         self.assertEqual(resp_no_upi.status_code, 200)
         html_no_upi = resp_no_upi.get_data(as_text=True)
         self.assertIn('id="upi_not_configured_notice"', html_no_upi)
-        self.assertNotIn('id="cash_payment_section"', html_no_upi)
+        self.assertIn("playerPayMethodCashLabel", html_no_upi)
 
     def test_07_public_registration_submit_online_with_utr(self):
         """Public user registers choosing Online payment and providing valid UTR"""
@@ -368,14 +418,14 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertEqual(reg.status, "pending")
         self.assertEqual(reg.transaction_id, "UTR9876543211")
 
-    def test_08_public_registration_blocks_cash_and_missing_upi_or_utr(self):
-        """Paid registration rejects cash/missing UTR and blocks when UPI ID is unconfigured, while free categories still work"""
+    def test_08_public_registration_allows_cash_and_blocks_invalid_online(self):
+        """Paid registration accepts Cash on Arrival without UTR, while Online without UPI ID or UTR is blocked"""
         self._login()
         self.tournament.status = "registration"
         self.tournament.payment_upi_id = "tourney@okhdfcbank"
         db.session.commit()
 
-        # 1. Submitting payment_method='cash' without UTR is rejected
+        # 1. Submitting payment_method='cash' without UTR succeeds
         resp_cash = self.client.post(
             f"/t/{self.tournament.url_slug}/register",
             data={
@@ -387,24 +437,27 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
                 "guest_email": "ram@example.com",
                 "payment_method": "cash",
             },
-            follow_redirects=True,
+            follow_redirects=False,
         )
-        self.assertEqual(resp_cash.status_code, 200)
-        self.assertIn("Transaction ID / UTR Number is required", resp_cash.get_data(as_text=True))
-        self.assertEqual(Registration.query.filter_by(tournament_id=self.tournament.id).count(), 0)
+        self.assertEqual(resp_cash.status_code, 302)
+        cash_reg = Registration.query.filter_by(tournament_id=self.tournament.id).first()
+        self.assertIsNotNone(cash_reg)
+        self.assertEqual(cash_reg.payment_method, "cash")
+        self.assertEqual(cash_reg.payment_status, "pending")
+        self.assertIsNone(cash_reg.transaction_id)
 
-        # 2. Paid registration when payment_upi_id is missing is blocked
+        # 2. Online registration when payment_upi_id is missing is blocked
         self.tournament.payment_upi_id = None
         db.session.commit()
         resp_no_upi = self.client.post(
             f"/t/{self.tournament.url_slug}/register",
             data={
                 "category_id": [self.category.id],
-                "guest_name": "Ramkumar Ramanathan",
-                "guest_age": "29",
-                "guest_mobile": "9876543212",
+                "guest_name": "Sumit Nagal",
+                "guest_age": "27",
+                "guest_mobile": "9876543213",
                 "guest_gender": "Male",
-                "guest_email": "ram@example.com",
+                "guest_email": "sumit@example.com",
                 "payment_method": "online",
                 "transaction_id": "UTR9876543211",
             },
@@ -412,7 +465,7 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         )
         self.assertEqual(resp_no_upi.status_code, 200)
         self.assertIn("Online payment is not configured", resp_no_upi.get_data(as_text=True))
-        self.assertEqual(Registration.query.filter_by(tournament_id=self.tournament.id).count(), 0)
+        self.assertEqual(Registration.query.filter_by(tournament_id=self.tournament.id).count(), 1)
 
         # 3. Free category registration succeeds even when payment_upi_id is None
         free_cat = Category(

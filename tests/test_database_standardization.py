@@ -384,6 +384,62 @@ class DatabaseStandardizationTestCase(unittest.TestCase):
         self.assertNotEqual(parts[0].player_id, parts[1].player_id)
         self.assertEqual({p.name for p in parts}, {"Vir Virvadiya", "Vihaan Virvadiya"})
 
+    def test_bulk_csv_validates_payment_method_and_status(self):
+        from app.services.bulk_import_service import execute_import_batch, validate_and_parse_csv
+
+        admin = User(
+            username="csv_pay_admin",
+            email="csv_pay_admin@example.com",
+            role="admin",
+            is_email_verified=True,
+        )
+        admin.set_password("StrongPass123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        tourn = Tournament(
+            name="CSV Payment Open",
+            url_slug="csv-payment-open",
+            user_id=admin.id,
+            status="registration",
+            registration_status="OPEN",
+            has_categories=True,
+            start_date=date(2026, 12, 24),
+            end_date=date(2026, 12, 27),
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Men Singles",
+            format="knockout",
+            status="registration",
+            registration_status="OPEN",
+            is_registration_open=True,
+            entry_fee=500.0,
+        )
+        db.session.add(cat)
+        db.session.commit()
+
+        csv_text = (
+            "First Name,Last Name,Email,Mobile,Category,Payment Method,Payment Status\n"
+            "Rohan,Mehta,rohan.csv@example.com,9876543210,Men Singles,cash,pending\n"
+            "Bad,Pay,bad.csv@example.com,9876543211,Men Singles,crypto,paid\n"
+        )
+        res = validate_and_parse_csv(tourn, csv_text.encode("utf-8"), "pay.csv", admin.id)
+        self.assertEqual(res["valid_count"], 1)
+        self.assertEqual(res["invalid_count"], 1)
+
+        ok, _msg, imported = execute_import_batch(
+            res["batch_id"], admin.id, valid_rows=res["valid_rows"]
+        )
+        self.assertTrue(ok)
+        self.assertEqual(imported, 1)
+        p = Participant.query.filter_by(tournament_id=tourn.id, category_id=cat.id).first()
+        self.assertEqual(p.payment_method, "cash")
+        self.assertEqual(p.payment_status, "pending")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -77,6 +77,8 @@ COLUMN_ALIASES = {
     ],
     "player_level": ["player level", "level", "skill level", "skill_level", "player_level"],
     "notes": ["optional notes", "notes", "remarks", "comment", "comments"],
+    "payment_method": ["payment method", "payment_method", "payment mode", "payment"],
+    "payment_status": ["payment status", "payment_status", "paid status"],
 }
 
 
@@ -311,6 +313,10 @@ def validate_and_parse_csv(
         partner = collapse_spaces(row.get(mapping.get("doubles_partner", ""))) or ""
         level = normalize_skill_level(row.get(mapping.get("player_level", ""))) or ""
         notes = (row.get(mapping.get("notes", "")) or "").strip()
+        raw_pm = (row.get(mapping.get("payment_method", "")) or "").strip().lower()
+        raw_ps = (row.get(mapping.get("payment_status", "")) or "").strip().lower()
+        if raw_ps == "received":
+            raw_ps = "paid"
 
         row_data = {
             "row_number": row_idx,
@@ -325,6 +331,8 @@ def validate_and_parse_csv(
             "doubles_partner": partner,
             "player_level": level,
             "notes": notes,
+            "payment_method": raw_pm,
+            "payment_status": raw_ps,
         }
 
         # 1. Required field checks
@@ -347,7 +355,20 @@ def validate_and_parse_csv(
             invalid_rows.append(row_data)
             continue
 
-        # 2. Email, Phone & DOB format validation if provided
+        # 2. Email, Phone, Payment & DOB format validation if provided
+        if raw_pm and raw_pm not in ("online", "cash", "free"):
+            row_data["error"] = (
+                f"Invalid payment method '{raw_pm}'. Allowed values: online, cash, free."
+            )
+            invalid_rows.append(row_data)
+            continue
+
+        if raw_ps and raw_ps not in ("paid", "pending", "free"):
+            row_data["error"] = (
+                f"Invalid payment status '{raw_ps}'. Allowed values: paid, pending, free."
+            )
+            invalid_rows.append(row_data)
+            continue
         if email:
             ok_email, clean_email = validate_email(email, required=False)
             if not ok_email:
@@ -618,10 +639,21 @@ def execute_import_batch(
                 if partner:
                     participant_display_name = f"{full_name} / {partner}"
 
-                imported_payment_method = (
-                    "free" if (getattr(category, "entry_fee", 0) or 0) == 0 else "online"
-                )
-                imported_payment_status = "free" if imported_payment_method == "free" else "paid"
+                if (getattr(category, "entry_fee", 0) or 0) == 0:
+                    imported_payment_method = "free"
+                    imported_payment_status = "free"
+                else:
+                    row_pm = (row.get("payment_method") or "online").strip().lower()
+                    imported_payment_method = (
+                        row_pm if row_pm in ("online", "cash", "free") else "online"
+                    )
+                    row_ps = (row.get("payment_status") or "").strip().lower()
+                    if imported_payment_method == "free":
+                        imported_payment_status = "free"
+                    elif row_ps in ("paid", "pending"):
+                        imported_payment_status = row_ps
+                    else:
+                        imported_payment_status = "paid"
 
                 # Create Participant
                 participant = Participant(

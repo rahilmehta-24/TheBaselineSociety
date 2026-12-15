@@ -205,21 +205,26 @@ def register_for_tournament(slug):
             for cat in selected_categories
         )
 
-        # Payment method handling: only 'online' for paid categories (and 'free' when ₹0)
+        # Payment method handling: 'online' or 'cash' for paid categories (and 'free' when ₹0)
+        requested_method = (request.form.get("payment_method") or "online").strip().lower()
         transaction_id = request.form.get("transaction_id", "").strip()
         if total_due > 0:
-            if not tournament.payment_upi_id:
-                flash(
-                    "Online payment is not configured for this tournament yet. Please contact the organizer.",
-                    "error",
-                )
-                return redirect(url_for("tournament.register_for_tournament", slug=slug))
-            payment_method = "online"
-            ok, tx_res = validate_transaction_id(transaction_id, required=True)
-            if not ok:
-                flash(tx_res, "error")
-                return redirect(url_for("tournament.register_for_tournament", slug=slug))
-            transaction_id = tx_res
+            if requested_method == "cash":
+                payment_method = "cash"
+                transaction_id = None
+            else:
+                if not tournament.payment_upi_id:
+                    flash(
+                        "Online payment is not configured for this tournament yet. Please select Cash on Arrival or contact the organizer.",
+                        "error",
+                    )
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                payment_method = "online"
+                ok, tx_res = validate_transaction_id(transaction_id, required=True)
+                if not ok:
+                    flash(tx_res, "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                transaction_id = tx_res
         else:
             payment_method = "free"
             transaction_id = None

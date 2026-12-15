@@ -575,17 +575,17 @@
                 (Doubles team entries cover both partner slots)
             </p>
 
-            <!-- Online Payment Only -->
-            <input type="hidden" name="payment_method" value="online">
+            <!-- Payment Method Selector: Online (UPI QR) or Cash on Arrival -->
             <div
                 style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color); text-align: left;">
                 <label
                     style="display: block; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.65rem; text-align: center;">
-                    Payment Method
+                    Select Payment Method
                 </label>
-                <div style="max-width: 420px; margin: 0 auto;">
-                    <div id="playerPayMethodOnlineLabel"
-                        style="border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; max-width: 560px; margin: 0 auto;">
+                    {% if tournament.payment_upi_id %}
+                    <label id="playerPayMethodOnlineLabel" for="playerPayMethodOnline"
+                        style="cursor: pointer; border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
                         <div style="display: flex; align-items: center; justify-content: space-between;">
                             <span
                                 style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
@@ -594,14 +594,26 @@
                                 </svg>
                                 <span>Online Payment (UPI QR)</span>
                             </span>
-                            <span
-                                style="font-size: 0.72rem; font-weight: 700; color: var(--accent-primary); text-transform: uppercase; letter-spacing: 0.4px;">Only
-                                Option</span>
+                            <input type="radio" name="payment_method" id="playerPayMethodOnline" value="online" checked onchange="configurePaidRegistrationState()" style="accent-color: var(--accent-primary);">
                         </div>
                         <span style="font-size: 0.78rem; color: var(--text-secondary);">
                             Instant UPI scan &amp; verify via UTR
                         </span>
-                    </div>
+                    </label>
+                    {% endif %}
+                    <label id="playerPayMethodCashLabel" for="playerPayMethodCash"
+                        style="cursor: pointer; border: 2px solid {% if not tournament.payment_upi_id %}var(--accent-primary){% else %}var(--border-color){% endif %}; background: {% if not tournament.payment_upi_id %}rgba(15, 61, 46, 0.08){% else %}var(--bg-card){% endif %}; border-radius: var(--radius-md); padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.25rem;">
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <span
+                                style="font-weight: 700; font-size: 0.95rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.4rem;">
+                                <span>💵 Cash on Arrival</span>
+                            </span>
+                            <input type="radio" name="payment_method" id="playerPayMethodCash" value="cash" {% if not tournament.payment_upi_id %}checked{% endif %} onchange="configurePaidRegistrationState()" style="accent-color: var(--accent-primary);">
+                        </div>
+                        <span style="font-size: 0.78rem; color: var(--text-secondary);">
+                            Pay cash at the tournament registration desk
+                        </span>
+                    </label>
                 </div>
             </div>
 
@@ -713,10 +725,37 @@
 
     function configurePaidRegistrationState() {
         const txInput = document.getElementById('transaction_id');
+        const onlineSection = document.getElementById('online_payment_section');
         const submitBtn = document.getElementById('submitRegBtn');
         const infoText = document.getElementById('reg_status_info_text');
+        const selectedRadio = document.querySelector('input[name="payment_method"]:checked');
+        const selectedMethod = selectedRadio ? selectedRadio.value : (hasOnlinePaymentUpi ? 'online' : 'cash');
+        const onlineLabel = document.getElementById('playerPayMethodOnlineLabel');
+        const cashLabel = document.getElementById('playerPayMethodCashLabel');
 
-        if (hasOnlinePaymentUpi) {
+        if (onlineLabel) {
+            onlineLabel.style.borderColor = selectedMethod === 'online' ? 'var(--accent-primary)' : 'var(--border-color)';
+            onlineLabel.style.background = selectedMethod === 'online' ? 'rgba(15, 61, 46, 0.08)' : 'var(--bg-card)';
+        }
+        if (cashLabel) {
+            cashLabel.style.borderColor = selectedMethod === 'cash' ? 'var(--accent-primary)' : 'var(--border-color)';
+            cashLabel.style.background = selectedMethod === 'cash' ? 'rgba(15, 61, 46, 0.08)' : 'var(--bg-card)';
+        }
+
+        if (selectedMethod === 'cash') {
+            if (onlineSection) onlineSection.style.display = 'none';
+            if (txInput) txInput.required = false;
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '';
+                submitBtn.style.cursor = '';
+                submitBtn.textContent = 'Submit Cash Registration';
+            }
+            if (infoText) {
+                infoText.textContent = 'Cash on Arrival registrations can be approved by the organizer and marked paid when cash is received at the desk.';
+            }
+        } else if (hasOnlinePaymentUpi) {
+            if (onlineSection) onlineSection.style.display = 'block';
             if (txInput) {
                 txInput.required = true;
             }
@@ -730,17 +769,15 @@
                 infoText.textContent = 'Online payments are approved once the organizer verifies the submitted UTR reference.';
             }
         } else {
+            if (onlineSection) onlineSection.style.display = 'none';
             if (txInput) {
                 txInput.required = false;
             }
             if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.style.opacity = '0.6';
-                submitBtn.style.cursor = 'not-allowed';
-                submitBtn.textContent = 'Online Payment Unavailable';
-            }
-            if (infoText) {
-                infoText.textContent = 'Online payment UPI ID is not configured by the organizer yet. Paid registration cannot be submitted.';
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '';
+                submitBtn.style.cursor = '';
+                submitBtn.textContent = 'Submit Registration';
             }
         }
     }

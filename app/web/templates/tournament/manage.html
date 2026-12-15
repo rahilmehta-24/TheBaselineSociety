@@ -778,15 +778,29 @@
                                         {{ player_row.email or '-' }}
                                     </td>
                                     <td style="padding: 0.75rem;">
-                                        <div style="display: flex; flex-wrap: wrap; gap: 0.3rem;">
-                                            {% for pm in player_row.payment_methods %}
+                                        <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center;">
+                                            {% for entry in player_row.entries %}
+                                                {% set pm = entry.payment_method %}
+                                                {% set ps = entry.participant.payment_status or 'paid' %}
                                                 {% if pm == 'online' %}
                                                 <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.73rem; background: rgba(15, 61, 46, 0.10); color: #0F3D2E; border: 1px solid rgba(15, 61, 46, 0.28); padding: 2px 7px; border-radius: 9999px; font-weight: 600; white-space: nowrap;">
                                                     <svg class="icon icon-xs"><use href="#icon-credit-card"></use></svg> Online
                                                 </span>
+                                                {% elif pm == 'cash' and ps == 'pending' %}
+                                                <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.73rem; background: rgba(217, 119, 6, 0.14); color: #B45309; border: 1px solid rgba(217, 119, 6, 0.35); padding: 2px 7px; border-radius: 9999px; font-weight: 600; white-space: nowrap;">
+                                                    💵 Cash (Pending)
+                                                </span>
+                                                <form method="POST" style="display: inline; margin: 0;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <input type="hidden" name="action" value="mark_cash_received">
+                                                    <input type="hidden" name="participant_id" value="{{ entry.participant.id }}">
+                                                    <button type="submit" class="btn btn-small" style="padding: 2px 8px; font-size: 0.72rem; font-weight: 700; background: #047857; color: #FFFFFF; border: none; border-radius: 9999px; cursor: pointer; white-space: nowrap;">
+                                                        Cash Received
+                                                    </button>
+                                                </form>
                                                 {% elif pm == 'cash' %}
                                                 <span style="display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.73rem; background: rgba(16, 185, 129, 0.12); color: #065F46; border: 1px solid rgba(16, 185, 129, 0.3); padding: 2px 7px; border-radius: 9999px; font-weight: 600; white-space: nowrap;">
-                                                    💵 Cash
+                                                    💵 Cash Paid
                                                 </span>
                                                 {% elif pm == 'free' %}
                                                 <span style="font-size: 0.73rem; background: var(--bg-secondary); color: var(--text-muted); border: 1px solid var(--border-color); padding: 2px 7px; border-radius: 9999px; white-space: nowrap;">
@@ -2503,6 +2517,16 @@ function openApproveModal(regData) {
     const amountEl = document.getElementById('modalAmountDisplay');
     if (amountEl) amountEl.textContent = '₹' + (regData.amountDue || '0');
 
+    // Payment method pre-selection in approval modal
+    const onlineRadio = document.getElementById('modalPayMethodOnline');
+    const cashRadio = document.getElementById('modalPayMethodCash');
+    const isCash = (regData.paymentMethod || '').toLowerCase() === 'cash';
+    if (onlineRadio && cashRadio) {
+        onlineRadio.checked = !isCash;
+        cashRadio.checked = isCash;
+        toggleApprovalPaymentFields();
+    }
+
     // Submitted UTR
     const utrBanner = document.getElementById('modalSubmittedUtrBanner');
     const utrVal = document.getElementById('modalSubmittedUtrVal');
@@ -2536,6 +2560,23 @@ function openApproveModal(regData) {
     }
 
     modal.style.display = 'flex';
+}
+
+function toggleApprovalPaymentFields() {
+    const onlineRadio = document.getElementById('modalPayMethodOnline');
+    const onlineFields = document.getElementById('onlinePaymentFields');
+    const labelOnline = document.getElementById('labelPayOnline');
+    const labelCash = document.getElementById('labelPayCash');
+    const isOnline = !onlineRadio || onlineRadio.checked;
+    if (onlineFields) onlineFields.style.display = isOnline ? 'block' : 'none';
+    if (labelOnline) {
+        labelOnline.style.borderColor = isOnline ? 'var(--accent-primary)' : 'var(--border-color)';
+        labelOnline.style.background = isOnline ? 'rgba(15, 61, 46, 0.08)' : 'var(--bg-card)';
+    }
+    if (labelCash) {
+        labelCash.style.borderColor = !isOnline ? 'var(--accent-primary)' : 'var(--border-color)';
+        labelCash.style.background = !isOnline ? 'rgba(15, 61, 46, 0.08)' : 'var(--bg-card)';
+    }
 }
 
 function closeApproveModal() {
@@ -2701,6 +2742,8 @@ document.addEventListener('keydown', function(e) {
                 <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-secondary);">Payment Method</label>
                 <select name="payment_method" class="form-input" style="width: 100%;">
                     <option value="online" selected>Online Payment (UPI / Transfer verified)</option>
+                    <option value="cash">Cash (Received at Desk)</option>
+                    <option value="cash_pending">Cash (Pending at Desk)</option>
                     <option value="free">Free / Waived Entry</option>
                 </select>
             </div>
@@ -2784,21 +2827,28 @@ document.addEventListener('keydown', function(e) {
             <input type="hidden" name="registration_id" id="modalRegistrationId" value="">
             <input type="hidden" name="registration_ids" id="modalRegistrationIds" value="">
 
-            <!-- Online Approval Type -->
+            <!-- Payment Verification Type: Online vs Cash -->
             <div>
                 <label style="display: block; font-size: 0.85rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.5rem;">
                     Payment Verification Type
                 </label>
-                <div id="labelPayOnline" style="border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 0.85rem; display: flex; flex-direction: column; gap: 0.25rem;">
-                    <div style="display: flex; align-items: center; justify-content: space-between;">
-                        <span style="font-weight: 700; font-size: 0.92rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem;">
-                            <svg class="icon icon-xs"><use href="#icon-credit-card"></use></svg> Online Payment
-                        </span>
-                        <input type="radio" name="payment_method" value="online" id="modalPayMethodOnline" checked style="accent-color: var(--accent-primary);">
-                    </div>
-                    <span style="font-size: 0.75rem; color: var(--text-muted);">
-                        UPI / NetBanking / QR
-                    </span>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                    <label id="labelPayOnline" for="modalPayMethodOnline" style="cursor: pointer; border: 2px solid var(--accent-primary); background: rgba(15, 61, 46, 0.08); border-radius: var(--radius-md); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.2rem;">
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.35rem;">
+                                <svg class="icon icon-xs"><use href="#icon-credit-card"></use></svg> Online
+                            </span>
+                            <input type="radio" name="payment_method" value="online" id="modalPayMethodOnline" checked onchange="toggleApprovalPaymentFields()" style="accent-color: var(--accent-primary);">
+                        </div>
+                        <span style="font-size: 0.73rem; color: var(--text-muted);">UPI / QR / UTR</span>
+                    </label>
+                    <label id="labelPayCash" for="modalPayMethodCash" style="cursor: pointer; border: 2px solid var(--border-color); background: var(--bg-card); border-radius: var(--radius-md); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.2rem;">
+                        <div style="display: flex; align-items: center; justify-content: space-between;">
+                            <span style="font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">💵 Cash</span>
+                            <input type="radio" name="payment_method" value="cash" id="modalPayMethodCash" onchange="toggleApprovalPaymentFields()" style="accent-color: var(--accent-primary);">
+                        </div>
+                        <span style="font-size: 0.73rem; color: var(--text-muted);">Pay at Venue Desk</span>
+                    </label>
                 </div>
             </div>
 
@@ -2835,13 +2885,17 @@ document.addEventListener('keydown', function(e) {
                 </div>
             </div>
 
-            <!-- Modal Action Buttons -->
+            <!-- Modal Action Buttons: Approve Entry vs Cash Received -->
             <div style="display: flex; justify-content: flex-end; gap: 0.65rem; flex-wrap: wrap; margin-top: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color);">
                 <button type="button" onclick="closeApproveModal()" class="btn btn-secondary" style="padding: 0.45rem 1rem; font-size: 0.85rem;">
                     Cancel
                 </button>
-                <button type="submit" id="modalConfirmApproveBtn" class="btn btn-primary" style="background: var(--accent-primary); border-color: var(--accent-primary); padding: 0.45rem 1.25rem; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem;">
-                    <span style="display: inline-flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs"><use href="#icon-credit-card"></use></svg> Confirm Online Approval</span>
+                <button type="submit" name="approval_mode" value="approve_entry" id="modalConfirmApproveBtn" class="btn btn-primary" style="background: var(--accent-primary); border-color: var(--accent-primary); padding: 0.45rem 1.1rem; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <svg class="icon icon-xs"><use href="#icon-check"></use></svg>
+                    <span>Approve Entry</span>
+                </button>
+                <button type="submit" name="approval_mode" value="cash_received" id="modalCashReceivedBtn" class="btn btn-primary" style="background: #047857; border-color: #047857; padding: 0.45rem 1.1rem; font-size: 0.85rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <span>💵 Cash Received</span>
                 </button>
             </div>
         </form>

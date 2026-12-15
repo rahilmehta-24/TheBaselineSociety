@@ -516,7 +516,14 @@ def manage_tournament(slug):
                 elif reg_id:
                     reg_ids = [reg_id]
 
-                payment_method = "online"
+                approval_mode = (
+                    (request.form.get("approval_mode") or "approve_entry").strip().lower()
+                )
+                payment_method = (request.form.get("payment_method") or "online").strip().lower()
+                if approval_mode == "cash_received":
+                    payment_method = "cash"
+                elif payment_method not in ("online", "cash", "free"):
+                    payment_method = "online"
                 custom_tx_id = request.form.get("transaction_id", "").strip()
                 if custom_tx_id:
                     import re as _re
@@ -594,10 +601,18 @@ def manage_tournament(slug):
                         reg.player2_id = p2.id
 
                     reg.status = "approved"
-                    reg.payment_status = "paid"
+                    if approval_mode == "cash_received":
+                        reg_p_status = "paid"
+                    elif payment_method == "cash":
+                        reg_p_status = "free" if (reg.amount_due or 0) == 0 else "pending"
+                    elif payment_method == "free":
+                        reg_p_status = "free"
+                    else:
+                        reg_p_status = "paid"
+                    reg.payment_status = reg_p_status
                     reg.payment_method = payment_method
 
-                    if custom_tx_id:
+                    if custom_tx_id and payment_method == "online":
                         reg.transaction_id = custom_tx_id
 
                     # Create Participant
@@ -619,7 +634,7 @@ def manage_tournament(slug):
                         mobile=reg.player.contact_number or "",
                         gender=reg.player.gender or "",
                         dob=reg.player.dob,
-                        payment_status="paid",
+                        payment_status=reg_p_status,
                         payment_method=payment_method,
                     )
                     db.session.add(participant)
@@ -633,16 +648,52 @@ def manage_tournament(slug):
 
                 if approved_count > 0:
                     db.session.commit()
+                    status_note = (
+                        "Cash received"
+                        if approval_mode == "cash_received"
+                        else (
+                            "Approved — Cash pending at desk"
+                            if payment_method == "cash"
+                            else "Online payment verified"
+                        )
+                    )
                     if approved_count == 1:
                         flash(
-                            f"Registration for {player_display_name} approved (Online payment verified).",
+                            f"Registration for {player_display_name} approved ({status_note}).",
                             "success",
                         )
                     else:
                         flash(
-                            f"Approved {approved_count} categories for {player_display_name} (Online payment verified).",
+                            f"Approved {approved_count} categories for {player_display_name} ({status_note}).",
                             "success",
                         )
+                return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
+
+            elif action == "mark_cash_received":
+                participant_id = request.form.get("participant_id", type=int)
+                participant = (
+                    db.session.get(Participant, participant_id) if participant_id else None
+                )
+                if not participant or participant.tournament_id != tournament.id:
+                    flash("Participant not found.", "error")
+                    return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
+
+                participant.payment_method = "cash"
+                participant.payment_status = "paid"
+
+                if participant.player_id:
+                    matching_regs = Registration.query.filter_by(
+                        tournament_id=tournament.id,
+                        category_id=participant.category_id,
+                        player_id=participant.player_id,
+                        status="approved",
+                    ).all()
+                    for r in matching_regs:
+                        r.payment_method = "cash"
+                        r.payment_status = "paid"
+
+                db.session.commit()
+                flash(f"Marked cash received for {participant.name}.", "success")
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#players")
 
             elif action == "reject_registration":
@@ -911,8 +962,18 @@ def manage_tournament(slug):
                     late_payment_method = (
                         request.form.get("payment_method", "online").strip().lower()
                     )
-                    if late_payment_method not in ["online", "free"]:
-                        late_payment_method = "online"
+                    if late_payment_method == "cash_pending":
+                        stored_pm = "cash"
+                        stored_ps = "pending"
+                    elif late_payment_method == "cash":
+                        stored_pm = "cash"
+                        stored_ps = "paid"
+                    elif late_payment_method == "free":
+                        stored_pm = "free"
+                        stored_ps = "free"
+                    else:
+                        stored_pm = "online"
+                        stored_ps = "paid"
                     participant = Participant(
                         tournament_id=tournament.id,
                         category_id=category_id,
@@ -926,8 +987,8 @@ def manage_tournament(slug):
                         partner_name=p2_name if p2_name else None,
                         partner_mobile=p2_mobile if p2_mobile else None,
                         manual_seed=manual_seed if len(names) == 1 else None,
-                        payment_status="paid" if late_payment_method != "free" else "free",
-                        payment_method=late_payment_method,
+                        payment_status=stored_ps,
+                        payment_method=stored_pm,
                     )
                     db.session.add(participant)
                     db.session.flush()
