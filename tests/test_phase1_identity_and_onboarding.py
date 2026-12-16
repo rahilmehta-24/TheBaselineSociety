@@ -460,6 +460,72 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
         self.assertEqual(player.academy, "Elite Academy")
         self.assertEqual(player.dob, date(2006, 6, 15))
 
+    def test_11_leaderboard_displays_academy_column(self):
+        from app.domain.models import Academy, AcademyMember, PlayerTournamentRecord
+
+        admin = User(username="leadadmin", email="leadadmin@test.com", role="admin", profile_completed=True)
+        admin.set_password("TestPass123!")
+        u1 = User(username="acadp1", email="acadp1@test.com", role="user", profile_completed=True)
+        u1.set_password("TestPass123!")
+        u2 = User(username="acadp2", email="acadp2@test.com", role="user", profile_completed=True)
+        u2.set_password("TestPass123!")
+        db.session.add_all([admin, u1, u2])
+        db.session.flush()
+
+        acad = Academy(name="Navrang Sports Academy", url_slug="navrang-sports-academy", owner_id=admin.id, status="ACTIVE")
+        db.session.add(acad)
+        db.session.flush()
+
+        p1 = Player(
+            user_id=u1.id,
+            name="Player Direct Academy",
+            gender="Male",
+            age_category="Open",
+            academy="Baseline Elite",
+            total_points=100,
+        )
+        p2 = Player(
+            user_id=u2.id,
+            name="Player Member Academy",
+            gender="Male",
+            age_category="Open",
+            total_points=80,
+        )
+        db.session.add_all([p1, p2])
+        db.session.flush()
+
+        db.session.add(
+            AcademyMember(academy_id=acad.id, user_id=u2.id, role="player", membership_status="ACTIVE")
+        )
+        db.session.add_all([
+            PlayerTournamentRecord(player_id=p1.id, tournament_name="T1", level="Regular", round_reached="Winner", points_earned=100),
+            PlayerTournamentRecord(player_id=p2.id, tournament_name="T1", level="Regular", round_reached="Runner-Up", points_earned=80),
+        ])
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = admin.id
+            sess["_user_id"] = str(admin.id)
+
+        res = self.client.get("/leaderboard/")
+        self.assertEqual(res.status_code, 200)
+        html = res.get_data(as_text=True)
+        self.assertIn(">Academy<", html)
+        self.assertIn("Baseline Elite", html)
+        self.assertIn("Navrang Sports Academy", html)
+
+        res_filt1 = self.client.get("/leaderboard/?academy=Baseline+Elite")
+        self.assertEqual(res_filt1.status_code, 200)
+        html_f1 = res_filt1.get_data(as_text=True)
+        self.assertIn("Player Direct Academy", html_f1)
+        self.assertNotIn("Player Member Academy", html_f1)
+
+        res_filt2 = self.client.get("/leaderboard/?academy=Navrang+Sports+Academy")
+        self.assertEqual(res_filt2.status_code, 200)
+        html_f2 = res_filt2.get_data(as_text=True)
+        self.assertIn("Player Member Academy", html_f2)
+        self.assertNotIn("Player Direct Academy", html_f2)
+
 
 if __name__ == "__main__":
     unittest.main()

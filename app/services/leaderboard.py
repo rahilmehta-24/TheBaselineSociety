@@ -1,4 +1,4 @@
-from app.domain.models import db, Player, PlayerTournamentRecord, Match, Participant
+from app.domain.models import db, Player, PlayerTournamentRecord, Match, Participant, Academy, AcademyMember
 
 
 def assign_leaderboard_points(category):
@@ -206,7 +206,7 @@ def recalculate_all_group_stats(category_id):
     db.session.commit()
 
 
-def get_qualified_leaderboard_query(category_filter=None, gender_filter=None):
+def get_qualified_leaderboard_query(category_filter=None, gender_filter=None, academy_filter=None):
     """
     Unified query helper for SSR and REST API leaderboard.
     A player is qualified if they have earned ranking points (> 0)
@@ -237,5 +237,21 @@ def get_qualified_leaderboard_query(category_filter=None, gender_filter=None):
         query = query.filter_by(age_category=category_filter)
     if gender_filter and gender_filter != "All":
         query = query.filter_by(gender=gender_filter)
+    if academy_filter and academy_filter != "All":
+        clean_acad = academy_filter.strip()
+        member_user_ids = (
+            db.session.query(AcademyMember.user_id)
+            .join(Academy, AcademyMember.academy_id == Academy.id)
+            .filter(
+                AcademyMember.membership_status == "ACTIVE",
+                db.func.lower(Academy.name) == clean_acad.lower(),
+            )
+        )
+        query = query.filter(
+            db.or_(
+                db.func.lower(Player.academy) == clean_acad.lower(),
+                Player.user_id.in_(member_user_ids),
+            )
+        )
 
     return query.order_by(desc(Player.total_points), desc(Player.matches_won), Player.name)

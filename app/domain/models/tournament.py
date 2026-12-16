@@ -339,6 +339,7 @@ class Participant(db.Model):
     player2_id = db.Column(
         db.Integer, db.ForeignKey("players.id")
     )  # Link to global player 2 for Doubles
+    player2 = db.relationship("Player", foreign_keys=[player2_id])
     partner_name = db.Column(db.String(100))  # Name of partner for Doubles (Self Registration)
     partner_mobile = db.Column(db.String(20))  # Mobile of partner for Doubles (Self Registration)
     name = db.Column(db.String(100), nullable=False)
@@ -391,6 +392,17 @@ class Participant(db.Model):
         if self.player and self.player.age is not None:
             return self.player.age
         return None
+
+    @property
+    def display_age(self):
+        """Return age string ('25' for singles, '25 / 28' for doubles, or None if unavailable)."""
+        age1 = self.age
+        if self.player2_id or self.partner_name:
+            age2 = self.player2.age if self.player2 and self.player2.age is not None else None
+            if age1 is None and age2 is None:
+                return None
+            return f"{age1 if age1 is not None else '-'} / {age2 if age2 is not None else '-'}"
+        return str(age1) if age1 is not None else None
 
     @property
     def display_mobile(self):

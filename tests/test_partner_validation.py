@@ -688,6 +688,59 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         assert part.partner_name is None
         assert part.player2_id is None
 
+    def test_category_manage_displays_both_ages_for_doubles_and_dash_for_missing(self):
+        """Registered Entrants shows 'age1 / age2' for doubles and '-' when age is missing."""
+        from datetime import date
+        from app.domain.models import Participant, Player
+
+        self.org_user.role = "admin"
+        today = date.today()
+        p1 = Player(name="Rahil Mehta", contact_number="9876543210", gender="Male", dob=date(today.year - 25, 1, 1))
+        p2 = Player(name="Tapan Patel", contact_number="9601833746", gender="Male", dob=date(today.year - 28, 1, 1))
+        p3 = Player(name="No Age Player", contact_number="9111111111", gender="Male")
+        db.session.add_all([p1, p2, p3])
+        db.session.flush()
+
+        db.session.add_all([
+            Participant(
+                tournament_id=self.tournament.id,
+                category_id=self.doubles_cat.id,
+                player_id=p1.id,
+                player2_id=p2.id,
+                partner_name="Tapan Patel",
+                name="Rahil Mehta / Tapan Patel",
+                mobile="9876543210",
+            ),
+            Participant(
+                tournament_id=self.tournament.id,
+                category_id=self.doubles_cat.id,
+                player_id=p1.id,
+                player2_id=p3.id,
+                partner_name="No Age Player",
+                name="Rahil Mehta / No Age Player",
+                mobile="9876543210",
+            ),
+            Participant(
+                tournament_id=self.tournament.id,
+                category_id=self.doubles_cat.id,
+                player_id=p3.id,
+                name="No Age Player",
+                mobile="9111111111",
+            ),
+        ])
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.org_user.id
+            sess["_user_id"] = str(self.org_user.id)
+
+        res = self.client.get(f"/tournaments/{self.tournament.url_slug}/categories/{self.doubles_cat.id}/manage")
+        assert res.status_code == 200
+        html = res.get_data(as_text=True)
+        assert "25 / 28" in html
+        assert "25 / -" in html
+        assert ">-<" in html
+
     def test_duplicate_add_participant_does_not_flash_empty_success(self):
         """Duplicate add_participant must flash error only, without empty 'Added participant(s):'."""
         surprise_cat = Category(

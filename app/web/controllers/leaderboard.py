@@ -1,5 +1,5 @@
 from flask import Blueprint, render_template, request, flash, redirect, url_for, make_response
-from app.domain.models import db, Player, PlayerTournamentRecord, Participant
+from app.domain.models import db, Player, PlayerTournamentRecord, Participant, Academy, AcademyMember
 from app.web.controllers.auth import (
     login_required,
     role_required,
@@ -27,13 +27,50 @@ def view_leaderboard():
 
     category_filter = request.args.get("category", "All")
     gender_filter = request.args.get("gender", "All")
+    academy_filter = request.args.get("academy", "All")
 
     from app.domain.constants import AGE_CATEGORIES
     from app.services.leaderboard import get_qualified_leaderboard_query
 
     players = get_qualified_leaderboard_query(
-        category_filter=category_filter, gender_filter=gender_filter
+        category_filter=category_filter,
+        gender_filter=gender_filter,
+        academy_filter=academy_filter,
     ).all()
+
+    # Build distinct sorted list of academies from active academies and qualified players
+    academy_names_seen = {}
+    for (aname,) in db.session.query(Academy.name).filter_by(status="ACTIVE").all():
+        if aname and aname.strip():
+            academy_names_seen.setdefault(aname.strip().lower(), aname.strip())
+    for (p_acad,) in (
+        get_qualified_leaderboard_query()
+        .order_by(None)
+        .with_entities(Player.academy)
+        .filter(Player.academy.isnot(None))
+        .distinct()
+        .all()
+    ):
+        if p_acad and p_acad.strip():
+            academy_names_seen.setdefault(p_acad.strip().lower(), p_acad.strip())
+    academies = sorted(academy_names_seen.values(), key=str.lower)
+
+    player_academies = {}
+    missing_user_ids = [p.user_id for p in players if not p.academy and p.user_id]
+    if missing_user_ids:
+        mem_rows = (
+            db.session.query(AcademyMember.user_id, Academy.name)
+            .join(Academy, AcademyMember.academy_id == Academy.id)
+            .filter(
+                AcademyMember.user_id.in_(missing_user_ids),
+                AcademyMember.membership_status == "ACTIVE",
+            )
+            .all()
+        )
+        uid_to_academy = {uid: aname for uid, aname in mem_rows if aname}
+        for p in players:
+            if not p.academy and p.user_id in uid_to_academy:
+                player_academies[p.id] = uid_to_academy[p.user_id]
 
     categories = AGE_CATEGORIES
     genders = ["Male", "Female", "Other"]
@@ -54,10 +91,13 @@ def view_leaderboard():
     return render_template(
         "leaderboard/index.html",
         players=players,
+        player_academies=player_academies,
         current_category=category_filter,
         current_gender=gender_filter,
+        current_academy=academy_filter,
         categories=categories,
         genders=genders,
+        academies=academies,
         rounds=rounds,
         levels=levels,
     )

@@ -11,8 +11,7 @@
     <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 2rem;">
         <div>
             <h1 style="display: flex; align-items: center; gap: 0.5rem;">
-                Player Leaderboard 
-                <button type="button" onclick="document.getElementById('pointsModal').style.display='flex'" style="background: none; border: none; cursor: pointer; color: var(--accent-primary); padding: 0 0.25rem; display: inline-flex; align-items: center;" title="View Points Distribution" aria-label="View Points Distribution"><svg class="tp-icon tp-icon-sm"><use href="#icon-alert"></use></svg></button>
+                Player Leaderboard
             </h1>
             <p class="subtitle">Rankings across all categories and genders</p>
         </div>
@@ -34,28 +33,110 @@
         </div>
     </div>
 
+    <!-- Collapsible Points Distribution (Default Collapsed) -->
+    <details class="points-distribution-accordion" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); margin-bottom: 1.25rem; overflow: hidden;">
+        <summary style="padding: 0.9rem 1.5rem; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 0.95rem; color: var(--text-primary);">
+            <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                <svg class="tp-icon tp-icon-sm" style="color: #C9A55C;"><use href="#icon-trophy"></use></svg>
+                <span>Tournament Points Distribution</span>
+            </span>
+            <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); display: inline-flex; align-items: center; gap: 0.35rem;">
+                <span>Click to expand / collapse</span>
+                <svg class="tp-icon tp-icon-sm"><use href="#icon-chevron-down"></use></svg>
+            </span>
+        </summary>
+        <div style="padding: 0 1.5rem 1.25rem; border-top: 1px solid var(--border-color);">
+            <table style="width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.9rem;">
+                <thead>
+                    <tr style="border-bottom: 2px solid var(--border-color);">
+                        <th style="padding: 0.65rem 0.5rem; text-align: left;">Round Reached</th>
+                        <th style="padding: 0.65rem 0.5rem; text-align: right;">Points Awarded</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 0.6rem 0.5rem;">
+                            <span style="display: inline-flex; align-items: center; gap: 6px;">
+                                <svg class="tp-icon tp-icon-sm" style="color: #C9A55C;"><use href="#icon-crown"></use></svg>
+                                <span>Winner</span>
+                            </span>
+                        </td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">650</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 0.6rem 0.5rem;">
+                            <span style="display: inline-flex; align-items: center; gap: 6px;">
+                                <svg class="tp-icon tp-icon-sm" style="color: #94A3B8;"><use href="#icon-medal"></use></svg>
+                                <span>Runner-Up</span>
+                            </span>
+                        </td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">400</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 0.6rem 0.5rem;">
+                            <span style="display: inline-flex; align-items: center; gap: 6px;">
+                                <svg class="tp-icon tp-icon-sm" style="color: #B45309;"><use href="#icon-medal"></use></svg>
+                                <span>Semi-Final</span>
+                            </span>
+                        </td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">250</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 0.6rem 0.5rem;">Quarter-Final</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">160</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 0.6rem 0.5rem;">Round 4 (Top 16)</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">100</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 0.6rem 0.5rem;">Round 3 (Top 32)</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">60</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 0.6rem 0.5rem;">Round 2 (Top 64)</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">30</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 0.6rem 0.5rem;">Round 1 / Participation</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">10</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </details>
+
     <!-- Filters -->
     <div class="filters" style="background: var(--bg-card); padding: 1.25rem 1.5rem; border-radius: var(--radius-lg); margin-bottom: 1.5rem; border: 1px solid var(--border-color);">
         <form method="GET" action="{{ url_for('leaderboard.view_leaderboard') }}" style="display: flex; gap: 1rem; width: 100%; align-items: flex-end; flex-wrap: wrap;">
-            <div class="form-group" style="flex: 1; min-width: 180px; margin: 0;">
+            <div class="form-group" style="flex: 1; min-width: 180px; margin: 0 !important;">
                 <label class="form-label" style="display: block; margin-bottom: 0.45rem; font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Gender</label>
-                <select name="gender" class="form-input" style="width: 100%; height: 44px; min-height: 44px; padding: 0.45rem 0.85rem; font-size: 16px; line-height: 1.4; color: var(--text-primary); background-color: var(--bg-tertiary); border: 1px solid var(--border-strong);">
+                <select name="gender" class="form-input" style="width: 100%; height: 44px; min-height: 44px; margin: 0; padding: 0.45rem 0.85rem; font-size: 16px; line-height: 1.4; color: var(--text-primary); background-color: var(--bg-tertiary); border: 1px solid var(--border-strong);">
                     <option value="All" {% if current_gender == 'All' %}selected{% endif %}>All Genders</option>
                     {% for g in genders %}
                     <option value="{{ g }}" {% if current_gender == g %}selected{% endif %}>{{ g }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="form-group" style="flex: 1; min-width: 180px; margin: 0;">
+            <div class="form-group" style="flex: 1; min-width: 180px; margin: 0 !important;">
                 <label class="form-label" style="display: block; margin-bottom: 0.45rem; font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Category</label>
-                <select name="category" class="form-input" style="width: 100%; height: 44px; min-height: 44px; padding: 0.45rem 0.85rem; font-size: 16px; line-height: 1.4; color: var(--text-primary); background-color: var(--bg-tertiary); border: 1px solid var(--border-strong);">
+                <select name="category" class="form-input" style="width: 100%; height: 44px; min-height: 44px; margin: 0; padding: 0.45rem 0.85rem; font-size: 16px; line-height: 1.4; color: var(--text-primary); background-color: var(--bg-tertiary); border: 1px solid var(--border-strong);">
                     <option value="All" {% if current_category == 'All' %}selected{% endif %}>All Categories</option>
                     {% for c in categories %}
                     <option value="{{ c }}" {% if current_category == c %}selected{% endif %}>{{ c }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <button type="submit" class="btn btn-primary" style="height: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0 1.75rem; font-weight: 700; border-radius: var(--radius-md);">Filter</button>
+            <div class="form-group" style="flex: 1; min-width: 180px; margin: 0 !important;">
+                <label class="form-label" style="display: block; margin-bottom: 0.45rem; font-weight: 700; font-size: 0.9rem; color: var(--text-primary);">Academy</label>
+                <select name="academy" class="form-input" style="width: 100%; height: 44px; min-height: 44px; margin: 0; padding: 0.45rem 0.85rem; font-size: 16px; line-height: 1.4; color: var(--text-primary); background-color: var(--bg-tertiary); border: 1px solid var(--border-strong);">
+                    <option value="All" {% if current_academy == 'All' %}selected{% endif %}>All Academies</option>
+                    {% for a in academies %}
+                    <option value="{{ a }}" {% if current_academy == a %}selected{% endif %}>{{ a }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary" style="height: 44px; min-height: 44px; min-width: 160px; margin: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0 1.25rem; font-weight: 700; border-radius: var(--radius-md); white-space: nowrap;">Filter</button>
         </form>
     </div>
 
@@ -66,15 +147,15 @@
             <span>Export Leaderboard Data</span>
         </div>
         <form method="GET" action="{{ url_for('leaderboard.export_leaderboard') }}" data-turbo="false" style="display: flex; gap: 1rem; width: 100%; align-items: flex-end; flex-wrap: wrap;">
-            <div class="form-group" style="flex: 1; min-width: 180px; margin: 0;">
+            <div class="form-group" style="flex: 1; min-width: 180px; margin: 0 !important;">
                 <label class="form-label" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem;">Start Date</label>
-                <input type="date" name="start_date" class="form-input" style="width: 100%; height: 42px;" required>
+                <input type="date" name="start_date" class="form-input" style="width: 100%; height: 44px; min-height: 44px; margin: 0;" required>
             </div>
-            <div class="form-group" style="flex: 1; min-width: 180px; margin: 0;">
+            <div class="form-group" style="flex: 1; min-width: 180px; margin: 0 !important;">
                 <label class="form-label" style="display: block; margin-bottom: 0.4rem; font-weight: 600; font-size: 0.85rem;">End Date</label>
-                <input type="date" name="end_date" class="form-input" style="width: 100%; height: 42px;" required>
+                <input type="date" name="end_date" class="form-input" style="width: 100%; height: 44px; min-height: 44px; margin: 0;" required>
             </div>
-            <button type="submit" class="btn btn-primary" style="height: 42px; display: inline-flex; align-items: center; justify-content: center; padding: 0 1.25rem; font-weight: 600; white-space: nowrap;">Export to Excel</button>
+            <button type="submit" class="btn btn-primary" style="height: 44px; min-height: 44px; min-width: 160px; margin: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0 1.25rem; font-weight: 700; border-radius: var(--radius-md); white-space: nowrap;">Export to Excel</button>
         </form>
     </div>
     {% endif %}
@@ -86,6 +167,7 @@
                 <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-color);">
                     <th style="padding: 0.85rem 1rem;">Rank</th>
                     <th style="padding: 0.85rem 1rem;">Player</th>
+                    <th style="padding: 0.85rem 1rem;">Academy</th>
                     <th style="padding: 0.85rem 1rem;">Category</th>
                     <th style="padding: 0.85rem 1rem;">Points</th>
                     <th style="padding: 0.85rem 1rem;">Matches (W-L)</th>
@@ -116,6 +198,7 @@
                             {% endfor %}
                         </div>
                     </td>
+                    <td style="padding: 1rem; color: var(--text-secondary);">{{ player.academy or (player_academies or {}).get(player.id) or '—' }}</td>
                     <td style="padding: 1rem; color: var(--text-secondary);">{{ player.age_category }} {{ player.gender }}</td>
                     <td class="tabular-nums" style="padding: 1rem; font-weight: bold; color: var(--accent-secondary-text);">{{ player.total_points }}</td>
                     <td class="tabular-nums" style="padding: 1rem; color: var(--text-secondary);">{{ player.matches_won }}W - {{ player.matches_lost }}L</td>
@@ -133,7 +216,7 @@
                     {% endif %}
                 </tr>
                 <tr id="player-details-{{ player.id }}" style="display: none; background: var(--bg-secondary);">
-                    <td colspan="{% if current_user and current_user.role == 'superadmin' %}6{% else %}5{% endif %}" style="padding: 1rem 1rem 1.5rem 3rem;">
+                    <td colspan="{% if current_user and current_user.role == 'superadmin' %}7{% else %}6{% endif %}" style="padding: 1rem 1rem 1.5rem 3rem;">
                         <div style="font-size: 0.9rem;">
                             <strong style="color: var(--accent-primary-text);">Points Breakdown:</strong>
                             <ul style="list-style: none; padding: 0; margin-top: 0.75rem; margin-bottom: 0;">
@@ -153,7 +236,7 @@
                 </tr>
                 {% else %}
                 <tr>
-                    <td colspan="6" style="padding: 2.5rem 1rem; text-align: center; color: var(--text-muted);">
+                    <td colspan="{% if current_user and current_user.role == 'superadmin' %}7{% else %}6{% endif %}" style="padding: 2.5rem 1rem; text-align: center; color: var(--text-muted);">
                         No ranked players found matching the criteria.<br>
                         <small style="display:inline-block; margin-top:0.35rem;">Only players who have registered for tournaments or earned ranking points appear on the official leaderboard.</small>
                     </td>
@@ -322,72 +405,4 @@
     }
 </script>
 
-    <!-- Points Distribution Modal -->
-    <div id="pointsModal" class="modal-backdrop" role="dialog" aria-modal="true" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(11, 43, 32, 0.52); backdrop-filter: blur(4px); z-index: 1000; justify-content: center; align-items: center;">
-        <div class="modal-content" style="background: var(--bg-card); border: 1px solid var(--border-strong); border-top: 4px solid var(--accent-secondary); padding: 2rem; border-radius: var(--radius-lg); width: 100%; max-width: 400px; position: relative; box-shadow: var(--shadow-lg);">
-            <div class="modal-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-                <h2 style="margin: 0;">Tournament Points Distribution</h2>
-                <button type="button" class="close-btn" onclick="document.getElementById('pointsModal').style.display='none'" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--text-muted);">&times;</button>
-            </div>
-            <div class="modal-body">
-                <table style="width: 100%; border-collapse: collapse; margin-top: 1rem;">
-                    <thead>
-                        <tr style="border-bottom: 2px solid var(--border-color);">
-                            <th style="padding: 0.75rem; text-align: left;">Round Reached</th>
-                            <th style="padding: 0.75rem; text-align: right;">Points Awarded</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr style="border-bottom: 1px solid var(--border-subtle);">
-                            <td style="padding: 0.75rem;">
-                                <span style="display: inline-flex; align-items: center; gap: 6px;">
-                                    <svg class="tp-icon tp-icon-sm" style="color: #C9A55C;"><use href="#icon-crown"></use></svg>
-                                    <span>Winner</span>
-                                </span>
-                            </td>
-                            <td class="tabular-nums" style="padding: 0.75rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">650</td>
-                        </tr>
-                        <tr style="border-bottom: 1px solid var(--border-subtle);">
-                            <td style="padding: 0.75rem;">
-                                <span style="display: inline-flex; align-items: center; gap: 6px;">
-                                    <svg class="tp-icon tp-icon-sm" style="color: #94A3B8;"><use href="#icon-medal"></use></svg>
-                                    <span>Runner-Up</span>
-                                </span>
-                            </td>
-                            <td class="tabular-nums" style="padding: 0.75rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">400</td>
-                        </tr>
-                        <tr style="border-bottom: 1px solid var(--border-subtle);">
-                            <td style="padding: 0.75rem;">
-                                <span style="display: inline-flex; align-items: center; gap: 6px;">
-                                    <svg class="tp-icon tp-icon-sm" style="color: #B45309;"><use href="#icon-medal"></use></svg>
-                                    <span>Semi-Final</span>
-                                </span>
-                            </td>
-                            <td class="tabular-nums" style="padding: 0.75rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">250</td>
-                        </tr>
-                        <tr style="border-bottom: 1px solid var(--border-subtle);">
-                            <td style="padding: 0.75rem;">Quarter-Final</td>
-                            <td style="padding: 0.75rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">160</td>
-                        </tr>
-                        <tr style="border-bottom: 1px solid var(--border-subtle);">
-                            <td style="padding: 0.75rem;">Round 4 (Top 16)</td>
-                            <td style="padding: 0.75rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">100</td>
-                        </tr>
-                        <tr style="border-bottom: 1px solid var(--border-subtle);">
-                            <td style="padding: 0.75rem;">Round 3 (Top 32)</td>
-                            <td style="padding: 0.75rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">60</td>
-                        </tr>
-                        <tr style="border-bottom: 1px solid var(--border-subtle);">
-                            <td style="padding: 0.75rem;">Round 2 (Top 64)</td>
-                            <td style="padding: 0.75rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">30</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 0.75rem;">Round 1 / Participation</td>
-                            <td style="padding: 0.75rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">10</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
 {% endblock %}

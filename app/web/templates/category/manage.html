@@ -250,7 +250,7 @@
                                 <th style="padding: 0.6rem 0.65rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 58px;">Seed</th>
                                 <th style="padding: 0.6rem 0.65rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; min-width: 145px;">Name</th>
                                 <th style="padding: 0.6rem 0.65rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; white-space: nowrap;">Mobile</th>
-                                <th style="padding: 0.6rem 0.65rem; text-align: center; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 52px;">Age</th>
+                                <th style="padding: 0.6rem 0.65rem; text-align: center; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 68px;">Age</th>
                                 {% if category.status == 'setup' %}
                                 <th style="padding: 0.6rem 0.65rem; text-align: right; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 72px;">Action</th>
                                 {% endif %}
@@ -274,7 +274,7 @@
                                 </td>
                                 <td style="padding: 0.6rem 0.65rem; font-weight: 500; color: var(--text-primary); white-space: nowrap;">{{ participant.name }}</td>
                                 <td style="padding: 0.6rem 0.65rem; color: var(--text-secondary); font-size: 0.85rem; white-space: nowrap;">{{ participant.display_mobile or '-' }}</td>
-                                <td style="padding: 0.6rem 0.65rem; text-align: center; color: var(--text-secondary); font-size: 0.85rem; white-space: nowrap;">{{ participant.age if participant.age is not none else '-' }}</td>
+                                <td style="padding: 0.6rem 0.65rem; text-align: center; color: var(--text-secondary); font-size: 0.85rem; white-space: nowrap;">{{ participant.display_age or '-' }}</td>
                                 {% if category.status == 'setup' %}
                                 <td style="padding: 0.6rem 0.65rem; text-align: right; white-space: nowrap;">
                                     <form method="POST" style="display: inline;" class="requires-audit" data-audit-action="Delete Participant">
