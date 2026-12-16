@@ -377,6 +377,27 @@ class Participant(db.Model):
         )
 
     @property
+    def age(self):
+        """Return participant age from participant.dob or linked player.age."""
+        if self.dob:
+            from datetime import date
+
+            today = date.today()
+            return (
+                today.year
+                - self.dob.year
+                - ((today.month, today.day) < (self.dob.month, self.dob.day))
+            )
+        if self.player and self.player.age is not None:
+            return self.player.age
+        return None
+
+    @property
+    def display_mobile(self):
+        """Return primary contact number from participant.mobile or linked player."""
+        return self.mobile or (self.player.contact_number if self.player else None)
+
+    @property
     def captain_name(self):
         """Returns the captain name for team participants or player name for individual participants."""
         if hasattr(self, "team_members") and self.team_members:
