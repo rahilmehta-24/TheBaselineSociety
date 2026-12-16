@@ -360,7 +360,7 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         self.assertIn("1B. Group Structure", manage_html)
         self.assertNotIn("1C. Group Timings", manage_html)
         self.assertNotIn("Swap Any Two Teams", manage_html)
-        self.assertIn("minmax(min(100%, 280px), 1fr)", manage_html)
+        self.assertIn("entrants-split-grid", manage_html)
 
         draft_resp = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}/draft")
         self.assertEqual(draft_resp.status_code, 200)
