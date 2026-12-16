@@ -195,7 +195,17 @@
                                 <div style="display: flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs" style="color: var(--accent-secondary);"><use href="#icon-trophy"></use></svg> <strong>{{ category.format.replace('_', ' ').title() if category.format else 'TBA' }}</strong></div>
                                 <div style="display: flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs" style="color: var(--court-green);"><use href="#icon-users"></use></svg> <strong>{{ category.player_count }}{% if category.max_participants %}/{{ category.max_participants }}{% endif %}</strong> {{ 'teams' if category.requires_partner_registration else 'players' }}</div>
                                 <div style="display: flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs" style="color: var(--accent-secondary);"><use href="#icon-credit-card"></use></svg> <strong>{% if category.entry_fee > 0 %}₹{{ category.entry_fee }}{% else %}Free{% endif %}</strong></div>
-                                <div style="display: flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs" style="color: var(--court-green);"><use href="#icon-clock"></use></svg> <strong>{{ category.start_date_time|ist('%b %d, %H:%M') if category.start_date_time else 'Auto' }}</strong></div>
+                                <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
+                                    <svg class="icon icon-xs" style="color: var(--court-green); flex-shrink: 0;"><use href="#icon-clock"></use></svg>
+                                    {% set cat_start_str = category.start_date_time.strftime('%b %d, %H:%M') if category.start_date_time else (category.start_date.strftime('%b %d') ~ ', ' ~ (category.start_time or '09:00') if category.start_date else none) %}
+                                    {% set cat_end_date = category.end_date or category.start_date %}
+                                    {% set cat_end_str = (cat_end_date.strftime('%b %d') ~ ', ' ~ (category.end_time or '19:00')) if cat_end_date else none %}
+                                    {% if cat_start_str %}
+                                    <span><strong>{{ cat_start_str }}</strong>{% if cat_end_str %} &ndash; <strong>{{ cat_end_str }}</strong>{% endif %} <span style="color: var(--text-muted); font-size: 0.75rem;">IST</span></span>
+                                    {% else %}
+                                    <strong>Auto</strong>
+                                    {% endif %}
+                                </div>
                             </div>
 
                             <div style="margin-top: auto; display: flex; gap: 0.4rem; padding-top: 0.25rem; flex-wrap: wrap;">

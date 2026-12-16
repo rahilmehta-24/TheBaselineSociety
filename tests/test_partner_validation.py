@@ -741,6 +741,30 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         assert "25 / -" in html
         assert ">-<" in html
 
+    def test_manage_tournament_displays_category_start_and_end_ist(self):
+        """Category card displays naive IST start and end datetimes without double +05:30 shift."""
+        from datetime import date, datetime
+
+        self.org_user.role = "admin"
+        self.doubles_cat.start_date = date(2026, 12, 18)
+        self.doubles_cat.end_date = date(2026, 12, 20)
+        self.doubles_cat.start_time = "06:00"
+        self.doubles_cat.end_time = "19:00"
+        self.doubles_cat.start_date_time = datetime(2026, 12, 18, 6, 0)
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.org_user.id
+            sess["_user_id"] = str(self.org_user.id)
+
+        res = self.client.get(f"/tournaments/{self.tournament.url_slug}/manage")
+        assert res.status_code == 200
+        html = res.get_data(as_text=True)
+        assert "Dec 18, 06:00" in html
+        assert "Dec 20, 19:00" in html
+        assert "IST" in html
+        assert "Dec 18, 11:30" not in html
+
     def test_duplicate_add_participant_does_not_flash_empty_success(self):
         """Duplicate add_participant must flash error only, without empty 'Added participant(s):'."""
         surprise_cat = Category(
