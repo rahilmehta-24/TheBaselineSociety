@@ -765,6 +765,45 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         assert "IST" in html
         assert "Dec 18, 11:30" not in html
 
+    def test_setup_preview_bracket_is_deterministic_across_requests(self):
+        """Repeated GET requests for a setup category must render the exact same preview bracket."""
+        import re
+        from app.domain.models import Participant
+
+        singles_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Boys U10 Singles",
+            gender="Male",
+            format="single_elimination",
+            status="setup",
+        )
+        self.org_user.role = "admin"
+        db.session.add(singles_cat)
+        db.session.flush()
+
+        for i in range(1, 7):
+            db.session.add(
+                Participant(
+                    tournament_id=self.tournament.id,
+                    category_id=singles_cat.id,
+                    name=f"Preview Player {i}",
+                )
+            )
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.org_user.id
+            sess["_user_id"] = str(self.org_user.id)
+
+        url = f"/tournaments/{self.tournament.url_slug}/categories/{singles_cat.id}"
+        html1 = self.client.get(url).get_data(as_text=True)
+        html2 = self.client.get(url).get_data(as_text=True)
+
+        order1 = re.findall(r"Preview Player \d+", html1)
+        order2 = re.findall(r"Preview Player \d+", html2)
+        assert len(order1) >= 6
+        assert order1 == order2
+
     def test_duplicate_add_participant_does_not_flash_empty_success(self):
         """Duplicate add_participant must flash error only, without empty 'Added participant(s):'."""
         surprise_cat = Category(

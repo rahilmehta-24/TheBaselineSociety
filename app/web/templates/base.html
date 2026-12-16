@@ -570,6 +570,11 @@
                         if (!hasActiveMatch) return;
                     }
 
+                    // On category setup preview, skip auto-refresh since no live matches exist yet
+                    if (window.location.pathname.includes('/categories/') && document.querySelector('.status-setup') && !document.querySelector('.status-in_progress')) {
+                        return;
+                    }
+
                     isFetching = true;
                     
                     try {

@@ -363,7 +363,16 @@ def view_category(slug, category_id):
         fmt = get_format(category.format)
         if fmt:
             try:
-                dummy_data = fmt.generate(category, participants)
+                import inspect
+
+                gen_params = inspect.signature(fmt.generate).parameters
+                if "rng_seed" in gen_params:
+                    preview_seed = f"PREVIEW-{category.id}-{len(participants)}-" + "-".join(
+                        f"{p.id}:{p.manual_seed or p.seed or 0}" for p in participants
+                    )
+                    dummy_data = fmt.generate(category, participants, rng_seed=preview_seed)
+                else:
+                    dummy_data = fmt.generate(category, participants)
             except Exception:
                 pass
         matches = [DummyMatch(**d) for d in dummy_data]
