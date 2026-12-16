@@ -798,6 +798,12 @@ def manage_category(slug, category_id):
                     category and getattr(category, "requires_partner_registration", False)
                 )
 
+                if not needs_partner:
+                    partner_name = ""
+                    partner_age_str = ""
+                    partner_mobile = ""
+                    partner_email = ""
+
                 if needs_partner:
                     ok, clean_pname = validate_partner_name(
                         partner_name,

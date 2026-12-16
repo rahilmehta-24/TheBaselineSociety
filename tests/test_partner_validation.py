@@ -648,6 +648,46 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         assert reg.status == "pending"
         assert Participant.query.filter_by(category_id=self.doubles_cat.id).count() == 1
 
+    def test_add_participant_strips_partner_for_singles_category(self):
+        """add_participant must ignore leftover partner fields when target category does not require a partner."""
+        from app.domain.models import Participant
+
+        singles_cat = Category(
+            tournament_id=self.tournament.id,
+            name="Men's Singles",
+            gender="Male",
+            format="single_elimination",
+            entry_fee=600.0,
+        )
+        self.org_user.role = "admin"
+        db.session.add(singles_cat)
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.org_user.id
+            sess["_user_id"] = str(self.org_user.id)
+
+        res = self.client.post(
+            "/tournaments/mumbai-open/manage",
+            data={
+                "action": "add_participant",
+                "category_id": singles_cat.id,
+                "participant_name": "Rahil Mehta",
+                "participant_age": "26",
+                "participant_mobile": "9876543210",
+                "participant_gender": "Male",
+                "partner_name": "Tapan Patel",
+                "partner_mobile": "9601833746",
+            },
+            follow_redirects=True,
+        )
+        assert res.status_code == 200
+        part = Participant.query.filter_by(category_id=singles_cat.id).first()
+        assert part is not None
+        assert part.name == "Rahil Mehta"
+        assert part.partner_name is None
+        assert part.player2_id is None
+
     def test_duplicate_add_participant_does_not_flash_empty_success(self):
         """Duplicate add_participant must flash error only, without empty 'Added participant(s):'."""
         surprise_cat = Category(

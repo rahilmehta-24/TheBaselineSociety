@@ -809,6 +809,13 @@ def manage_tournament(slug):
                     target_cat and getattr(target_cat, "requires_partner_registration", False)
                 )
 
+                if target_cat and not needs_partner:
+                    partner_name = ""
+                    partner_age_str = ""
+                    partner_mobile = ""
+                    partner_email = ""
+                    partner_gender = ""
+
                 if needs_partner:
                     ok, clean_pname = validate_partner_name(
                         partner_name,

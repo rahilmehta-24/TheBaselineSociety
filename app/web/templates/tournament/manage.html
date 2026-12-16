@@ -2481,9 +2481,18 @@ function toggleLateEntryDoubles(selectEl) {
         if (partnerMobile) partnerMobile.required = true;
     } else {
         doublesBox.style.display = 'none';
-        if (partnerName) partnerName.required = false;
-        if (partnerAge) partnerAge.required = false;
-        if (partnerMobile) partnerMobile.required = false;
+        if (partnerName) {
+            partnerName.required = false;
+            partnerName.value = '';
+        }
+        if (partnerAge) {
+            partnerAge.required = false;
+            partnerAge.value = '';
+        }
+        if (partnerMobile) {
+            partnerMobile.required = false;
+            partnerMobile.value = '';
+        }
     }
 }
 
