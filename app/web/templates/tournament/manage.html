@@ -667,6 +667,7 @@
                                 <tr style="border-bottom: 2px solid var(--border-color); background: var(--bg-secondary); text-align: left;">
                                     <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; width: 72px; white-space: nowrap;">Sr. No</th>
                                     <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; min-width: 150px;">Player Name</th>
+                                    <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; width: 90px; white-space: nowrap;">Gender</th>
                                     {% if tournament.has_categories %}
                                     <th style="padding: 0.75rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; min-width: 280px;">Categories</th>
                                     {% endif %}
@@ -730,6 +731,7 @@
                                             {% endfor %}
                                         {% endif %}
                                     </td>
+                                    <td style="padding: 0.75rem; color: var(--text-secondary); white-space: nowrap;">{{ player_row.gender or '-' }}</td>
                                     {% if tournament.has_categories %}
                                     <td style="padding: 0.65rem 0.75rem;">
                                         <div style="display: flex; flex-direction: column; gap: 0.45rem;">

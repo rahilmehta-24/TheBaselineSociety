@@ -804,6 +804,45 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         assert len(order1) >= 6
         assert order1 == order2
 
+    def test_enrolled_players_sorted_alphabetically_with_gender_column(self):
+        """Enrolled Players table renders names in alphabetical order and shows Gender next to Player Name."""
+        from app.domain.models import Participant, Player
+
+        self.org_user.role = "admin"
+        p_zoya = Player(name="Zoya Khan", contact_number="9111111111", gender="Female")
+        p_arjun = Player(name="arjun Mehta", contact_number="9222222222", gender="Male")
+        p_aarav = Player(name="Aarav Shah", contact_number="9333333333", gender="Male")
+        db.session.add_all([p_zoya, p_arjun, p_aarav])
+        db.session.flush()
+
+        for p in (p_zoya, p_arjun, p_aarav):
+            db.session.add(
+                Participant(
+                    tournament_id=self.tournament.id,
+                    category_id=self.doubles_cat.id,
+                    player_id=p.id,
+                    name=p.name,
+                    gender=p.gender,
+                )
+            )
+        db.session.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self.org_user.id
+            sess["_user_id"] = str(self.org_user.id)
+
+        res = self.client.get(f"/tournaments/{self.tournament.url_slug}/manage")
+        assert res.status_code == 200
+        html = res.get_data(as_text=True)
+
+        assert ">Gender<" in html
+        assert ">Female<" in html
+        assert ">Male<" in html
+        idx_aarav = html.index("Aarav Shah")
+        idx_arjun = html.index("arjun Mehta")
+        idx_zoya = html.index("Zoya Khan")
+        assert idx_aarav < idx_arjun < idx_zoya
+
     def test_duplicate_add_participant_does_not_flash_empty_success(self):
         """Duplicate add_participant must flash error only, without empty 'Added participant(s):'."""
         surprise_cat = Category(

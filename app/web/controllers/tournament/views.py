@@ -1766,6 +1766,10 @@ def manage_tournament(slug):
             )
         )
         raw_email = (participant.email or "").strip()
+        raw_gender = (
+            (participant.player.gender if participant.player and participant.player.gender else participant.gender)
+            or ""
+        ).strip()
         norm_name = p_name.strip().lower()
         name_key = ("name", norm_name, raw_email.lower())
 
@@ -1778,6 +1782,7 @@ def manage_tournament(slug):
         if grp is None:
             grp = {
                 "display_name": p_name or participant.name,
+                "gender": raw_gender or None,
                 "email": raw_email or None,
                 "entries": [],
                 "payment_methods": [],
@@ -1788,6 +1793,8 @@ def manage_tournament(slug):
             if participant.player_id:
                 player_id_alias[participant.player_id] = grp
         else:
+            if not grp["gender"] and raw_gender:
+                grp["gender"] = raw_gender
             if not grp["email"] and raw_email:
                 grp["email"] = raw_email
             if participant.player_id:
@@ -1836,6 +1843,7 @@ def manage_tournament(slug):
             }
         )
 
+    enrolled_players_grouped.sort(key=lambda g: (g.get("display_name") or "").strip().lower())
     total_players = len(enrolled_players_grouped)
 
     parsed_daily_hours = {}
