@@ -47,7 +47,7 @@
                 <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-clock"></use></svg>
                 <span>Order of Play</span>
             </a>
-            {% if current_user and (current_user.role == 'superadmin' or tournament.user_id == current_user.id) and tournament.categories %}
+            {% if can_user_export_pdfs(current_user, tournament) and tournament.categories %}
             <a href="{{ url_for('export.export_participants_pdf', slug=tournament.url_slug) }}" class="btn btn-secondary" data-turbo="false" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem;" id="btnExportTournament" title="Export Participants Roster PDF (Organizer Desk Copy)">
                 <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-printer"></use></svg>
                 <span>Desk Roster PDF</span>
@@ -135,19 +135,21 @@
     {% set can_edit_desc = current_user and (current_user.role == 'superadmin' or tournament.user_id == current_user.id) %}
     {% if tournament.description or can_edit_desc %}
     <div id="tournamentInfoCard" class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.95rem 1.2rem; margin-bottom: 1.5rem; box-shadow: var(--shadow-sm);">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; margin-bottom: 0.55rem; padding-bottom: 0.45rem; border-bottom: 1px solid var(--border-color); flex-wrap: wrap;">
+        <div onclick="toggleTournamentInfoCard()" role="button" tabindex="0" aria-expanded="false" id="tournamentInfoHeader" style="display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; cursor: pointer; flex-wrap: wrap;">
             <div style="display: flex; align-items: center; gap: 0.45rem;">
                 <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-file-text"></use></svg>
                 <h3 style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">Tournament Information &amp; Events</h3>
+                <span id="tournamentInfoChevron" style="font-size: 0.8rem; color: var(--text-muted); margin-left: 0.25rem;">▸</span>
             </div>
             {% if can_edit_desc %}
-            <button type="button" id="btnToggleInlineDescEdit" onclick="toggleInlineDescriptionEdit(true)" class="btn btn-sm btn-secondary" style="padding: 0.25rem 0.7rem; font-size: 0.76rem; display: inline-flex; align-items: center; gap: 0.3rem;">
+            <button type="button" id="btnToggleInlineDescEdit" onclick="event.stopPropagation(); expandTournamentInfoCard(); toggleInlineDescriptionEdit(true)" class="btn btn-sm btn-secondary" style="padding: 0.25rem 0.7rem; font-size: 0.76rem; display: inline-flex; align-items: center; gap: 0.3rem;">
                 <svg class="tp-icon tp-icon-xs" style="width: 12px; height: 12px;"><use href="#icon-edit"></use></svg>
                 <span>{{ 'Edit Description' if tournament.description else 'Add Description' }}</span>
             </button>
             {% endif %}
         </div>
 
+        <div id="tournamentInfoBody" style="display: none; margin-top: 0.65rem; padding-top: 0.65rem; border-top: 1px solid var(--border-color);">
         <div id="descInlineViewPane" class="rich-content-view">
             {% if tournament.description %}
                 {{ tournament.description|rich_description }}
@@ -172,7 +174,28 @@
             </form>
         </div>
         {% endif %}
+        </div>
     </div>
+    <script>
+    function expandTournamentInfoCard() {
+        const body = document.getElementById('tournamentInfoBody');
+        const chev = document.getElementById('tournamentInfoChevron');
+        const hdr = document.getElementById('tournamentInfoHeader');
+        if (body) body.style.display = 'block';
+        if (chev) chev.textContent = '▾';
+        if (hdr) hdr.setAttribute('aria-expanded', 'true');
+    }
+    function toggleTournamentInfoCard() {
+        const body = document.getElementById('tournamentInfoBody');
+        const chev = document.getElementById('tournamentInfoChevron');
+        const hdr = document.getElementById('tournamentInfoHeader');
+        if (!body) return;
+        const isHidden = body.style.display === 'none';
+        body.style.display = isHidden ? 'block' : 'none';
+        if (chev) chev.textContent = isHidden ? '▾' : '▸';
+        if (hdr) hdr.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+    }
+    </script>
     {% endif %}
 
 

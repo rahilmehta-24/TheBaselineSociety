@@ -165,7 +165,7 @@
             <button onclick="copyShareLink('{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id, _external=True) }}', this)" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <svg class="icon icon-xs"><use href="#icon-share-2"></use></svg> Share Link
             </button>
-            {% if category.draw_published or (current_user and (current_user.role == 'superadmin' or tournament.user_id == current_user.id)) %}
+            {% if can_user_export_pdfs(current_user, tournament) %}
             <a href="{{ url_for('export.export_category_pdf', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary" id="btnExportDrawPdf" data-turbo="false" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="Download official draw PDF">
                 <svg class="icon icon-xs"><use href="#icon-printer"></use></svg> Export Draw PDF
             </a>

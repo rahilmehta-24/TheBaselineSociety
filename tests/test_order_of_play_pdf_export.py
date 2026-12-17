@@ -82,6 +82,9 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
             )
             db.session.add(self.tournament)
             db.session.commit()
+            self._org_id = self.organizer.id
+            self._org_username = self.organizer.username
+            self._org_role = self.organizer.role
 
             self.category = Category(
                 tournament_id=self.tournament.id,
@@ -188,6 +191,10 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
             self.tournament_id = self.tournament.id
 
         self.client = self.app.test_client()
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = self._org_id
+            sess["username"] = self._org_username
+            sess["role"] = self._org_role
 
     def test_01_export_order_of_play_pdf_success(self):
         """Test default export returns a valid PDF with correct headers and Content-Disposition."""

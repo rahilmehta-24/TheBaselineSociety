@@ -57,10 +57,13 @@ def create_app(config_class=Config):
             has_tournament_access,
         )
 
+        from app.services.rbac_service import can_user_export_pdfs
+
         return dict(
             current_user=get_current_user(),
             has_tournament_access=has_tournament_access,
             get_court_pin_session=get_court_pin_session,
+            can_user_export_pdfs=can_user_export_pdfs,
         )
 
     return app
