@@ -62,12 +62,17 @@ def _collect_entry_collections(tournament_id: int) -> Dict[str, Any]:
 
     online_revenue = 0.0
     cash_revenue = 0.0
+    cash_paid_count = 0
     pending_receivables = 0.0
+    cash_pending_receivables = 0.0
     pending_count = 0
+    cash_pending_count = 0
+    approval_pending_count = 0
     paid_entries_count = 0
 
     category_revenue_map = defaultdict(float)
     reg_key_set = set()
+    pending_reg_key_set = set()
 
     for reg in registrations:
         amt = float(reg.amount_due or 0.0)
@@ -77,20 +82,33 @@ def _collect_entry_collections(tournament_id: int) -> Dict[str, Any]:
             reg_key_set.add((reg.category_id, reg.player_id))
             if method == "cash":
                 cash_revenue += amt
+                cash_paid_count += 1
             elif method != "free":
                 online_revenue += amt
             if amt > 0 or method == "free":
                 paid_entries_count += 1
             if reg.category_id:
                 category_revenue_map[reg.category_id] += amt
-        elif reg.status == "pending":
+        elif reg.status == "approved" and reg.payment_status == "pending":
+            pending_reg_key_set.add((reg.category_id, reg.player_id))
             pending_receivables += amt
             pending_count += 1
+            if method == "cash":
+                cash_pending_receivables += amt
+                cash_pending_count += 1
+        elif reg.status == "pending":
+            pending_reg_key_set.add((reg.category_id, reg.player_id))
+            pending_receivables += amt
+            pending_count += 1
+            approval_pending_count += 1
+            if method == "cash":
+                cash_pending_receivables += amt
+                cash_pending_count += 1
 
-    # Account for paid manual/late participants without a Registration record
+    # Account for paid/pending manual/late participants without a Registration record
     for p in participants:
         key = (p.category_id, p.player_id)
-        if p.player_id and key in reg_key_set:
+        if p.player_id and (key in reg_key_set or key in pending_reg_key_set):
             continue
         p_status = (p.payment_status or "paid").strip().lower()
         p_method = (p.payment_method or "online").strip().lower()
@@ -98,18 +116,30 @@ def _collect_entry_collections(tournament_id: int) -> Dict[str, Any]:
             fee = _participant_fee_for_category(p)
             if p_method == "cash":
                 cash_revenue += fee
+                cash_paid_count += 1
             else:
                 online_revenue += fee
             paid_entries_count += 1
             if p.category_id:
                 category_revenue_map[p.category_id] += fee
+        elif p_status == "pending" and p_method != "free":
+            fee = _participant_fee_for_category(p)
+            pending_receivables += fee
+            pending_count += 1
+            if p_method == "cash":
+                cash_pending_receivables += fee
+                cash_pending_count += 1
 
     return {
         "online_revenue": round(online_revenue, 2),
         "cash_revenue": round(cash_revenue, 2),
+        "cash_paid_count": cash_paid_count,
         "player_revenue": round(online_revenue + cash_revenue, 2),
         "pending_receivables": round(pending_receivables, 2),
+        "cash_pending_receivables": round(cash_pending_receivables, 2),
         "pending_count": pending_count,
+        "cash_pending_count": cash_pending_count,
+        "approval_pending_count": approval_pending_count,
         "paid_entries_count": paid_entries_count,
         "total_enrolled_count": len(participants),
         "category_revenue_map": dict(category_revenue_map),
@@ -191,6 +221,7 @@ def calculate_tournament_pnl(tournament: Tournament) -> Dict[str, Any]:
     return {
         "online_revenue": entries["online_revenue"],
         "cash_revenue": entries["cash_revenue"],
+        "cash_paid_count": entries["cash_paid_count"],
         "player_revenue": player_rev,
         "received_sponsors": received_sponsors,
         "pledged_sponsors": pledged_sponsors,
@@ -199,7 +230,10 @@ def calculate_tournament_pnl(tournament: Tournament) -> Dict[str, Any]:
         "net_surplus": net_surplus,
         "profit_margin_pct": profit_margin_pct,
         "pending_receivables": entries["pending_receivables"],
+        "cash_pending_receivables": entries["cash_pending_receivables"],
         "pending_count": entries["pending_count"],
+        "cash_pending_count": entries["cash_pending_count"],
+        "approval_pending_count": entries["approval_pending_count"],
         "total_enrolled_count": current_entries,
         "paid_entries_count": entries["paid_entries_count"],
         "expenses": expenses,
