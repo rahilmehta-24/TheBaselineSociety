@@ -90,6 +90,12 @@ class RoundRobinGroupsAndSwapTestCase(unittest.TestCase):
 
         start_single_category(cat, t)
 
+        # Viewing the Live Bracket for grouped Round Robin must render 200 with Swap UI & fixture tables
+        resp_view = self.client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}")
+        self.assertEqual(resp_view.status_code, 200)
+        self.assertIn(b"Swap or Move Player Between Groups", resp_view.data)
+        self.assertIn(b"rr-fixtures-table", resp_view.data)
+
         groups = Group.query.filter_by(category_id=cat.id).order_by(Group.id).all()
         self.assertEqual(len(groups), 2)
         counts = sorted(

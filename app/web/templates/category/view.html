@@ -1162,7 +1162,7 @@
                         <option value="">Player A...</option>
                         {% for g_info in groups_data %}
                             {% for st in g_info.standings %}
-                            <option value="{{ st.participant.id }}">{{ st.participant.name }} ({{ g_info.group.name }})</option>
+                            <option value="{{ st.id }}">{{ st.name }} ({{ g_info.group.name }})</option>
                             {% endfor %}
                         {% endfor %}
                     </select>
@@ -1171,7 +1171,7 @@
                         <option value="">Player B...</option>
                         {% for g_info in groups_data %}
                             {% for st in g_info.standings %}
-                            <option value="{{ st.participant.id }}">{{ st.participant.name }} ({{ g_info.group.name }})</option>
+                            <option value="{{ st.id }}">{{ st.name }} ({{ g_info.group.name }})</option>
                             {% endfor %}
                         {% endfor %}
                     </select>
@@ -1185,7 +1185,7 @@
                         <option value="">Move Player...</option>
                         {% for g_info in groups_data %}
                             {% for st in g_info.standings %}
-                            <option value="{{ st.participant.id }}">{{ st.participant.name }} ({{ g_info.group.name }})</option>
+                            <option value="{{ st.id }}">{{ st.name }} ({{ g_info.group.name }})</option>
                             {% endfor %}
                         {% endfor %}
                     </select>
