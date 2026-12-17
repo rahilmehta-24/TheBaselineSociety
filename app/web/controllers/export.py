@@ -31,7 +31,7 @@ from app.services.pdf.draw_adapter import DrawExportAdapter
 from app.services.pdf.order_of_play_adapter import OrderOfPlayExportAdapter
 from app.services.pdf.participants_adapter import ParticipantsExportAdapter
 from app.services.pdf.pdf_generator import DrawPdfService
-from app.services.rbac_service import can_export_draw
+from app.services.rbac_service import can_export_draw, can_user_export_pdfs
 from app.services.utils.time_utils import now_ist, format_datetime_ist
 from app.services.utils.validation import parse_date_safe
 
@@ -199,11 +199,9 @@ def export_all_draws_pdf(slug):
     slug = slug.strip()
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     current_user = get_current_user()
-    if (
-        not current_user
-        or current_user.role not in ("admin", "superadmin")
-        or (current_user.role != "superadmin" and tournament.user_id != current_user.id)
-    ):
+    if not can_user_export_pdfs(current_user, tournament):
+        if not current_user:
+            return redirect(url_for("auth.login", next=request.url))
         abort(403)
 
     raw_ids = (
@@ -273,6 +271,11 @@ def export_order_of_play_pdf(slug):
     """
     slug = slug.strip()
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    current_user = get_current_user()
+    if not can_user_export_pdfs(current_user, tournament):
+        if not current_user:
+            return redirect(url_for("auth.login", next=request.url))
+        abort(403)
 
     # Parse optional filter arguments
     filter_date = parse_date_safe(request.args.get("date"))
@@ -458,6 +461,11 @@ def export_participants_pdf(slug):
     """
     slug = slug.strip()
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    current_user = get_current_user()
+    if not can_user_export_pdfs(current_user, tournament):
+        if not current_user:
+            return redirect(url_for("auth.login", next=request.url))
+        abort(403)
 
     # Enforce tournament ownership and authorization
     check_tournament_ownership(tournament)
@@ -506,6 +514,11 @@ def export_financial_report_pdf(slug):
 
     slug = slug.strip()
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    current_user = get_current_user()
+    if not can_user_export_pdfs(current_user, tournament):
+        if not current_user:
+            return redirect(url_for("auth.login", next=request.url))
+        abort(403)
     check_tournament_ownership(tournament)
 
     tournament_part = tournament.name or f"Tournament-{tournament.id}"
@@ -535,6 +548,11 @@ def export_financial_ledger_csv(slug):
     """Export itemized inflows, sponsors, and operating expenses as a CSV ledger."""
     slug = slug.strip()
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    current_user = get_current_user()
+    if not can_user_export_pdfs(current_user, tournament):
+        if not current_user:
+            return redirect(url_for("auth.login", next=request.url))
+        abort(403)
     check_tournament_ownership(tournament)
 
     rows = build_financial_ledger_rows(tournament)

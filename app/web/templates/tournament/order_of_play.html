@@ -873,11 +873,13 @@
         <span>Score Logger PIN</span>
       </a>
       {% endif %}
+      {% if can_user_export_pdfs(current_user, tournament) %}
       <a href="{{ url_for('export.export_order_of_play_pdf', slug=tournament.url_slug, court=selected_court or '', date=active_date.strftime('%Y-%m-%d') if active_date else '', session=session_filter or 'all') }}"
          id="btnExportOopPdf" data-turbo="false" class="btn btn-secondary btn-sm" title="Download official Order of Play PDF" style="display: inline-flex; align-items: center; gap: 4px;">
         <svg class="tp-icon tp-icon-sm"><use href="#icon-printer"></use></svg>
         <span>Export PDF</span>
       </a>
+      {% endif %}
     </div>
   </div>
 

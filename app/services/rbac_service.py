@@ -222,30 +222,73 @@ def is_team_captain(team, user: Optional[User]) -> bool:
     return False
 
 
+def can_user_export_pdfs(user: Optional[User], tournament: Optional[Tournament] = None) -> bool:
+    """
+    Verify whether the requesting user is permitted to export tournament/draw PDFs.
+    Requires signed-in user with superadmin, admin/director (owner/staff), coach, or head_coach access.
+    """
+    if not user:
+        return False
+
+    user_role = (getattr(user, "role", None) or "").strip().lower()
+    if user_role in ("superadmin", "coach", "head_coach"):
+        return True
+    if tournament is None and user_role == "admin":
+        return True
+
+    if tournament is not None:
+        if getattr(tournament, "user_id", None) == user.id:
+            return True
+
+        staff = (
+            db.session.query(TournamentStaff)
+            .filter_by(tournament_id=tournament.id, user_id=user.id)
+            .first()
+        )
+        if staff and (staff.role or "").lower() in (
+            "manager",
+            "official",
+            "tournament_admin",
+            "director",
+            "coach",
+            "head_coach",
+        ):
+            return True
+
+        academy_id = getattr(tournament, "academy_id", None)
+        if academy_id:
+            acad = db.session.get(Academy, academy_id)
+            if acad and acad.owner_id == user.id:
+                return True
+            member = (
+                db.session.query(AcademyMember)
+                .filter_by(
+                    academy_id=academy_id,
+                    user_id=user.id,
+                    membership_status="ACTIVE",
+                )
+                .first()
+            )
+            if member and (member.role or "").lower() in (
+                "owner",
+                "admin",
+                "head_coach",
+                "coach",
+            ):
+                return True
+
+    return False
+
+
 def can_export_draw(category, user: Optional[User]) -> bool:
     """
     Verify whether the requesting user is permitted to export the category draw PDF.
-    - Superadmin or Tournament Owner: Always permitted.
-    - Tournament Staff (Manager/Official): Permitted.
-    - Public Viewer / Player / Spectator: Permitted ONLY if category.draw_published is True
-      and category.status is 'in_progress' or 'completed' (i.e. draw is generated and released).
+    Requires signed-in superadmin, admin/director, coach, or head_coach access.
     """
-    if user and (user.role == "superadmin" or category.tournament.user_id == user.id):
-        return True
-
-    if user:
-        staff = (
-            db.session.query(TournamentStaff)
-            .filter_by(tournament_id=category.tournament_id, user_id=user.id)
-            .first()
-        )
-        if staff and staff.role in ("manager", "official"):
-            return True
-
-    if category.draw_published and category.status in ("in_progress", "completed"):
-        return True
-
-    return False
+    tournament = getattr(category, "tournament", None)
+    if tournament is None and getattr(category, "tournament_id", None):
+        tournament = db.session.get(Tournament, category.tournament_id)
+    return can_user_export_pdfs(user, tournament)
 
 
 def check_scoring_authorization(

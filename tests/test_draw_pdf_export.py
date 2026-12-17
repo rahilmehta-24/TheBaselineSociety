@@ -569,6 +569,8 @@ class DrawPdfExportTestCase(unittest.TestCase):
         """Export Draw PDF works for live Group Stage and Round Robin categories before Knockouts begin."""
         from app.domain.models import Group
 
+        self._login("organizer1")
+
         with self.app.app_context():
             tourn = Tournament.query.filter_by(url_slug=self.tournament_slug).first()
 

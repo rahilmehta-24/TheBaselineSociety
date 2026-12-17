@@ -211,18 +211,17 @@ class RbacSecurityTestCase(unittest.TestCase):
         self.assertEqual(res_player.status_code, 403)
 
     def test_02_published_draw_pdf_accessible_by_public(self):
-        """When draw_published is True, anyone can download the official Draw PDF."""
+        """Even when draw_published is True, unauthenticated users cannot download Draw PDFs."""
         with self.app.app_context():
             cat = Category.query.get(self.category_id)
             cat.draw_published = True
             db.session.commit()
 
-        # Unauthenticated request to published draw
+        # Unauthenticated request to published draw must be blocked
         res = self.client.get(
             f"/tournaments/{self.tournament_slug}/category/{self.category_id}/export_pdf"
         )
-        self.assertEqual(res.status_code, 200)
-        self.assertIn("application/pdf", res.headers.get("Content-Type"))
+        self.assertEqual(res.status_code, 302)
 
     def test_03_toggle_publish_draw_permissions(self):
         """Only tournament owner or superadmin can toggle draw publishing."""

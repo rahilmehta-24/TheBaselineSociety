@@ -82,6 +82,14 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
             )
             db.session.add(self.tournament)
             db.session.commit()
+            org_id = self.organizer.id
+            org_username = self.organizer.username
+            org_role = self.organizer.role
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = org_id
+            sess["username"] = org_username
+            sess["role"] = org_role
 
             self.category = Category(
                 tournament_id=self.tournament.id,
