@@ -1,5 +1,6 @@
 """Category CRUD, view, manage, seeding, and draw publication routes."""
 
+import json
 from app.services.utils.time_utils import now_utc
 from datetime import datetime, time
 from flask import abort, flash, redirect, render_template, request, url_for
@@ -48,6 +49,60 @@ from app.web.controllers.category.helpers import (
     start_single_category,
     sync_knockout_advancement,
 )
+
+
+def _parse_knockout_half_windows(raw_json: str | None) -> dict[str, str]:
+    """Extract top/bottom half knockout timing fields from stage_windows_json."""
+    try:
+        data = json.loads(raw_json) if raw_json else {}
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    top = data.get("knockout_top_half") if isinstance(data.get("knockout_top_half"), dict) else {}
+    bottom = (
+        data.get("knockout_bottom_half")
+        if isinstance(data.get("knockout_bottom_half"), dict)
+        else {}
+    )
+    return {
+        "top_start": str(top.get("start_time") or "").strip(),
+        "top_end": str(top.get("end_time") or "").strip(),
+        "bottom_start": str(bottom.get("start_time") or "").strip(),
+        "bottom_end": str(bottom.get("end_time") or "").strip(),
+    }
+
+
+def _build_stage_windows_with_knockout_halves(existing_json: str | None, form) -> str | None:
+    """Merge knockout_top_half and knockout_bottom_half form inputs into stage_windows_json."""
+    try:
+        data = json.loads(existing_json) if existing_json else {}
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+
+    for key, prefix in (
+        ("knockout_top_half", "knockout_top_half"),
+        ("knockout_bottom_half", "knockout_bottom_half"),
+    ):
+        st = (form.get(f"{prefix}_start") or "").strip()
+        et = (form.get(f"{prefix}_end") or "").strip()
+        if st or et:
+            entry = dict(data.get(key)) if isinstance(data.get(key), dict) else {}
+            if st:
+                entry["start_time"] = st
+            else:
+                entry.pop("start_time", None)
+            if et:
+                entry["end_time"] = et
+            else:
+                entry.pop("end_time", None)
+            data[key] = entry
+        else:
+            data.pop(key, None)
+
+    return json.dumps(data) if data else None
 
 
 @category_bp.route("/t/<slug>/categories/new", methods=["GET", "POST"])
@@ -267,6 +322,7 @@ def create_category(slug):
             start_time=start_time,
             end_time=end_time,
             daily_schedule=daily_schedule,
+            stage_windows_json=_build_stage_windows_with_knockout_halves(None, request.form),
             num_courts=num_courts,
             court_names=court_names,
             start_date_time=start_date_time,
@@ -1179,6 +1235,19 @@ def manage_category(slug, category_id):
                         cur += timedelta(days=1)
                     category.daily_schedule = json.dumps(daily_dict)
 
+                if any(
+                    k in request.form
+                    for k in (
+                        "knockout_top_half_start",
+                        "knockout_top_half_end",
+                        "knockout_bottom_half_start",
+                        "knockout_bottom_half_end",
+                    )
+                ):
+                    category.stage_windows_json = _build_stage_windows_with_knockout_halves(
+                        category.stage_windows_json, request.form
+                    )
+
                 if category.start_date:
                     try:
                         st_parts = [int(p) for p in (category.start_time or "09:00").split(":")]
@@ -1460,6 +1529,9 @@ def manage_category(slug, category_id):
         teams_by_group=manage_teams_by_group,
         singles_count=s_cnt,
         doubles_count=d_cnt,
+        knockout_half_windows=_parse_knockout_half_windows(
+            getattr(category, "stage_windows_json", None)
+        ),
         formats=TOURNAMENT_FORMATS,
     )
 

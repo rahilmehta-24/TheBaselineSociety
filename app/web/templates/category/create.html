@@ -242,6 +242,44 @@
                     <!-- Injected by JavaScript -->
                 </div>
             </div>
+
+            <!-- Round 1 Knockout Half Timings (Optional) -->
+            <div id="knockout-half-timings-fields" style="margin-top: 1rem; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
+                <div style="margin-bottom: 0.65rem;">
+                    <span style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary);">Round 1 Knockout Half Timings (Optional)</span>
+                    <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0.2rem 0 0 0;">
+                        Schedule Round 1 Top Half and Bottom Half matches in separate time windows (e.g. Top Half morning, Bottom Half afternoon).
+                    </p>
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem;">
+                        <div style="font-size: 0.8rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.5rem;">Top Half (Round 1)</div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
+                                <input type="time" name="knockout_top_half_start" class="form-input">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
+                                <input type="time" name="knockout_top_half_end" class="form-input">
+                            </div>
+                        </div>
+                    </div>
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.75rem;">
+                        <div style="font-size: 0.8rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.5rem;">Bottom Half (Round 1)</div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
+                                <input type="time" name="knockout_bottom_half_start" class="form-input">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.75rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
+                                <input type="time" name="knockout_bottom_half_end" class="form-input">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </div>
 
         <div id="group-stage-fields" style="display: none;">
@@ -627,11 +665,30 @@
             if (totalGamesFields) totalGamesFields.style.display = 'none';
             toggleScoringFields();
         }
+        toggleKnockoutHalfTimings();
+    }
+
+    function toggleKnockoutHalfTimings() {
+        const format = document.getElementById('format')?.value;
+        const container = document.getElementById('knockout-half-timings-fields');
+        if (!container) return;
+        const hasRRKnockout = document.getElementById('has_knockout_stage')?.checked;
+        const show = (
+            format === 'single_elimination'
+            || format === 'doubles_elimination'
+            || format === 'group_stage'
+            || format === 'team_doubles_championship'
+            || ((format === 'round_robin' || format === 'doubles_round_robin') && hasRRKnockout)
+        );
+        container.style.display = show ? 'block' : 'none';
     }
 
     function toggleRRKnockout() {
         const format = document.getElementById('format').value;
-        if (format !== 'round_robin') return;
+        if (format !== 'round_robin') {
+            toggleKnockoutHalfTimings();
+            return;
+        }
         
         const hasKnockout = document.getElementById('has_knockout_stage').checked;
         const qualifiersField = document.getElementById('qualifiers_per_group');
@@ -647,6 +704,7 @@
             luckyLosersField.closest('.form-group').style.display = 'none';
             luckyLosersField.checked = false;
         }
+        toggleKnockoutHalfTimings();
     }
     function toggleAgeCategory(genderSelect, categoryId, isUserChange = false) {
         const categorySelect = document.getElementById(categoryId);

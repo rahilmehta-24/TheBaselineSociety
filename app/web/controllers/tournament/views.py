@@ -232,6 +232,10 @@ def create_tournament():
             url_slug = f"{url_slug}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
 
         # Create tournament
+        order_of_play_mode = request.form.get("order_of_play_mode", "dynamic").strip().lower()
+        if order_of_play_mode not in ("order_of_play", "manual", "dynamic"):
+            order_of_play_mode = "dynamic"
+
         tournament = Tournament(
             user_id=get_current_user().id,
             creator_name=creator_name,
@@ -260,6 +264,7 @@ def create_tournament():
             daily_operating_hours=daily_operating_hours,
             num_courts=num_courts,
             court_names=court_names,
+            order_of_play_mode=order_of_play_mode,
             logo_url=logo_url,
         )
 
@@ -1533,6 +1538,10 @@ def manage_tournament(slug):
                     daily_dict = {dk: dv for dk, dv in daily_dict.items() if dk in valid_range}
 
                 tournament.daily_operating_hours = json.dumps(daily_dict) if daily_dict else None
+
+                raw_mode = request.form.get("order_of_play_mode", "").strip().lower()
+                if raw_mode in ("order_of_play", "manual", "dynamic"):
+                    tournament.order_of_play_mode = raw_mode
 
                 db.session.commit()
 
