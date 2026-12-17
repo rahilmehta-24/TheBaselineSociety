@@ -302,13 +302,13 @@
                     </table>
                 </div>
 
-                {% if tournament.status != 'setup' and category.status == 'setup' and participants|length >= 2 %}
+                {% if category.status == 'setup' and participants|length >= 2 %}
                 <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end;">
                     <form method="POST" style="display: inline;">
                         <input type="hidden" name="action" value="start_category">
                         <button type="submit" class="btn btn-primary" style="font-size: 0.85rem; padding: 0.45rem 1rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
                             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-bracket"></use></svg>
-                            <span>Generate Draw Bracket</span>
+                            <span>Generate Live Bracket</span>
                         </button>
                     </form>
                 </div>

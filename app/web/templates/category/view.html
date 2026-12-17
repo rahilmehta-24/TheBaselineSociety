@@ -666,6 +666,9 @@
             <div class="round-matches">
                 {% for match in round_matches %}
                 {% set is_bye_match = (not match.participant1 or not match.participant2) and match.round == 1 %}
+                {% set bye_opp = match.participant1 if match.participant1 else match.participant2 %}
+                {% set is_seeded_bye = bye_opp and (bye_opp.manual_seed or bye_opp.seed) %}
+                {% set bye_label = 'Bye' if is_seeded_bye else 'D.' %}
                 {% set p1_name = match.participant1.name if match.participant1 else '' %}
                 {% set p2_name = match.participant2.name if match.participant2 else '' %}
                 <div class="match-card-wrapper {% if not has_vertical %}no-vertical-connector{% endif %} {% if loop.index % 2 == 1 %}match-pair-top{% else %}match-pair-bottom{% endif %}" data-match-id="{{ match.id }}" data-round="{{ round_num }}" data-match-idx="{{ loop.index0 }}" data-match-number="{{ match.match_number }}" data-p1="{{ p1_name|lower }}" data-p2="{{ p2_name|lower }}">
@@ -684,7 +687,7 @@
                                 {% elif not match.participant1 and not match.participant2 %}
                                     <span class="match-status-badge badge-pending">— Void</span>
                                 {% elif is_bye_match %}
-                                    <span class="match-status-badge badge-pending">— Bye</span>
+                                    <span class="match-status-badge badge-pending">— {{ bye_label }}</span>
                                 {% elif match.scheduled_time %}
                                     <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %H:%M') }}">○ {{ match.scheduled_time|ist('%d/%m %H:%M') }}</span>
                                 {% else %}
@@ -713,7 +716,7 @@
                                             {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
                                         {% endfor %}
                                     {% elif match.participant2 and match.round == 1 %}
-                                        <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">Bye</span>
+                                        <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">{{ 'Bye' if (match.participant2.manual_seed or match.participant2.seed) else 'D.' }}</span>
                                     {% else %}
                                         <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">TBD</span>
                                     {% endif %}
@@ -739,7 +742,7 @@
                                             {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
                                         {% endfor %}
                                     {% elif match.participant1 and match.round == 1 %}
-                                        <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">Bye</span>
+                                        <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">{{ 'Bye' if (match.participant1.manual_seed or match.participant1.seed) else 'D.' }}</span>
                                     {% else %}
                                         <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">TBD</span>
                                     {% endif %}
@@ -1679,41 +1682,76 @@
                         <svg class="icon icon-xs"><use href="#icon-tennis"></use></svg> {{ group_info.group.name }} Fixtures
                     </h4>
                 </div>
-                <div class="matches-list" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 1rem;">
-                    {% for match in group_info.matches %}
-                    <div class="match-card {% if match.status == 'completed' %}completed{% endif %} clickable-match" 
-                         id="match-card-{{ match.id }}" 
-                         data-match-id="{{ match.id }}" 
-                         onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" 
-                         title="Click to view/score match">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                            <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Round {{ match.round }} &bull; Match #{{ match.match_number }}</span>
-                            <span class="status-badge status-{{ match.status }}" style="font-size: 0.72rem; padding: 2px 7px; border-radius: 9999px;">{{ match.status.replace('_', ' ').title() }}</span>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0;">
-                            <span style="font-weight: {% if match.winner_id == match.participant1_id %}800{% else %}600{% endif %}; color: {% if match.winner_id == match.participant1_id %}#065F46{% else %}var(--text-primary){% endif %};">
-                                {{ match.participant1.name if match.participant1 else 'TBD' }}
-                            </span>
-                            <span style="font-weight: 800; font-size: 1rem; color: {% if match.winner_id == match.participant1_id %}#065F46{% else %}var(--text-primary){% endif %};">
-                                {{ match.score1 if match.score1 is not none else '—' }}
-                            </span>
-                        </div>
-                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.35rem 0; border-top: 1px solid var(--border-color);">
-                            <span style="font-weight: {% if match.winner_id == match.participant2_id %}800{% else %}600{% endif %}; color: {% if match.winner_id == match.participant2_id %}#065F46{% else %}var(--text-primary){% endif %};">
-                                {{ match.participant2.name if match.participant2 else 'TBD' }}
-                            </span>
-                            <span style="font-weight: 800; font-size: 1rem; color: {% if match.winner_id == match.participant2_id %}#065F46{% else %}var(--text-primary){% endif %};">
-                                {{ match.score2 if match.score2 is not none else '—' }}
-                            </span>
-                        </div>
-                        {% if match.court_name or match.scheduled_time %}
-                        <div style="margin-top: 0.4rem; padding-top: 0.4rem; border-top: 1px dashed var(--border-color); font-size: 0.75rem; color: var(--text-muted); display: flex; align-items: center; justify-content: space-between;">
-                            <span>{{ match.court_name or '' }}</span>
-                            <span>{{ match.scheduled_time | ist('%d %b, %H:%M') if match.scheduled_time else '' }}</span>
-                        </div>
-                        {% endif %}
-                    </div>
-                    {% endfor %}
+                <div class="table-container" style="width: 100%; overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px;">
+                    <table class="standings-table rr-fixtures-table" style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr>
+                                <th style="width: 110px;">Round / Match</th>
+                                <th>{{ 'Pair 1' if category.format in ['doubles_round_robin', 'doubles_elimination'] else 'Player 1' }}</th>
+                                <th style="width: 48px; text-align: center;">vs</th>
+                                <th>{{ 'Pair 2' if category.format in ['doubles_round_robin', 'doubles_elimination'] else 'Player 2' }}</th>
+                                <th>Schedule / Court</th>
+                                <th style="text-align: center;">Score / Status</th>
+                                {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
+                                <th style="width: 120px; text-align: center;">Action</th>
+                                {% endif %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for match in group_info.matches %}
+                            <tr class="match-card {% if match.status == 'completed' %}completed{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}"
+                                id="match-card-{{ match.id }}"
+                                data-match-id="{{ match.id }}"
+                                {% if match.participant1 and match.participant2 %}
+                                onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')"
+                                title="Click to view/score match"
+                                style="cursor: pointer;"
+                                {% endif %}>
+                                <td style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); white-space: nowrap;">
+                                    R{{ match.round }} &bull; #{{ match.match_number }}
+                                </td>
+                                <td style="font-weight: {% if match.winner_id and match.winner_id == match.participant1_id %}800{% else %}600{% endif %}; color: {% if match.winner_id and match.winner_id == match.participant1_id %}#065F46{% else %}var(--text-primary){% endif %};">
+                                    {{ match.participant1.name if match.participant1 else 'TBD' }}
+                                </td>
+                                <td style="text-align: center; color: var(--text-muted); font-size: 0.8rem;">vs</td>
+                                <td style="font-weight: {% if match.winner_id and match.winner_id == match.participant2_id %}800{% else %}600{% endif %}; color: {% if match.winner_id and match.winner_id == match.participant2_id %}#065F46{% else %}var(--text-primary){% endif %};">
+                                    {{ match.participant2.name if match.participant2 else 'TBD' }}
+                                </td>
+                                <td style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">
+                                    {% if match.scheduled_time %}{{ match.scheduled_time | ist('%d %b, %H:%M') }}{% endif %}{% if match.scheduled_time and match.court_name %} &bull; {% endif %}{% if match.court_name %}{{ match.court_name }}{% endif %}{% if not match.scheduled_time and not match.court_name %}—{% endif %}
+                                </td>
+                                <td style="text-align: center; white-space: nowrap;">
+                                    {% if match.status == 'completed' %}
+                                        <span class="match-status-badge badge-completed">
+                                            {% if match.winner_id == match.participant1_id %}
+                                                {{ match.score1 | format_tennis_score | safe }}
+                                            {% else %}
+                                                {{ match.score2 | format_tennis_score | safe }}
+                                            {% endif %}
+                                        </span>
+                                    {% elif match.status == 'in_progress' %}
+                                        <span class="match-status-badge badge-inprogress">● Live</span>
+                                    {% else %}
+                                        <span class="match-status-badge badge-pending">To be played</span>
+                                    {% endif %}
+                                </td>
+                                {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
+                                <td style="text-align: center;">
+                                    {% if match.participant1 and match.participant2 %}
+                                    <button type="button" onclick="event.stopPropagation(); openReportModal({{ match.id or 0 }})" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
+                                        {{ 'Edit' if match.status == 'completed' else 'Report' }}
+                                    </button>
+                                    {% else %}—{% endif %}
+                                </td>
+                                {% endif %}
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 1rem;">No fixtures scheduled.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
                 </div>
             </div>
             {% endif %}
@@ -2171,70 +2209,108 @@
         {% endif %}
 
         <h2>Round Robin Matches</h2>
-        <div class="matches-list">
-            {% for match in rr_matches %}
-            <div class="match-card {% if match.status == 'completed' %}completed{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" {% if match.participant1 and match.participant2 %}onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or category.games_per_set or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" title="Click to view details"{% endif %}>
-                <div style="display: flex; justify-content: space-between; align-items: center; width: 100%; margin-bottom: 0.5rem;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        {% if match.scheduled_time %}
-                            <span class="match-status-badge badge-pending"><svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> {{ match.scheduled_time|ist('%d/%m/%Y %H:%M') }}{% if match.court_name %} &bull; {{ match.court_name }}{% endif %}</span>
+        <div class="table-container" style="width: 100%; overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px;">
+            <table class="standings-table rr-fixtures-table" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr>
+                        <th style="width: 110px;">Round / Match</th>
+                        <th>{{ 'Pair 1' if category.format == 'doubles_round_robin' else 'Player 1' }}</th>
+                        <th style="width: 48px; text-align: center;">vs</th>
+                        <th>{{ 'Pair 2' if category.format == 'doubles_round_robin' else 'Player 2' }}</th>
+                        <th>Schedule / Court</th>
+                        <th style="text-align: center;">Score / Status</th>
+                        {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
+                        <th style="width: 120px; text-align: center;">Action</th>
                         {% endif %}
-                        {% if match.status == 'completed' %}
-                            {% if 'w/o' in ((match.score1 or '') + (match.score2 or '')).lower() %}
-                                <span class="match-status-badge badge-completed">⚑ W/O</span>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for match in rr_matches %}
+                    <tr class="match-card {% if match.status == 'completed' %}completed{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}"
+                        id="match-card-{{ match.id }}"
+                        data-match-id="{{ match.id }}"
+                        {% if match.participant1 and match.participant2 %}
+                        onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or category.games_per_set or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')"
+                        title="Click to view details"
+                        style="cursor: pointer;"
+                        {% endif %}>
+                        <td style="font-size: 0.8rem; font-weight: 700; color: var(--text-muted); white-space: nowrap;">
+                            R{{ match.round or 1 }} &bull; #{{ match.match_number or loop.index }}
+                        </td>
+                        <td style="font-weight: {% if match.winner_id and match.winner_id == match.participant1_id %}800{% else %}600{% endif %}; color: {% if match.winner_id and match.winner_id == match.participant1_id %}#065F46{% else %}var(--text-primary){% endif %};">
+                            {% if match.participant1 %}
+                                {% for pl in match.participant1 | participant_players %}
+                                    {% if pl.player_id %}
+                                    <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
+                                    {% else %}
+                                    <span>{{ pl.name }}</span>
+                                    {% endif %}
+                                    {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
+                                {% endfor %}
                             {% else %}
-                                <span class="match-status-badge badge-completed">✓ Complete</span>
+                                <span style="color: var(--text-muted);">TBD</span>
                             {% endif %}
-                        {% elif match.status == 'in_progress' %}
-                            <span class="match-status-badge badge-inprogress">● Live</span>
-                        {% elif not match.scheduled_time %}
-                            <span class="match-status-badge badge-pending">○ To be played</span>
+                        </td>
+                        <td style="text-align: center; color: var(--text-muted); font-size: 0.8rem;">vs</td>
+                        <td style="font-weight: {% if match.winner_id and match.winner_id == match.participant2_id %}800{% else %}600{% endif %}; color: {% if match.winner_id and match.winner_id == match.participant2_id %}#065F46{% else %}var(--text-primary){% endif %};">
+                            {% if match.participant2 %}
+                                {% for pl in match.participant2 | participant_players %}
+                                    {% if pl.player_id %}
+                                    <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
+                                    {% else %}
+                                    <span>{{ pl.name }}</span>
+                                    {% endif %}
+                                    {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
+                                {% endfor %}
+                            {% else %}
+                                <span style="color: var(--text-muted);">TBD</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">
+                            {% if match.scheduled_time %}
+                                {{ match.scheduled_time|ist('%d/%m/%Y %H:%M') }}{% if match.court_name %} &bull; {{ match.court_name }}{% endif %}
+                            {% elif match.court_name %}
+                                {{ match.court_name }}
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                        <td style="text-align: center; white-space: nowrap;">
+                            {% if match.status == 'completed' %}
+                                {% if 'w/o' in ((match.score1 or '') + (match.score2 or '')).lower() %}
+                                    <span class="match-status-badge badge-completed">⚑ W/O</span>
+                                {% else %}
+                                    <span class="match-status-badge badge-completed">
+                                        {% if match.winner_id == match.participant1_id %}
+                                            {{ match.score1 | format_tennis_score | safe }}
+                                        {% else %}
+                                            {{ match.score2 | format_tennis_score | safe }}
+                                        {% endif %}
+                                    </span>
+                                {% endif %}
+                            {% elif match.status == 'in_progress' %}
+                                <span class="match-status-badge badge-inprogress">● Live</span>
+                            {% else %}
+                                <span class="match-status-badge badge-pending">○ To be played</span>
+                            {% endif %}
+                        </td>
+                        {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
+                        <td style="text-align: center;">
+                            {% if match.participant1 and match.participant2 %}
+                            <button type="button" onclick="event.stopPropagation(); openReportModal({{ match.id or 0 }})" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
+                                {{ 'Edit' if match.status == 'completed' else 'Report Result' }}
+                            </button>
+                            {% else %}—{% endif %}
+                        </td>
                         {% endif %}
-                    </div>
-                    
-                </div>
-                {% if match.participant1 %}
-                    {% for pl in match.participant1 | participant_players %}
-                        {% if pl.player_id %}
-                        <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
-                        {% else %}
-                        <span>{{ pl.name }}</span>
-                        {% endif %}
-                        {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
-                    {% endfor %}
-                {% else %}
-                    <span>TBD</span>
-                {% endif %}
-                <span class="vs">vs</span>
-                {% if match.participant2 %}
-                    {% for pl in match.participant2 | participant_players %}
-                        {% if pl.player_id %}
-                        <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
-                        {% else %}
-                        <span>{{ pl.name }}</span>
-                        {% endif %}
-                        {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
-                    {% endfor %}
-                {% else %}
-                    <span>TBD</span>
-                {% endif %}
-                {% if match.status == 'completed' %}
-                <span class="score">
-                    {% if match.winner_id == match.participant1_id %}
-                        {{ match.score1 | format_tennis_score | safe }}
+                    </tr>
                     {% else %}
-                        {{ match.score2 | format_tennis_score | safe }}
-                    {% endif %}
-                </span>
-                {% else %}
-                {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
-                <button onclick="openReportModal({{ match.id or 0 }})" class="btn btn-small">Report Result</button>
-                {% endif %}
-                {% endif %}
-            </div>
-            {% else %}
-            <p style="text-align: center; color: var(--text-secondary); padding: 1rem;">No matches scheduled.</p>
-            {% endfor %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-secondary); padding: 1rem;">No matches scheduled.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
     {% endif %}

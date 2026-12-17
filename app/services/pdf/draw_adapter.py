@@ -75,7 +75,11 @@ class DrawExportAdapter:
                 match.round == 1 and other_p is not None and match.status == "completed"
             )
             if is_bye_match:
-                p_name = "Bye"
+                is_seeded_bye = bool(
+                    other_p
+                    and (getattr(other_p, "manual_seed", None) or getattr(other_p, "seed", None))
+                )
+                p_name = "Bye" if is_seeded_bye else "D."
                 is_bye = True
             else:
                 p_name = "TBD"

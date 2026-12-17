@@ -227,9 +227,17 @@
                                 <button type="button" class="btn btn-secondary btn-small delete-category-btn" title="Delete Category" aria-label="Delete Category {{ category.name | e }}" data-category-id="{{ category.id }}" data-category-name="{{ category.name | e }}" data-player-count="{{ category.participants|length }}" style="padding: 0.4rem 0.6rem; color: var(--accent-danger); font-weight: 700; line-height: 1;">
                                     &times;
                                 </button>
-                                {% if category.status != 'setup' %}
-                                <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" title="View Bracket" aria-label="View Bracket for {{ category.name | e }}" style="padding: 0.4rem 0.65rem;">
-                                    <svg class="icon icon-xs"><use href="#icon-trophy"></use></svg>
+                                {% if category.status == 'setup' and category.format in ['single_elimination', 'doubles_elimination', 'round_robin', 'doubles_round_robin'] and category.participants|length >= 2 %}
+                                <form method="POST" action="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" style="display: inline; margin: 0;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                                    <input type="hidden" name="action" value="start_category"/>
+                                    <button type="submit" class="btn btn-primary btn-small" title="Generate Live Bracket" style="padding: 0.4rem 0.65rem; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                        <svg class="icon icon-xs"><use href="#icon-bracket"></use></svg> Generate Live Bracket
+                                    </button>
+                                </form>
+                                {% elif category.status != 'setup' %}
+                                <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" title="Live Bracket" aria-label="Live Bracket for {{ category.name | e }}" style="padding: 0.4rem 0.65rem; font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                    <svg class="icon icon-xs"><use href="#icon-trophy"></use></svg> Live Bracket
                                 </a>
                                 {% endif %}
                             </div>

@@ -606,10 +606,12 @@ def place_late_entrant_in_bye_slot(category_id: int, participant: Participant):
     unseeded_byes = [m for m, s in eligible if s is None]
     if unseeded_byes:
         chosen = random.choice(unseeded_byes)
+        chosen._filled_slot_label = "D."
     else:
         max_seed = max(s for _, s in eligible if s is not None)
         lowest_seed_byes = [m for m, s in eligible if s == max_seed]
         chosen = random.choice(lowest_seed_byes)
+        chosen._filled_slot_label = "BYE"
 
     if chosen.participant1_id is None:
         chosen.participant1_id = participant.id
