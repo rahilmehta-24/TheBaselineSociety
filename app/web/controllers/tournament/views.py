@@ -232,9 +232,9 @@ def create_tournament():
             url_slug = f"{url_slug}-{datetime.now().strftime('%Y%m%d%H%M%S')}"
 
         # Create tournament
-        order_of_play_mode = request.form.get("order_of_play_mode", "dynamic").strip().lower()
+        order_of_play_mode = request.form.get("order_of_play_mode", "manual").strip().lower()
         if order_of_play_mode not in ("order_of_play", "manual", "dynamic"):
-            order_of_play_mode = "dynamic"
+            order_of_play_mode = "manual"
 
         tournament = Tournament(
             user_id=get_current_user().id,
@@ -1358,16 +1358,26 @@ def manage_tournament(slug):
                         if cat.status == "setup":
                             start_single_category(cat, tournament)
 
-                    # Automatically schedule Order of Play across all courts and days
-                    sched_result = auto_schedule_tournament(tournament.id)
-                    num_sched = (
-                        sched_result.get("scheduled", 0) if isinstance(sched_result, dict) else 0
+                    from app.services.scheduling.progression import (
+                        should_auto_schedule_order_of_play,
                     )
 
-                    flash(
-                        f"Tournament started! Brackets generated and Order of Play automatically scheduled ({num_sched} matches assigned to courts).",
-                        "success",
-                    )
+                    if should_auto_schedule_order_of_play(tournament):
+                        sched_result = auto_schedule_tournament(tournament.id)
+                        num_sched = (
+                            sched_result.get("scheduled", 0)
+                            if isinstance(sched_result, dict)
+                            else 0
+                        )
+                        flash(
+                            f"Tournament started! Brackets generated and Order of Play automatically scheduled ({num_sched} matches assigned to courts).",
+                            "success",
+                        )
+                    else:
+                        flash(
+                            "Tournament started! Brackets generated. Order of Play is off by default — generate it anytime from the Order of Play page.",
+                            "success",
+                        )
                     return redirect(url_for("tournament.manage_tournament", slug=slug))
                 else:
                     # Legacy tournament without categories
@@ -1387,18 +1397,26 @@ def manage_tournament(slug):
                         tournament.started_at = now_utc()
                         db.session.commit()
 
-                        # Automatically schedule Order of Play across all courts and days
-                        sched_result = auto_schedule_tournament(tournament.id)
-                        num_sched = (
-                            sched_result.get("scheduled", 0)
-                            if isinstance(sched_result, dict)
-                            else 0
+                        from app.services.scheduling.progression import (
+                            should_auto_schedule_order_of_play,
                         )
 
-                        flash(
-                            f"Tournament started! Bracket generated and Order of Play automatically scheduled ({num_sched} matches assigned to courts).",
-                            "success",
-                        )
+                        if should_auto_schedule_order_of_play(tournament):
+                            sched_result = auto_schedule_tournament(tournament.id)
+                            num_sched = (
+                                sched_result.get("scheduled", 0)
+                                if isinstance(sched_result, dict)
+                                else 0
+                            )
+                            flash(
+                                f"Tournament started! Bracket generated and Order of Play automatically scheduled ({num_sched} matches assigned to courts).",
+                                "success",
+                            )
+                        else:
+                            flash(
+                                "Tournament started! Bracket generated. Order of Play is off by default — generate it anytime from the Order of Play page.",
+                                "success",
+                            )
                         return redirect(url_for("tournament.manage_tournament", slug=slug))
                     else:
                         flash(
@@ -1561,8 +1579,12 @@ def manage_tournament(slug):
 
                 db.session.commit()
 
-                # If tournament is already started, immediately recalculate the Order of Play with new hours
-                if tournament.status == "in_progress":
+                # If tournament is already started and Order of Play is enabled, recalculate with new hours
+                from app.services.scheduling.progression import should_auto_schedule_order_of_play
+
+                if tournament.status == "in_progress" and should_auto_schedule_order_of_play(
+                    tournament
+                ):
                     from app.services.utils.scheduler import auto_schedule_tournament
 
                     auto_schedule_tournament(tournament.id)

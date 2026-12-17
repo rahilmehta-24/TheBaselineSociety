@@ -87,8 +87,8 @@ class Tournament(db.Model):
     schedule_version = db.Column(db.Integer, default=1, nullable=False)
     schedule_published_at = db.Column(db.DateTime, nullable=True)
     order_of_play_mode = db.Column(
-        db.String(20), default="dynamic", nullable=False
-    )  # 'order_of_play', 'manual', 'dynamic'
+        db.String(20), default="manual", nullable=False
+    )  # 'manual' (default, OOP off), 'dynamic', 'order_of_play'
 
     # Relationships
     categories = db.relationship(

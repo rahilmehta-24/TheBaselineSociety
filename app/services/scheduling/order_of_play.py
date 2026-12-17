@@ -106,8 +106,8 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         .all()
     )
 
-    evening_start_str = getattr(tournament, "evening_session_start", None) or "15:00"
-    evening_cutoff = parse_time_str(evening_start_str, default=time(15, 0)) or time(15, 0)
+    evening_start_str = getattr(tournament, "evening_session_start", None) or "16:00"
+    evening_cutoff = parse_time_str(evening_start_str, default=time(16, 0)) or time(16, 0)
 
     summary_rows = (
         db.session.query(
@@ -500,8 +500,8 @@ def get_category_order_of_play(tournament_slug: str, category_id: int) -> dict[s
     category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
 
     evening_cutoff = parse_time_str(
-        getattr(tournament, "evening_session_start", None) or "15:00", default=time(15, 0)
-    ) or time(15, 0)
+        getattr(tournament, "evening_session_start", None) or "16:00", default=time(16, 0)
+    ) or time(16, 0)
     top_matches = (
         Match.query.filter(
             Match.tournament_id == tournament.id,

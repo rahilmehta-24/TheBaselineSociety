@@ -267,12 +267,12 @@
             <div class="form-group" style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px dashed var(--border-color);">
                 <label for="order_of_play_mode" style="font-weight: 600;">Play / Scheduling Mode</label>
                 <select id="order_of_play_mode" name="order_of_play_mode" class="form-select">
-                    <option value="dynamic" selected>Dynamic Order of Play (Default — Future-day matches can start early)</option>
-                    <option value="order_of_play">Order of Play (Strict day-to-day progression lock)</option>
-                    <option value="manual">Manual (Organizer controls courts &amp; match order without day lock)</option>
+                    <option value="manual" selected>Manual / Order of Play Off (Default — Score Anytime)</option>
+                    <option value="dynamic">Dynamic Order of Play (Auto-Schedule, No Next-Day Lock)</option>
+                    <option value="order_of_play">Order of Play (Auto-Schedule + Strict Day Lock)</option>
                 </select>
                 <p class="form-hint" style="margin-top: 0.35rem;">
-                    Dynamic Order of Play lets you start and complete next-day matches on the same day if courts open up early.
+                    Order of Play generation is off by default so matches can be scored anytime during tournament dates. You can generate Order of Play whenever asked.
                 </p>
             </div>
         </div>

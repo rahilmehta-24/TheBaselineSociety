@@ -119,7 +119,9 @@ class DrawExportAdapter:
 
         time_str = ""
         if match.scheduled_time:
-            time_str = match.scheduled_time.strftime("%d/%m %H:%M")
+            from app.services.utils.time_utils import format_datetime_ist
+
+            time_str = f"{format_datetime_ist(match.scheduled_time, '%d %b %H:%M')} IST"
 
         return {
             "id": match.id,
@@ -453,7 +455,9 @@ class DrawExportAdapter:
                 score_text = "—"
             time_parts = []
             if m.scheduled_time:
-                time_parts.append(m.scheduled_time.strftime("%d %b %H:%M"))
+                from app.services.utils.time_utils import format_datetime_ist
+
+                time_parts.append(f"{format_datetime_ist(m.scheduled_time, '%d %b %H:%M')} IST")
             if m.court_name:
                 time_parts.append(m.court_name)
             fixture_rows.append(

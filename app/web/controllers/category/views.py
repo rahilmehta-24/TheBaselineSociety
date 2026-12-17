@@ -1690,11 +1690,14 @@ def start_knockout_stage(slug, category_id):
 
         db.session.commit()
 
-        # Automatically schedule knockout matches so they appear on the Order of Play
+        # Schedule knockout matches only if Order of Play auto-generation is enabled
         try:
-            from app.services.utils.scheduler import auto_schedule_tournament
+            from app.services.scheduling.progression import should_auto_schedule_order_of_play
 
-            auto_schedule_tournament(tournament.id)
+            if should_auto_schedule_order_of_play(tournament):
+                from app.services.utils.scheduler import auto_schedule_tournament
+
+                auto_schedule_tournament(tournament.id)
         except Exception:
             pass
 

@@ -147,9 +147,12 @@ def start_single_category(category, tournament):
     db.session.commit()
 
     try:
-        from app.services.utils.scheduler import auto_schedule_tournament
+        from app.services.scheduling.progression import should_auto_schedule_order_of_play
 
-        auto_schedule_tournament(tournament.id)
+        if should_auto_schedule_order_of_play(tournament):
+            from app.services.utils.scheduler import auto_schedule_tournament
+
+            auto_schedule_tournament(tournament.id)
     except Exception:
         pass
 

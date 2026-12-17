@@ -28,8 +28,14 @@ ACTIVE_LOCKED_STATUSES = ("in_progress",) + DONE_STATUSES
 
 def _is_strict_day_progression_mode(tournament: Tournament | None) -> bool:
     """Return True only when tournament uses strict 'order_of_play' day locking."""
-    mode = (getattr(tournament, "order_of_play_mode", None) or "dynamic").strip().lower()
+    mode = (getattr(tournament, "order_of_play_mode", None) or "manual").strip().lower()
     return mode == "order_of_play"
+
+
+def should_auto_schedule_order_of_play(tournament: Tournament | None) -> bool:
+    """Return True only when Order of Play generation is enabled ('order_of_play' or 'dynamic')."""
+    mode = (getattr(tournament, "order_of_play_mode", None) or "manual").strip().lower()
+    return mode in ("order_of_play", "dynamic")
 
 
 def detect_progression_violations(tournament_id: int) -> list[str]:
@@ -283,23 +289,24 @@ def check_match_progression_allowed(match: Match) -> tuple[bool, str | None]:
                 f"Round {match.round} cannot start until both players are decided from Round {match.round - 1}.",
             )
 
-        earlier_round_pending = (
-            Match.query.filter(
-                Match.category_id == match.category_id,
-                Match.match_type == match.match_type,
-                Match.bracket_type == (match.bracket_type or "main"),
-                Match.parent_match_id.is_(None),
-                Match.round < match.round,
-                Match.status.notin_(DONE_STATUSES),
+        if _is_strict_day_progression_mode(tournament):
+            earlier_round_pending = (
+                Match.query.filter(
+                    Match.category_id == match.category_id,
+                    Match.match_type == match.match_type,
+                    Match.bracket_type == (match.bracket_type or "main"),
+                    Match.parent_match_id.is_(None),
+                    Match.round < match.round,
+                    Match.status.notin_(DONE_STATUSES),
+                )
+                .order_by(Match.round)
+                .first()
             )
-            .order_by(Match.round)
-            .first()
-        )
-        if earlier_round_pending:
-            return (
-                False,
-                f"Round {earlier_round_pending.round} matches in this category must be completed first.",
-            )
+            if earlier_round_pending:
+                return (
+                    False,
+                    f"Round {earlier_round_pending.round} matches in this category must be completed first.",
+                )
 
     return True, None
 
