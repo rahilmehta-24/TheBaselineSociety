@@ -15,6 +15,15 @@
             grid-template-columns: minmax(320px, 1fr) minmax(460px, 1.45fr);
         }
     }
+    input.form-input.seed-input {
+        padding: 0.25rem 0.25rem !important;
+        -moz-appearance: textfield;
+    }
+    input.form-input.seed-input::-webkit-inner-spin-button,
+    input.form-input.seed-input::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
 </style>
 <div class="container" style="max-width: 1200px; margin: 0 auto; padding: 1rem 1.5rem 3rem;">
     <!-- Breadcrumb & Top Bar -->
@@ -247,7 +256,7 @@
                     <table class="participants-table" style="width: 100%; border-collapse: collapse;">
                         <thead>
                             <tr style="border-bottom: 2px solid var(--border-color); background: var(--bg-secondary); text-align: left;">
-                                <th style="padding: 0.6rem 0.65rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 58px;">Seed</th>
+                                <th style="padding: 0.6rem 0.65rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 66px;">Seed</th>
                                 <th style="padding: 0.6rem 0.65rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; min-width: 145px;">Name</th>
                                 <th style="padding: 0.6rem 0.65rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; white-space: nowrap;">Mobile</th>
                                 <th style="padding: 0.6rem 0.65rem; text-align: center; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 68px;">Age</th>
@@ -261,7 +270,7 @@
                             <tr style="border-bottom: 1px solid var(--border-subtle);">
                                 <td style="padding: 0.6rem 0.65rem; font-weight: bold;">
                                     {% if category.status == 'setup' %}
-                                    <input type="number" name="seed_{{ participant.id }}" form="inlineSeedingForm" class="form-input seed-input" value="{{ participant.manual_seed or '' }}" min="1" max="{{ participants|length }}" placeholder="-" style="width: 48px; text-align: center; padding: 0.25rem; font-size: 0.85rem; font-weight: 600;">
+                                    <input type="number" name="seed_{{ participant.id }}" form="inlineSeedingForm" class="form-input seed-input" value="{{ participant.manual_seed or '' }}" min="1" max="{{ participants|length }}" placeholder="-" style="width: 54px; text-align: center; padding: 0.25rem !important; font-size: 0.88rem; font-weight: 600;">
                                     {% else %}
                                         {% if participant.manual_seed or participant.seed %}
                                         <span style="background: rgba(15, 61, 46, 0.08); color: var(--accent-primary-text); padding: 0.15rem 0.45rem; border-radius: var(--radius-sm); font-size: 0.8rem; border: 1px solid rgba(15, 61, 46, 0.25);">
