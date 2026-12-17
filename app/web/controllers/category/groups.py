@@ -200,6 +200,72 @@ def swap_team_groups(slug, category_id):
 
 
 @category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/swap-rr-players", methods=["POST"]
+)
+@login_required
+@role_required("admin", "superadmin")
+def swap_rr_players(slug, category_id):
+    """Swap two players between Round Robin groups or move one player to another group."""
+    from app.services.format_engine.round_robin.logic import (
+        regenerate_round_robin_group_matches,
+    )
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+
+    def _back():
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    mode = (request.form.get("mode") or "swap").strip().lower()
+    if mode == "move":
+        player_id = request.form.get("player_id", type=int)
+        target_group_id = request.form.get("target_group_id", type=int)
+        if not player_id or not target_group_id:
+            flash("Select a player and target group to move.", "error")
+            return _back()
+        p = Participant.query.filter_by(id=player_id, category_id=category.id).first_or_404()
+        target_grp = Group.query.filter_by(id=target_group_id, category_id=category.id).first_or_404()
+        if p.group_id == target_grp.id:
+            flash(f"{p.name} is already in {target_grp.name}.", "info")
+            return _back()
+        affected_gids = [gid for gid in (p.group_id, target_grp.id) if gid]
+        p.group_id = target_grp.id
+        ok, err = regenerate_round_robin_group_matches(category, affected_gids)
+        if not ok:
+            db.session.rollback()
+            flash(err, "error")
+            return _back()
+        db.session.commit()
+        flash(f"Moved {p.name} to {target_grp.name} and updated group fixtures.", "success")
+        return _back()
+
+    player_a_id = request.form.get("player_a_id", type=int)
+    player_b_id = request.form.get("player_b_id", type=int)
+    if not player_a_id or not player_b_id or player_a_id == player_b_id:
+        flash("Select two different players to swap.", "error")
+        return _back()
+
+    pa = Participant.query.filter_by(id=player_a_id, category_id=category.id).first_or_404()
+    pb = Participant.query.filter_by(id=player_b_id, category_id=category.id).first_or_404()
+    if pa.group_id == pb.group_id:
+        flash("Both players are already in the same group.", "info")
+        return _back()
+
+    affected_gids = [gid for gid in (pa.group_id, pb.group_id) if gid]
+    pa.group_id, pb.group_id = pb.group_id, pa.group_id
+    ok, err = regenerate_round_robin_group_matches(category, affected_gids)
+    if not ok:
+        db.session.rollback()
+        flash(err, "error")
+        return _back()
+
+    db.session.commit()
+    flash(f"Swapped {pa.name} and {pb.name} between groups and updated fixtures.", "success")
+    return _back()
+
+
+@category_bp.route(
     "/tournaments/<slug>/categories/<int:category_id>/configure-structure", methods=["POST"]
 )
 @login_required

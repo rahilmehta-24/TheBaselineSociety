@@ -1,6 +1,7 @@
+import random
 import re
 from app.services.format_engine.base import TournamentFormat
-from app.domain.models import Match, Participant, db
+from app.domain.models import Group, Match, Participant, db
 
 
 class RoundRobinFormat(TournamentFormat):
@@ -553,3 +554,144 @@ class RoundRobinFormat(TournamentFormat):
             db.session.commit()
 
         return final_ordered
+
+
+def place_late_entrant_in_round_robin_group(category, participant):
+    """
+    Place a late-entry participant into an existing Round Robin category.
+    - If groups exist: fills the lowest-count group first (randomly among ties,
+      which also picks randomly across all groups when counts are equal).
+    - Generates Round Robin fixtures against existing members of the assigned group
+      (or the single pool if no Group rows exist).
+    Returns (True, group_or_none) if fixtures were created, (False, None) otherwise.
+    """
+    if not category or category.status == "setup":
+        return False, None
+
+    groups = Group.query.filter_by(category_id=category.id).order_by(Group.id).all()
+    if groups:
+        existing_members = (
+            Participant.query.filter(
+                Participant.category_id == category.id,
+                Participant.id != participant.id,
+            ).all()
+        )
+        counts = {g.id: 0 for g in groups}
+        for m_p in existing_members:
+            if m_p.group_id in counts:
+                counts[m_p.group_id] += 1
+
+        max_cap = category.teams_per_group if (category.teams_per_group and category.teams_per_group > 0) else None
+        eligible_groups = [
+            g for g in groups if max_cap is None or counts[g.id] < max_cap
+        ]
+        if not eligible_groups:
+            eligible_groups = list(groups)
+
+        min_count = min(counts[g.id] for g in eligible_groups)
+        lowest_groups = [g for g in eligible_groups if counts[g.id] == min_count]
+        chosen_group = random.choice(lowest_groups)
+        participant.group_id = chosen_group.id
+
+        opponents = [p for p in existing_members if p.group_id == chosen_group.id]
+        target_group_id = chosen_group.id
+    else:
+        chosen_group = None
+        target_group_id = None
+        opponents = Participant.query.filter(
+            Participant.category_id == category.id,
+            Participant.id != participant.id,
+        ).all()
+
+    existing_matches = Match.query.filter_by(
+        category_id=category.id,
+        group_id=target_group_id,
+    ).all()
+    max_num = max((m.match_number or 0 for m in existing_matches), default=0)
+    max_round = max((m.round or 1 for m in existing_matches), default=1)
+    matches_per_pair = category.matches_per_team_pair or 1
+
+    created = 0
+    for it in range(matches_per_pair):
+        for opp in opponents:
+            max_num += 1
+            m_data = {
+                "tournament_id": category.tournament_id,
+                "category_id": category.id,
+                "group_id": target_group_id,
+                "round": max_round + it,
+                "match_number": max_num,
+                "participant1_id": participant.id,
+                "participant2_id": opp.id,
+                "bracket_type": "main",
+                "match_type": "round_robin",
+                "match_stage": "group",
+                "status": "pending",
+            }
+            if category.scoring_format:
+                m_data["scoring_format"] = category.scoring_format
+            if category.points_to_win:
+                m_data["points_to_win"] = category.points_to_win
+            if category.games_per_set:
+                m_data["games_per_set"] = category.games_per_set
+            if category.win_by_margin:
+                m_data["win_by_margin"] = category.win_by_margin
+            if category.score_cap:
+                m_data["score_cap"] = category.score_cap
+            db.session.add(Match(**m_data))
+            created += 1
+
+    db.session.flush()
+    return (created > 0 or chosen_group is not None), chosen_group
+
+
+def regenerate_round_robin_group_matches(category, group_ids: list[int]) -> tuple[bool, str | None]:
+    """
+    Regenerate unplayed Round Robin matches for the given group_ids.
+    Blocks if any match in those groups is already 'in_progress' or 'completed'.
+    """
+    if not group_ids:
+        return True, None
+
+    affected_matches = Match.query.filter(
+        Match.category_id == category.id,
+        Match.group_id.in_(group_ids),
+        Match.match_type.in_(("round_robin", "group_stage")),
+    ).all()
+
+    started = [m for m in affected_matches if m.status in ("in_progress", "completed")]
+    if started:
+        return (
+            False,
+            "Cannot swap or move players once matches in an affected group have started or completed.",
+        )
+
+    for m in affected_matches:
+        db.session.delete(m)
+    db.session.flush()
+
+    matches_per_pair = category.matches_per_team_pair or 1
+    match_type = (
+        "round_robin"
+        if category.format in ("round_robin", "doubles_round_robin")
+        else "group_stage"
+    )
+    for gid in group_ids:
+        members = (
+            Participant.query.filter_by(category_id=category.id, group_id=gid)
+            .order_by(Participant.id)
+            .all()
+        )
+        if len(members) < 2:
+            continue
+        for it in range(matches_per_pair):
+            fixtures = RoundRobinFormat.generate_fixtures_circle_method(members, category=category)
+            round_offset = it * max((f["round"] for f in fixtures), default=0)
+            for f in fixtures:
+                f["group_id"] = gid
+                f["match_type"] = match_type
+                f["round"] = f["round"] + round_offset
+                db.session.add(Match(**f, tournament_id=category.tournament_id))
+
+    db.session.flush()
+    return True, None

@@ -1033,21 +1033,35 @@ def manage_tournament(slug):
                     added_names.append(display_name)
 
                     if target_category:
-                        from app.services.format_engine.single_elimination.logic import (
-                            place_late_entrant_in_bye_slot,
-                        )
-
-                        placed, bye_res = place_late_entrant_in_bye_slot(
-                            target_category.id, participant
-                        )
-                        if placed:
-                            slot_label = getattr(bye_res, "_filled_slot_label", "BYE")
-                            slot_note = "placed in D. slot" if slot_label == "D." else "replaced BYE"
-                            placed_notes.append(
-                                f"{display_name} -> Round 1 Match #{bye_res.match_number} ({slot_note})"
+                        if target_category.format in ("round_robin", "doubles_round_robin"):
+                            from app.services.format_engine.round_robin.logic import (
+                                place_late_entrant_in_round_robin_group,
                             )
-                        elif bye_res == "no_bye":
-                            no_bye_warning = True
+
+                            rr_placed, rr_group = place_late_entrant_in_round_robin_group(
+                                target_category, participant
+                            )
+                            if rr_placed:
+                                grp_label = rr_group.name if rr_group else "Round Robin pool"
+                                placed_notes.append(f"{display_name} -> {grp_label}")
+                        else:
+                            from app.services.format_engine.single_elimination.logic import (
+                                place_late_entrant_in_bye_slot,
+                            )
+
+                            placed, bye_res = place_late_entrant_in_bye_slot(
+                                target_category.id, participant
+                            )
+                            if placed:
+                                slot_label = getattr(bye_res, "_filled_slot_label", "BYE")
+                                slot_note = (
+                                    "placed in D. slot" if slot_label == "D." else "replaced BYE"
+                                )
+                                placed_notes.append(
+                                    f"{display_name} -> Round 1 Match #{bye_res.match_number} ({slot_note})"
+                                )
+                            elif bye_res == "no_bye":
+                                no_bye_warning = True
 
                 db.session.commit()
 

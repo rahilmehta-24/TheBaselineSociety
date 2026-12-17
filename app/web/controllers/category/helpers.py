@@ -59,10 +59,9 @@ def start_single_category(category, tournament):
     participants_list = Participant.query.filter_by(category_id=category.id).all()
     fmt = get_format(category.format)
     if fmt:
-        if (
-            category.format in ["round_robin", "doubles_round_robin"]
-            and category.teams_per_group
-            and category.teams_per_group >= 3
+        if category.format in ["round_robin", "doubles_round_robin"] and (
+            (category.num_groups and category.num_groups >= 2)
+            or (category.teams_per_group and category.teams_per_group >= 3)
         ):
             import math
 

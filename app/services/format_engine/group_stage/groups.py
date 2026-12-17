@@ -175,16 +175,11 @@ class GroupStageStructureMixin:
             return []
         base_size, remainder = divmod(num_participants, num_groups)
         target_sizes = []
-        remaining = num_participants
         for idx in range(num_groups):
-            if teams_per_group:
-                taken = min(remaining, teams_per_group)
-                target_sizes.append(taken)
-                remaining -= taken
-            else:
-                size = base_size + (1 if idx < remainder else 0)
-                target_sizes.append(size)
-                remaining -= size
+            size = base_size + (1 if idx < remainder else 0)
+            if teams_per_group and teams_per_group > 0:
+                size = min(size, teams_per_group)
+            target_sizes.append(size)
         return target_sizes
 
     @classmethod
