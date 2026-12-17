@@ -517,7 +517,7 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         manage_html = t_manage.data.decode("utf-8")
         self.assertIn("Sr. No", manage_html)
         self.assertIn("2 Categories", manage_html)
-        self.assertEqual(manage_html.count("heer@example.com"), 1)
+        self.assertEqual(manage_html.count('title="heer@example.com"'), 1)
         self.assertIn("GIRLS UNDER 12 with SERVE - Knock Out", manage_html)
         self.assertIn(
             "UNDER 12 FEEDING POINT (FULL COURT) - Girls and Boys Mix - Round Robin",
