@@ -458,7 +458,11 @@ def view_category(slug, category_id):
 
     # Get group stage data if applicable
     groups_data = None
-    if category.has_group_stage:
+    rr_has_groups = (
+        category.format in ["round_robin", "doubles_round_robin"]
+        and Group.query.filter_by(category_id=category_id).count() > 0
+    )
+    if category.has_group_stage or rr_has_groups:
         from app.services.format_engine.group_stage.logic import GroupStageFormat
 
         groups = Group.query.filter_by(category_id=category_id).all()
