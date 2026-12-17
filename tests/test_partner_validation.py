@@ -760,9 +760,9 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         res = self.client.get(f"/tournaments/{self.tournament.url_slug}/manage")
         assert res.status_code == 200
         html = res.get_data(as_text=True)
-        assert "Dec 18, 06:00" in html
-        assert "Dec 20, 19:00" in html
-        assert "IST" in html
+        assert "Dec 18 06:00 - 19:00" in html
+        assert "Dec 19 06:00 - 19:00" in html
+        assert "Dec 20 06:00 - 19:00 IST" in html
         assert "Dec 18, 11:30" not in html
 
     def test_setup_preview_bracket_is_deterministic_across_requests(self):
