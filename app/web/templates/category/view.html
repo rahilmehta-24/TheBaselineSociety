@@ -689,7 +689,7 @@
                                 {% elif is_bye_match %}
                                     <span class="match-status-badge badge-pending">— {{ bye_label }}</span>
                                 {% elif match.scheduled_time %}
-                                    <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d/%m/%Y %H:%M') }}">○ {{ match.scheduled_time|ist('%d/%m %H:%M') }}</span>
+                                    <span class="match-status-badge badge-pending" title="{{ match.scheduled_time|ist('%d %b %Y, %H:%M IST') }}">○ {{ match.scheduled_time|ist('%d %b %H:%M') }} IST{% if match.court_name %} &bull; {{ match.court_name }}{% endif %}</span>
                                 {% else %}
                                     <span class="match-status-badge badge-pending">○ To be played</span>
                                 {% endif %}
@@ -1771,7 +1771,7 @@
                                     {{ match.participant2.name if match.participant2 else 'TBD' }}
                                 </td>
                                 <td style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">
-                                    {% if match.scheduled_time %}{{ match.scheduled_time | ist('%d %b, %H:%M') }}{% endif %}{% if match.scheduled_time and match.court_name %} &bull; {% endif %}{% if match.court_name %}{{ match.court_name }}{% endif %}{% if not match.scheduled_time and not match.court_name %}—{% endif %}
+                                    {% if match.scheduled_time %}{{ match.scheduled_time | ist('%d %b %H:%M') }} IST{% endif %}{% if match.scheduled_time and match.court_name %} &bull; {% endif %}{% if match.court_name %}{{ match.court_name }}{% endif %}{% if not match.scheduled_time and not match.court_name %}—{% endif %}
                                 </td>
                                 <td style="text-align: center; white-space: nowrap;">
                                     {% if match.status == 'completed' %}
@@ -2321,7 +2321,7 @@
                         </td>
                         <td style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">
                             {% if match.scheduled_time %}
-                                {{ match.scheduled_time|ist('%d/%m/%Y %H:%M') }}{% if match.court_name %} &bull; {{ match.court_name }}{% endif %}
+                                {{ match.scheduled_time|ist('%d %b %H:%M') }} IST{% if match.court_name %} &bull; {{ match.court_name }}{% endif %}
                             {% elif match.court_name %}
                                 {{ match.court_name }}
                             {% else %}

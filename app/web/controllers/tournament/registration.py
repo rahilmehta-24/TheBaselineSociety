@@ -136,6 +136,9 @@ def register_for_tournament(slug):
         return redirect(url_for("tournament.view_tournament", slug=slug, view="bracket"))
 
     categories = Category.query.filter_by(tournament_id=tournament.id).all()
+    if categories and not any(getattr(c, "is_registration_open", True) for c in categories):
+        flash("Registration is currently closed for all categories in this tournament.", "warning")
+        return redirect(url_for("tournament.view_tournament", slug=slug, view="bracket"))
     registered_academies = (
         Academy.query.filter_by(status="ACTIVE").order_by(Academy.name.asc()).all()
     )

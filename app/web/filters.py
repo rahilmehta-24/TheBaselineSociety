@@ -12,6 +12,45 @@ def register_template_filters(app) -> None:
     def to_ist_filter(dt, format_str="%d %b %Y, %H:%M"):
         return format_datetime_ist(dt, format_str)
 
+    @app.template_filter("category_daily_schedule")
+    def category_daily_schedule_filter(category):
+        """Format per-day category windows as 'Dec 19 06:00 - 11:30, Dec 20 06:00 - 11:30 IST'."""
+        import json
+        from datetime import date, timedelta
+
+        if not category:
+            return ""
+
+        parts = []
+        raw_ds = getattr(category, "daily_schedule", None)
+        if raw_ds:
+            try:
+                ds_map = json.loads(raw_ds) if isinstance(raw_ds, str) else raw_ds
+            except Exception:
+                ds_map = {}
+            if isinstance(ds_map, dict) and ds_map:
+                for d_str in sorted(ds_map.keys()):
+                    win = ds_map.get(d_str) or {}
+                    try:
+                        d_obj = date.fromisoformat(str(d_str).strip())
+                        d_label = d_obj.strftime("%b %d")
+                    except Exception:
+                        d_label = str(d_str)
+                    st = str(win.get("start") or getattr(category, "start_time", None) or "09:00").strip()
+                    et = str(win.get("end") or getattr(category, "end_time", None) or "19:00").strip()
+                    parts.append(f"{d_label} {st} - {et}")
+
+        if not parts and getattr(category, "start_date", None):
+            cur = category.start_date
+            end_d = getattr(category, "end_date", None) or cur
+            st = str(getattr(category, "start_time", None) or "09:00").strip()
+            et = str(getattr(category, "end_time", None) or "19:00").strip()
+            while cur <= end_d:
+                parts.append(f"{cur.strftime('%b %d')} {st} - {et}")
+                cur += timedelta(days=1)
+
+        return f"{', '.join(parts)} IST" if parts else ""
+
     @app.template_filter("format_tennis_score")
     def format_tennis_score(score_str):
         if not score_str:

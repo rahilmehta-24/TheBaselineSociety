@@ -133,9 +133,9 @@ class OrderOfPlayModesTestCase(unittest.TestCase):
         db.session.commit()
         return t, day1_match, day2_match, round2_undecided
 
-    def test_default_mode_is_dynamic_and_allows_next_day_match(self):
+    def test_default_mode_is_manual_and_allows_next_day_and_decided_r2_match(self):
         t, _d1, d2, r2 = self._create_two_day_fixture(mode=None)
-        self.assertEqual(t.order_of_play_mode, "dynamic")
+        self.assertEqual(t.order_of_play_mode, "manual")
 
         allowed, err = check_match_progression_allowed(d2)
         self.assertTrue(allowed)
@@ -145,6 +145,15 @@ class OrderOfPlayModesTestCase(unittest.TestCase):
         r2_allowed, r2_err = check_match_progression_allowed(r2)
         self.assertFalse(r2_allowed)
         self.assertIsNotNone(r2_err)
+
+        # Once Round 2 players are decided, scoring is unlocked even while Round 1 has pending matches
+        players = Participant.query.filter_by(tournament_id=t.id).all()
+        r2.participant1_id = players[0].id
+        r2.participant2_id = players[2].id
+        db.session.commit()
+        r2_decided_allowed, r2_decided_err = check_match_progression_allowed(r2)
+        self.assertTrue(r2_decided_allowed)
+        self.assertIsNone(r2_decided_err)
 
     def test_manual_mode_allows_next_day_match(self):
         t, _d1, d2, _r2 = self._create_two_day_fixture(mode="manual")
@@ -186,7 +195,38 @@ class OrderOfPlayModesTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 302)
         t = Tournament.query.filter_by(name="Dynamic Default Cup").first()
         self.assertIsNotNone(t)
-        self.assertEqual(t.order_of_play_mode, "dynamic")
+        self.assertEqual(t.order_of_play_mode, "manual")
+
+        # Starting a category in default 'manual' mode must NOT auto-generate Order of Play
+        cat = Category(
+            tournament_id=t.id,
+            name="Singles OOP Off",
+            format="single_elimination",
+            status="setup",
+        )
+        db.session.add(cat)
+        db.session.flush()
+        for i in range(4):
+            db.session.add(Participant(tournament_id=t.id, category_id=cat.id, name=f"P{i}"))
+        db.session.commit()
+
+        self.client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/manage",
+            data={"action": "start_category"},
+            follow_redirects=False,
+        )
+        unscheduled = Match.query.filter_by(category_id=cat.id, round=1).all()
+        self.assertTrue(len(unscheduled) > 0)
+        self.assertTrue(all(m.scheduled_time is None for m in unscheduled))
+
+        # Explicitly requesting Order of Play via reschedule_all schedules the matches
+        self.client.post(
+            f"/t/{t.url_slug}/order-of-play",
+            data={"action": "reschedule_all"},
+            follow_redirects=False,
+        )
+        scheduled_after = Match.query.filter_by(category_id=cat.id, round=1).all()
+        self.assertTrue(all(m.scheduled_time is not None for m in scheduled_after))
 
         # Switch to order_of_play via Manage Tournament schedule settings
         resp_manage = self.client.post(

@@ -122,8 +122,8 @@ def auto_schedule_tournament(
         else 15
     )
     evening_start_time = parse_time_str(
-        getattr(tournament, "evening_session_start", "15:00"), default=time(15, 0)
-    ) or time(15, 0)
+        getattr(tournament, "evening_session_start", "16:00"), default=time(16, 0)
+    ) or time(16, 0)
     default_max_daily = tournament.max_matches_per_player_day
 
     # 3. Validate Category Hard Windows & Championship Final-Day Feasibility

@@ -87,8 +87,8 @@ class Tournament(db.Model):
     schedule_version = db.Column(db.Integer, default=1, nullable=False)
     schedule_published_at = db.Column(db.DateTime, nullable=True)
     order_of_play_mode = db.Column(
-        db.String(20), default="dynamic", nullable=False
-    )  # 'order_of_play', 'manual', 'dynamic'
+        db.String(20), default="manual", nullable=False
+    )  # 'manual' (default, OOP off), 'dynamic', 'order_of_play'
 
     # Relationships
     categories = db.relationship(
@@ -135,6 +135,30 @@ class Tournament(db.Model):
                     _add_person(r.player2_id, r.partner_mobile, r.partner_name)
 
         return len(seen_keys)
+
+    @property
+    def is_registration_currently_open(self) -> bool:
+        """Return True only when tournament registration is open, within deadline, and has an open category."""
+        reg_status = (getattr(self, "registration_status", None) or "").upper()
+        if self.status == "completed" or reg_status == "CLOSED":
+            return False
+        if reg_status != "OPEN" and self.status != "registration":
+            return False
+
+        now = now_utc()
+        if (
+            reg_status != "OPEN"
+            and self.registration_opens_at is not None
+            and now < self.registration_opens_at
+        ):
+            return False
+        if self.registration_closes_at is not None and now > self.registration_closes_at:
+            return False
+        if self.categories and not any(
+            getattr(c, "is_registration_open", True) for c in self.categories
+        ):
+            return False
+        return True
 
     @validates("name")
     def _validate_name(self, _key, value):

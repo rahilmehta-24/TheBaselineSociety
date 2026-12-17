@@ -671,6 +671,8 @@ class SchedulerV9TestCase(unittest.TestCase):
         t = self._new_tournament(
             "v9-t89", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
         )
+        t.order_of_play_mode = "order_of_play"
+        db.session.flush()
         cat = self._new_cat(t, "Singles")
         ps = self._new_players(t, cat, 4)
         r1 = Match(
@@ -1030,7 +1032,7 @@ class SchedulerV9TestCase(unittest.TestCase):
             match_number=2,
             match_type="knockout",
             scheduled_date=date(2026, 7, 10),
-            scheduled_time=datetime(2026, 7, 10, 15, 30),
+            scheduled_time=datetime(2026, 7, 10, 16, 30),
             court_name="Court 1",
         )
         db.session.add_all([m_day, m_eve])

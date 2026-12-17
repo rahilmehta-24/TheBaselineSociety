@@ -1073,11 +1073,11 @@
       <form method="POST" style="display: inline-flex; align-items: center; gap: 6px; margin: 0;">
         <input type="hidden" name="action" value="set_order_of_play_mode">
         <input type="hidden" name="active_date" value="{{ active_date.strftime('%Y-%m-%d') if active_date else '' }}">
-        {% set current_oop_mode = tournament.order_of_play_mode or 'dynamic' %}
+        {% set current_oop_mode = tournament.order_of_play_mode or 'manual' %}
         <select name="order_of_play_mode" onchange="this.form.submit()" class="form-select" style="font-size: 0.8rem; padding: 0.32rem 0.65rem; min-height: 32px; border-radius: var(--radius-sm);" title="Play / Scheduling Mode">
+          <option value="manual" {% if current_oop_mode == 'manual' %}selected{% endif %}>Mode: Manual / OOP Off (Default)</option>
           <option value="dynamic" {% if current_oop_mode == 'dynamic' %}selected{% endif %}>Mode: Dynamic Order of Play</option>
           <option value="order_of_play" {% if current_oop_mode == 'order_of_play' %}selected{% endif %}>Mode: Order of Play (Day Lock)</option>
-          <option value="manual" {% if current_oop_mode == 'manual' %}selected{% endif %}>Mode: Manual</option>
         </select>
       </form>
 

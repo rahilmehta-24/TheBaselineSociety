@@ -197,11 +197,9 @@
                                 <div style="display: flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs" style="color: var(--accent-secondary);"><use href="#icon-credit-card"></use></svg> <strong>{% if category.entry_fee > 0 %}₹{{ category.entry_fee }}{% else %}Free{% endif %}</strong></div>
                                 <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
                                     <svg class="icon icon-xs" style="color: var(--court-green); flex-shrink: 0;"><use href="#icon-clock"></use></svg>
-                                    {% set cat_start_str = category.start_date_time.strftime('%b %d, %H:%M') if category.start_date_time else (category.start_date.strftime('%b %d') ~ ', ' ~ (category.start_time or '09:00') if category.start_date else none) %}
-                                    {% set cat_end_date = category.end_date or category.start_date %}
-                                    {% set cat_end_str = (cat_end_date.strftime('%b %d') ~ ', ' ~ (category.end_time or '19:00')) if cat_end_date else none %}
-                                    {% if cat_start_str %}
-                                    <span><strong>{{ cat_start_str }}</strong>{% if cat_end_str %} &ndash; <strong>{{ cat_end_str }}</strong>{% endif %} <span style="color: var(--text-muted); font-size: 0.75rem;">IST</span></span>
+                                    {% set cat_sched_str = category|category_daily_schedule %}
+                                    {% if cat_sched_str %}
+                                    <span><strong>{{ cat_sched_str }}</strong></span>
                                     {% else %}
                                     <strong>Auto</strong>
                                     {% endif %}
@@ -359,11 +357,11 @@
                             </div>
                             <div>
                                 <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block;">Play / Scheduling Mode</label>
-                                {% set current_oop_mode = tournament.order_of_play_mode or 'dynamic' %}
+                                {% set current_oop_mode = tournament.order_of_play_mode or 'manual' %}
                                 <select name="order_of_play_mode" class="form-select" style="width: 100%; padding: 0.45rem;">
-                                    <option value="dynamic" {% if current_oop_mode == 'dynamic' %}selected{% endif %}>Dynamic Order of Play (Default)</option>
+                                    <option value="manual" {% if current_oop_mode == 'manual' %}selected{% endif %}>Manual / OOP Off (Default — Score Anytime)</option>
+                                    <option value="dynamic" {% if current_oop_mode == 'dynamic' %}selected{% endif %}>Dynamic Order of Play (No Day Lock)</option>
                                     <option value="order_of_play" {% if current_oop_mode == 'order_of_play' %}selected{% endif %}>Order of Play (Strict Day Lock)</option>
-                                    <option value="manual" {% if current_oop_mode == 'manual' %}selected{% endif %}>Manual (No Day Lock)</option>
                                 </select>
                             </div>
                         </div>
