@@ -86,6 +86,9 @@ class Tournament(db.Model):
     blackout_periods_json = db.Column(db.Text, nullable=True)
     schedule_version = db.Column(db.Integer, default=1, nullable=False)
     schedule_published_at = db.Column(db.DateTime, nullable=True)
+    order_of_play_mode = db.Column(
+        db.String(20), default="dynamic", nullable=False
+    )  # 'order_of_play', 'manual', 'dynamic'
 
     # Relationships
     categories = db.relationship(

@@ -26,11 +26,18 @@ DONE_STATUSES = ("completed", "walkover", "retired", "bye", "cancelled")
 ACTIVE_LOCKED_STATUSES = ("in_progress",) + DONE_STATUSES
 
 
+def _is_strict_day_progression_mode(tournament: Tournament | None) -> bool:
+    """Return True only when tournament uses strict 'order_of_play' day locking."""
+    mode = (getattr(tournament, "order_of_play_mode", None) or "dynamic").strip().lower()
+    return mode == "order_of_play"
+
+
 def detect_progression_violations(tournament_id: int) -> list[str]:
     """
     Read-only inspection of day-to-day, league-to-knockout, and scoped round violations.
     Never modifies any database rows.
     """
+    tournament = db.session.get(Tournament, tournament_id)
     all_matches = (
         Match.query.filter_by(tournament_id=tournament_id)
         .filter(Match.parent_match_id.is_(None))
@@ -43,7 +50,7 @@ def detect_progression_violations(tournament_id: int) -> list[str]:
     violations: list[str] = []
     scheduled = [m for m in all_matches if m.scheduled_time is not None]
     unique_dates = sorted({m.scheduled_time.date() for m in scheduled})
-    if len(unique_dates) > 1:
+    if _is_strict_day_progression_mode(tournament) and len(unique_dates) > 1:
         first_incomplete_date = None
         for d in unique_dates:
             if any(
@@ -157,7 +164,7 @@ def enforce_order_of_play_day_progression(tournament_id: int, confirm: bool = Fa
 
     scheduled = [m for m in all_matches if m.scheduled_time is not None]
     unique_dates = sorted({m.scheduled_time.date() for m in scheduled})
-    if len(unique_dates) > 1:
+    if _is_strict_day_progression_mode(tournament) and len(unique_dates) > 1:
         first_incomplete = next(
             (
                 d
@@ -228,7 +235,14 @@ def check_match_progression_allowed(match: Match) -> tuple[bool, str | None]:
     if not match:
         return True, None
 
-    if match.scheduled_time and match.tournament_id:
+    tournament = match.tournament or (
+        db.session.get(Tournament, match.tournament_id) if match.tournament_id else None
+    )
+    if (
+        match.scheduled_time
+        and match.tournament_id
+        and _is_strict_day_progression_mode(tournament)
+    ):
         match_date = match.scheduled_time.date()
         earlier_day_pending = (
             Match.query.filter(

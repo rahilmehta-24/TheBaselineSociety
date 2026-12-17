@@ -665,7 +665,28 @@ def order_of_play(slug):
             flash("Unauthorized to manage schedule.", "error")
             return redirect(url_for("tournament.order_of_play", slug=slug))
 
-        if action == "reschedule_all":
+        if action == "set_order_of_play_mode":
+            new_mode = (request.form.get("order_of_play_mode") or "").strip().lower()
+            if new_mode in ("order_of_play", "manual", "dynamic"):
+                tournament.order_of_play_mode = new_mode
+                db.session.commit()
+                mode_labels = {
+                    "dynamic": "Dynamic Order of Play",
+                    "order_of_play": "Order of Play (Strict Day Lock)",
+                    "manual": "Manual",
+                }
+                flash(f"Play mode updated to {mode_labels[new_mode]}.", "success")
+            else:
+                flash("Invalid play mode selected.", "error")
+            return redirect(
+                url_for(
+                    "tournament.order_of_play",
+                    slug=slug,
+                    date=request.form.get("active_date") or "",
+                )
+            )
+
+        elif action == "reschedule_all":
             res = auto_schedule_tournament(tournament.id)
             hard_failures = res.get("hard_failures") or []
             opt_warnings = res.get("opt_warnings") or []

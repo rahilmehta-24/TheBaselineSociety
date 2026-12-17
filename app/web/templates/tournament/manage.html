@@ -349,6 +349,15 @@
                                 <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block;">Max Matches / Day</label>
                                 <input type="number" name="max_matches_per_player_day" min="1" max="20" class="form-input" value="{{ tournament.max_matches_per_player_day if tournament.max_matches_per_player_day is not none else '' }}" placeholder="Unlimited" style="width: 100%; padding: 0.45rem;">
                             </div>
+                            <div>
+                                <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block;">Play / Scheduling Mode</label>
+                                {% set current_oop_mode = tournament.order_of_play_mode or 'dynamic' %}
+                                <select name="order_of_play_mode" class="form-select" style="width: 100%; padding: 0.45rem;">
+                                    <option value="dynamic" {% if current_oop_mode == 'dynamic' %}selected{% endif %}>Dynamic Order of Play (Default)</option>
+                                    <option value="order_of_play" {% if current_oop_mode == 'order_of_play' %}selected{% endif %}>Order of Play (Strict Day Lock)</option>
+                                    <option value="manual" {% if current_oop_mode == 'manual' %}selected{% endif %}>Manual (No Day Lock)</option>
+                                </select>
+                            </div>
                         </div>
 
                         <div style="display: flex; justify-content: flex-end;">
