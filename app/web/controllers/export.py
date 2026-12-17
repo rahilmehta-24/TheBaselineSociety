@@ -189,6 +189,80 @@ def export_category_pdf(slug, category_id):
     return make_pdf_response(pdf_buffer.getvalue(), filename)
 
 
+@export_bp.route("/tournaments/<slug>/export_all_draws_pdf", methods=["GET", "POST"])
+@export_bp.route("/t/<slug>/export_all_draws_pdf", methods=["GET", "POST"])
+def export_all_draws_pdf(slug):
+    """Export one or more category draw PDFs combined into a single downloadable PDF."""
+    import io
+    from pypdf import PdfReader, PdfWriter
+
+    slug = slug.strip()
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    current_user = get_current_user()
+    if (
+        not current_user
+        or current_user.role not in ("admin", "superadmin")
+        or (current_user.role != "superadmin" and tournament.user_id != current_user.id)
+    ):
+        abort(403)
+
+    raw_ids = (
+        request.form.getlist("category_ids")
+        if request.method == "POST"
+        else request.args.getlist("category_ids")
+    )
+    selected_ids = {int(cid) for cid in raw_ids if str(cid).isdigit()}
+
+    eligible_cats = []
+    for cat in tournament.categories:
+        if cat.status == "setup":
+            continue
+        if selected_ids and cat.id not in selected_ids:
+            continue
+        has_matches = (
+            Match.query.filter(
+                Match.category_id == cat.id,
+                Match.parent_match_id.is_(None),
+            ).count()
+            > 0
+        )
+        if has_matches:
+            eligible_cats.append(cat)
+
+    if not eligible_cats:
+        flash("No generated brackets available to export.", "warning")
+        return redirect(url_for("tournament.manage_tournament", slug=slug))
+
+    writer = PdfWriter()
+    exported_cats = []
+    for cat in eligible_cats:
+        try:
+            draw_data = DrawExportAdapter.adapt(tournament, cat)
+            pdf_buf = DrawPdfService.render_draw_pdf(draw_data)
+            reader = PdfReader(io.BytesIO(pdf_buf.getvalue()))
+            for page in reader.pages:
+                writer.add_page(page)
+            exported_cats.append(cat)
+        except Exception as exc:
+            logger.error("Error exporting category %s in bulk PDF: %s", cat.id, exc, exc_info=True)
+
+    if not exported_cats:
+        flash("Could not generate PDFs for the selected brackets.", "danger")
+        return redirect(url_for("tournament.manage_tournament", slug=slug))
+
+    out = io.BytesIO()
+    writer.write(out)
+    out.seek(0)
+
+    t_part = tournament.name or f"Tournament-{tournament.id}"
+    if len(exported_cats) == 1:
+        filename = _build_pdf_filename(t_part, exported_cats[0].name or "Category", "Draw")
+    else:
+        filename = _build_pdf_filename(t_part, "All", "Brackets")
+
+    return make_pdf_response(out.getvalue(), filename)
+
+
 @export_bp.route("/t/<slug>/order-of-play/export_pdf")
 @export_bp.route("/tournaments/<slug>/order-of-play/export_pdf")
 def export_order_of_play_pdf(slug):

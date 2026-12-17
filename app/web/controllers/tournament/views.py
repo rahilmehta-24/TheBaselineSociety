@@ -1340,6 +1340,46 @@ def manage_tournament(slug):
                 )
                 return redirect(url_for("tournament.manage_tournament", slug=slug) + "#settings")
 
+            elif action == "generate_selected_brackets":
+                raw_ids = request.form.getlist("category_ids")
+                selected_ids = {int(cid) for cid in raw_ids if str(cid).isdigit()}
+                setup_cats = [
+                    c
+                    for c in tournament.categories
+                    if c.status == "setup" and len(c.participants or []) >= 2
+                ]
+                targets = (
+                    [c for c in setup_cats if c.id in selected_ids]
+                    if selected_ids
+                    else setup_cats
+                )
+                if not targets:
+                    flash("No eligible setup categories with at least 2 entrants selected.", "warning")
+                    return redirect(url_for("tournament.manage_tournament", slug=slug))
+
+                if tournament.status in ("setup", "registration"):
+                    tournament.status = "in_progress"
+                    tournament.registration_status = "CLOSED"
+                    tournament.started_at = now_utc()
+                    db.session.commit()
+
+                from app.web.controllers.category import start_single_category
+
+                generated_names = []
+                for cat in targets:
+                    try:
+                        start_single_category(cat, tournament)
+                        generated_names.append(cat.name)
+                    except Exception as exc:
+                        flash(f"Could not generate '{cat.name}': {exc}", "warning")
+
+                if generated_names:
+                    flash(
+                        f"Generated live brackets for {len(generated_names)} category(ies): {', '.join(generated_names)}.",
+                        "success",
+                    )
+                return redirect(url_for("tournament.manage_tournament", slug=slug))
+
             elif action == "start_tournament":
                 if tournament.status not in ["setup", "registration"]:
                     flash("Tournament is already started.", "warning")
