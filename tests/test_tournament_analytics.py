@@ -383,3 +383,83 @@ class TournamentAnalyticsTestCase(unittest.TestCase):
         )
         self.assertEqual(TournamentExpense.query.count(), 0)
         self.assertEqual(TournamentSponsor.query.count(), 0)
+
+    def test_cash_paid_and_payment_pending_breakdown(self):
+        """Verify approved cash-pending registrations and manual cash-pending participants are included in Payment Pending."""
+        p_cash_paid = Player(name="Cash Paid", gender="Male", age_category="Open")
+        p_cash_app_pend = Player(name="Cash Approved Pending", gender="Male", age_category="Open")
+        p_cash_manual_pend = Player(name="Cash Manual Pending", gender="Male", age_category="Open")
+        p_reg_pend = Player(name="Online Awaiting Approval", gender="Male", age_category="Open")
+        db.session.add_all([p_cash_paid, p_cash_app_pend, p_cash_manual_pend, p_reg_pend])
+        db.session.flush()
+
+        # 1. Approved + Cash Paid (₹600)
+        db.session.add(
+            Registration(
+                tournament_id=self.tournament.id,
+                category_id=self.cat_singles.id,
+                user_id=self.org.id,
+                player_id=p_cash_paid.id,
+                status="approved",
+                payment_status="paid",
+                payment_method="cash",
+                amount_due=600.0,
+            )
+        )
+        # 2. Approved + Cash Pending (₹600)
+        db.session.add(
+            Registration(
+                tournament_id=self.tournament.id,
+                category_id=self.cat_singles.id,
+                user_id=self.org.id,
+                player_id=p_cash_app_pend.id,
+                status="approved",
+                payment_status="pending",
+                payment_method="cash",
+                amount_due=600.0,
+            )
+        )
+        # 3. Pending Registration (Online ₹600)
+        db.session.add(
+            Registration(
+                tournament_id=self.tournament.id,
+                category_id=self.cat_singles.id,
+                user_id=self.org.id,
+                player_id=p_reg_pend.id,
+                status="pending",
+                payment_status="pending",
+                payment_method="online",
+                amount_due=600.0,
+            )
+        )
+        # 4. Manual Participant with Cash Pending (₹600, no Registration row)
+        db.session.add(
+            Participant(
+                tournament_id=self.tournament.id,
+                category_id=self.cat_singles.id,
+                player_id=p_cash_manual_pend.id,
+                name="Cash Manual Pending",
+                payment_status="pending",
+                payment_method="cash",
+            )
+        )
+        db.session.commit()
+
+        data = get_tournament_analytics_dashboard(self.tournament)
+        pnl = data["pnl"]
+        self.assertEqual(pnl["cash_revenue"], 600.0)
+        self.assertEqual(pnl["cash_paid_count"], 1)
+        self.assertEqual(pnl["pending_receivables"], 1800.0)
+        self.assertEqual(pnl["cash_pending_receivables"], 1200.0)
+        self.assertEqual(pnl["cash_pending_count"], 2)
+        self.assertEqual(pnl["approval_pending_count"], 1)
+        self.assertEqual(pnl["pending_count"], 3)
+
+        self._login_organizer()
+        res = self.client.get(f"/tournaments/{self.tournament.url_slug}/manage")
+        self.assertEqual(res.status_code, 200)
+        html = res.get_data(as_text=True)
+        self.assertIn("Cash Amount Paid", html)
+        self.assertIn("Payment Pending", html)
+        self.assertIn("1 cash paid", html)
+        self.assertIn("₹1,200 Cash Pending (2)", html)

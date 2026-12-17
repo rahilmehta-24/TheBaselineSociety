@@ -1406,7 +1406,7 @@
                 <style>
                 .analytics-kpi-grid {
                     display: grid;
-                    grid-template-columns: repeat(5, 1fr);
+                    grid-template-columns: repeat(3, 1fr);
                     gap: 0.85rem;
                     margin-bottom: 1.15rem;
                 }
@@ -1523,7 +1523,7 @@
                     </div>
                 </div>
 
-                <!-- 1. EXECUTIVE FINANCIAL KPIS (5 CARDS) -->
+                <!-- 1. EXECUTIVE FINANCIAL KPIS (6 CARDS) -->
                 <div class="analytics-kpi-grid">
                     <div class="analytics-kpi-card kpi-revenue">
                         <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Player Entry Revenue</div>
@@ -1531,6 +1531,14 @@
                         <div style="font-size: 0.73rem; color: var(--text-secondary);">
                             <span style="background: rgba(5, 150, 105, 0.12); color: #065F46; padding: 1px 6px; border-radius: 4px; font-weight: 600;">₹{{ '{:,.0f}'.format(analytics.pnl.online_revenue) }} UPI</span>
                             &bull; ₹{{ '{:,.0f}'.format(analytics.pnl.cash_revenue) }} Cash
+                        </div>
+                    </div>
+
+                    <div class="analytics-kpi-card kpi-revenue">
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Cash Amount Paid</div>
+                        <div class="analytics-kpi-val tabular-nums" style="color: #065F46;">₹{{ '{:,.0f}'.format(analytics.pnl.cash_revenue) }}</div>
+                        <div style="font-size: 0.73rem; color: var(--text-secondary);">
+                            <span style="background: rgba(5, 150, 105, 0.12); color: #065F46; padding: 1px 6px; border-radius: 4px; font-weight: 600;">{{ analytics.pnl.cash_paid_count }} cash paid</span>
                         </div>
                     </div>
 
@@ -1564,12 +1572,13 @@
                     </div>
 
                     <div class="analytics-kpi-card kpi-pending">
-                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Pending Receivables</div>
+                        <div style="font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted);">Payment Pending</div>
                         <div class="analytics-kpi-val tabular-nums" style="color: #D97706;">₹{{ '{:,.0f}'.format(analytics.pnl.pending_receivables) }}</div>
-                        <div style="font-size: 0.73rem;">
+                        <div style="font-size: 0.73rem; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 0.3rem; align-items: center;">
                             <span style="background: rgba(217, 119, 6, 0.12); color: #B45309; padding: 1px 6px; border-radius: 4px; font-weight: 600;">
-                                {{ analytics.pnl.pending_count }} pending verification
+                                ₹{{ '{:,.0f}'.format(analytics.pnl.cash_pending_receivables) }} Cash Pending ({{ analytics.pnl.cash_pending_count }})
                             </span>
+                            <span>&bull; {{ analytics.pnl.approval_pending_count }} awaiting approval</span>
                         </div>
                     </div>
                 </div>
