@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import date, time
 from typing import Any
 
-from app.domain.models import Category, Match, Tournament
+from app.domain.models import Category, Match, Tournament, db
 from app.services.scheduling.common import get_court_names_list, parse_time_str
 from app.services.scheduling.progression import _get_category_days
 
@@ -50,12 +50,41 @@ def resolve_match_stage_key(match: Match) -> str:
     return "knockout"
 
 
+def resolve_knockout_half_key(match: Match, max_round: int | None = None) -> str | None:
+    """Return 'knockout_top_half' or 'knockout_bottom_half' for Round 1 knockout matches."""
+    if match.match_type != "knockout" or (match.bracket_type or "main") == "third_place":
+        return None
+    if (match.round or 0) != 1:
+        return None
+
+    if max_round is None and match.category_id:
+        max_round = (
+            db.session.query(db.func.max(Match.round))
+            .filter(
+                Match.category_id == match.category_id,
+                Match.match_type == "knockout",
+                Match.bracket_type == (match.bracket_type or "main"),
+                Match.parent_match_id.is_(None),
+            )
+            .scalar()
+        )
+    if not max_round or max_round < 2:
+        return None
+
+    matches_in_round = 2 ** (max_round - 1)
+    half_cutoff = matches_in_round // 2
+    if (match.match_number or 1) <= half_cutoff:
+        return "knockout_top_half"
+    return "knockout_bottom_half"
+
+
 def get_match_scheduling_window(
     match: Match,
     category: Category | None,
     tournament: Tournament,
     tournament_days: list[date] | None = None,
     default_courts: list[str] | None = None,
+    max_round: int | None = None,
 ) -> SchedulingWindow:
     """
     Resolve Tournament -> Category -> Stage -> Match scheduling window.
@@ -131,8 +160,15 @@ def get_match_scheduling_window(
     # Optional Stage-level window override
     if category and getattr(category, "stage_windows_json", None):
         sw_map = _parse_json_safe(category.stage_windows_json, {})
+        half_key = resolve_knockout_half_key(match, max_round=max_round)
         stage_key = resolve_match_stage_key(match)
-        sw = sw_map.get(stage_key) if isinstance(sw_map, dict) else None
+        sw = None
+        if isinstance(sw_map, dict):
+            if half_key and isinstance(sw_map.get(half_key), dict):
+                sw = sw_map.get(half_key)
+                stage_key = half_key
+            else:
+                sw = sw_map.get(stage_key)
         if isinstance(sw, dict):
             s_start_d = (
                 date.fromisoformat(sw["start_date"])

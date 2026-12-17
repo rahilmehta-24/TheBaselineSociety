@@ -528,8 +528,14 @@ def auto_schedule_tournament(
         if cat and not cat_days_cache.get(cat.id):
             continue
 
+        sk = (match.category_id, match.match_type, match.bracket_type or "main")
         win = get_match_scheduling_window(
-            match, cat, tournament, tournament_days=tournament_days, default_courts=courts
+            match,
+            cat,
+            tournament,
+            tournament_days=tournament_days,
+            default_courts=courts,
+            max_round=max_rounds_by_scope.get(sk),
         )
         if win.error:
             match.unscheduled_reason = win.error
@@ -819,6 +825,10 @@ def auto_schedule_tournament(
                             daily_schedules[current_day]["start"],
                             daily_schedules[current_day]["end"],
                         )
+                        if win.daily_start:
+                            eff_s = max(eff_s, win.daily_start)
+                        if win.daily_end:
+                            eff_e = min(eff_e, win.daily_end)
                         if eff_s >= eff_e or earliest_time.date() > current_day:
                             continue
                         day_start_dt = datetime.combine(current_day, eff_s)
@@ -940,6 +950,10 @@ def auto_schedule_tournament(
                 daily_schedules[current_day]["start"],
                 daily_schedules[current_day]["end"],
             )
+            if win.daily_start:
+                eff_s = max(eff_s, win.daily_start)
+            if win.daily_end:
+                eff_e = min(eff_e, win.daily_end)
             if eff_s >= eff_e:
                 continue
             day_start_dt = datetime.combine(current_day, eff_s)

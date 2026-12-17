@@ -552,6 +552,43 @@
                             <!-- Injected by JavaScript -->
                         </div>
                     </div>
+
+                    {% if category.format in ['single_elimination', 'doubles_elimination', 'group_stage', 'team_doubles_championship'] or (category.format in ['round_robin', 'doubles_round_robin'] and category.qualifiers_per_group and category.qualifiers_per_group > 0) %}
+                    <div style="border-top: 1px dashed var(--border-color); padding-top: 0.75rem; margin-top: 0.5rem;">
+                        <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">Round 1 Knockout Half Timings (Optional)</div>
+                        <p style="font-size: 0.75rem; color: var(--text-muted); margin: 0 0 0.6rem 0;">
+                            Set separate Round 1 start/end windows for the Top Half and Bottom Half of the knockout draw.
+                        </p>
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
+                            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
+                                <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Top Half (Round 1)</div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                                    <div>
+                                        <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
+                                        <input type="time" name="knockout_top_half_start" value="{{ knockout_half_windows.top_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                                    </div>
+                                    <div>
+                                        <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
+                                        <input type="time" name="knockout_top_half_end" value="{{ knockout_half_windows.top_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
+                                <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Bottom Half (Round 1)</div>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                                    <div>
+                                        <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
+                                        <input type="time" name="knockout_bottom_half_start" value="{{ knockout_half_windows.bottom_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                                    </div>
+                                    <div>
+                                        <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
+                                        <input type="time" name="knockout_bottom_half_end" value="{{ knockout_half_windows.bottom_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
                 </div>
                 </div>
 
