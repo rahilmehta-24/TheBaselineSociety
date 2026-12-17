@@ -26,13 +26,13 @@
                 <span>Director Console</span>
             </a>
             {% endif %}
-            {% if (tournament.status == 'registration' or tournament.registration_status == 'OPEN') and tournament.categories %}
+            {% if tournament.is_registration_currently_open and tournament.categories %}
             <a href="{{ url_for('tournament.register_for_tournament', slug=tournament.url_slug) }}" class="btn btn-primary" style="padding: 0.35rem 0.85rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem;">
                 <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-edit"></use></svg>
                 <span>Register Entry</span>
             </a>
             {% endif %}
-            {% if tournament.status == 'registration' or tournament.registration_status == 'OPEN' %}
+            {% if tournament.is_registration_currently_open %}
             <button onclick="copyShareLink('{{ url_for('tournament.view_tournament', slug=tournament.url_slug, _external=True) }}', this)" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.4rem;">
                 <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-link"></use></svg>
                 <span>Share Link</span>
@@ -107,7 +107,7 @@
     </div>
     {% endif %}
 
-    {% if (tournament.status == 'registration' or tournament.registration_status == 'OPEN') and tournament.registration_status != 'CLOSED' %}
+    {% if tournament.is_registration_currently_open %}
     <div class="reg-open-banner" style="background: rgba(16, 185, 129, 0.15); border-left: 4px solid var(--accent-success); padding: 1rem 1.5rem; border-radius: var(--radius-sm); margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
         <div>
             <strong style="color: var(--accent-success); font-size: 1.05rem;">Registration is currently Open!</strong>

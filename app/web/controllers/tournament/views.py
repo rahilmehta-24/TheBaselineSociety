@@ -1349,6 +1349,7 @@ def manage_tournament(slug):
 
                 if tournament.has_categories:
                     tournament.status = "in_progress"
+                    tournament.registration_status = "CLOSED"
                     tournament.started_at = now_utc()
                     db.session.commit()
 
@@ -1394,6 +1395,7 @@ def manage_tournament(slug):
                             db.session.add(match)
 
                         tournament.status = "in_progress"
+                        tournament.registration_status = "CLOSED"
                         tournament.started_at = now_utc()
                         db.session.commit()
 

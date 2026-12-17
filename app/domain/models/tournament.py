@@ -136,6 +136,30 @@ class Tournament(db.Model):
 
         return len(seen_keys)
 
+    @property
+    def is_registration_currently_open(self) -> bool:
+        """Return True only when tournament registration is open, within deadline, and has an open category."""
+        reg_status = (getattr(self, "registration_status", None) or "").upper()
+        if self.status == "completed" or reg_status == "CLOSED":
+            return False
+        if reg_status != "OPEN" and self.status != "registration":
+            return False
+
+        now = now_utc()
+        if (
+            reg_status != "OPEN"
+            and self.registration_opens_at is not None
+            and now < self.registration_opens_at
+        ):
+            return False
+        if self.registration_closes_at is not None and now > self.registration_closes_at:
+            return False
+        if self.categories and not any(
+            getattr(c, "is_registration_open", True) for c in self.categories
+        ):
+            return False
+        return True
+
     @validates("name")
     def _validate_name(self, _key, value):
         return collapse_spaces(value) or value
