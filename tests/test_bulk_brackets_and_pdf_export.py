@@ -119,10 +119,10 @@ class BulkBracketsAndPdfExportTestCase(unittest.TestCase):
         self.assertEqual(cat2.status, "in_progress")
         self.assertEqual(cat3.status, "setup")
 
-        # 1b. Sidebar shows 1/3 is not generated while cat3 is still in setup
+        # 1b. Sidebar shows 1/3 bracket is not generated while cat3 is still in setup
         resp_partial = self.client.get(f"/tournaments/{t.url_slug}/manage")
         self.assertEqual(resp_partial.status_code, 200)
-        self.assertIn(b"1/3 is not generated", resp_partial.data)
+        self.assertIn(b"1/3 bracket is not generated", resp_partial.data)
 
         # 1c. Generate remaining bracket -> shows All brackets are LIVE and published
         self.client.post(
