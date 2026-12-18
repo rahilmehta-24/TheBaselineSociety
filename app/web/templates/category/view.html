@@ -570,15 +570,22 @@
                         {% set games = parts[0] %}
                         {% set tb = parts[1].replace(')', '') %}
                     {% endif %}
-                    
-                    {% set opp_games = opp_games_str.split('(')[0] %}
-                    
+
+                    {% set opp_games = opp_games_str %}
+                    {% if '(' in opp_games_str %}
+                        {% set opp_parts = opp_games_str.split('(') %}
+                        {% set opp_games = opp_parts[0] %}
+                        {% if not tb %}
+                            {% set tb = opp_parts[1].replace(')', '') %}
+                        {% endif %}
+                    {% endif %}
+
                     {% set games_int = games|int %}
                     {% set opp_games_int = opp_games|int %}
                     {% set is_set_winner = games_int > opp_games_int %}
-                    
+
                     <span class="tennis-set-box {% if is_set_winner %}set-winner{% endif %}">
-                        {{ games }}{% if tb %}<sup style="font-size: 0.7em; opacity: 0.8; margin-left: 1px;">{{ tb }}</sup>{% endif %}
+                        {{ games }}{% if tb and not is_set_winner %}<sup style="font-size: 0.65em; opacity: 0.85; margin-left: 1px; line-height: 0;">{{ tb }}</sup>{% endif %}
                     </span>
                 {% elif score == 'RET' %}
                     <span class="tennis-set-box" style="background: rgba(220, 38, 38, 0.12); color: #B91C1C; border-color: rgba(220, 38, 38, 0.35); font-size: 0.7rem; font-weight: 700;">RET</span>

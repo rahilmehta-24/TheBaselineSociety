@@ -210,7 +210,7 @@ def report_category_match_result(slug, category_id, match_id):
         elif scoring_format == "points" or (
             category
             and category.format in ["round_robin", "doubles_round_robin"]
-            and scoring_format != "games"
+            and scoring_format not in ("games", "traditional_sets")
         ):
             from app.services.tennis_logic import validate_points_score
 
@@ -250,6 +250,7 @@ def report_category_match_result(slug, category_id, match_id):
                 is_live_update=is_live_update,
                 outcome_type=outcome_type,
                 retiring_player=retiring_player,
+                scoring_format=scoring_format,
             )
 
         match.score1 = score1

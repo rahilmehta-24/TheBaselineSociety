@@ -455,6 +455,7 @@
                             <label class="form-label" style="font-size: 0.82rem; margin: 0; color: var(--text-secondary); font-weight: 600;">Scoring Format *</label>
                             <select id="scoring_format" name="scoring_format" class="form-input" required style="width: 100%;" onchange="toggleScoringFields()">
                                 <option value="games" {% if category.scoring_format == 'games' %}selected{% endif %}>Games (Sets &amp; Games)</option>
+                                <option value="traditional_sets" {% if category.scoring_format == 'traditional_sets' %}selected{% endif %}>Classic Tennis Sets</option>
                                 <option value="points" {% if category.scoring_format == 'points' %}selected{% endif %}>Points (Single Target Score)</option>
                             </select>
                         </div>
@@ -1010,12 +1011,18 @@
             if (ptw) { ptw.disabled = false; ptw.required = true; if (!ptw.value) ptw.value = 11; }
             if (numSets) { numSets.required = false; numSets.disabled = true; }
             if (gamesPerSet) { gamesPerSet.required = false; gamesPerSet.disabled = true; }
+        } else if (val === 'traditional_sets') {
+            if (legacyScoringFields) legacyScoringFields.style.display = 'grid';
+            if (pointsToWinFields) pointsToWinFields.style.display = 'none';
+            if (ptw) { ptw.required = false; ptw.disabled = true; }
+            if (numSets) { numSets.disabled = false; numSets.required = true; if (!numSets.value) numSets.value = 3; }
+            if (gamesPerSet) { gamesPerSet.disabled = false; gamesPerSet.required = true; gamesPerSet.value = 6; gamesPerSet.readOnly = true; }
         } else {
             if (legacyScoringFields) legacyScoringFields.style.display = 'grid';
             if (pointsToWinFields) pointsToWinFields.style.display = 'none';
             if (ptw) { ptw.required = false; ptw.disabled = true; }
             if (numSets) { numSets.disabled = false; numSets.required = true; if (!numSets.value) numSets.value = 3; }
-            if (gamesPerSet) { gamesPerSet.disabled = false; gamesPerSet.required = true; if (!gamesPerSet.value) gamesPerSet.value = 6; }
+            if (gamesPerSet) { gamesPerSet.disabled = false; gamesPerSet.required = true; gamesPerSet.readOnly = false; if (!gamesPerSet.value) gamesPerSet.value = 6; }
         }
     }
 

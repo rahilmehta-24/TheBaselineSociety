@@ -1833,8 +1833,9 @@ select option {
 }
 
 .tennis-set-box {
-    width: 24px;
+    min-width: 24px;
     height: 24px;
+    padding: 0 3px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2000,8 +2001,9 @@ select option {
 }
 
 .bracket.bracket-compact .tennis-set-box {
-    width: 20px;
+    min-width: 20px;
     height: 20px;
+    padding: 0 2px;
     font-size: 0.82rem;
     font-weight: 800;
     line-height: 20px;

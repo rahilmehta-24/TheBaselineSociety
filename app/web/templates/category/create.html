@@ -92,6 +92,7 @@
             <label for="scoring_format">Scoring Format *</label>
             <select id="scoring_format" name="scoring_format" class="form-input" required onchange="toggleScoringFields()">
                 <option value="games">Games (Sets & Games)</option>
+                <option value="traditional_sets">Classic Tennis Sets</option>
                 <option value="points">Points (Single Target)</option>
             </select>
         </div>
@@ -502,6 +503,18 @@
             if (totalGamesFields) totalGamesFields.style.display = 'none';
             if (numSetsInput) { numSetsInput.required = false; numSetsInput.disabled = true; }
             if (gamesPerSetInput) { gamesPerSetInput.required = false; gamesPerSetInput.disabled = true; }
+        } else if (scoringFormat === 'traditional_sets') {
+            if (legacyScoringFields) legacyScoringFields.style.display = 'block';
+            if (pointsToWinFields) {
+                pointsToWinFields.style.display = 'none';
+                if (pointsToWinInput) {
+                    pointsToWinInput.required = false;
+                    pointsToWinInput.disabled = true;
+                }
+            }
+            if (totalGamesFields) totalGamesFields.style.display = 'none';
+            if (numSetsInput) { numSetsInput.disabled = false; numSetsInput.required = true; if (!numSetsInput.value) numSetsInput.value = 3; }
+            if (gamesPerSetInput) { gamesPerSetInput.disabled = false; gamesPerSetInput.required = true; gamesPerSetInput.value = 6; gamesPerSetInput.readOnly = true; }
         } else {
             if (legacyScoringFields) legacyScoringFields.style.display = 'block';
             if (pointsToWinFields) {
@@ -513,7 +526,7 @@
             }
             if (totalGamesFields) totalGamesFields.style.display = 'none';
             if (numSetsInput) { numSetsInput.disabled = false; numSetsInput.required = true; }
-            if (gamesPerSetInput) { gamesPerSetInput.disabled = false; gamesPerSetInput.required = true; }
+            if (gamesPerSetInput) { gamesPerSetInput.disabled = false; gamesPerSetInput.required = true; gamesPerSetInput.readOnly = false; }
         }
     }
 

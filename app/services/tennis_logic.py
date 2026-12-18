@@ -1,5 +1,5 @@
-def _validate_7pt_tiebreak(set_num, tb_pts_p1, tb_pts_p2):
-    """Validate a standard 7-point tiebreak (first to 7, win by 2 at 6-6+)."""
+def _validate_tiebreak(set_num, tb_pts_p1, tb_pts_p2, tb_target=7):
+    """Validate a tiebreak (first to tb_target, win by 2 at (tb_target-1)-(tb_target-1)+)."""
     if tb_pts_p1 < 0 or tb_pts_p2 < 0:
         raise ValueError(f"Set {set_num} tie-break points cannot be negative.")
     if tb_pts_p1 == tb_pts_p2:
@@ -9,7 +9,6 @@ def _validate_7pt_tiebreak(set_num, tb_pts_p1, tb_pts_p2):
 
     tbw = max(tb_pts_p1, tb_pts_p2)
     tbl = min(tb_pts_p1, tb_pts_p2)
-    tb_target = 7
 
     if tbw == tb_target:
         if tbl > tb_target - 2:
@@ -25,6 +24,11 @@ def _validate_7pt_tiebreak(set_num, tb_pts_p1, tb_pts_p2):
         raise ValueError(
             f"Set {set_num} tie-break score {tb_pts_p1}-{tb_pts_p2} is invalid. Must reach at least {tb_target} points."
         )
+
+
+def _validate_7pt_tiebreak(set_num, tb_pts_p1, tb_pts_p2):
+    """Validate a standard 7-point tiebreak (first to 7, win by 2 at 6-6+)."""
+    return _validate_tiebreak(set_num, tb_pts_p1, tb_pts_p2, tb_target=7)
 
 
 def _resolve_walkover_retirement_winner(outcome, winner_id, p1_id, p2_id, retiring_player):
@@ -54,6 +58,7 @@ def validate_and_format_score(
     is_live_update=False,
     outcome_type="normal",
     retiring_player=None,
+    scoring_format="games",
 ):
     """
     Validate set-by-set tennis scores against standard Lawn Tennis rules and return
@@ -73,7 +78,8 @@ def validate_and_format_score(
         else None
     )
 
-    W = games_per_set
+    is_traditional_sets = (scoring_format or "").strip().lower() == "traditional_sets"
+    W = 6 if is_traditional_sets else games_per_set
     target_wins = (num_sets // 2) + 1
 
     sets_won_p1 = 0
@@ -121,44 +127,59 @@ def validate_and_format_score(
             except ValueError:
                 raise ValueError(f"Set {s} tie-break points must be integers.")
 
+        is_deciding_super_tb = False
         if not is_live_update and not is_retired:
+            is_final_decider = (
+                is_traditional_sets
+                and num_sets >= 3
+                and s == num_sets
+                and sets_won_p1 == target_wins - 1
+                and sets_won_p2 == target_wins - 1
+            )
+            tb_target = 10 if is_final_decider else 7
+
             # Tennis set scoring rules:
             if W == 1:
                 if gw != 1 or gl != 0:
                     raise ValueError(
                         f"Set {s} score of {g1}-{g2} is invalid. With 1 game per set, score must be 1-0."
                     )
+            elif is_final_decider and is_tb_set and gw == 1 and gl == 0:
+                if (g1 > g2 and tb_pts_p1 < tb_pts_p2) or (g2 > g1 and tb_pts_p2 < tb_pts_p1):
+                    raise ValueError(f"Set {s} winner must win the tie-break.")
+                _validate_tiebreak(s, tb_pts_p1, tb_pts_p2, tb_target=10)
+                is_deciding_super_tb = True
             else:
-                if W == 4:
-                    tb_win_games = 4
-                    tb_lose_games = 3
-                    tb_trigger_games = 3
-                else:
+                if is_traditional_sets:
                     tb_win_games = W + 1
                     tb_lose_games = W
                     tb_trigger_games = W
+                else:
+                    tb_win_games = W
+                    tb_lose_games = W - 1
+                    tb_trigger_games = W - 1
 
-                # Support entering tied games at tiebreak trigger (e.g. 6-6 for W=6, or 3-3 for W=4)
+                # Support entering tied games at tiebreak trigger (e.g. 5-5 for Games W=6, 6-6 for Classic Tennis Sets)
                 if g1 == tb_trigger_games and g2 == tb_trigger_games:
                     if not is_tb_set:
                         raise ValueError(
                             f"Set {s} reached a tie-break ({g1}-{g2}). Tie-break points are required."
                         )
-                    _validate_7pt_tiebreak(s, tb_pts_p1, tb_pts_p2)
+                    _validate_tiebreak(s, tb_pts_p1, tb_pts_p2, tb_target=tb_target)
 
-                    # Auto-promote set score to winner (e.g., 7-6 or 6-7)
+                    # Auto-promote set score to winner (e.g., 6-5 or 7-6)
                     if tb_pts_p1 > tb_pts_p2:
                         g1, g2 = tb_win_games, tb_lose_games
                     else:
                         g1, g2 = tb_lose_games, tb_win_games
                     gw, gl = tb_win_games, tb_lose_games
 
-                elif gw == W and (W != 4 or gl < tb_lose_games):
+                elif gw == W and gl < tb_lose_games:
                     if gl > W - 2:
                         raise ValueError(
                             f"Set {s} score of {g1}-{g2} is invalid. Must win by 2 games."
                         )
-                elif gw == W + 1 and gl == W - 1 and W != 4:
+                elif is_traditional_sets and gw == W + 1 and gl == W - 1:
                     pass
                 elif gw == tb_win_games and gl == tb_lose_games:
                     if not is_tb_set:
@@ -167,13 +188,16 @@ def validate_and_format_score(
                         )
                     if (g1 > g2 and tb_pts_p1 < tb_pts_p2) or (g2 > g1 and tb_pts_p2 < tb_pts_p1):
                         raise ValueError(f"Set {s} winner must win the tie-break.")
-                    _validate_7pt_tiebreak(s, tb_pts_p1, tb_pts_p2)
+                    _validate_tiebreak(s, tb_pts_p1, tb_pts_p2, tb_target=tb_target)
                 else:
                     raise ValueError(f"Set {s} score of {g1}-{g2} is invalid.")
         # Register set win (for live updates, we just record whoever has more, or tie)
         if g1 > g2:
             sets_won_p1 += 1
-            if is_tb_set:
+            if is_deciding_super_tb:
+                set_results_p1.append(f"{tb_pts_p1}-{tb_pts_p2}")
+                set_results_p2.append(f"{tb_pts_p2}-{tb_pts_p1}")
+            elif is_tb_set:
                 set_results_p1.append(f"{g1}-{g2}({tb_pts_p2})")
                 set_results_p2.append(f"{g2}-{g1}({tb_pts_p2})")
             else:
@@ -181,7 +205,10 @@ def validate_and_format_score(
                 set_results_p2.append(f"{g2}-{g1}")
         elif g2 > g1:
             sets_won_p2 += 1
-            if is_tb_set:
+            if is_deciding_super_tb:
+                set_results_p1.append(f"{tb_pts_p1}-{tb_pts_p2}")
+                set_results_p2.append(f"{tb_pts_p2}-{tb_pts_p1}")
+            elif is_tb_set:
                 set_results_p1.append(f"{g1}-{g2}({tb_pts_p1})")
                 set_results_p2.append(f"{g2}-{g1}({tb_pts_p1})")
             else:
