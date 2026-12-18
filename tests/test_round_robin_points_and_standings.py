@@ -3,7 +3,7 @@ import tempfile
 import unittest
 
 from app import create_app
-from app.domain.models import Category, Group, Match, Participant, Tournament, User, db
+from app.domain.models import Category, Group, Match, Participant, Player, Tournament, User, db
 from app.services.format_engine.group_stage.logic import GroupStageFormat
 from app.services.tennis_logic import validate_points_score
 
@@ -183,6 +183,69 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         self.assertEqual(m2_refreshed.score1, "7")
         self.assertEqual(m2_refreshed.score2, "5")
         self.assertIsNone(m2_refreshed.winner_id)
+
+    def test_sync_player_name_to_participants_updates_singles_and_doubles(self):
+        from app.web.controllers.player import sync_player_name_to_participants
+
+        Match.query.delete()
+        Participant.query.delete()
+        Group.query.delete()
+        Category.query.delete()
+        Tournament.query.delete()
+        Player.query.delete()
+        User.query.delete()
+        db.session.commit()
+
+        owner = User(
+            username="sync_owner",
+            email="syncowner@example.com",
+            role="admin",
+            full_name="Sync Owner",
+            account_status="ACTIVE",
+        )
+        owner.set_password("SecurePass123!")
+        db.session.add(owner)
+        db.session.flush()
+
+        tourn = Tournament(
+            user_id=owner.id, name="Sync Cup", url_slug="sync-cup", status="in_progress"
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id, name="Singles", format="round_robin", status="in_progress"
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        p1 = Player(name="Yashvi Shah", primary_sport="Tennis")
+        p2 = Player(name="Navya Shah", primary_sport="Tennis")
+        db.session.add_all([p1, p2])
+        db.session.flush()
+
+        part_singles = Participant(
+            tournament_id=tourn.id, category_id=cat.id, player_id=p1.id, name="HIVA SHAH"
+        )
+        part_doubles = Participant(
+            tournament_id=tourn.id,
+            category_id=cat.id,
+            player_id=p1.id,
+            player2_id=p2.id,
+            partner_name="Navya Shah",
+            name="HIVA SHAH / Navya Shah",
+        )
+        db.session.add_all([part_singles, part_doubles])
+        db.session.commit()
+
+        updated = sync_player_name_to_participants(p1.id, "Yashvi Shah")
+        db.session.commit()
+
+        self.assertEqual(updated, 2)
+        self.assertEqual(db.session.get(Participant, part_singles.id).name, "Yashvi Shah")
+        self.assertEqual(
+            db.session.get(Participant, part_doubles.id).name, "Yashvi Shah / Navya Shah"
+        )
 
 
 if __name__ == "__main__":

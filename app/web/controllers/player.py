@@ -12,6 +12,50 @@ from app.services.utils.validation import (
 player_bp = Blueprint("player", __name__)
 
 
+def sync_player_name_to_participants(player_id: int, new_name: str) -> int:
+    """Propagate a Player's updated name to all linked singles and doubles Participant rows."""
+    clean_name = (new_name or "").strip()
+    if not player_id or not clean_name:
+        return 0
+
+    from app.domain.models import Participant, Player, db
+
+    rows = Participant.query.filter(
+        (Participant.player_id == player_id) | (Participant.player2_id == player_id)
+    ).all()
+    updated = 0
+    for part in rows:
+        if part.player2_id or part.partner_name or " / " in (part.name or ""):
+            p1_name = (
+                clean_name
+                if part.player_id == player_id
+                else (
+                    db.session.get(Player, part.player_id).name
+                    if part.player_id and db.session.get(Player, part.player_id)
+                    else (part.name.split(" / ", 1)[0] if " / " in (part.name or "") else "")
+                )
+            )
+            if part.player2_id == player_id:
+                p2_name = clean_name
+                part.partner_name = clean_name
+            elif part.player2_id and db.session.get(Player, part.player2_id):
+                p2_name = db.session.get(Player, part.player2_id).name
+            elif part.partner_name:
+                p2_name = part.partner_name
+            elif " / " in (part.name or ""):
+                p2_name = part.name.split(" / ", 1)[1]
+            else:
+                p2_name = ""
+            new_combined = f"{p1_name} / {p2_name}" if p1_name and p2_name else clean_name
+            if part.name != new_combined:
+                part.name = new_combined
+                updated += 1
+        elif part.name != clean_name:
+            part.name = clean_name
+            updated += 1
+    return updated
+
+
 @player_bp.route("/player/<int:player_id>")
 def view_player(player_id):
     player = Player.query.get_or_404(player_id)
@@ -203,6 +247,7 @@ def dashboard():
             # Sync user profile attributes & completion status
             try:
                 current_user.full_name = player.name
+                sync_player_name_to_participants(player.id, player.name)
                 if player.contact_number:
                     current_user.phone_number = player.contact_number
                 from app.domain.constants import calculate_profile_completion_percentage
