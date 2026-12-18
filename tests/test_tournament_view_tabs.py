@@ -3,7 +3,7 @@ import os
 import re
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import date, datetime
 
 from app import create_app
 from app.domain.models import Category, Match, Participant, Tournament, TournamentStaff, User, db
@@ -82,7 +82,9 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         db.session.add(cat)
         db.session.flush()
 
-        p1 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Aarav Shah")
+        p1 = Participant(
+            tournament_id=tourn.id, category_id=cat.id, name="Aarav Shah", dob=date(2014, 5, 1)
+        )
         p2 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Rohan Mehta")
         p3 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Kabir Patel", seed=1)
         db.session.add_all([p1, p2, p3])
