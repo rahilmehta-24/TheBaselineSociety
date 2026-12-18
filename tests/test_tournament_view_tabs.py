@@ -1,0 +1,188 @@
+import json
+import os
+import re
+import tempfile
+import unittest
+from datetime import datetime
+
+from app import create_app
+from app.domain.models import Category, Match, Participant, Tournament, User, db
+
+
+class TournamentViewTabsTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.db_fd, cls.db_path = tempfile.mkstemp(suffix=".db")
+        os.close(cls.db_fd)
+
+        class TestConfig:
+            TESTING = True
+            SECRET_KEY = "test-secret-key-32-bytes-minimum-length"
+            JWT_SECRET_KEY = "jwt-test-secret-key-32-bytes-min"
+            SQLALCHEMY_DATABASE_URI = f"sqlite:///{cls.db_path}"
+            SQLALCHEMY_TRACK_MODIFICATIONS = False
+            WTF_CSRF_ENABLED = False
+            UPLOAD_FOLDER = tempfile.mkdtemp()
+
+        cls.app = create_app(TestConfig)
+        cls.app_context = cls.app.app_context()
+        cls.app_context.push()
+        with cls.app.app_context():
+            db.create_all()
+
+    @classmethod
+    def tearDownClass(cls):
+        db.session.remove()
+        cls.app_context.pop()
+        if os.path.exists(cls.db_path):
+            os.remove(cls.db_path)
+
+    def tearDown(self):
+        db.session.remove()
+
+    def test_three_tabs_player_performance_and_search_schedule(self):
+        Match.query.delete()
+        Participant.query.delete()
+        Category.query.delete()
+        Tournament.query.delete()
+        User.query.delete()
+        db.session.commit()
+
+        admin = User(
+            username="tabs_host",
+            email="tabshost@example.com",
+            role="admin",
+            full_name="Tabs Host",
+            account_status="ACTIVE",
+        )
+        admin.set_password("SecurePass123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        tourn = Tournament(
+            user_id=admin.id,
+            name="Tabs Cup",
+            url_slug="tabs-cup",
+            status="in_progress",
+            has_categories=True,
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Boys U12",
+            format="single_elimination",
+            scoring_format="games",
+            num_sets=1,
+            games_per_set=6,
+            status="in_progress",
+            draw_published=True,
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        p1 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Aarav Shah")
+        p2 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Rohan Mehta")
+        p3 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Kabir Patel", seed=1)
+        db.session.add_all([p1, p2, p3])
+        db.session.flush()
+
+        # Round 1: p1 gets a Bye (should NOT count as a played match or win in Player Performance)
+        m_bye = Match(
+            tournament_id=tourn.id,
+            category_id=cat.id,
+            match_type="knockout",
+            round=1,
+            match_number=1,
+            participant1_id=p1.id,
+            participant2_id=None,
+            winner_id=p1.id,
+            score1="Bye",
+            score2="Bye",
+            status="completed",
+        )
+        # Round 1: p2 beats p3 6-4
+        m_played = Match(
+            tournament_id=tourn.id,
+            category_id=cat.id,
+            match_type="knockout",
+            round=1,
+            match_number=2,
+            participant1_id=p2.id,
+            participant2_id=p3.id,
+            winner_id=p2.id,
+            score1="6-4",
+            score2="4-6",
+            status="completed",
+        )
+        # Round 2 (Final): p1 vs p2 scheduled
+        m_upcoming = Match(
+            tournament_id=tourn.id,
+            category_id=cat.id,
+            match_type="knockout",
+            round=2,
+            match_number=1,
+            participant1_id=p1.id,
+            participant2_id=p2.id,
+            status="pending",
+            court_name="Court 2",
+            scheduled_time=datetime(2026, 12, 18, 10, 0),
+        )
+        db.session.add_all([m_bye, m_played, m_upcoming])
+        db.session.commit()
+
+        client = self.app.test_client()
+        resp = client.get(f"/tournaments/{tourn.url_slug}")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        # 3 tabs in exact order, no Player Registry or Order of Play tab bubble
+        idx_overview = html.find("Overview &amp; Divisions")
+        idx_search = html.find("Search the Player")
+        idx_perf = html.find("Tournament Analytics")
+        self.assertNotEqual(idx_overview, -1)
+        self.assertNotEqual(idx_search, -1)
+        self.assertNotEqual(idx_perf, -1)
+        self.assertLess(idx_overview, idx_search)
+        self.assertLess(idx_search, idx_perf)
+        self.assertNotIn("Player Registry", html)
+        self.assertNotIn('id="btnOrderOfPlayTab"', html)
+
+        # Extract searchablePlayersData JSON and verify upcoming match details
+        m_json = re.search(r"const searchablePlayersData = (\[.*?\]);", html, re.DOTALL)
+        self.assertIsNotNone(m_json)
+        players_data = json.loads(m_json.group(1))
+        by_name = {p["name"]: p for p in players_data}
+
+        self.assertEqual(len(by_name["Aarav Shah"]["upcoming_matches"]), 1)
+        self.assertEqual(by_name["Aarav Shah"]["upcoming_matches"][0]["opponent_name"], "Rohan Mehta")
+        self.assertEqual(by_name["Aarav Shah"]["upcoming_matches"][0]["court_name"], "Court 2")
+        self.assertEqual(by_name["Aarav Shah"]["upcoming_matches"][0]["round_label"], "Final")
+        self.assertEqual(len(by_name["Kabir Patel"]["upcoming_matches"]), 0)
+
+        # Verify Player Performance excludes Bye from W-L and includes +2/-2 games diff
+        self.assertIn("1–0", html)
+        self.assertIn("0–1", html)
+        self.assertIn("+2", html)
+        self.assertIn("-2", html)
+
+        # Verify overall tournament performance KPIs and spotlights
+        self.assertIn("Matches Played", html)
+        self.assertIn("Total Games Played", html)
+        self.assertIn("Tiebreak Thrillers", html)
+        self.assertIn("Most Wins", html)
+        self.assertIn("Best Game Diff", html)
+        self.assertIn("Closest Battle", html)
+        self.assertIn("Rohan Mehta def. Kabir Patel", html)
+
+        # Verify visual analytics panels (Division Progress, Competitiveness, Court Utilization, Upsets)
+        self.assertIn("Division Progress &amp; Intensity", html)
+        self.assertIn("Match Competitiveness", html)
+        self.assertIn("Court Utilization", html)
+        self.assertIn("Upsets &amp; Seed Tracker", html)
+        self.assertIn("[#1] Kabir Patel", html)
+
+
+if __name__ == "__main__":
+    unittest.main()
