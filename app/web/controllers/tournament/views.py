@@ -380,7 +380,37 @@ def view_tournament(slug):
         elif match.bracket_type in ["grand_finals", "grand_final"]:
             grand_finals.append(match)
 
-    # Aggregate player registry data efficiently
+    def _is_bye_match(m):
+        s1 = (m.score1 or "").strip().lower()
+        s2 = (m.score2 or "").strip().lower()
+        if s1 == "bye" or s2 == "bye":
+            return True
+        return bool(
+            (m.round or 1) == 1
+            and m.status == "completed"
+            and (not m.participant1_id or not m.participant2_id)
+        )
+
+    def _parse_match_games(score_str):
+        if not score_str:
+            return 0, 0
+        raw = str(score_str).strip()
+        if not raw or raw.upper() in ("N/A", "W/O", "BYE"):
+            return 0, 0
+        gf, ga = 0, 0
+        for token in raw.split(","):
+            part = token.strip()
+            if not part or part.upper() in ("RET", "W/O") or "-" not in part:
+                continue
+            left, right = part.split("-", 1)
+            left_num = left.split("(")[0].strip()
+            right_num = right.split("(")[0].strip()
+            if left_num.isdigit() and right_num.isdigit():
+                gf += int(left_num)
+                ga += int(right_num)
+        return gf, ga
+
+    # Aggregate player performance and upcoming match schedule
     player_stats = {}
     if tournament.has_categories:
         # Pre-build stats dictionary from participants
@@ -396,25 +426,45 @@ def view_tournament(slug):
                         p_age = calculate_age_from_dob(participant.dob)
                     player_stats[participant.name] = {
                         "name": participant.name,
+                        "player_id": participant.player_id,
                         "age": p_age,
                         "categories": [],
                         "total_matches": 0,
                         "total_wins": 0,
+                        "total_losses": 0,
+                        "win_rate": 0.0,
+                        "games_won": 0,
+                        "games_lost": 0,
+                        "game_diff": 0,
                         "placements": [],
                     }
-                player_stats[participant.name]["categories"].append(category.name)
+                if not player_stats[participant.name]["player_id"] and participant.player_id:
+                    player_stats[participant.name]["player_id"] = participant.player_id
+                if category.name not in player_stats[participant.name]["categories"]:
+                    player_stats[participant.name]["categories"].append(category.name)
 
-        # Iterate over pre-loaded matches once to count matches and wins
+        # Iterate over pre-loaded matches once to count played matches, wins, and games
         for match in matches:
-            if match.status == "completed" and match.category_id:
+            if (
+                match.status == "completed"
+                and match.category_id
+                and match.participant1_id
+                and match.participant2_id
+                and not _is_bye_match(match)
+            ):
                 p1_name = match.participant1.name if match.participant1 else None
                 p2_name = match.participant2.name if match.participant2 else None
                 winner_name = match.winner.name if match.winner else None
+                g1, g2 = _parse_match_games(match.score1)
 
                 if p1_name and p1_name in player_stats:
                     player_stats[p1_name]["total_matches"] += 1
+                    player_stats[p1_name]["games_won"] += g1
+                    player_stats[p1_name]["games_lost"] += g2
                 if p2_name and p2_name in player_stats:
                     player_stats[p2_name]["total_matches"] += 1
+                    player_stats[p2_name]["games_won"] += g2
+                    player_stats[p2_name]["games_lost"] += g1
                 if winner_name and winner_name in player_stats:
                     player_stats[winner_name]["total_wins"] += 1
 
@@ -460,15 +510,115 @@ def view_tournament(slug):
                                         )
                                         break
 
-    # Sort registry by wins
-    player_registry = sorted(player_stats.values(), key=lambda x: x["total_wins"], reverse=True)
-
-    # Sort placements for each player to find the "best" one
+    # Sort placements & compute derived performance metrics
     placement_weights = {"Champion": 3, "Runner-Up": 2, "Semi-Finalist": 1}
-
-    for player in player_registry:
+    for player in player_stats.values():
         if player["placements"]:
             player["placements"].sort(key=lambda x: placement_weights.get(x[0], 0), reverse=True)
+        tm = player["total_matches"]
+        tw = player["total_wins"]
+        player["total_losses"] = max(0, tm - tw)
+        player["win_rate"] = round((tw / tm) * 100, 1) if tm > 0 else 0.0
+        player["game_diff"] = player["games_won"] - player["games_lost"]
+
+    player_registry = sorted(
+        player_stats.values(),
+        key=lambda x: (
+            placement_weights.get(x["placements"][0][0], 0) if x["placements"] else 0,
+            x["total_wins"],
+            x["win_rate"],
+            x["game_diff"],
+            -x["total_losses"],
+            x["name"].lower(),
+        ),
+        reverse=True,
+    )
+
+    # Build per-player scheduled/upcoming matches for "Search the Player" tab
+    from app.services.utils.time_utils import format_datetime_ist
+
+    cat_by_id = {c.id: c for c in tournament.categories}
+    cat_max_ko_round = {}
+    for m in matches:
+        if m.category_id and m.match_type != "round_robin":
+            cat_max_ko_round[m.category_id] = max(
+                cat_max_ko_round.get(m.category_id, 0), m.round or 1
+            )
+
+    upcoming_by_player = {}
+    for match in matches:
+        if (
+            match.status not in ("pending", "in_progress")
+            or not match.category_id
+            or _is_bye_match(match)
+            or (not match.participant1_id and not match.participant2_id)
+        ):
+            continue
+
+        cat_obj = cat_by_id.get(match.category_id)
+        if match.match_type == "round_robin" or match.group_id:
+            round_label = f"Group {match.group.name}" if match.group else "Group Stage"
+        else:
+            max_r = cat_max_ko_round.get(match.category_id, 1)
+            diff = max_r - (match.round or 1)
+            if diff == 0:
+                round_label = "Final"
+            elif diff == 1:
+                round_label = "Semi-Finals"
+            elif diff == 2:
+                round_label = "Quarter-Finals"
+            else:
+                round_label = f"Round {match.round or 1}"
+
+        sched_display = (
+            f"{format_datetime_ist(match.scheduled_time, '%d %b, %H:%M')} IST"
+            if match.scheduled_time
+            else "Time TBD"
+        )
+        sort_key = (
+            0 if match.status == "in_progress" else 1,
+            0 if match.scheduled_time else 1,
+            match.scheduled_time.isoformat() if match.scheduled_time else "",
+            match.round or 1,
+            match.match_number or 0,
+        )
+        draw_url = url_for(
+            "category.view_category", slug=tournament.url_slug, category_id=match.category_id
+        )
+
+        for p_obj, opp_obj in [
+            (match.participant1, match.participant2),
+            (match.participant2, match.participant1),
+        ]:
+            if not p_obj:
+                continue
+            upcoming_by_player.setdefault(p_obj.name, []).append(
+                {
+                    "opponent_name": opp_obj.name if opp_obj else "TBD",
+                    "category_name": cat_obj.name if cat_obj else "",
+                    "round_label": round_label,
+                    "scheduled_time": sched_display,
+                    "court_name": match.court_name or "",
+                    "status": match.status,
+                    "draw_url": draw_url,
+                    "_sort": sort_key,
+                }
+            )
+
+    searchable_players = []
+    for p_name in sorted(player_stats.keys(), key=lambda s: s.lower()):
+        p_info = player_stats[p_name]
+        raw_upcoming = upcoming_by_player.get(p_name, [])
+        raw_upcoming.sort(key=lambda item: item["_sort"])
+        clean_upcoming = [{k: v for k, v in item.items() if k != "_sort"} for item in raw_upcoming]
+        searchable_players.append(
+            {
+                "name": p_info["name"],
+                "player_id": p_info["player_id"],
+                "categories": p_info["categories"],
+                "upcoming_matches": clean_upcoming,
+            }
+        )
 
     return render_template(
         "tournament/view.html",
@@ -480,6 +630,7 @@ def view_tournament(slug):
         losers_rounds=losers_rounds,
         grand_finals=grand_finals,
         player_registry=player_registry,
+        searchable_players=searchable_players,
         formats=TOURNAMENT_FORMATS,
     )
 

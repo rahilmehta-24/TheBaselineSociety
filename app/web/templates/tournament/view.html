@@ -199,22 +199,23 @@
     {% endif %}
 
 
-    <!-- Category Switcher Tab Bar -->
-    <div class="category-nav-tabs" style="margin-bottom: 2rem; border-bottom: 1px solid var(--border-color);">
-        <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug) }}" class="btn btn-sm btn-primary" style="border-radius: 9999px; white-space: nowrap; padding: 0.4rem 1rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+    <!-- Tournament View Tab Bar -->
+    <div class="category-nav-tabs" style="margin-bottom: 2rem; border-bottom: 1px solid var(--border-color); display: flex; flex-wrap: wrap; gap: 0.65rem; padding-bottom: 0.85rem;">
+        <button type="button" class="btn btn-sm btn-primary tournament-tab-btn" data-tab="overview" onclick="switchTournamentTab('overview')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trophy"></use></svg>
-            <span>Overview & Divisions</span>
-        </a>
-        {% for cat in tournament.categories %}
-        <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=cat.id) }}" class="btn btn-sm btn-secondary" style="border-radius: 9999px; white-space: nowrap; padding: 0.4rem 1rem; font-size: 0.85rem; font-weight: 500;">
-            {{ cat.name }} {% if cat.status == 'in_progress' %}<span style="color: var(--accent-tertiary-text); font-size: 0.75rem; font-weight: 700;">● Live</span>{% elif cat.status == 'completed' %}<span style="color: var(--accent-success-text); font-size: 0.75rem; font-weight: 600; display: inline-flex; align-items: center; gap: 2px;"><svg class="tp-icon tp-icon-sm"><use href="#icon-check"></use></svg> Done</span>{% endif %}
-        </a>
-        {% endfor %}
-        <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}" class="btn btn-sm btn-secondary" style="border-radius: 9999px; white-space: nowrap; padding: 0.4rem 1rem; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem;" id="btnOrderOfPlayTab" data-turbo="false">
-            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-clock"></use></svg>
-            <span>Order of Play</span>
-        </a>
+            <span>Overview &amp; Divisions</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-secondary tournament-tab-btn" data-tab="search-player" onclick="switchTournamentTab('search-player')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem;">
+            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-search"></use></svg>
+            <span>Search the Player</span>
+        </button>
+        <button type="button" class="btn btn-sm btn-secondary tournament-tab-btn" data-tab="performance" onclick="switchTournamentTab('performance')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem;">
+            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
+            <span>Player Performance</span>
+        </button>
     </div>
+
+    <div id="tabPanelOverview" class="tournament-tab-panel">
 
     <!-- CHAMPIONS PODIUM / HALL OF FAME -->
     {% set completed_cats = tournament.categories|selectattr('status', 'equalto', 'completed')|list %}
@@ -491,119 +492,252 @@
         }
     </script>
     {% endif %}
+    </div><!-- /#tabPanelOverview -->
 
-    <!-- PLAYER REGISTRY -->
-    {% if player_registry %}
-    <div class="player-registry" style="margin: 2rem 0;">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
-            <h2 class="section-title" style="margin: 0; display: inline-flex; align-items: center; gap: 0.5rem;">
-                <svg class="tp-icon" aria-hidden="true"><use href="#icon-users"></use></svg>
-                <span>Player Registry</span>
-            </h2>
-            <div style="min-width: 300px;">
-                <input type="text" id="playerSearch" placeholder="Search players..." class="form-input"
-                    style="padding: 0.625rem 1rem; font-size: 1rem;">
-            </div>
-        </div>
-
-        <!-- Statistics Cards -->
-        <div
-            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
-            <div
-                style="background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
-                <div style="font-size: 2rem; font-weight: 700; color: var(--primary);">{{ player_registry|length }}
+    <!-- TAB 2: SEARCH THE PLAYER (Scheduled / Upcoming Matches Only) -->
+    <div id="tabPanelSearchPlayer" class="tournament-tab-panel" style="display: none; margin: 1.5rem 0 2.5rem;">
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
+                <div>
+                    <h2 class="section-title" style="margin: 0; display: inline-flex; align-items: center; gap: 0.5rem;">
+                        <svg class="tp-icon" aria-hidden="true"><use href="#icon-search"></use></svg>
+                        <span>Search the Player</span>
+                    </h2>
+                    <p style="margin: 0.35rem 0 0; color: var(--text-secondary); font-size: 0.88rem;">
+                        Look up a player to see their scheduled upcoming matches and who they are playing against.
+                    </p>
                 </div>
-                <div style="color: var(--text-secondary); font-size: 0.875rem;">Total Players</div>
+                <div style="min-width: 280px; flex: 1; max-width: 400px;">
+                    <input type="text" id="playerScheduleSearch" placeholder="Type player name (min 2 chars)..." class="form-input"
+                        style="width: 100%; padding: 0.65rem 1rem; font-size: 0.95rem;" oninput="renderPlayerScheduleSearch(this.value)">
+                </div>
             </div>
-            <div
-                style="background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
-                <div style="font-size: 2rem; font-weight: 700; color: var(--primary);">{{
-                    tournament.categories|selectattr('status', 'equalto', 'completed')|list|length }}</div>
-                <div style="color: var(--text-secondary); font-size: 0.875rem;">Completed Categories</div>
-            </div>
-            <div
-                style="background: var(--bg-card); padding: 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
-                <div style="font-size: 2rem; font-weight: 700; color: var(--primary);">{{
-                    player_registry|sum(attribute='total_matches') }}</div>
-                <div style="color: var(--text-secondary); font-size: 0.875rem;">Total Matches</div>
-            </div>
-        </div>
-
-        <!-- Player Table -->
-        <div
-            style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden;">
-            <div style="overflow-x: auto;">
-                <table id="playerTable" class="data-table player-registry-mobile-table" style="width: 100%; border-collapse: collapse;">
-                    <thead>
-                        <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-color);">
-                            <th style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
-                                onclick="sortTable(0)">Player Name ↕</th>
-                            <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
-                                onclick="sortTable(1)">Age ↕</th>
-                            <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
-                                onclick="sortTable(2)">Matches ↕</th>
-                            <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
-                                onclick="sortTable(3)">Wins ↕</th>
-                            <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
-                                onclick="sortTable(4)">Win % ↕</th>
-                            <th
-                                style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;">
-                                Best Placement</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for player in player_registry %}
-                        <tr class="player-row"
-                            style="border-bottom: 1px solid var(--border-color); transition: background 0.2s;">
-                            <td data-label="Player" class="pr-cell-name" style="padding: 1rem; font-weight: 600; color: var(--text-primary);">{{ player.name }}
-                            </td>
-                            <td data-label="Age" class="pr-cell-stat" style="padding: 1rem; text-align: center; color: var(--text-primary);">{{ player.age if player.age is not none else '—' }}</td>
-                            <td data-label="Matches" class="pr-cell-stat" style="padding: 1rem; text-align: center; color: var(--text-primary);">{{
-                                player.total_matches }}</td>
-                            <td data-label="Wins" class="pr-cell-stat" style="padding: 1rem; text-align: center; color: var(--text-primary);">{{
-                                player.total_wins }}</td>
-                            <td data-label="Win %" class="pr-cell-stat" style="padding: 1rem; text-align: center; color: var(--text-primary);">
-                                {% if player.total_matches > 0 %}
-                                {{ ((player.total_wins / player.total_matches) * 100)|round(1) }}%
-                                {% else %}
-                                0%
-                                {% endif %}
-                            </td>
-                            <td data-label="Best Placement" class="pr-cell-place" style="padding: 1rem;">
-                                {% if player.placements %}
-                                {% set best = player.placements[0] %}
-                                {% if best[0] == 'Champion' %}
-                                <span style="color: var(--accent-secondary-text); font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-crown"></use></svg>
-                                    {{ best[0] }}
-                                </span>
-                                {% elif best[0] == 'Runner-Up' %}
-                                <span style="color: var(--text-secondary); font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-medal"></use></svg>
-                                    {{ best[0] }}
-                                </span>
-                                {% elif best[0] == 'Semi-Finalist' %}
-                                <span style="color: var(--accent-tertiary-text); font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-award"></use></svg>
-                                    {{ best[0] }}
-                                </span>
-                                {% endif %}
-                                <span style="color: var(--text-secondary); font-size: 0.875rem;"> in {{ best[1] }}</span>
-                                {% else %}
-                                <span style="color: var(--text-muted);">Participant</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            <div id="playerScheduleResults" style="color: var(--text-secondary); font-size: 0.9rem; padding: 1rem 0;">
+                Type at least 2 characters of a player's name to view their scheduled matches and opponents.
             </div>
         </div>
     </div>
-    {% endif %}
+
+    <!-- TAB 3: PLAYER PERFORMANCE -->
+    <div id="tabPanelPerformance" class="tournament-tab-panel" style="display: none; margin: 1.5rem 0 2.5rem;">
+        {% if player_registry %}
+        <div class="player-performance-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+                <h2 class="section-title" style="margin: 0; display: inline-flex; align-items: center; gap: 0.5rem;">
+                    <svg class="tp-icon" aria-hidden="true"><use href="#icon-users"></use></svg>
+                    <span>Player Performance</span>
+                </h2>
+                <div style="min-width: 280px;">
+                    <input type="text" id="playerSearch" placeholder="Filter players by name..." class="form-input"
+                        style="padding: 0.625rem 1rem; font-size: 0.95rem;">
+                </div>
+            </div>
+
+            <!-- Statistics Cards -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+                <div style="background: var(--bg-card); padding: 1.25rem 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    <div style="font-size: 1.85rem; font-weight: 700; color: var(--primary);">{{ player_registry|length }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.875rem;">Total Players</div>
+                </div>
+                <div style="background: var(--bg-card); padding: 1.25rem 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    <div style="font-size: 1.85rem; font-weight: 700; color: var(--primary);">{{ tournament.categories|selectattr('status', 'equalto', 'completed')|list|length }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.875rem;">Completed Divisions</div>
+                </div>
+                <div style="background: var(--bg-card); padding: 1.25rem 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    <div style="font-size: 1.85rem; font-weight: 700; color: var(--primary);">{{ (player_registry|sum(attribute='total_matches')) // 2 }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.875rem;">Played Matches</div>
+                </div>
+            </div>
+
+            <!-- Player Performance Table -->
+            <div style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden;">
+                <div style="overflow-x: auto;">
+                    <table id="playerTable" class="data-table player-registry-mobile-table" style="width: 100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-color);">
+                                <th style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
+                                    onclick="sortTable(0)">Player ↕</th>
+                                <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
+                                    onclick="sortTable(1)">W–L ↕</th>
+                                <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
+                                    onclick="sortTable(2)">Win % ↕</th>
+                                <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
+                                    onclick="sortTable(3)">Games +/- ↕</th>
+                                <th style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;">
+                                    Best Placement</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for player in player_registry %}
+                            <tr class="player-row {% if loop.index > 10 %}pr-extra-row{% endif %}"
+                                style="border-bottom: 1px solid var(--border-color); transition: background 0.2s; {% if loop.index > 10 %}display: none;{% endif %}">
+                                <td data-label="Player" class="pr-cell-name" style="padding: 0.9rem 1rem;">
+                                    <div style="font-weight: 600; color: var(--text-primary);">
+                                        {% if player.player_id %}
+                                        <a href="{{ url_for('player.view_player', player_id=player.player_id) }}" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ player.name }}</a>
+                                        {% else %}
+                                        {{ player.name }}
+                                        {% endif %}
+                                    </div>
+                                    <div style="font-size: 0.76rem; color: var(--text-muted); margin-top: 0.15rem;">
+                                        {{ player.categories | join(', ') }}
+                                    </div>
+                                </td>
+                                <td data-label="W–L" class="pr-cell-stat" data-sort-val="{{ player.total_wins }}" style="padding: 0.9rem 1rem; text-align: center; font-weight: 600; color: var(--text-primary);">
+                                    {{ player.total_wins }}–{{ player.total_losses }}
+                                </td>
+                                <td data-label="Win %" class="pr-cell-stat" data-sort-val="{{ player.win_rate }}" style="padding: 0.9rem 1rem; text-align: center; color: var(--text-primary);">
+                                    {{ player.win_rate }}%
+                                </td>
+                                <td data-label="Games +/-" class="pr-cell-stat" data-sort-val="{{ player.game_diff }}" style="padding: 0.9rem 1rem; text-align: center; font-weight: 600; color: {% if player.game_diff > 0 %}var(--accent-success-text){% elif player.game_diff < 0 %}#B91C1C{% else %}var(--text-secondary){% endif %};">
+                                    {% if player.game_diff > 0 %}+{{ player.game_diff }}{% else %}{{ player.game_diff }}{% endif %}
+                                </td>
+                                <td data-label="Best Placement" class="pr-cell-place" style="padding: 0.9rem 1rem;">
+                                    {% if player.placements %}
+                                    {% set best = player.placements[0] %}
+                                    {% if best[0] == 'Champion' %}
+                                    <span style="color: var(--accent-secondary-text); font-weight: 700; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-crown"></use></svg>
+                                        {{ best[0] }}
+                                    </span>
+                                    {% elif best[0] == 'Runner-Up' %}
+                                    <span style="color: var(--text-secondary); font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-medal"></use></svg>
+                                        {{ best[0] }}
+                                    </span>
+                                    {% elif best[0] == 'Semi-Finalist' %}
+                                    <span style="color: var(--accent-tertiary-text); font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-award"></use></svg>
+                                        {{ best[0] }}
+                                    </span>
+                                    {% endif %}
+                                    <span style="color: var(--text-secondary); font-size: 0.875rem;"> in {{ best[1] }}</span>
+                                    {% else %}
+                                    <span style="color: var(--text-muted);">Active</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% if player_registry|length > 10 %}
+            <div style="text-align: center; margin-top: 1rem;">
+                <button type="button" id="btnToggleAllPerf" class="btn btn-sm btn-secondary" onclick="toggleAllPerformanceRows()" style="border-radius: 9999px; padding: 0.45rem 1.2rem;">
+                    Show All Players ({{ player_registry|length }})
+                </button>
+            </div>
+            {% endif %}
+        </div>
+        {% else %}
+        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 2rem; text-align: center; color: var(--text-secondary);">
+            No player performance data available yet.
+        </div>
+        {% endif %}
+    </div>
 
     <script>
-        // Search functionality (Event Delegation to support Turbo)
+        const searchablePlayersData = {{ searchable_players | tojson }};
+        let showAllPerfRows = false;
+
+        function switchTournamentTab(tabName) {
+            const panelMap = {
+                'overview': 'tabPanelOverview',
+                'search-player': 'tabPanelSearchPlayer',
+                'performance': 'tabPanelPerformance'
+            };
+            Object.keys(panelMap).forEach(key => {
+                const panel = document.getElementById(panelMap[key]);
+                if (panel) panel.style.display = (key === tabName) ? 'block' : 'none';
+            });
+            document.querySelectorAll('.tournament-tab-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === tabName;
+                btn.classList.toggle('btn-primary', isActive);
+                btn.classList.toggle('btn-secondary', !isActive);
+                btn.style.fontWeight = isActive ? '600' : '500';
+            });
+            if (window.history && window.history.replaceState) {
+                window.history.replaceState(null, '', '#' + tabName);
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function renderPlayerScheduleSearch(query) {
+            const container = document.getElementById('playerScheduleResults');
+            if (!container) return;
+            const q = (query || '').trim().toLowerCase();
+            if (q.length < 2) {
+                container.innerHTML = '<div style="color: var(--text-secondary); padding: 0.75rem 0;">Type at least 2 characters of a player\'s name to view their scheduled matches and opponents.</div>';
+                return;
+            }
+            const matches = searchablePlayersData.filter(p => (p.name || '').toLowerCase().includes(q));
+            if (matches.length === 0) {
+                container.innerHTML = '<div style="color: var(--text-secondary); padding: 0.75rem 0;">No players found matching "' + escapeHtml(query.trim()) + '".</div>';
+                return;
+            }
+            container.innerHTML = matches.slice(0, 25).map(p => {
+                const upcomingHtml = (p.upcoming_matches && p.upcoming_matches.length > 0)
+                    ? p.upcoming_matches.map(m => {
+                        const badge = m.status === 'in_progress'
+                            ? '<span style="background: rgba(181, 89, 58, 0.14); color: #B5593A; font-size: 0.72rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 9999px;">● Live</span>'
+                            : '<span style="background: var(--bg-tertiary); color: var(--text-secondary); font-size: 0.72rem; font-weight: 600; padding: 0.15rem 0.55rem; border-radius: 9999px;">Scheduled</span>';
+                        const courtPart = m.court_name ? ' &bull; ' + escapeHtml(m.court_name) : '';
+                        return '<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem 0.9rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); margin-top: 0.55rem;">' +
+                            '<div>' +
+                                '<div style="font-weight: 700; color: var(--text-primary); font-size: 0.95rem;">vs ' + escapeHtml(m.opponent_name) + '</div>' +
+                                '<div style="color: var(--text-secondary); font-size: 0.82rem; margin-top: 0.2rem;">' + escapeHtml(m.category_name) + ' &bull; ' + escapeHtml(m.round_label) + '</div>' +
+                                '<div style="color: var(--primary); font-size: 0.82rem; font-weight: 600; margin-top: 0.2rem;">' + escapeHtml(m.scheduled_time) + courtPart + '</div>' +
+                            '</div>' +
+                            '<div style="display: flex; align-items: center; gap: 0.6rem;">' +
+                                badge +
+                                '<a href="' + escapeHtml(m.draw_url) + '" class="btn btn-sm btn-secondary" style="border-radius: 9999px; font-size: 0.78rem; padding: 0.3rem 0.75rem;">View Draw &rarr;</a>' +
+                            '</div>' +
+                        '</div>';
+                    }).join('')
+                    : '<div style="color: var(--text-muted); font-size: 0.85rem; margin-top: 0.5rem;">No upcoming matches scheduled.</div>';
+
+                const playerTitle = p.player_id
+                    ? '<a href="/players/' + p.player_id + '" style="color: var(--text-primary); text-decoration: none; font-weight: 700; font-size: 1.05rem;">' + escapeHtml(p.name) + '</a>'
+                    : '<span style="color: var(--text-primary); font-weight: 700; font-size: 1.05rem;">' + escapeHtml(p.name) + '</span>';
+
+                return '<div style="padding: 1rem 1.1rem; border: 1px solid var(--border-color); border-radius: var(--radius-md); margin-bottom: 0.9rem; background: var(--bg-primary);">' +
+                    '<div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 0.5rem;">' +
+                        playerTitle +
+                        '<span style="font-size: 0.78rem; color: var(--text-muted);">' + escapeHtml((p.categories || []).join(', ')) + '</span>' +
+                    '</div>' +
+                    upcomingHtml +
+                '</div>';
+            }).join('');
+        }
+
+        function toggleAllPerformanceRows() {
+            showAllPerfRows = !showAllPerfRows;
+            document.querySelectorAll('#playerTable tbody tr.pr-extra-row').forEach(row => {
+                row.style.display = showAllPerfRows ? '' : 'none';
+            });
+            const btn = document.getElementById('btnToggleAllPerf');
+            if (btn) {
+                const total = document.querySelectorAll('#playerTable tbody tr.player-row').length;
+                btn.textContent = showAllPerfRows ? 'Show Top 10' : 'Show All Players (' + total + ')';
+            }
+        }
+
+        (function initTournamentTabFromHash() {
+            const hash = (window.location.hash || '').replace('#', '');
+            if (hash === 'search-player' || hash === 'performance' || hash === 'overview') {
+                switchTournamentTab(hash);
+            }
+        })();
+
+        // Performance table filter (Event Delegation to support Turbo)
         document.addEventListener('input', function(e) {
             if (e.target && e.target.id === 'playerSearch') {
                 const filter = e.target.value.trim().toUpperCase();
@@ -611,9 +745,14 @@
                 if (!table) return;
                 const rows = table.querySelectorAll('tbody tr.player-row');
 
-                if (filter.length > 0 && filter.length < 3) {
-                    // Show all players until 3 characters are entered
-                    rows.forEach(row => { row.style.display = ''; });
+                if (filter.length < 3) {
+                    rows.forEach(row => {
+                        if (row.classList.contains('pr-extra-row') && !showAllPerfRows) {
+                            row.style.display = 'none';
+                        } else {
+                            row.style.display = '';
+                        }
+                    });
                     return;
                 }
 
@@ -621,41 +760,33 @@
                     const nameCell = row.cells[0];
                     if (nameCell) {
                         const txtValue = nameCell.textContent || nameCell.innerText;
-                        if (txtValue.toUpperCase().indexOf(filter) > -1) {
-                            row.style.display = '';
-                        } else {
-                            row.style.display = 'none';
-                        }
+                        row.style.display = (txtValue.toUpperCase().indexOf(filter) > -1) ? '' : 'none';
                     }
                 });
             }
         });
 
-        // Sort table functionality
+        // Sort performance table functionality
         function sortTable(columnIndex) {
             const table = document.getElementById('playerTable');
+            if (!table) return;
             const tbody = table.getElementsByTagName('tbody')[0];
             const rows = Array.from(tbody.getElementsByTagName('tr'));
 
             rows.sort((a, b) => {
-                let aValue = a.getElementsByTagName('td')[columnIndex].textContent.trim();
-                let bValue = b.getElementsByTagName('td')[columnIndex].textContent.trim();
-
-                // For numeric columns
-                if (columnIndex >= 2 && columnIndex <= 4) {
-                    aValue = parseFloat(aValue) || 0;
-                    bValue = parseFloat(bValue) || 0;
-                    return bValue - aValue; // Descending order for numbers
+                const cellA = a.getElementsByTagName('td')[columnIndex];
+                const cellB = b.getElementsByTagName('td')[columnIndex];
+                if (columnIndex >= 1 && columnIndex <= 3) {
+                    const numA = parseFloat(cellA.dataset.sortVal ?? cellA.textContent) || 0;
+                    const numB = parseFloat(cellB.dataset.sortVal ?? cellB.textContent) || 0;
+                    return numB - numA;
                 }
-
-                // For text columns
-                return aValue.localeCompare(bValue);
+                return cellA.textContent.trim().localeCompare(cellB.textContent.trim());
             });
 
             rows.forEach(row => tbody.appendChild(row));
         }
 
-        // Add hover effect
         document.querySelectorAll('.player-row').forEach(row => {
             row.addEventListener('mouseenter', () => {
                 row.style.background = 'var(--bg-tertiary)';
