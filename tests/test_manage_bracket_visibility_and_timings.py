@@ -148,6 +148,72 @@ class ManageBracketVisibilityAndTimingsTestCase(unittest.TestCase):
         self.assertIn("align-items: flex-start; gap: 0.45rem;", html)
         self.assertNotIn("align-items: center; gap: 0.45rem; flex-wrap: wrap;", html)
 
+    def test_division_rules_sections_no_duplicate_knockout_checkbox_and_save_works(self):
+        resp = self.client.get(
+            f"/tournaments/{self.tournament.url_slug}/categories/{self.rr_cat.id}/manage"
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("Division Identity &amp; Entry", html)
+        self.assertIn("Competition &amp; Scoring Format", html)
+        self.assertIn("Schedule &amp; Court Timings", html)
+        self.assertIn("Group Stage &amp; Advancement Rules", html)
+        self.assertNotIn("applyScoringPreset(", html)
+        self.assertEqual(html.count('id="has_knockout_stage"'), 1)
+
+        post_resp = self.client.post(
+            f"/tournaments/{self.tournament.url_slug}/categories/{self.rr_cat.id}/manage",
+            data={
+                "action": "update_settings",
+                "name": "Under 8 Boys Updated",
+                "gender": "Boys",
+                "age_category": "U8",
+                "format": "round_robin",
+                "sub_format": "singles",
+                "scoring_format": "games",
+                "num_sets": "1",
+                "games_per_set": "6",
+                "num_groups": "2",
+                "qualifiers_per_group": "2",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(post_resp.status_code, 302)
+        db.session.expire_all()
+        updated = db.session.get(Category, self.rr_cat.id)
+        self.assertEqual(updated.name, "Under 8 Boys Updated")
+        self.assertEqual(updated.num_sets, 1)
+        self.assertEqual(updated.games_per_set, 6)
+
+    def test_odd_number_of_groups_auto_enables_lucky_losers(self):
+        post_resp = self.client.post(
+            f"/tournaments/{self.tournament.url_slug}/categories/{self.gs_cat.id}/manage",
+            data={
+                "action": "update_settings",
+                "name": "Open Group Stage",
+                "gender": "Mix",
+                "format": "group_stage",
+                "num_groups": "3",
+                "qualifiers_per_group": "2",
+                "total_games": "7",
+                "max_players_per_team": "5",
+                "singles_count": "1",
+                "doubles_count": "2",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(post_resp.status_code, 302)
+        db.session.expire_all()
+        updated = db.session.get(Category, self.gs_cat.id)
+        self.assertEqual(updated.num_groups, 3)
+        self.assertTrue(updated.allow_lucky_losers)
+
+        get_resp = self.client.get(
+            f"/tournaments/{self.tournament.url_slug}/categories/{self.gs_cat.id}/manage"
+        )
+        self.assertEqual(get_resp.status_code, 200)
+        self.assertIn("syncLuckyLosersForGroupCount", get_resp.get_data(as_text=True))
+
 
 if __name__ == "__main__":
     unittest.main()

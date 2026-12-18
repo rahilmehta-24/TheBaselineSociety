@@ -191,14 +191,15 @@ def create_category(slug):
         )
 
         # Determine qualifiers for knockout stage
+        odd_groups = bool(num_groups and num_groups % 2 == 1)
         if format_type == "group_stage":
             qualifiers_per_group = request.form.get("qualifiers_per_group", type=int, default=2)
-            allow_lucky_losers = request.form.get("allow_lucky_losers") == "on"
+            allow_lucky_losers = (request.form.get("allow_lucky_losers") == "on") or odd_groups
         elif format_type in ["round_robin", "doubles_round_robin"]:
             has_knockout = request.form.get("has_knockout_stage") == "on"
             if has_knockout:
                 qualifiers_per_group = request.form.get("qualifiers_per_group", type=int, default=2)
-                allow_lucky_losers = request.form.get("allow_lucky_losers") == "on"
+                allow_lucky_losers = (request.form.get("allow_lucky_losers") == "on") or odd_groups
             else:
                 qualifiers_per_group = 0
                 allow_lucky_losers = False
@@ -1362,13 +1363,14 @@ def manage_category(slug, category_id):
                         category.matches_per_team_pair = request.form.get(
                             "matches_per_team_pair", type=int, default=1
                         )
+                        odd_groups = bool(category.num_groups and category.num_groups % 2 == 1)
                         if format_type == "group_stage":
                             category.qualifiers_per_group = request.form.get(
                                 "qualifiers_per_group", type=int, default=2
                             )
                             category.allow_lucky_losers = (
                                 request.form.get("allow_lucky_losers") == "on"
-                            )
+                            ) or odd_groups
                         elif format_type in ["round_robin", "doubles_round_robin"]:
                             has_knockout = request.form.get("has_knockout_stage") == "on"
                             if has_knockout:
@@ -1377,7 +1379,7 @@ def manage_category(slug, category_id):
                                 )
                                 category.allow_lucky_losers = (
                                     request.form.get("allow_lucky_losers") == "on"
-                                )
+                                ) or odd_groups
                             else:
                                 category.qualifiers_per_group = 0
                                 category.allow_lucky_losers = False

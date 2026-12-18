@@ -308,7 +308,7 @@
             <div class="form-group" id="num-groups-container">
                 <label for="num_groups">Starting Number of Groups</label>
                 <input type="number" id="num_groups" name="num_groups" class="form-input" min="2" max="16" value="2"
-                    placeholder="2" oninput="updateCreateStructurePreview()">
+                    placeholder="2" oninput="var n = parseInt(this.value, 10); var ll = document.getElementById('allow_lucky_losers'); if (ll && !isNaN(n) && n >= 2 && n % 2 === 1) { ll.checked = true; } updateCreateStructurePreview();">
                 <small style="color: var(--text-muted);">Teams per group are balanced automatically once players register (N ÷ G). In Auto mode, final split options appear at Draft / Draw.</small>
             </div>
 
