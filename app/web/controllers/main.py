@@ -129,8 +129,21 @@ def index():
 def tournament_list():
     """List all tournaments"""
     tournaments = get_visible_tournaments()
+    managed_tournament_ids = set()
+    user = get_current_user()
+    if user:
+        from app.domain.models import TournamentStaff
+
+        staff_rows = TournamentStaff.query.filter(
+            TournamentStaff.user_id == user.id,
+            TournamentStaff.role.in_(["manager", "tournament_admin"]),
+        ).all()
+        managed_tournament_ids = {s.tournament_id for s in staff_rows}
     return render_template(
-        "tournament/list.html", tournaments=tournaments, formats=TOURNAMENT_FORMATS
+        "tournament/list.html",
+        tournaments=tournaments,
+        managed_tournament_ids=managed_tournament_ids,
+        formats=TOURNAMENT_FORMATS,
     )
 
 

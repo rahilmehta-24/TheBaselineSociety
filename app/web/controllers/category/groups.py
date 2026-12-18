@@ -612,11 +612,9 @@ def category_order_of_play(slug, category_id):
     if request.method == "POST":
         action = request.form.get("action")
         user = get_current_user()
-        if (
-            not user
-            or user.role not in ("admin", "superadmin")
-            or (user.role != "superadmin" and tournament.user_id != user.id)
-        ):
+        from app.core.security import is_tournament_manager
+
+        if not user or not is_tournament_manager(tournament, user):
             flash("Unauthorized to manage schedule.", "error")
             return redirect(
                 url_for("category.category_order_of_play", slug=slug, category_id=category_id)

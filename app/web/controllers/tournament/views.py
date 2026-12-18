@@ -913,7 +913,6 @@ def print_tournament(slug):
 @tournament_bp.route("/t/<slug>/manage", methods=["GET", "POST"])
 @tournament_bp.route("/tournaments/<slug>/manage", methods=["GET", "POST"])
 @login_required
-@role_required("admin", "superadmin")
 def manage_tournament(slug):
     """Manage tournament (add participants, start tournament)"""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()

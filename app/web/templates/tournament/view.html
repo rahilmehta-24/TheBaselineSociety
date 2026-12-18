@@ -132,7 +132,7 @@
     </div>
     {% endif %}
 
-    {% set can_edit_desc = current_user and (current_user.role == 'superadmin' or tournament.user_id == current_user.id) %}
+    {% set can_edit_desc = is_tournament_manager(tournament) %}
     {% if tournament.description or can_edit_desc %}
     <div id="tournamentInfoCard" class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.95rem 1.2rem; margin-bottom: 1.5rem; box-shadow: var(--shadow-sm);">
         <div onclick="toggleTournamentInfoCard()" role="button" tabindex="0" aria-expanded="false" id="tournamentInfoHeader" style="display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; cursor: pointer; flex-wrap: wrap;">

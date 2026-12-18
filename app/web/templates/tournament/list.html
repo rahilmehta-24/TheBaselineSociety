@@ -133,9 +133,11 @@
                             <a href="{{ url_for('tournament.register_for_tournament', slug=tournament.url_slug) }}"
                                 class="btn btn-primary btn-small">Register</a>
                             {% endif %}
-                            {% if current_user and (current_user.id == tournament.user_id or current_user.role == 'superadmin') %}
+                            {% if current_user and (current_user.id == tournament.user_id or current_user.role == 'superadmin' or tournament.id in (managed_tournament_ids or [])) %}
                             <a href="{{ url_for('tournament.manage_tournament', slug=tournament.url_slug) }}"
                                 class="btn btn-primary btn-small">Manage</a>
+                            {% endif %}
+                            {% if current_user and (current_user.id == tournament.user_id or current_user.role == 'superadmin') %}
                             <form action="{{ url_for('tournament.delete_tournament', slug=tournament.url_slug) }}" method="POST" style="margin: 0; padding: 0; display: flex;" class="requires-high-risk-audit" data-audit-action="Delete Tournament">
                                 <button type="submit" class="btn btn-danger btn-small" style="padding: 0.4rem 1rem; background: var(--error); border: none; color: white; border-radius: var(--radius-sm); font-weight: 600; cursor: pointer;">Delete</button>
                             </form>

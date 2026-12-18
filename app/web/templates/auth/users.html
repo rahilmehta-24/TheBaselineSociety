@@ -145,6 +145,23 @@
                                     </select>
                                 </form>
 
+                                <!-- Per-Tournament Manage Access Button -->
+                                {% if user.role != 'superadmin' %}
+                                {% set u_tids = managed_by_user.get(user.id, []) if managed_by_user is defined else [] %}
+                                {% set u_owned = owned_by_user.get(user.id, []) if owned_by_user is defined else [] %}
+                                <button type="button"
+                                    class="btn btn-secondary btn-small"
+                                    data-user-id="{{ user.id }}"
+                                    data-username="{{ user.full_name or user.username }}"
+                                    data-managed='{{ u_tids | tojson }}'
+                                    data-owned='{{ u_owned | tojson }}'
+                                    onclick="openTournamentAccessModal(this)"
+                                    style="padding: 0.35rem 0.75rem; font-size: 0.8rem; height: 32px; min-height: 32px; display: inline-flex; align-items: center; gap: 0.3rem;"
+                                    title="Grant or revoke Manage access for specific tournaments">
+                                    Tournament Access{% if u_tids %} ({{ u_tids|length }}){% endif %}
+                                </button>
+                                {% endif %}
+
                                 <!-- Delete Entry Option -->
                                 {% if user.id != current_user.id %}
                                 <form method="POST" action="{{ url_for('auth.delete_user', user_id=user.id) }}" style="display: inline; margin: 0;" onsubmit="return confirm('Are you sure you want to permanently delete user entry {{ user.username }}? This action cannot be undone.');">
@@ -167,4 +184,65 @@
         </div>
     </div>
 </div>
+
+<!-- Tournament Access Multi-Select Modal -->
+<div id="tournamentAccessModal" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.55); z-index: 2000; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); max-width: 520px; width: 100%; padding: 1.5rem; box-shadow: 0 20px 50px rgba(0,0,0,0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+            <h3 style="margin: 0; font-size: 1.15rem; color: var(--text-primary);">Manage Tournament Access</h3>
+            <button type="button" onclick="closeTournamentAccessModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+        <p id="taModalSubtitle" style="margin: 0 0 1rem; font-size: 0.85rem; color: var(--text-secondary);"></p>
+        <form id="tournamentAccessForm" method="POST" action="">
+            <div style="max-height: 280px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.5rem; display: flex; flex-direction: column; gap: 0.4rem; margin-bottom: 1.15rem;">
+                {% for t in all_tournaments or [] %}
+                <label style="display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.5rem 0.65rem; border-radius: var(--radius-sm); background: var(--bg-secondary); cursor: pointer;">
+                    <span style="display: flex; align-items: center; gap: 0.55rem; font-size: 0.88rem; font-weight: 600; color: var(--text-primary);">
+                        <input type="checkbox" class="ta-tournament-cb" name="tournament_ids" value="{{ t.id }}" style="width: 16px; height: 16px;">
+                        <span>{{ t.name }}</span>
+                    </span>
+                    <span class="ta-owner-badge" data-tid="{{ t.id }}" style="display: none; font-size: 0.72rem; color: var(--accent-secondary-text); font-weight: 700;">Owner</span>
+                </label>
+                {% else %}
+                <div style="padding: 1rem; text-align: center; color: var(--text-muted); font-size: 0.85rem;">No tournaments available.</div>
+                {% endfor %}
+            </div>
+            <div style="display: flex; justify-content: flex-end; gap: 0.65rem;">
+                <button type="button" class="btn btn-secondary btn-small" onclick="closeTournamentAccessModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-small">Save Access</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openTournamentAccessModal(btn) {
+    const userId = btn.dataset.userId;
+    const username = btn.dataset.username || '';
+    const managed = JSON.parse(btn.dataset.managed || '[]');
+    const owned = JSON.parse(btn.dataset.owned || '[]');
+
+    const form = document.getElementById('tournamentAccessForm');
+    form.action = `/admin/users/${userId}/tournament-access`;
+    document.getElementById('taModalSubtitle').textContent =
+        `Select one or more tournaments that ${username} can manage:`;
+
+    document.querySelectorAll('.ta-tournament-cb').forEach(cb => {
+        const tid = parseInt(cb.value, 10);
+        const isOwned = owned.includes(tid);
+        cb.checked = managed.includes(tid) || isOwned;
+        cb.disabled = isOwned;
+    });
+    document.querySelectorAll('.ta-owner-badge').forEach(badge => {
+        const tid = parseInt(badge.dataset.tid, 10);
+        badge.style.display = owned.includes(tid) ? 'inline' : 'none';
+    });
+
+    document.getElementById('tournamentAccessModal').style.display = 'flex';
+}
+
+function closeTournamentAccessModal() {
+    document.getElementById('tournamentAccessModal').style.display = 'none';
+}
+</script>
 {% endblock %}

@@ -696,11 +696,13 @@ def view_category(slug, category_id):
     tiebreak_trigger = (total_games_t - 1) // 2
 
     view_user = get_current_user()
+    from app.core.security import is_tournament_manager
+
     is_admin_viewer = bool(
         view_user
         and (
             getattr(view_user, "role", "") in ("admin", "superadmin")
-            or tournament.user_id == getattr(view_user, "id", None)
+            or is_tournament_manager(tournament, view_user)
         )
     )
 

@@ -50,11 +50,26 @@ def role_required(*roles):
     return decorator
 
 
+def is_tournament_manager(tournament, user=None) -> bool:
+    """Return True if user is superadmin, tournament owner, or TournamentStaff(manager)."""
+    if not tournament:
+        return False
+    u = user or get_current_user()
+    if not u:
+        return False
+    if u.role == "superadmin" or tournament.user_id == u.id:
+        return True
+    staff = TournamentStaff.query.filter_by(
+        tournament_id=tournament.id, user_id=u.id
+    ).first()
+    return bool(staff and staff.role in ("manager", "tournament_admin", "director"))
+
+
 def check_tournament_ownership(tournament):
     user = get_current_user()
     if not user:
         abort(401)
-    if user.role != "superadmin" and tournament.user_id != user.id:
+    if not is_tournament_manager(tournament, user):
         abort(403)
 
 

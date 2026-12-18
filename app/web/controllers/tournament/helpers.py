@@ -19,7 +19,9 @@ def _user_can_access_internal_academy_tournament(user, tournament) -> bool:
         return True
     if not user:
         return False
-    if user.role == "superadmin" or tournament.user_id == user.id:
+    from app.core.security import is_tournament_manager
+
+    if is_tournament_manager(tournament, user):
         return True
     return bool(
         AcademyMember.query.filter_by(

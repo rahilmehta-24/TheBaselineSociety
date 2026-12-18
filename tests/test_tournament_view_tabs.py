@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime
 
 from app import create_app
-from app.domain.models import Category, Match, Participant, Tournament, User, db
+from app.domain.models import Category, Match, Participant, Tournament, TournamentStaff, User, db
 
 
 class TournamentViewTabsTestCase(unittest.TestCase):
@@ -182,6 +182,151 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         self.assertIn("Court Utilization", html)
         self.assertIn("Upsets &amp; Seed Tracker", html)
         self.assertIn("[#1] Kabir Patel", html)
+
+    def test_tournament_staff_manager_sees_manage_button_and_accesses_manage_page(self):
+        TournamentStaff.query.delete()
+        Match.query.delete()
+        Participant.query.delete()
+        Category.query.delete()
+        Tournament.query.delete()
+        User.query.delete()
+        db.session.commit()
+
+        owner = User(
+            username="owner_dir",
+            email="ownerdir@example.com",
+            role="admin",
+            full_name="Owner Dir",
+            account_status="ACTIVE",
+        )
+        owner.set_password("SecurePass123!")
+        co_mgr = User(
+            username="co_mgr",
+            email="comgr@example.com",
+            role="admin",
+            full_name="Co Manager",
+            account_status="ACTIVE",
+        )
+        co_mgr.set_password("SecurePass123!")
+        db.session.add_all([owner, co_mgr])
+        db.session.flush()
+
+        tourn = Tournament(
+            user_id=owner.id,
+            name="Blossom Test",
+            url_slug="blossom-test",
+            status="in_progress",
+            has_categories=True,
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        staff = TournamentStaff(tournament_id=tourn.id, user_id=co_mgr.id, role="manager")
+        db.session.add(staff)
+        db.session.commit()
+
+        client = self.app.test_client()
+        client.post(
+            "/login",
+            data={"username": "co_mgr", "password": "SecurePass123!"},
+            follow_redirects=True,
+        )
+
+        list_resp = client.get("/tournaments")
+        self.assertEqual(list_resp.status_code, 200)
+        list_html = list_resp.get_data(as_text=True)
+        self.assertIn(f"/tournaments/{tourn.url_slug}/manage", list_html)
+        self.assertNotIn(f"/tournaments/{tourn.url_slug}/delete", list_html)
+
+        manage_resp = client.get(f"/tournaments/{tourn.url_slug}/manage")
+        self.assertEqual(manage_resp.status_code, 200)
+
+    def test_superadmin_assigns_multiple_tournaments_in_user_management(self):
+        TournamentStaff.query.delete()
+        Match.query.delete()
+        Participant.query.delete()
+        Category.query.delete()
+        Tournament.query.delete()
+        User.query.delete()
+        db.session.commit()
+
+        superadmin = User(
+            username="sa_mgr",
+            email="samgr@example.com",
+            role="superadmin",
+            full_name="SA Mgr",
+            account_status="ACTIVE",
+        )
+        superadmin.set_password("SecurePass123!")
+        owner = User(
+            username="own_1",
+            email="own1@example.com",
+            role="admin",
+            full_name="Owner One",
+            account_status="ACTIVE",
+        )
+        owner.set_password("SecurePass123!")
+        target_user = User(
+            username="multi_admin",
+            email="multi@example.com",
+            role="user",
+            full_name="Multi Admin",
+            account_status="ACTIVE",
+        )
+        target_user.set_password("SecurePass123!")
+        db.session.add_all([superadmin, owner, target_user])
+        db.session.flush()
+
+        t1 = Tournament(
+            user_id=owner.id, name="Cup One", url_slug="cup-one", status="in_progress", has_categories=True
+        )
+        t2 = Tournament(
+            user_id=owner.id, name="Cup Two", url_slug="cup-two", status="in_progress", has_categories=True
+        )
+        db.session.add_all([t1, t2])
+        db.session.commit()
+
+        client = self.app.test_client()
+        client.post(
+            "/login",
+            data={"username": "sa_mgr", "password": "SecurePass123!"},
+            follow_redirects=True,
+        )
+
+        # Grant access to BOTH tournaments
+        resp = client.post(
+            f"/admin/users/{target_user.id}/tournament-access",
+            data={"tournament_ids": [str(t1.id), str(t2.id)]},
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        staff_tids = {
+            s.tournament_id
+            for s in TournamentStaff.query.filter_by(user_id=target_user.id, role="manager").all()
+        }
+        self.assertEqual(staff_tids, {t1.id, t2.id})
+
+        # Revoke Cup One, keep Cup Two
+        client.post(
+            f"/admin/users/{target_user.id}/tournament-access",
+            data={"tournament_ids": [str(t2.id)]},
+            follow_redirects=True,
+        )
+        staff_tids_after = {
+            s.tournament_id
+            for s in TournamentStaff.query.filter_by(user_id=target_user.id, role="manager").all()
+        }
+        self.assertEqual(staff_tids_after, {t2.id})
+
+        # Log in as target_user: can manage Cup Two, blocked from Cup One
+        client.get("/logout")
+        client.post(
+            "/login",
+            data={"username": "multi_admin", "password": "SecurePass123!"},
+            follow_redirects=True,
+        )
+        self.assertEqual(client.get(f"/tournaments/{t2.url_slug}/manage").status_code, 200)
+        self.assertEqual(client.get(f"/tournaments/{t1.url_slug}/manage").status_code, 403)
 
 
 if __name__ == "__main__":

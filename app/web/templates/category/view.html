@@ -170,7 +170,7 @@
                 <svg class="icon icon-xs"><use href="#icon-printer"></use></svg> Export Draw PDF
             </a>
             {% endif %}
-            {% if current_user and (current_user.role == 'superadmin' or tournament.user_id == current_user.id) %}
+            {% if is_tournament_manager(tournament) %}
             <form method="POST" action="{{ url_for('category.toggle_publish_draw', slug=tournament.url_slug, category_id=category.id) }}" style="display: inline; margin: 0;">
                 {% if category.draw_published %}
                 <button type="submit" class="btn btn-warning" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="Currently published to public. Click to revert to draft mode.">
@@ -205,7 +205,7 @@
     {% endif %}
 
     {% if not category.draw_published and not is_export %}
-    {% if not current_user or (current_user.role != 'superadmin' and tournament.user_id != current_user.id) %}
+    {% if not is_tournament_manager(tournament) %}
     <div class="alert alert-info" style="margin-bottom: 1.5rem; background: rgba(59, 130, 246, 0.1); border-left: 4px solid #3b82f6; color: var(--text-primary); padding: 0.75rem 1rem; border-radius: var(--radius-sm); display: flex; align-items: center; gap: 0.4rem;">
         <svg class="icon icon-xs" style="color: #3b82f6;"><use href="#icon-alert-triangle"></use></svg> <strong>Draft in Progress:</strong> The draw for this category is currently in draft mode while schedules and seedings are finalized. Official brackets will appear once published by tournament management.
     </div>
