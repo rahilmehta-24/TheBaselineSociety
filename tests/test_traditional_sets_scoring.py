@@ -35,6 +35,9 @@ class TraditionalSetsScoringTestCase(unittest.TestCase):
         if os.path.exists(cls.db_path):
             os.remove(cls.db_path)
 
+    def tearDown(self):
+        db.session.remove()
+
     def test_standard_set_5_5_diff_of_2_and_7pt_tiebreak_at_6_6(self):
         # 6-5 must be rejected (5-5 enforces difference of 2)
         with self.assertRaises(ValueError):
@@ -259,7 +262,158 @@ class TraditionalSetsScoringTestCase(unittest.TestCase):
         resp = client.get(f"/tournaments/{tourn.url_slug}/categories/{cat.id}")
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
+        self.assertIn(">7</sup>", html)
         self.assertIn(">5</sup>", html)
+
+    def test_match_modal_tiebreak_trigger_and_format_options(self):
+        modal_path = os.path.join(
+            os.path.dirname(os.path.dirname(__file__)),
+            "app",
+            "web",
+            "templates",
+            "components",
+            "match_modal.html",
+        )
+        with open(modal_path, encoding="utf-8") as fh:
+            modal_src = fh.read()
+
+        self.assertIn('<option value="traditional_sets">Classic Tennis Sets</option>', modal_src)
+        self.assertIn("const trig = W - 1;", modal_src)
+        self.assertIn("const isFinalSet10Pt = (numSets >= 3 && setNum === numSets);", modal_src)
+        self.assertIn("formatSelect.value !== 'points'", modal_src)
+        self.assertIn('id="tbHint{{ s }}"', modal_src)
+
+    def test_draw_pdf_single_winner_score_box_and_full_tiebreak(self):
+        from pypdf import PdfReader
+        from app.services.pdf.draw_adapter import DrawExportAdapter
+        from app.services.pdf.pdf_generator import DrawPdfService
+
+        Match.query.delete()
+        Participant.query.delete()
+        Category.query.delete()
+        Tournament.query.delete()
+        User.query.delete()
+        db.session.commit()
+
+        admin = User(
+            username="pdf_tb_host",
+            email="pdftb@example.com",
+            role="admin",
+            full_name="PDF TB Host",
+            account_status="ACTIVE",
+        )
+        admin.set_password("SecurePass123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        tourn = Tournament(
+            user_id=admin.id,
+            name="PDF Tiebreak Open",
+            url_slug="pdf-tiebreak-open",
+            status="in_progress",
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Boys U12",
+            format="single_elimination",
+            scoring_format="games",
+            num_sets=1,
+            games_per_set=6,
+            status="in_progress",
+            draw_published=True,
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        p1 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Kunal")
+        p2 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Mahipal")
+        p3 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Nitya")
+        p4 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Sarang")
+        db.session.add_all([p1, p2, p3, p4])
+        db.session.flush()
+
+        m1 = Match(
+            tournament_id=tourn.id,
+            category_id=cat.id,
+            match_type="knockout",
+            round=1,
+            match_number=1,
+            participant1_id=p1.id,
+            participant2_id=p2.id,
+            winner_id=p2.id,
+            score1="0-6",
+            score2="6-0",
+            status="completed",
+        )
+        m2 = Match(
+            tournament_id=tourn.id,
+            category_id=cat.id,
+            match_type="knockout",
+            round=1,
+            match_number=2,
+            participant1_id=p3.id,
+            participant2_id=p4.id,
+            winner_id=p3.id,
+            score1="6-5(5)",
+            score2="5-6(5)",
+            status="completed",
+        )
+        m3 = Match(
+            tournament_id=tourn.id,
+            category_id=cat.id,
+            match_type="knockout",
+            round=2,
+            match_number=1,
+            participant1_id=p2.id,
+            participant2_id=p3.id,
+            status="pending",
+        )
+        db.session.add_all([m1, m2, m3])
+        db.session.commit()
+
+        draw_data = DrawExportAdapter.adapt(tourn, cat)
+        with self.app.test_request_context():
+            pdf_buf = DrawPdfService.render_draw_pdf(draw_data)
+        reader = PdfReader(pdf_buf)
+        pdf_text = "\n".join(page.extract_text() or "" for page in reader.pages)
+
+        self.assertIn("6-0", pdf_text)
+        self.assertNotIn("0-6", pdf_text)
+        self.assertIn("6-5(7-5)", pdf_text)
+        self.assertNotIn("5-6(5)", pdf_text)
+
+        # Verify Bye match card does not render a score-cell in draw_pdf.html
+        from flask import render_template
+
+        bye_match = Match(
+            tournament_id=tourn.id,
+            category_id=cat.id,
+            match_type="knockout",
+            round=1,
+            match_number=3,
+            participant1_id=p1.id,
+            participant2_id=None,
+            winner_id=p1.id,
+            score1="Bye",
+            score2="Bye",
+            status="completed",
+        )
+        bye_card = DrawExportAdapter.format_match_card(bye_match, 1, 2)
+        draw_data["pages"] = [
+            {
+                "title": "Main",
+                "is_final_page": True,
+                "round_headers": [{"name": "Final", "width": "100%"}],
+                "grid_cells": [[{"type": "match", "rowspan": 1, "width": "100%", "data": bye_card}]],
+            }
+        ]
+        with self.app.test_request_context():
+            bye_html = render_template("export/draw_pdf.html", draw_data=draw_data)
+        self.assertNotIn('class="score-cell', bye_html)
+        self.assertIn('colspan="2"', bye_html)
 
 
 if __name__ == "__main__":

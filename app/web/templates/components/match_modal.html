@@ -122,6 +122,7 @@
                             <label class="form-label" style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 0.2rem; display: block;">Scoring Format</label>
                             <select id="modalMatchFormat" name="scoring_format" class="form-input" style="width: 100%; font-size: 0.85rem;" onchange="toggleModalMatchFormat()">
                                 <option value="games">Games (Sets &amp; Games)</option>
+                                <option value="traditional_sets">Classic Tennis Sets</option>
                                 <option value="points">Points (Single Target)</option>
                             </select>
                         </div>
@@ -199,7 +200,7 @@
                             <tr id="tbRow{{ s }}" style="display: none; background: rgba(201, 165, 92, 0.12);">
                                 <td style="padding: 0.45rem; color: #7A5F1E; font-size: 0.78rem; font-weight: 600; vertical-align: top;">
                                     <div>Set {{ s }} Tiebreak</div>
-                                    <div style="font-size: 0.7rem; font-weight: 500; opacity: 0.85;">7 pts (win by 2 at 6–6)</div>
+                                    <div id="tbHint{{ s }}" style="font-size: 0.7rem; font-weight: 500; opacity: 0.85;">7 pts (win by 2 at 6–6)</div>
                                 </td>
                                 <td style="padding: 0.45rem; text-align: center;">
                                     <input type="number" inputmode="numeric" pattern="[0-9]*" name="tb{{ s }}_p1" id="tb{{ s }}_p1" min="0" class="form-input std-tb-input" style="width: 68px; text-align: center; font-weight: 700; padding: 0.3rem;" placeholder="TB" oninput="onStandardTbChange({{ s }})">
@@ -460,12 +461,53 @@ function syncModalSectionInputsDisabled() {
     if (retiringInput) retiringInput.disabled = false;
 }
 
+function getStandardScoringFormat() {
+    return document.getElementById('modalMatchFormat')?.value || defaultCategoryScoringFormat || 'games';
+}
+
+function getSetTiebreakConfig(setNum, v1, v2) {
+    const format = getStandardScoringFormat();
+    const numSets = getStandardNumSets();
+    const W = getStandardGamesPerSet();
+    if (format === 'traditional_sets') {
+        const isFinalSet10Pt = (numSets >= 3 && setNum === numSets);
+        const tbTarget = isFinalSet10Pt ? 10 : 7;
+        const isSuperTbGames = isFinalSet10Pt && ((v1 === 1 && v2 === 0) || (v1 === 0 && v2 === 1));
+        return {
+            tbTrigger: 6,
+            winG: isSuperTbGames ? 1 : 7,
+            loseG: isSuperTbGames ? 0 : 6,
+            tbTarget: tbTarget,
+            isTraditional: true,
+            isSuperTbGames: isSuperTbGames,
+        };
+    }
+    if (W <= 1) {
+        return { tbTrigger: 0, winG: 1, loseG: 0, tbTarget: 7, isTraditional: false, isSuperTbGames: false };
+    }
+    const trig = W - 1;
+    return {
+        tbTrigger: trig,
+        winG: W,
+        loseG: trig,
+        tbTarget: 7,
+        isTraditional: false,
+        isSuperTbGames: false,
+    };
+}
+
 function updateStandardRuleBadge() {
     const badge = document.getElementById('standardSetsRuleBadge');
     if (badge) {
         const ns = getStandardNumSets();
         const gps = getStandardGamesPerSet();
-        badge.innerText = `Best of ${ns} Set${ns > 1 ? 's' : ''} • ${gps} Game${gps > 1 ? 's' : ''}/Set`;
+        if (getStandardScoringFormat() === 'traditional_sets') {
+            badge.innerText = ns >= 3
+                ? `Classic Tennis Sets • Best of ${ns} (10-pt Final TB)`
+                : `Classic Tennis Sets • Best of ${ns}`;
+        } else {
+            badge.innerText = `Best of ${ns} Set${ns > 1 ? 's' : ''} • ${gps} Game${gps > 1 ? 's' : ''}/Set`;
+        }
     }
     const ptsBadge = document.getElementById('pointsRuleBadge');
     if (ptsBadge) {
@@ -521,45 +563,56 @@ function toggleModalMatchFormat() {
         if (rubberContainer) rubberContainer.style.display = 'none';
         if (pointsContainer) pointsContainer.style.display = 'none';
         updateVisibleSets(getStandardNumSets());
+        for (let s = 1; s <= 5; s++) {
+            checkStandardSetTiebreak(s);
+        }
     }
 
     updateStandardRuleBadge();
     syncModalSectionInputsDisabled();
 }
 
-function evaluate7PtTiebreak(t1, t2) {
+function evaluateTiebreak(t1, t2, tbTarget = 7) {
     if (isNaN(t1) || isNaN(t2)) return { status: 'incomplete', winner: 0 };
     if (t1 < 0 || t2 < 0) return { status: 'invalid', winner: 0, message: 'Tiebreak points cannot be negative.' };
+    const deuceAt = tbTarget - 1;
     if (t1 === t2) {
-        if (t1 >= 6) {
+        if (t1 >= deuceAt) {
             return { status: 'deuce', winner: 0, message: `Tiebreak tied ${t1}–${t2}: win by 2 points.` };
         }
-        return { status: 'in_progress', winner: 0, message: `Tiebreak tied ${t1}–${t2}: first to 7 points.` };
+        return { status: 'in_progress', winner: 0, message: `Tiebreak tied ${t1}–${t2}: first to ${tbTarget} points.` };
     }
     const tbw = Math.max(t1, t2);
     const tbl = Math.min(t1, t2);
-    if (tbw < 7) {
-        return { status: 'in_progress', winner: 0, message: `Tiebreak in progress (${t1}–${t2}): first to 7 points.` };
+    if (tbw < tbTarget) {
+        return { status: 'in_progress', winner: 0, message: `Tiebreak in progress (${t1}–${t2}): first to ${tbTarget} points.` };
     }
-    if (tbw === 7 && tbl > 5) {
-        return { status: 'deuce', winner: 0, message: `Tiebreak ${t1}–${t2}: after 6–6, must win by a difference of 2 points (e.g. 8–6).` };
+    if (tbw === tbTarget && tbl > tbTarget - 2) {
+        return { status: 'deuce', winner: 0, message: `Tiebreak ${t1}–${t2}: after ${deuceAt}–${deuceAt}, must win by a difference of 2 points (e.g. ${tbTarget + 1}–${deuceAt}).` };
     }
-    if (tbw > 7 && tbl !== tbw - 2) {
+    if (tbw > tbTarget && tbl !== tbw - 2) {
         if (tbw - tbl < 2) {
             return { status: 'deuce', winner: 0, message: `Tiebreak ${t1}–${t2}: must win by a difference of 2 points.` };
         }
-        return { status: 'invalid', winner: 0, message: `Invalid tiebreak score (${t1}–${t2}): after 6–6, play ends as soon as a 2-point difference is reached.` };
+        return { status: 'invalid', winner: 0, message: `Invalid tiebreak score (${t1}–${t2}): after ${deuceAt}–${deuceAt}, play ends as soon as a 2-point difference is reached.` };
     }
     return { status: 'valid', winner: (t1 > t2) ? 1 : 2 };
 }
 
-function isStandardTiebreakScore(v1, v2, W) {
+function evaluate7PtTiebreak(t1, t2) {
+    return evaluateTiebreak(t1, t2, 7);
+}
+
+function isStandardTiebreakScore(v1, v2, setNum) {
     if (isNaN(v1) || isNaN(v2)) return false;
-    if (W === 4) {
-        return (v1 === 4 && v2 === 3) || (v1 === 3 && v2 === 4) || (v1 === 3 && v2 === 3);
+    const cfg = getSetTiebreakConfig(setNum, v1, v2);
+    if (cfg.isTraditional) {
+        return (v1 === 6 && v2 === 6) || (v1 === 7 && v2 === 6) || (v1 === 6 && v2 === 7) || cfg.isSuperTbGames;
     }
+    const W = getStandardGamesPerSet();
     if (W <= 1) return false;
-    return (v1 === W + 1 && v2 === W) || (v1 === W && v2 === W + 1) || (v1 === W && v2 === W);
+    const trig = cfg.tbTrigger;
+    return (v1 === trig && v2 === trig) || (v1 === cfg.winG && v2 === trig) || (v1 === trig && v2 === cfg.winG);
 }
 
 function checkStandardSetTiebreak(setNum) {
@@ -567,16 +620,23 @@ function checkStandardSetTiebreak(setNum) {
     const p2Input = document.getElementById('set' + setNum + '_p2');
     const tbRow = document.getElementById('tbRow' + setNum);
     const tbNoteRow = document.getElementById('tbNoteRow' + setNum);
+    const tbHint = document.getElementById('tbHint' + setNum);
     const tb1 = document.getElementById('tb' + setNum + '_p1');
     const tb2 = document.getElementById('tb' + setNum + '_p2');
     if (!p1Input || !p2Input || !tbRow) return;
 
     const v1 = parseInt(p1Input.value, 10);
     const v2 = parseInt(p2Input.value, 10);
-    const W = getStandardGamesPerSet();
+    const cfg = getSetTiebreakConfig(setNum, v1, v2);
+    if (tbHint) {
+        const deuceAt = cfg.tbTarget - 1;
+        tbHint.innerText = cfg.isSuperTbGames
+            ? `${cfg.tbTarget} pts match tiebreak (win by 2 at ${deuceAt}–${deuceAt})`
+            : `${cfg.tbTarget} pts (win by 2 at ${deuceAt}–${deuceAt})`;
+    }
     const hasTbVal = (tb1 && tb1.value !== '') || (tb2 && tb2.value !== '');
 
-    if (isStandardTiebreakScore(v1, v2, W) || hasTbVal) {
+    if (isStandardTiebreakScore(v1, v2, setNum) || hasTbVal) {
         tbRow.style.display = 'table-row';
         onStandardTbChange(setNum, true);
     } else {
@@ -601,20 +661,19 @@ function onStandardTbChange(setNum, skipWinnerSync) {
     const noteCell = document.getElementById('tbNote' + setNum);
     const g1 = parseInt(document.getElementById('set' + setNum + '_p1')?.value, 10);
     const g2 = parseInt(document.getElementById('set' + setNum + '_p2')?.value, 10);
-    const W = getStandardGamesPerSet();
-    const winG = (W === 4) ? 4 : W + 1;
-    const loseG = (W === 4) ? 3 : W;
+    const cfg = getSetTiebreakConfig(setNum, g1, g2);
+    const deuceAt = cfg.tbTarget - 1;
 
     if (tb1 && tb2 && noteRow && noteCell) {
         const t1 = parseInt(tb1.value, 10);
         const t2 = parseInt(tb2.value, 10);
-        const res = evaluate7PtTiebreak(t1, t2);
+        const res = evaluateTiebreak(t1, t2, cfg.tbTarget);
         const p1Label = document.getElementById('winner1Label')?.innerText || 'Participant 1';
         const p2Label = document.getElementById('winner2Label')?.innerText || 'Participant 2';
 
         if (res.status === 'valid') {
             const wName = res.winner === 1 ? p1Label : p2Label;
-            const setScoreStr = res.winner === 1 ? `${winG}–${loseG}` : `${loseG}–${winG}`;
+            const setScoreStr = res.winner === 1 ? `${cfg.winG}–${cfg.loseG}` : `${cfg.loseG}–${cfg.winG}`;
             noteRow.style.display = 'table-row';
             noteCell.style.color = '#065F46';
             noteCell.innerText = `${wName} wins Set ${setNum} tiebreak (${t1}–${t2}) → Set score: ${setScoreStr}`;
@@ -626,10 +685,14 @@ function onStandardTbChange(setNum, skipWinnerSync) {
             noteRow.style.display = 'table-row';
             noteCell.style.color = '#B91C1C';
             noteCell.innerText = res.message;
-        } else if (!isNaN(g1) && !isNaN(g2) && g1 === loseG && g2 === loseG) {
+        } else if (!isNaN(g1) && !isNaN(g2) && g1 === cfg.tbTrigger && g2 === cfg.tbTrigger) {
             noteRow.style.display = 'table-row';
             noteCell.style.color = '#7A5F1E';
-            noteCell.innerText = `Tied ${loseG}–${loseG}: first to 7 points wins (win by 2 at 6–6+).`;
+            noteCell.innerText = `Tied ${cfg.tbTrigger}–${cfg.tbTrigger}: first to ${cfg.tbTarget} points wins (win by 2 at ${deuceAt}–${deuceAt}+).`;
+        } else if (cfg.isSuperTbGames) {
+            noteRow.style.display = 'table-row';
+            noteCell.style.color = '#7A5F1E';
+            noteCell.innerText = `Deciding set match tiebreak: first to ${cfg.tbTarget} points wins (win by 2 at ${deuceAt}–${deuceAt}+).`;
         } else {
             noteRow.style.display = 'none';
         }
@@ -644,7 +707,6 @@ function updateStandardMatchWinnerFromSets() {
     const numSets = getStandardNumSets();
     const W = getStandardGamesPerSet();
     const targetWins = Math.floor(numSets / 2) + 1;
-    const tbTrigger = (W === 4) ? 3 : W;
     let p1Sets = 0;
     let p2Sets = 0;
 
@@ -653,10 +715,11 @@ function updateStandardMatchWinnerFromSets() {
         const g2 = parseInt(document.getElementById('set' + s + '_p2')?.value, 10);
         if (isNaN(g1) || isNaN(g2)) continue;
 
-        if (W > 1 && g1 === tbTrigger && g2 === tbTrigger) {
+        const cfg = getSetTiebreakConfig(s, g1, g2);
+        if ((cfg.isTraditional || W > 1) && g1 === cfg.tbTrigger && g2 === cfg.tbTrigger) {
             const t1 = parseInt(document.getElementById('tb' + s + '_p1')?.value, 10);
             const t2 = parseInt(document.getElementById('tb' + s + '_p2')?.value, 10);
-            const tbRes = evaluate7PtTiebreak(t1, t2);
+            const tbRes = evaluateTiebreak(t1, t2, cfg.tbTarget);
             if (tbRes.status === 'valid') {
                 if (tbRes.winner === 1) p1Sets++;
                 else p2Sets++;
@@ -664,9 +727,9 @@ function updateStandardMatchWinnerFromSets() {
         } else if (g1 !== g2) {
             const hi = Math.max(g1, g2);
             const lo = Math.min(g1, g2);
-            const isCompleteSet = (W === 1 && hi === 1 && lo === 0) ||
-                (W === 4 && hi === 4 && lo <= 3) ||
-                (W > 1 && W !== 4 && ((hi === W && lo <= W - 2) || (hi === W + 1 && lo >= W - 1)));
+            const isCompleteSet = cfg.isTraditional
+                ? ((hi === 6 && lo <= 4) || (hi === 7 && (lo === 5 || lo === 6)) || cfg.isSuperTbGames)
+                : ((W === 1 && hi === 1 && lo === 0) || (W > 1 && hi === W && lo <= W - 1));
             if (isCompleteSet) {
                 if (g1 > g2) p1Sets++;
                 else p2Sets++;
@@ -1202,7 +1265,7 @@ function openMatchModal(matchId, currentStatus, currentScheduledTime, p1Name, p1
                                     t2Input.value = tbPts[1] || '';
                                 } else {
                                     const loserPts = parseInt(tbContent, 10);
-                                    const tbTarget = 7;
+                                    const tbTarget = (getStandardScoringFormat() === 'traditional_sets' && getStandardNumSets() >= 3 && sNum === getStandardNumSets()) ? 10 : 7;
                                     const winnerPts = Math.max(tbTarget, loserPts + 2);
                                     if (parseInt(g1, 10) > parseInt(g2, 10)) {
                                         t1Input.value = winnerPts;
@@ -1325,7 +1388,7 @@ async function saveMatchAction(actionType) {
         }
     } else {
         const formatSelect = document.getElementById('modalMatchFormat');
-        const isGamesFormat = !formatSelect || formatSelect.value === 'games';
+        const isGamesFormat = !formatSelect || formatSelect.value !== 'points';
         const isRubber = (currentMatchScoringMode === 'rubber');
         const outcomeType = document.getElementById('modalOutcomeType')?.value || 'normal';
         const isWalkoverOrRetired = (outcomeType === 'walkover' || outcomeType === 'retired');
@@ -1422,9 +1485,6 @@ async function saveMatchAction(actionType) {
         } else if (!isRubber && isGamesFormat && actionType === 'complete_match' && !isWalkoverOrRetired) {
             const numSets = getStandardNumSets();
             const W = getStandardGamesPerSet();
-            const tbTrigger = (W === 4) ? 3 : W;
-            const winG = (W === 4) ? 4 : W + 1;
-            const loseG = (W === 4) ? 3 : W;
 
             for (let s = 1; s <= numSets; s++) {
                 const s1Input = document.getElementById('set' + s + '_p1');
@@ -1433,22 +1493,24 @@ async function saveMatchAction(actionType) {
                 const g2 = parseInt(s2Input?.value, 10);
                 if (isNaN(g1) || isNaN(g2)) continue;
 
-                if (W > 1 && g1 === tbTrigger && g2 === tbTrigger) {
+                const cfg = getSetTiebreakConfig(s, g1, g2);
+                if ((cfg.isTraditional || W > 1) && g1 === cfg.tbTrigger && g2 === cfg.tbTrigger) {
                     const t1 = parseInt(document.getElementById('tb' + s + '_p1')?.value, 10);
                     const t2 = parseInt(document.getElementById('tb' + s + '_p2')?.value, 10);
-                    const tbRes = evaluate7PtTiebreak(t1, t2);
+                    const tbRes = evaluateTiebreak(t1, t2, cfg.tbTarget);
+                    const deuceAt = cfg.tbTarget - 1;
                     if (tbRes.status !== 'valid') {
-                        alert(tbRes.message || `Set ${s} is tied ${tbTrigger}–${tbTrigger}. Enter a valid 7-point tiebreak score (win by 2 at 6–6+).`);
+                        alert(tbRes.message || `Set ${s} is tied ${cfg.tbTrigger}–${cfg.tbTrigger}. Enter a valid ${cfg.tbTarget}-point tiebreak score (win by 2 at ${deuceAt}–${deuceAt}+).`);
                         document.getElementById('tb' + s + '_p1')?.focus();
                         return;
                     }
-                    // Promote tied games to final tiebreak set score (e.g. 7-6 or 6-7)
+                    // Promote tied games to final tiebreak set score (e.g. 6-5 for games W=6, 7-6 for traditional sets)
                     if (tbRes.winner === 1) {
-                        s1Input.value = winG;
-                        s2Input.value = loseG;
+                        s1Input.value = cfg.winG;
+                        s2Input.value = cfg.loseG;
                     } else {
-                        s1Input.value = loseG;
-                        s2Input.value = winG;
+                        s1Input.value = cfg.loseG;
+                        s2Input.value = cfg.winG;
                     }
                 }
             }

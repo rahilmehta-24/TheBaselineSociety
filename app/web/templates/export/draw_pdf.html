@@ -6,7 +6,7 @@
     <style>
         @page {
             size: a3 landscape;
-            margin: 6mm 8mm;
+            margin: 4.5mm 7mm;
         }
 
         body {
@@ -32,12 +32,12 @@
             width: 100%;
             border-collapse: collapse;
             border-bottom: 2px solid #C9A55C;
-            margin-bottom: 4px;
+            margin-bottom: 2px;
         }
 
         .tourney-header-table td {
             vertical-align: top;
-            padding: 0 0 4px 0;
+            padding: 0 0 2px 0;
             border: none;
         }
 
@@ -93,7 +93,7 @@
             border-collapse: collapse;
             background-color: #F4EFE3;
             border: 1px solid #C9A55C;
-            margin-bottom: 5px;
+            margin-bottom: 3px;
         }
 
         .section-banner-table td {
@@ -174,16 +174,18 @@
 
         table.bracket-grid table.match-card-table td.match-header-cell {
             background-color: #F4EFE3;
-            font-size: 5.5pt;
+            font-size: 5.2pt;
             font-weight: bold;
             color: #2F4A3E;
-            padding: 0.5px 4px;
+            padding: 0.5px 3px;
             border-top: 1px solid #0F3D2E;
             border-left: 1px solid #0F3D2E;
             border-right: 1px solid #0F3D2E;
             border-bottom: 0.5px solid #C9A55C;
             text-align: left;
             vertical-align: middle;
+            white-space: nowrap;
+            overflow: hidden;
         }
 
         .match-court {
@@ -197,8 +199,8 @@
         }
 
         table.bracket-grid table.match-card-table td.player-cell {
-            padding: 1px 4px;
-            font-size: 6.5pt;
+            padding: 0.75px 4px;
+            font-size: 6.2pt;
             border-left: 1px solid #0F3D2E;
             border-bottom: 0.5px solid #EAE2D0;
             white-space: nowrap;
@@ -208,14 +210,17 @@
         }
 
         table.bracket-grid table.match-card-table td.score-cell {
-            padding: 1px 4px;
-            font-size: 6.5pt;
+            padding: 0.75px 3px;
+            font-size: 6.2pt;
             font-weight: bold;
             color: #0B2B20;
+            background-color: #ffffff;
+            border-left: 0.5px solid #EAE2D0;
             border-right: 1px solid #0F3D2E;
-            border-bottom: 0.5px solid #EAE2D0;
-            white-space: nowrap;
-            text-align: right;
+            border-bottom: 1px solid #0F3D2E;
+            white-space: normal;
+            line-height: 1.15;
+            text-align: center;
             vertical-align: middle;
         }
 
@@ -306,7 +311,7 @@
 
         /* Footer */
         .page-footer {
-            margin-top: 4px;
+            margin-top: 2px;
             padding-top: 2px;
             border-top: 0.5px solid #DDD4BF;
             font-size: 6pt;
@@ -497,11 +502,12 @@
     </div>
     {% endfor %}
     {% else %}
-    <!-- Column Headers -->
-    <table class="round-headers-table">
+    <!-- Bracket Table Grid (Headers + Matches in one table for exact column alignment) -->
+    {% set match_col_width = (page.grid_cells[0] | selectattr('type', 'equalto', 'match') | map(attribute='width') | first) if page.grid_cells else '15%' %}
+    <table class="bracket-grid">
         <tr>
             {% for header in page.round_headers %}
-            <td style="padding: 0 4px;">
+            <td style="width: {{ match_col_width }}; padding: 0 2px 3px 2px;">
                 <div class="round-header-box">{{ header }}</div>
             </td>
             {% if not loop.last %}
@@ -510,16 +516,12 @@
             {% endif %}
             {% endfor %}
             <td class="c-col">&nbsp;</td>
-            <td style="width: 16%; padding: 0 4px;">
+            <td style="width: 16%; padding: 0 4px 3px 4px;">
                 <div class="round-header-box" style="{% if page.is_final_page %}background-color: #047857; border-bottom-color: #065F46; color: #FFFFFF;{% else %}background-color: #B5593A; border-bottom-color: #9A482C; color: #FFFFFF;{% endif %}">
                     {% if page.is_final_page %}PODIUM &bull; CHAMPION{% else %}ADVANCEMENT{% endif %}
                 </div>
             </td>
         </tr>
-    </table>
-
-    <!-- Bracket Table Grid -->
-    <table class="bracket-grid">
         {% for row in page.grid_cells %}
         <tr>
             {% if not row %}
@@ -528,7 +530,7 @@
             {% for cell in row %}
                 {% if cell.type == 'match' %}
                     {% set m = cell.data %}
-                    <td rowspan="{{ cell.rowspan }}" style="width: {{ cell.width }}; padding: 3px 2px;">
+                    <td rowspan="{{ cell.rowspan }}" style="width: {{ cell.width }}; padding: 1px 2px;">
                         <table class="match-card-table">
                             <tr>
                                 <td colspan="2" class="match-header-cell">
@@ -540,28 +542,28 @@
                                     {% endif %}
                                 </td>
                             </tr>
+                            {% set is_bye_match = m.p1.is_bye or m.p2.is_bye %}
                             <!-- Player 1 -->
                             <tr class="player-tr {% if m.p1.is_winner %}winner{% endif %}">
-                                <td class="player-cell" style="width: 74%;">
+                                <td class="player-cell" {% if is_bye_match %}colspan="2" style="width: 100%; border-right: 1px solid #0F3D2E;"{% else %}style="width: 74%;"{% endif %}>
                                     {% if m.p1.seed %}
                                     <span class="seed-badge">[{{ m.p1.seed }}]</span>
                                     {% endif %}
                                     <span style="{% if m.p1.is_bye %}font-style: italic; color: #94a3b8;{% endif %}">{{ m.p1.name }}</span>
                                 </td>
-                                <td class="score-cell" style="width: 26%;">
-                                    {% if m.p1.score %}{{ m.p1.score }}{% endif %}
+                                {% if not is_bye_match %}
+                                <td class="score-cell last" rowspan="2" style="width: 26%; vertical-align: middle; background-color: #ffffff;">
+                                    {% if m.match_score %}{{ m.match_score }}{% endif %}
                                 </td>
+                                {% endif %}
                             </tr>
                             <!-- Player 2 -->
                             <tr class="player-tr {% if m.p2.is_winner %}winner{% endif %}">
-                                <td class="player-cell last" style="width: 74%;">
+                                <td class="player-cell last" {% if is_bye_match %}colspan="2" style="width: 100%; border-right: 1px solid #0F3D2E;"{% else %}style="width: 74%;"{% endif %}>
                                     {% if m.p2.seed %}
                                     <span class="seed-badge">[{{ m.p2.seed }}]</span>
                                     {% endif %}
                                     <span style="{% if m.p2.is_bye %}font-style: italic; color: #94a3b8;{% endif %}">{{ m.p2.name }}</span>
-                                </td>
-                                <td class="score-cell last" style="width: 26%;">
-                                    {% if m.p2.score %}{{ m.p2.score }}{% endif %}
                                 </td>
                             </tr>
                         </table>
