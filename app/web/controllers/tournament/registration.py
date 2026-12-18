@@ -363,8 +363,6 @@ def register_for_tournament(slug):
                     flash(clean_p_mobile, "error")
                     return redirect(url_for("tournament.register_for_tournament", slug=slug))
                 participant_mobile = clean_p_mobile
-                if not player.contact_number:
-                    player.contact_number = clean_p_mobile
 
             if participant_email:
                 ok, clean_p_email = validate_email(
@@ -374,8 +372,6 @@ def register_for_tournament(slug):
                     flash(clean_p_email, "error")
                     return redirect(url_for("tournament.register_for_tournament", slug=slug))
                 participant_email = clean_p_email
-                if not player.email:
-                    player.email = clean_p_email
         else:
             ok, clean_p_name = validate_name(participant_name, field_name="Full Name")
             if not ok:
@@ -427,12 +423,27 @@ def register_for_tournament(slug):
         if current_u:
             current_u_id = current_u.id
             clean_p_name = " ".join((participant_name or "").strip().split())
-            if player and (
-                not clean_p_name
-                or not player.name
-                or player.name.strip().lower() == clean_p_name.lower()
-                or player.name == current_u.username
-            ):
+            has_real_player_name = bool(
+                player and player.name
+                and player.name.strip().lower() != (current_u.username or "").strip().lower()
+            )
+            email_matches_user = bool(
+                participant_email and current_u.email
+                and participant_email.strip().lower() == current_u.email.strip().lower()
+            )
+            mobile_matches_player = bool(
+                player and player.contact_number and participant_mobile
+                and participant_mobile.strip() == player.contact_number.strip()
+            )
+            is_self_entry = bool(
+                player and (
+                    not clean_p_name
+                    or (has_real_player_name and player.name.strip().lower() == clean_p_name.lower())
+                    or (not has_real_player_name and email_matches_user)
+                )
+            )
+
+            if is_self_entry:
                 new_player = player
                 if participant_mobile and not new_player.contact_number:
                     new_player.contact_number = participant_mobile
@@ -441,7 +452,7 @@ def register_for_tournament(slug):
                 if participant_dob and not new_player.dob:
                     new_player.dob = participant_dob
             elif clean_p_name:
-                # Registering a different person (e.g., parent registering a sibling)
+                # Registering a different person (e.g., parent/admin registering another player)
                 sibling_filters = [db.func.lower(Player.name) == clean_p_name.lower()]
                 if participant_mobile:
                     sibling_filters.append(Player.contact_number == participant_mobile)
@@ -460,14 +471,15 @@ def register_for_tournament(slug):
                     db.session.add(new_player)
                     db.session.flush()
             else:
+                is_self_entry = True
                 new_player = Player.query.filter_by(user_id=current_u.id).first()
                 if not new_player:
                     from app.services.user_service import ensure_user_profile
 
                     new_player = ensure_user_profile(current_u.id)
 
-            if new_player and participant_name:
-                if not new_player.name or new_player.name == current_u.username:
+            if is_self_entry and new_player and participant_name:
+                if not new_player.name or new_player.name.strip().lower() == (current_u.username or "").strip().lower():
                     new_player.name = participant_name
                 if not current_u.full_name and new_player.user_id == current_u.id:
                     current_u.full_name = participant_name
