@@ -13,8 +13,34 @@ from app.web.controllers.auth import auth_bp
 @login_required
 @role_required("superadmin", "support")
 def user_management():
+    from app.domain.models import Tournament, TournamentStaff
+
     users = User.query.order_by(User.role.desc(), User.username).all()
-    return render_template("auth/users.html", users=users)
+    all_tournaments = Tournament.query.order_by(
+        Tournament.start_date.desc(), Tournament.name
+    ).all()
+    owned_by_user = {}
+    for t in all_tournaments:
+        if t.user_id:
+            owned_by_user.setdefault(t.user_id, []).append(t.id)
+
+    staff_rows = TournamentStaff.query.filter(
+        TournamentStaff.role.in_(["manager", "tournament_admin", "director"])
+    ).all()
+    managed_by_user = {u_id: list(tids) for u_id, tids in owned_by_user.items()}
+    for s in staff_rows:
+        if s.user_id:
+            tids = managed_by_user.setdefault(s.user_id, [])
+            if s.tournament_id not in tids:
+                tids.append(s.tournament_id)
+
+    return render_template(
+        "auth/users.html",
+        users=users,
+        all_tournaments=all_tournaments,
+        owned_by_user=owned_by_user,
+        managed_by_user=managed_by_user,
+    )
 
 
 @auth_bp.route("/admin/users/create", methods=["GET", "POST"])
@@ -62,6 +88,44 @@ def revoke_admin(user_id):
         user.role = "user"
         db.session.commit()
         flash(f"Revoked admin privileges from {user.username}.", "info")
+    return redirect(url_for("auth.user_management"))
+
+
+@auth_bp.route("/admin/users/<int:user_id>/tournament-access", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def update_user_tournament_access(user_id):
+    from app.domain.models import Tournament, TournamentStaff
+
+    target_user = User.query.get_or_404(user_id)
+    selected_ids = set(request.form.getlist("tournament_ids", type=int))
+    owned_ids = {t.id for t in Tournament.query.filter_by(user_id=user_id).all()}
+    valid_tids = {t.id for t in Tournament.query.all()}
+    selected_ids = selected_ids & valid_tids
+
+    existing_staff = TournamentStaff.query.filter_by(user_id=user_id).all()
+    existing_by_tid = {s.tournament_id: s for s in existing_staff}
+
+    for tid in selected_ids:
+        if tid in owned_ids:
+            continue
+        if tid in existing_by_tid:
+            existing_by_tid[tid].role = "manager"
+        else:
+            db.session.add(
+                TournamentStaff(tournament_id=tid, user_id=user_id, role="manager")
+            )
+
+    for tid, staff_row in existing_by_tid.items():
+        if (
+            tid not in selected_ids
+            and tid not in owned_ids
+            and staff_row.role in ("manager", "tournament_admin", "director")
+        ):
+            db.session.delete(staff_row)
+
+    db.session.commit()
+    flash(f"Updated tournament manage access for {target_user.username}.", "success")
     return redirect(url_for("auth.user_management"))
 
 
