@@ -252,10 +252,13 @@ def register_for_tournament(slug):
             payment_method = "free"
             transaction_id = None
 
+        registration_for = (request.form.get("registration_for") or "").strip().lower()
+        is_third_party_mode = bool(current_u and registration_for == "someone_else")
+
         participant_name = (
             request.form.get("guest_name") or request.form.get("participant_name") or ""
         ).strip()
-        if player:
+        if player and not is_third_party_mode:
             participant_name = participant_name or player.name
 
         partners_data = {}
@@ -340,8 +343,8 @@ def register_for_tournament(slug):
             request.form.get("guest_dob") or request.form.get("dob") or ""
         ).strip()
 
-        # If user is logged in with profile, auto-fill
-        if player:
+        # If user is logged in with profile (and registering for self), auto-fill
+        if player and not is_third_party_mode:
             participant_name = participant_name or player.name
             participant_email = (
                 participant_email or player.email or (current_u.email if current_u else None)
@@ -435,7 +438,7 @@ def register_for_tournament(slug):
                 player and player.contact_number and participant_mobile
                 and participant_mobile.strip() == player.contact_number.strip()
             )
-            is_self_entry = bool(
+            is_self_entry = False if is_third_party_mode else bool(
                 player and (
                     not clean_p_name
                     or (has_real_player_name and player.name.strip().lower() == clean_p_name.lower())

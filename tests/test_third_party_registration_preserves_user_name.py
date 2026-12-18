@@ -151,6 +151,40 @@ class ThirdPartyRegistrationPreservesUserNameTestCase(unittest.TestCase):
         self.assertEqual(director.full_name, "Siddharth Mewada")
         self.assertEqual(director_player.name, "Siddharth Mewada")
 
+    def test_register_page_renders_myself_and_someone_else_toggle_and_respects_mode(self):
+        get_resp = self.client.get(f"/t/{self.tournament.url_slug}/register")
+        self.assertEqual(get_resp.status_code, 200)
+        html = get_resp.get_data(as_text=True)
+        self.assertIn("Registering For", html)
+        self.assertIn("btnRegForSelf", html)
+        self.assertIn("btnRegForSomeoneElse", html)
+
+        post_resp = self.client.post(
+            f"/t/{self.tournament.url_slug}/register",
+            data={
+                "registration_for": "someone_else",
+                "category_id": str(self.category.id),
+                "payment_method": "free",
+                "participant_name": "Rohan Shah",
+                "email": "rohan.shah@example.com",
+                "mobile": "9811122233",
+                "gender": "Male",
+                "dob": "1998-04-20",
+            },
+            follow_redirects=False,
+        )
+        self.assertIn(post_resp.status_code, (302, 200))
+
+        db.session.expire_all()
+        director = db.session.get(User, self.director.id)
+        director_player = db.session.get(Player, self.director_player.id)
+        self.assertIsNone(director.full_name)
+        self.assertEqual(director_player.name, "SiDarth")
+
+        rohan = Player.query.filter_by(name="Rohan Shah").first()
+        self.assertIsNotNone(rohan)
+        self.assertIsNone(rohan.user_id)
+
 
 if __name__ == "__main__":
     unittest.main()
