@@ -688,8 +688,9 @@
                 {% for match in round_matches %}
                 {% set is_bye_match = (not match.participant1 or not match.participant2) and match.round == 1 %}
                 {% set bye_opp = match.participant1 if match.participant1 else match.participant2 %}
+                {% set is_explicit_d_slot = (match.score1 == 'D.' or match.score2 == 'D.') %}
                 {% set is_seeded_bye = bye_opp and (bye_opp.manual_seed or bye_opp.seed) %}
-                {% set bye_label = 'Bye' if is_seeded_bye else 'D.' %}
+                {% set bye_label = 'D.' if is_explicit_d_slot else ('Bye' if is_seeded_bye else 'D.') %}
                 {% set p1_name = match.participant1.name if match.participant1 else '' %}
                 {% set p2_name = match.participant2.name if match.participant2 else '' %}
                 <div class="match-card-wrapper {% if not has_vertical %}no-vertical-connector{% endif %} {% if loop.index % 2 == 1 %}match-pair-top{% else %}match-pair-bottom{% endif %}" data-match-id="{{ match.id }}" data-round="{{ round_num }}" data-match-idx="{{ loop.index0 }}" data-match-number="{{ match.match_number }}" data-p1="{{ p1_name|lower }}" data-p2="{{ p2_name|lower }}">
@@ -737,7 +738,7 @@
                                             {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
                                         {% endfor %}
                                     {% elif match.participant2 and match.round == 1 %}
-                                        <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">{{ 'Bye' if (match.participant2.manual_seed or match.participant2.seed) else 'D.' }}</span>
+                                        <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">{{ bye_label }}</span>
                                     {% else %}
                                         <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">TBD</span>
                                     {% endif %}
@@ -765,7 +766,7 @@
                                             {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
                                         {% endfor %}
                                     {% elif match.participant1 and match.round == 1 %}
-                                        <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">{{ 'Bye' if (match.participant1.manual_seed or match.participant1.seed) else 'D.' }}</span>
+                                        <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">{{ bye_label }}</span>
                                     {% else %}
                                         <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">TBD</span>
                                     {% endif %}
@@ -1939,7 +1940,11 @@
 
                     <form method="POST" action="{{ url_for('category.start_knockout_stage', slug=tournament.url_slug, category_id=category.id) }}" id="luckyLoserForm">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); margin-bottom: 1.25rem;">
+                        <label style="display: flex; align-items: center; gap: 0.55rem; padding: 0.65rem 0.85rem; margin-bottom: 0.9rem; border-radius: var(--radius-md); background: rgba(15, 61, 46, 0.06); border: 1px solid rgba(15, 61, 46, 0.2); cursor: pointer; font-size: 0.85rem; font-weight: 600; color: var(--text-primary);">
+                            <input type="checkbox" id="llUseDSlots" name="ll_use_d_slots" value="1" onchange="toggleLuckyLoserDMode()" style="width: 17px; height: 17px; accent-color: #0F3D2E;">
+                            <span>Place <strong>D.</strong> instead of selecting Lucky Losers (leave {{ knockout_preview.slots_to_fill }} slot{{ 's' if knockout_preview.slots_to_fill > 1 else '' }} as D.)</span>
+                        </label>
+                        <div id="llCandidateTableWrap" style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md); margin-bottom: 1.25rem;">
                             <table class="standings-table" style="margin: 0; font-size: 0.85rem;">
                                 <thead>
                                     <tr>
@@ -2006,17 +2011,40 @@
                 const modal = document.getElementById('luckyLoserDrawModal');
                 if (modal) modal.style.display = 'none';
             }
+            function toggleLuckyLoserDMode() {
+                const useD = document.getElementById('llUseDSlots')?.checked;
+                const wrap = document.getElementById('llCandidateTableWrap');
+                document.querySelectorAll('.ll-candidate-checkbox').forEach(cb => {
+                    if (useD) cb.checked = false;
+                    cb.disabled = !!useD;
+                });
+                if (wrap) wrap.style.opacity = useD ? '0.45' : '1';
+                updateLuckyLoserCount();
+            }
             function updateLuckyLoserCount() {
+                const useD = document.getElementById('llUseDSlots')?.checked;
                 const req = parseInt(document.getElementById('llRequiredCount')?.textContent || '0', 10);
                 const checked = document.querySelectorAll('.ll-candidate-checkbox:checked').length;
                 const counter = document.getElementById('llSelectionCounter');
                 const btn = document.getElementById('btnConfirmLuckyLosers');
+                if (useD) {
+                    if (counter) {
+                        counter.textContent = `Using D. slots (${req} D. slot${req > 1 ? 's' : ''})`;
+                        counter.style.color = '#065F46';
+                    }
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = 'Confirm D. Slots &amp; Generate Bracket &rarr;';
+                    }
+                    return;
+                }
                 if (counter) {
                     counter.textContent = `Selected: ${checked} / ${req}`;
                     counter.style.color = checked === req ? '#065F46' : '#B45309';
                 }
                 if (btn) {
                     btn.disabled = checked !== req;
+                    btn.innerHTML = `Confirm ${req} Lucky Loser${req > 1 ? 's' : ''} &amp; Generate Bracket &rarr;`;
                 }
             }
             function autoSelectRecommendedLuckyLosers() {

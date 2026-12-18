@@ -1657,10 +1657,15 @@ def start_knockout_stage(slug, category_id):
         from app.services.format_engine.group_stage.logic import GroupStageFormat
 
         lucky_loser_ids = request.form.getlist("lucky_loser_ids", type=int)
+        use_d_slots = request.form.get("ll_use_d_slots") in ("1", "true", "on", "yes")
         preview = GroupStageFormat.get_knockout_qualification_preview(category)
         slots_needed = preview["slots_to_fill"]
 
-        if category.allow_lucky_losers and slots_needed > 0 and lucky_loser_ids:
+        if category.allow_lucky_losers and slots_needed > 0 and use_d_slots:
+            matches_data = GroupStageFormat.generate_knockout_from_groups(
+                category, use_d_slots=True
+            )
+        elif category.allow_lucky_losers and slots_needed > 0 and lucky_loser_ids:
             valid_candidate_ids = {p.id for p in preview["lucky_loser_candidates"]}
             unique_ll_ids = list(
                 dict.fromkeys([pid for pid in lucky_loser_ids if pid in valid_candidate_ids])

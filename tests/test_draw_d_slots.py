@@ -4,7 +4,7 @@ import unittest
 from datetime import date
 
 from app import create_app
-from app.domain.models import Category, Match, Participant, Tournament, User, db
+from app.domain.models import Category, Group, Match, Participant, Tournament, User, db
 from app.services.pdf.draw_adapter import DrawExportAdapter
 
 
@@ -174,3 +174,83 @@ class DrawDSlotsTestCase(unittest.TestCase):
         self.assertIsNotNone(unseeded_m.participant2_id)
         self.assertEqual(unseeded_m.status, "pending")
         self.assertIsNone(r2_m.participant2_id)
+
+    def test_lucky_loser_use_d_slots_places_d_instead_of_players(self):
+        self._login_admin()
+        t = Tournament(
+            user_id=self.admin.id,
+            name="LL D Slot Cup",
+            url_slug="ll-d-slot-cup",
+            status="in_progress",
+            has_categories=True,
+        )
+        db.session.add(t)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=t.id,
+            name="Round Robin 3 Groups",
+            format="round_robin",
+            has_group_stage=True,
+            num_groups=3,
+            qualifiers_per_group=1,
+            allow_lucky_losers=True,
+            status="in_progress",
+            draw_published=True,
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        groups = [Group(category_id=cat.id, name=f"Group {g}") for g in ("A", "B", "C")]
+        db.session.add_all(groups)
+        db.session.flush()
+
+        # 2 players per group, completed group matches
+        for idx, grp in enumerate(groups):
+            p1 = Participant(
+                tournament_id=t.id, category_id=cat.id, group_id=grp.id, name=f"Win_{idx}", group_wins=1
+            )
+            p2 = Participant(
+                tournament_id=t.id, category_id=cat.id, group_id=grp.id, name=f"Lose_{idx}", group_losses=1
+            )
+            db.session.add_all([p1, p2])
+            db.session.flush()
+            m = Match(
+                tournament_id=t.id,
+                category_id=cat.id,
+                group_id=grp.id,
+                match_type="round_robin",
+                round=1,
+                match_number=idx + 1,
+                participant1_id=p1.id,
+                participant2_id=p2.id,
+                winner_id=p1.id,
+                score1="6-2",
+                score2="2-6",
+                status="completed",
+            )
+            db.session.add(m)
+        db.session.commit()
+
+        # Modal should offer the Place D. option
+        view_resp = self.client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}")
+        self.assertEqual(view_resp.status_code, 200)
+        self.assertIn("llUseDSlots", view_resp.get_data(as_text=True))
+
+        # Submit start_knockout_stage with ll_use_d_slots=1
+        ko_resp = self.client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/start-knockout",
+            data={"ll_use_d_slots": "1"},
+            follow_redirects=True,
+        )
+        self.assertEqual(ko_resp.status_code, 200)
+        ko_html = ko_resp.get_data(as_text=True)
+
+        ko_r1 = Match.query.filter_by(category_id=cat.id, match_type="knockout", round=1).all()
+        d_matches = [m for m in ko_r1 if m.score1 == "D." or m.score2 == "D."]
+        self.assertEqual(len(d_matches), 1)
+        self.assertIn(">D.<", ko_html)
+
+        # PDF adapter also renders explicit D. slot as "D."
+        d_slot = DrawExportAdapter.format_participant_slot(None, d_matches[0], False)
+        self.assertEqual(d_slot["name"], "D.")
