@@ -421,7 +421,7 @@ def view_tournament(slug):
                     if participant.player and getattr(participant.player, "age", None) is not None:
                         p_age = participant.player.age
                     elif getattr(participant, "dob", None):
-                        from app.services.utils.validation import calculate_age_from_dob
+                        from app.domain.models import calculate_age_from_dob
 
                         p_age = calculate_age_from_dob(participant.dob)
                     player_stats[participant.name] = {
