@@ -59,6 +59,7 @@ def create_app(config_class=Config):
         )
 
         from app.services.rbac_service import can_user_export_pdfs
+        from app.services.utils.time_utils import now_ist
 
         return dict(
             current_user=get_current_user(),
@@ -66,6 +67,7 @@ def create_app(config_class=Config):
             is_tournament_manager=is_tournament_manager,
             get_court_pin_session=get_court_pin_session,
             can_user_export_pdfs=can_user_export_pdfs,
+            current_year=now_ist().year,
         )
 
     return app
