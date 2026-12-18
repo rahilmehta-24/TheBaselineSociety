@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime
 
 from app import create_app
-from app.domain.models import Category, Match, Participant, Tournament, User, db
+from app.domain.models import Category, Match, Participant, Tournament, TournamentStaff, User, db
 
 
 class TournamentViewTabsTestCase(unittest.TestCase):
@@ -182,6 +182,64 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         self.assertIn("Court Utilization", html)
         self.assertIn("Upsets &amp; Seed Tracker", html)
         self.assertIn("[#1] Kabir Patel", html)
+
+    def test_tournament_staff_manager_sees_manage_button_and_accesses_manage_page(self):
+        TournamentStaff.query.delete()
+        Match.query.delete()
+        Participant.query.delete()
+        Category.query.delete()
+        Tournament.query.delete()
+        User.query.delete()
+        db.session.commit()
+
+        owner = User(
+            username="owner_dir",
+            email="ownerdir@example.com",
+            role="admin",
+            full_name="Owner Dir",
+            account_status="ACTIVE",
+        )
+        owner.set_password("SecurePass123!")
+        co_mgr = User(
+            username="co_mgr",
+            email="comgr@example.com",
+            role="admin",
+            full_name="Co Manager",
+            account_status="ACTIVE",
+        )
+        co_mgr.set_password("SecurePass123!")
+        db.session.add_all([owner, co_mgr])
+        db.session.flush()
+
+        tourn = Tournament(
+            user_id=owner.id,
+            name="Blossom Test",
+            url_slug="blossom-test",
+            status="in_progress",
+            has_categories=True,
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        staff = TournamentStaff(tournament_id=tourn.id, user_id=co_mgr.id, role="manager")
+        db.session.add(staff)
+        db.session.commit()
+
+        client = self.app.test_client()
+        client.post(
+            "/login",
+            data={"username": "co_mgr", "password": "SecurePass123!"},
+            follow_redirects=True,
+        )
+
+        list_resp = client.get("/tournaments")
+        self.assertEqual(list_resp.status_code, 200)
+        list_html = list_resp.get_data(as_text=True)
+        self.assertIn(f"/tournaments/{tourn.url_slug}/manage", list_html)
+        self.assertNotIn(f"/tournaments/{tourn.url_slug}/delete", list_html)
+
+        manage_resp = client.get(f"/tournaments/{tourn.url_slug}/manage")
+        self.assertEqual(manage_resp.status_code, 200)
 
 
 if __name__ == "__main__":

@@ -54,8 +54,14 @@ def check_tournament_ownership(tournament):
     user = get_current_user()
     if not user:
         abort(401)
-    if user.role != "superadmin" and tournament.user_id != user.id:
-        abort(403)
+    if user.role == "superadmin" or tournament.user_id == user.id:
+        return
+    staff = TournamentStaff.query.filter_by(
+        tournament_id=tournament.id, user_id=user.id
+    ).first()
+    if staff and staff.role in ("manager", "tournament_admin"):
+        return
+    abort(403)
 
 
 def check_tournament_access(tournament, min_role="scorer"):
