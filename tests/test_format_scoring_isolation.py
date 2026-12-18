@@ -444,6 +444,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             num_sets=1,
             games_per_set=6,
             form_data={"set1_p1": "6", "set1_p2": "6", "tb1_p1": "7", "tb1_p2": "5"},
+            scoring_format="traditional_sets",
         )
         self.assertEqual(s1, "7-6(5)")
         self.assertEqual(s2, "6-7(5)")
@@ -456,6 +457,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             num_sets=1,
             games_per_set=6,
             form_data={"set1_p1": "6", "set1_p2": "6", "tb1_p1": "6", "tb1_p2": "8"},
+            scoring_format="traditional_sets",
         )
         self.assertEqual(s1, "6-7(6)")
         self.assertEqual(s2, "7-6(6)")
@@ -469,6 +471,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
                 num_sets=1,
                 games_per_set=6,
                 form_data={"set1_p1": "6", "set1_p2": "6", "tb1_p1": "7", "tb1_p2": "6"},
+                scoring_format="traditional_sets",
             )
 
         # 4. 6-6 without tiebreak points -> raises ValueError
@@ -480,6 +483,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
                 num_sets=1,
                 games_per_set=6,
                 form_data={"set1_p1": "6", "set1_p2": "6"},
+                scoring_format="traditional_sets",
             )
 
     def test_08_walkover_and_retirement_across_formats(self):

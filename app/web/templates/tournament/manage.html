@@ -195,11 +195,11 @@
                                 <div style="display: flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs" style="color: var(--accent-secondary);"><use href="#icon-trophy"></use></svg> <strong>{{ category.format.replace('_', ' ').title() if category.format else 'TBA' }}</strong></div>
                                 <div style="display: flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs" style="color: var(--court-green);"><use href="#icon-users"></use></svg> <strong>{{ category.player_count }}{% if category.max_participants %}/{{ category.max_participants }}{% endif %}</strong> {{ 'teams' if category.requires_partner_registration else 'players' }}</div>
                                 <div style="display: flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs" style="color: var(--accent-secondary);"><use href="#icon-credit-card"></use></svg> <strong>{% if category.entry_fee > 0 %}₹{{ category.entry_fee }}{% else %}Free{% endif %}</strong></div>
-                                <div style="grid-column: 1 / -1; display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap;">
-                                    <svg class="icon icon-xs" style="color: var(--court-green); flex-shrink: 0;"><use href="#icon-clock"></use></svg>
+                                <div style="grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 0.45rem;">
+                                    <svg class="icon icon-xs" style="color: var(--court-green); flex-shrink: 0; margin-top: 2px;"><use href="#icon-clock"></use></svg>
                                     {% set cat_sched_str = category|category_daily_schedule %}
                                     {% if cat_sched_str %}
-                                    <span><strong>{{ cat_sched_str }}</strong></span>
+                                    <span style="line-height: 1.35;"><strong>{{ cat_sched_str }}</strong></span>
                                     {% else %}
                                     <strong>Auto</strong>
                                     {% endif %}
@@ -225,7 +225,8 @@
                                 <button type="button" class="btn btn-secondary btn-small delete-category-btn" title="Delete Category" aria-label="Delete Category {{ category.name | e }}" data-category-id="{{ category.id }}" data-category-name="{{ category.name | e }}" data-player-count="{{ category.participants|length }}" style="padding: 0.4rem 0.6rem; color: var(--accent-danger); font-weight: 700; line-height: 1;">
                                     &times;
                                 </button>
-                                {% if category.status == 'setup' and category.format in ['single_elimination', 'doubles_elimination', 'round_robin', 'doubles_round_robin'] and category.participants|length >= 2 %}
+                                {% set is_cat_reg_closed = (not tournament.is_registration_currently_open) or (not category.is_registration_open) or (category.registration_status == 'CLOSED') %}
+                                {% if category.status == 'setup' and is_cat_reg_closed and category.format in ['single_elimination', 'doubles_elimination', 'round_robin', 'doubles_round_robin', 'group_stage'] and category.participants|length >= 2 %}
                                 <form method="POST" action="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" style="display: inline; margin: 0;">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
                                     <input type="hidden" name="action" value="start_category"/>
@@ -2033,7 +2034,13 @@
                         Tournament is active. Matches are auto-scheduled in Order of Play.
                     </p>
                     {% set total_bracket_cats = tournament.categories | length %}
-                    {% set setup_bracket_cats = tournament.categories | selectattr('status', 'equalto', 'setup') | list %}
+                    {% set setup_bracket_cats = [] %}
+                    {% for c in tournament.categories %}
+                        {% set c_reg_closed = (not tournament.is_registration_currently_open) or (not c.is_registration_open) or (c.registration_status == 'CLOSED') %}
+                        {% if c.status == 'setup' and c_reg_closed and (c.participants|length) >= 2 %}
+                            {% set _ = setup_bracket_cats.append(c) %}
+                        {% endif %}
+                    {% endfor %}
                     {% set active_bracket_cats = tournament.categories | rejectattr('status', 'equalto', 'setup') | list %}
                     {% set remaining_bracket_count = setup_bracket_cats | length %}
                     {% if total_bracket_cats > 0 %}
@@ -2120,7 +2127,9 @@
                 <span>Select All Eligible Brackets</span>
             </label>
             <div style="max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.45rem; margin-bottom: 1rem;">
-                {% for cat in tournament.categories if cat.status == 'setup' and (cat.participants|length) >= 2 %}
+                {% for cat in tournament.categories %}
+                {% set cat_reg_closed = (not tournament.is_registration_currently_open) or (not cat.is_registration_open) or (cat.registration_status == 'CLOSED') %}
+                {% if cat.status == 'setup' and cat_reg_closed and (cat.participants|length) >= 2 %}
                 <label style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.45rem 0.6rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); cursor: pointer; font-size: 0.85rem;">
                     <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
                         <input type="checkbox" name="category_ids" value="{{ cat.id }}" class="bulk-cat-cb" checked style="accent-color: var(--primary);">
@@ -2128,6 +2137,7 @@
                     </span>
                     <span style="font-size: 0.75rem; color: var(--text-muted);">{{ cat.participants|length }} entrants</span>
                 </label>
+                {% endif %}
                 {% endfor %}
             </div>
             <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">

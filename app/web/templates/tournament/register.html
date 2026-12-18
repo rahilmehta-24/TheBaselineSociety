@@ -365,7 +365,27 @@
             </p>
 
             {% if player %}
-            <div
+            <input type="hidden" name="registration_for" id="registration_for" value="self">
+            <div style="margin-bottom: 1rem;">
+                <div style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.45rem; font-weight: 600;">
+                    Registering For
+                </div>
+                <div role="tablist" aria-label="Registering For"
+                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.45rem; background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.3rem; border-radius: var(--radius-md);">
+                    <button type="button" id="btnRegForSelf" onclick="setRegistrationFor('self')"
+                        class="btn btn-primary"
+                        style="width: 100%; font-size: 0.88rem; padding: 0.55rem 0.75rem; font-weight: 700;">
+                        Myself
+                    </button>
+                    <button type="button" id="btnRegForSomeoneElse" onclick="setRegistrationFor('someone_else')"
+                        class="btn btn-secondary"
+                        style="width: 100%; font-size: 0.88rem; padding: 0.55rem 0.75rem; font-weight: 600;">
+                        Someone Else
+                    </button>
+                </div>
+            </div>
+
+            <div id="self_registration_panel"
                 style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 1.25rem; border-radius: var(--radius-md);">
                 <div
                     style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
@@ -427,6 +447,79 @@
                 </div>
                 {% endif %}
             </div>
+
+            <!-- Someone Else Registration Panel (hidden & disabled by default when logged in) -->
+            <div id="someone_else_panel" style="display: none; flex-direction: column; gap: 1rem;">
+                <div style="background: rgba(201, 165, 92, 0.12); border: 1px solid rgba(201, 165, 92, 0.38); padding: 0.85rem 1rem; border-radius: var(--radius-sm); font-size: 0.83rem; color: var(--text-secondary);">
+                    Enter the player's details below. Your own account profile name will not be changed.
+                </div>
+                <div class="form-group" style="margin: 0;">
+                    <label class="form-label"
+                        style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Player Full Name *</label>
+                    <input type="text" name="participant_name" class="form-input" required minlength="2" maxlength="100"
+                        placeholder="e.g. Ayan Patel" style="width: 100%;" disabled>
+                </div>
+                <div class="form-row">
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label"
+                            style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Mobile Number *</label>
+                        <input type="tel" name="mobile" class="form-input" required pattern="[0-9+ -]{10,15}"
+                            placeholder="+91 98765 43210" style="width: 100%;" disabled>
+                    </div>
+                    <div class="form-group" style="margin: 0;">
+                        <label class="form-label"
+                            style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Email Address *</label>
+                        <input type="email" name="email" class="form-input" required
+                            placeholder="player@example.com" style="width: 100%;" disabled>
+                    </div>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                    <label class="form-label"
+                        style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Gender *</label>
+                    <select name="gender" class="form-input" required style="width: 100%;" disabled>
+                        <option value="">Select Gender</option>
+                        <option value="Male">Male</option>
+                        <option value="Female">Female</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                    <label class="form-label"
+                        style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Date of Birth *</label>
+                    <input type="date" name="dob" id="someone_else_dob" class="form-input" required min="1920-01-01"
+                        style="width: 100%;" disabled>
+                </div>
+            </div>
+
+            <script>
+            function setRegistrationFor(mode) {
+                var hidden = document.getElementById('registration_for');
+                var selfPanel = document.getElementById('self_registration_panel');
+                var otherPanel = document.getElementById('someone_else_panel');
+                var btnSelf = document.getElementById('btnRegForSelf');
+                var btnOther = document.getElementById('btnRegForSomeoneElse');
+                if (!hidden || !selfPanel || !otherPanel) return;
+
+                hidden.value = mode;
+                var isOther = mode === 'someone_else';
+
+                selfPanel.style.display = isOther ? 'none' : 'block';
+                otherPanel.style.display = isOther ? 'flex' : 'none';
+
+                selfPanel.querySelectorAll('input, select, textarea').forEach(function (el) {
+                    el.disabled = isOther;
+                });
+                otherPanel.querySelectorAll('input, select, textarea').forEach(function (el) {
+                    el.disabled = !isOther;
+                });
+
+                if (btnSelf && btnOther) {
+                    btnSelf.className = isOther ? 'btn btn-secondary' : 'btn btn-primary';
+                    btnSelf.style.fontWeight = isOther ? '600' : '700';
+                    btnOther.className = isOther ? 'btn btn-primary' : 'btn btn-secondary';
+                    btnOther.style.fontWeight = isOther ? '700' : '600';
+                }
+            }
+            </script>
             {% else %}
             <div
                 style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.28); padding: 1.1rem 1.25rem; border-radius: var(--radius-md); margin-bottom: 1.25rem;">

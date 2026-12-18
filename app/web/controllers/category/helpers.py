@@ -160,7 +160,7 @@ def start_single_category(category, tournament):
 def _extract_category_scoring_config(format_type, form):
     """Extract format-isolated scoring configuration for a category."""
     scoring_format = form.get("scoring_format") or "games"
-    if scoring_format not in ("games", "points"):
+    if scoring_format not in ("games", "points", "traditional_sets"):
         scoring_format = "games"
 
     knockout_scoring_format = form.get("knockout_scoring_format") or "same"
@@ -241,6 +241,24 @@ def _extract_category_scoring_config(format_type, form):
                 "max_players_per_team": resolved_k,
                 "singles_count": s_count,
                 "doubles_count": d_count,
+            }
+        )
+        return base
+
+    if scoring_format == "traditional_sets":
+        raw_sets = form.get("num_sets", type=int)
+        base.update(
+            {
+                "scoring_format": "traditional_sets",
+                "num_sets": raw_sets if raw_sets is not None else 3,
+                "games_per_set": 6,
+                "total_games": None,
+                "points_to_win": None,
+                "tiebreak_at": 6,
+                "tiebreak_points": 7,
+                "max_players_per_team": None,
+                "singles_count": None,
+                "doubles_count": None,
             }
         )
         return base

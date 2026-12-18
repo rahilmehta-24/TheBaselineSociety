@@ -6,6 +6,7 @@ STRICT DATA INTEGRITY:
 Never generates, reseeds, shuffles, mutates, advances, or recalculates tournament data.
 """
 
+import re
 from typing import Any, Dict, List, Optional
 from app.domain.models import db, Tournament, Category, Group, Match, Participant, Player
 from app.services.utils.scheduler import extract_participant_players
@@ -103,6 +104,47 @@ class DrawExportAdapter:
         }
 
     @staticmethod
+    def format_match_score(match: Match, p1_data: Dict[str, Any], p2_data: Dict[str, Any]) -> str:
+        """Return a single winner-perspective match score string with full tiebreak points."""
+        if p2_data.get("is_winner") and p2_data.get("score"):
+            raw_score = p2_data["score"]
+        else:
+            raw_score = p1_data.get("score") or p2_data.get("score") or ""
+        if not raw_score or raw_score.lower() == "bye":
+            return ""
+
+        cat = getattr(match, "category", None)
+        scoring_format = getattr(match, "scoring_format", None) or (
+            getattr(cat, "scoring_format", None) if cat else None
+        )
+        num_sets = (
+            getattr(match, "num_sets", None)
+            or (getattr(cat, "num_sets", None) if cat else None)
+            or 1
+        )
+
+        formatted_sets = []
+        for idx, set_str in enumerate(raw_score.split(", "), start=1):
+            tb_match = re.match(r"^(\d+)-(\d+)\((\d+)\)$", set_str.strip())
+            if tb_match:
+                g1 = int(tb_match.group(1))
+                g2 = int(tb_match.group(2))
+                tb_loser = int(tb_match.group(3))
+                is_super_tb = (g1 == 1 and g2 == 0) or (g1 == 0 and g2 == 1)
+                is_final_10pt = (
+                    scoring_format == "traditional_sets" and num_sets >= 3 and idx == num_sets
+                ) or is_super_tb
+                tb_target = 10 if is_final_10pt else 7
+                tb_winner = max(tb_target, tb_loser + 2)
+                if g1 >= g2:
+                    formatted_sets.append(f"{g1}-{g2}({tb_winner}-{tb_loser})")
+                else:
+                    formatted_sets.append(f"{g1}-{g2}({tb_loser}-{tb_winner})")
+            else:
+                formatted_sets.append(set_str.strip())
+        return ", ".join(formatted_sets)
+
+    @staticmethod
     def format_match_card(
         match: Match,
         round_num: int,
@@ -133,6 +175,7 @@ class DrawExportAdapter:
             "scheduled_time": time_str,
             "p1": p1_data,
             "p2": p2_data,
+            "match_score": DrawExportAdapter.format_match_score(match, p1_data, p2_data),
         }
 
     @staticmethod
@@ -162,6 +205,7 @@ class DrawExportAdapter:
                 "is_bye": True,
                 "score": "",
             },
+            "match_score": "",
         }
 
     @classmethod

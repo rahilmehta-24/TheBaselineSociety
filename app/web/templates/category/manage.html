@@ -302,7 +302,8 @@
                     </table>
                 </div>
 
-                {% if category.status == 'setup' and participants|length >= 2 %}
+                {% set is_cat_reg_closed = (not tournament.is_registration_currently_open) or (not category.is_registration_open) or (category.registration_status == 'CLOSED') %}
+                {% if category.status == 'setup' and is_cat_reg_closed and participants|length >= 2 %}
                 <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end;">
                     <form method="POST" style="display: inline;">
                         <input type="hidden" name="action" value="start_category">
@@ -355,316 +356,329 @@
             <form method="POST" id="manageRulesSettingsForm" style="display: flex; flex-direction: column; gap: 1rem;">
                 <input type="hidden" name="action" value="update_settings">
 
-                <div id="step1SubPane-rules_tab" style="display: flex; flex-direction: column; gap: 1rem;">
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem;">
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Category Name *</label>
-                        <input type="text" name="name" class="form-input" value="{{ category.name }}" required style="width: 100%;">
-                    </div>
-
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Max Participants</label>
-                        <input type="number" name="max_participants" class="form-input" value="{{ category.max_participants or '' }}" placeholder="Unlimited" min="2" style="width: 100%;">
-                    </div>
-
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Entry Fee (Per Person)</label>
-                        <input type="number" name="entry_fee" class="form-input" value="{{ category.entry_fee or 0.0 }}" min="0" step="0.01" style="width: 100%;">
-                    </div>
-                </div>
-
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
-                    <div class="form-group" style="margin: 0;">
-                        <label for="manage_cat_gender" class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Division Gender</label>
-                        <select id="manage_cat_gender" name="gender" class="form-input" style="width: 100%;" onchange="const ac = document.getElementById('manage_cat_age_wrap'); if(ac) ac.style.display = this.value === 'Mix' ? 'none' : 'block';">
-                            <option value="Boys" {{ 'selected' if category.gender == 'Boys' else '' }}>Boys</option>
-                            <option value="Girls" {{ 'selected' if category.gender == 'Girls' else '' }}>Girls</option>
-                            <option value="Mens" {{ 'selected' if category.gender == 'Mens' else '' }}>Men's</option>
-                            <option value="Womens" {{ 'selected' if category.gender == 'Womens' else '' }}>Women's</option>
-                            <option value="Mix" {{ 'selected' if category.gender == 'Mix' else '' }}>Mixed / Open</option>
-                        </select>
-                    </div>
-                    <div class="form-group" id="manage_cat_age_wrap" style="margin: 0; display: {{ 'none' if category.gender == 'Mix' else 'block' }};">
-                        <label for="manage_cat_age" class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Age Category</label>
-                        <select id="manage_cat_age" name="age_category" class="form-input" style="width: 100%;">
-                            {% for ac in ['U8', 'U10', 'U12', 'U14', 'U16', 'U18', 'Open', 'Unspecified'] %}
-                            <option value="{{ ac }}" {{ 'selected' if category.age_category == ac else '' }}>{{ ac }}</option>
-                            {% endfor %}
-                        </select>
-                    </div>
-                </div>
-
-                {% if category.status == 'setup' %}
-                <div class="form-group" style="margin: 0;">
-                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Competition Format *</label>
-                    <select id="format" name="format" class="form-input" required style="width: 100%;" onchange="toggleGroupStageFields()">
-                        <option value="single_elimination" {% if category.format in ['single_elimination', 'doubles_elimination'] %}selected{% endif %}>Knockout (Single Elimination)</option>
-                        <option value="group_stage" {% if category.format == 'group_stage' %}selected{% endif %}>Group Stage + Knockout (Team League)</option>
-                        <option value="round_robin" {% if category.format in ['round_robin', 'doubles_round_robin'] %}selected{% endif %}>Round Robin (League)</option>
-                        <option value="team_doubles_championship" {% if category.format == 'team_doubles_championship' %}selected{% endif %}>Team Doubles Championship (3-Player Squad)</option>
-                    </select>
-                </div>
-
-                <div id="knockout-subformat-fields" style="display: {% if category.format in ['single_elimination', 'doubles_elimination', 'round_robin', 'doubles_round_robin'] %}block{% else %}none{% endif %};">
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Match Format *</label>
-                        <div style="display: flex; gap: 1.5rem; margin-top: 0.25rem;">
-                            <label style="display: flex; align-items: center; gap: 8px;">
-                                <input type="radio" name="sub_format" value="singles" style="width: 16px; height: 16px; accent-color: var(--primary);" onchange="toggleGroupStageFields()" {% if category.format not in ['doubles_elimination', 'doubles_round_robin'] %}checked{% endif %}>
-                                <span style="font-size: 0.9rem; font-weight: 500;">Singles</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 8px;">
-                                <input type="radio" name="sub_format" value="doubles" style="width: 16px; height: 16px; accent-color: var(--primary);" onchange="toggleGroupStageFields()" {% if category.format in ['doubles_elimination', 'doubles_round_robin'] %}checked{% endif %}>
-                                <span style="font-size: 0.9rem; font-weight: 500;">Doubles</span>
-                            </label>
+                <div id="step1SubPane-rules_tab" style="display: flex; flex-direction: column; gap: 1.15rem;">
+                    <!-- SECTION 1: DIVISION IDENTITY & ENTRY -->
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.9rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem;">
+                            <span style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.45rem;">
+                                <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-primary); color: #FDFBF6; font-size: 0.75rem; font-weight: 800;">1</span>
+                                <span>Division Identity &amp; Entry</span>
+                            </span>
+                            <span style="font-size: 0.75rem; color: var(--text-muted);">Basic info &amp; capacity</span>
                         </div>
-                    </div>
-                </div>
 
-                <div id="manage-doubles-partner-policy" style="display: {% if category.format == 'doubles_elimination' %}block{% else %}none{% endif %};">
-                    <input type="hidden" name="require_partner_present" value="1">
-                    <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                        <input type="checkbox" name="require_partner_on_registration" value="1" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.require_partner_on_registration %}checked{% endif %}>
-                        <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Require Doubles Partner at Registration</span>
-                    </label>
-                </div>
-
-                <div class="form-group" id="scoring-format-container" style="margin: 0; display: {% if category.format == 'group_stage' %}none{% else %}block{% endif %};">
-                    <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Scoring Format *</label>
-                    <select id="scoring_format" name="scoring_format" class="form-input" required style="width: 100%;" onchange="toggleScoringFields()">
-                        <option value="games" {% if category.scoring_format == 'games' %}selected{% endif %}>Games (Sets &amp; Games)</option>
-                        <option value="points" {% if category.scoring_format == 'points' %}selected{% endif %}>Points (Single Target Score)</option>
-                    </select>
-                </div>
-
-                <div id="total-games-fields" style="display: {% if category.format == 'group_stage' %}block{% else %}none{% endif %};">
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Total Games Per Rubber (T) *</label>
-                        <input type="number" id="total_games" name="total_games" class="form-input" min="3" max="21" step="2" value="{{ category.total_games or (7 if category.format == 'group_stage' else '') }}" style="width: 100%;">
-                        <small style="display: block; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.78rem;">Total games per rubber (Default: 7). Tiebreak at half-mark all.</small>
-                    </div>
-                </div>
-
-                <div id="points-to-win-fields" style="display: {% if category.format != 'group_stage' and category.scoring_format == 'points' %}block{% else %}none{% endif %};">
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Points to Win *</label>
-                        <input type="number" id="points_to_win" name="points_to_win" class="form-input" min="1" max="100" value="{{ category.points_to_win or 11 }}" style="width: 100%;">
-                        <small style="display: block; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.78rem;">Score required to win match (e.g. first to 11 or 21)</small>
-                    </div>
-                </div>
-
-                <div id="legacy-scoring-fields" style="display: {% if category.format != 'group_stage' and category.scoring_format != 'points' %}grid{% else %}none{% endif %}; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 1rem;">
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Number of Sets</label>
-                        <input type="number" id="num_sets" name="num_sets" class="form-input" min="1" max="5" value="{{ category.num_sets or 3 }}" style="width: 100%;">
-                    </div>
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Games Per Set</label>
-                        <input type="number" id="games_per_set" name="games_per_set" class="form-input" min="1" max="10" value="{{ category.games_per_set or 6 }}" style="width: 100%;">
-                    </div>
-                </div>
-
-                <div class="form-group" id="max-players-per-team-container" style="margin: 0; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; display: {% if category.format == 'group_stage' %}block{% else %}none{% endif %};">
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
-                        <label class="form-label" style="font-size: 0.88rem; margin: 0; color: var(--text-primary); font-weight: 700;">Team League Size (K) &amp; Singles / Doubles Split</label>
-                        <span id="manageTeamSizeBadge" style="font-size: 0.78rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 9999px; background: rgba(15, 61, 46, 0.10); color: var(--accent-primary);">K = {{ category.max_players_per_team or 5 }} ({{ singles_count if singles_count is defined else 1 }}S + {{ doubles_count if doubles_count is defined else 2 }}D)</span>
-                    </div>
-                    <!-- Numeric-only Team Size quick buttons (2..8) -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 0.35rem; margin-bottom: 0.75rem;">
-                        {% for k_opt in range(2, 9) %}
-                        <button type="button" class="manage-k-chip-btn" data-k="{{ k_opt }}" onclick="selectManageTeamSize({{ k_opt }})" style="padding: 0.35rem 0; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.85rem; cursor: pointer; border: 1px solid {% if (category.max_players_per_team or 5) == k_opt %}#0F3D2E{% else %}var(--border-color){% endif %}; background: {% if (category.max_players_per_team or 5) == k_opt %}#0F3D2E{% else %}var(--bg-card){% endif %}; color: {% if (category.max_players_per_team or 5) == k_opt %}#FDFBF6{% else %}var(--text-primary){% endif %};">{{ k_opt }}</button>
-                        {% endfor %}
-                    </div>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 0.75rem;">
-                        <div>
-                            <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Singles Matches (S)</label>
-                            <input type="number" id="manage_singles_count" name="singles_count" class="form-input" min="0" max="12" value="{{ singles_count if singles_count is defined else 1 }}" oninput="syncManageTeamSizeFromRubbers()" style="width: 100%;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem;">
+                            <div class="form-group" style="margin: 0; grid-column: span 1;">
+                                <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Category Name *</label>
+                                <input type="text" name="name" class="form-input" value="{{ category.name }}" required style="width: 100%;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label for="manage_cat_gender" class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Division Gender</label>
+                                <select id="manage_cat_gender" name="gender" class="form-input" style="width: 100%;" onchange="const ac = document.getElementById('manage_cat_age_wrap'); if(ac) ac.style.display = this.value === 'Mix' ? 'none' : 'block';">
+                                    <option value="Boys" {{ 'selected' if category.gender == 'Boys' else '' }}>Boys</option>
+                                    <option value="Girls" {{ 'selected' if category.gender == 'Girls' else '' }}>Girls</option>
+                                    <option value="Mens" {{ 'selected' if category.gender == 'Mens' else '' }}>Men's</option>
+                                    <option value="Womens" {{ 'selected' if category.gender == 'Womens' else '' }}>Women's</option>
+                                    <option value="Mix" {{ 'selected' if category.gender == 'Mix' else '' }}>Mixed / Open</option>
+                                </select>
+                            </div>
+                            <div class="form-group" id="manage_cat_age_wrap" style="margin: 0; display: {{ 'none' if category.gender == 'Mix' else 'block' }};">
+                                <label for="manage_cat_age" class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Age Category</label>
+                                <select id="manage_cat_age" name="age_category" class="form-input" style="width: 100%;">
+                                    {% for ac in ['U8', 'U10', 'U12', 'U14', 'U16', 'U18', 'Open', 'Unspecified'] %}
+                                    <option value="{{ ac }}" {{ 'selected' if category.age_category == ac else '' }}>{{ ac }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Doubles Matches (D)</label>
-                            <input type="number" id="manage_doubles_count" name="doubles_count" class="form-input" min="0" max="6" value="{{ doubles_count if doubles_count is defined else 2 }}" oninput="syncManageTeamSizeFromRubbers()" style="width: 100%;">
-                        </div>
-                        <div>
-                            <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Max Players / Team (K)</label>
-                            <input type="number" id="max_players_per_team" name="max_players_per_team" class="form-input" min="2" max="12" value="{{ category.max_players_per_team or (5 if category.format == 'group_stage' else '') }}" oninput="selectManageTeamSize(this.value)" placeholder="5 for Team League" style="width: 100%;">
-                        </div>
-                    </div>
-                    <!-- Live Formula Bar & 1-Player-Per-Match Slot Breakdown -->
-                    <div id="manageLiveFormulaBox" style="margin-top: 0.75rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem; font-size: 0.8rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.45rem;">
-                            <span id="manageFormulaText" style="font-weight: 700; color: var(--accent-primary);">Formula: {{ singles_count if singles_count is defined else 1 }}S + 2×{{ doubles_count if doubles_count is defined else 2 }}D = {{ category.max_players_per_team or 5 }} Players</span>
-                            <span id="manageZeroRepeatBadge" style="font-size: 0.72rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 9999px; background: rgba(5, 150, 105, 0.12); color: #065F46;">{{ category.max_players_per_team or 5 }}/{{ category.max_players_per_team or 5 }} Slots ✓ Zero Repeats</span>
-                        </div>
-                        <div id="manageRubberBreakdownBox" style="display: flex; flex-wrap: wrap; gap: 0.4rem;"></div>
-                    </div>
-                </div>
-                {% endif %}
 
-                <!-- Category Dates & Daily Operating Hours (Item 5) -->
-                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                        <span style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px;">
-                            <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-calendar"></use></svg>
-                            <span>Category Dates &amp; Daily Operating Hours</span>
-                        </span>
-                        <span style="font-size: 0.75rem; color: var(--text-muted); background: var(--bg-card); padding: 0.15rem 0.5rem; border-radius: 9999px;">
-                            Order of Play Scheduling
-                        </span>
-                    </div>
-
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem;">
-                        <div>
-                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Start Date</label>
-                            <input type="date" id="manage_cat_start_date" name="start_date" class="form-input"
-                                   value="{{ category.start_date.strftime('%Y-%m-%d') if category.start_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '') }}"
-                                   onchange="onManageCatDateChange()" style="width: 100%;">
-                        </div>
-                        <div>
-                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">End Date</label>
-                            <input type="date" id="manage_cat_end_date" name="end_date" class="form-input"
-                                   value="{{ category.end_date.strftime('%Y-%m-%d') if category.end_date else (tournament.end_date.strftime('%Y-%m-%d') if tournament.end_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '')) }}"
-                                   onchange="onManageCatDateChange()" style="width: 100%;">
-                        </div>
-                        <div>
-                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily Start Time</label>
-                            <input type="time" id="manage_cat_start_time" name="start_time" class="form-input"
-                                   value="{{ category.start_time or tournament.court_operating_start or '09:00' }}"
-                                   onchange="applyManageCatDefaultTimes()" style="width: 100%;">
-                        </div>
-                        <div>
-                            <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily End Time</label>
-                            <input type="time" id="manage_cat_end_time" name="end_time" class="form-input"
-                                   value="{{ category.end_time or tournament.court_operating_end or '19:00' }}"
-                                   onchange="applyManageCatDefaultTimes()" style="width: 100%;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.85rem;">
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Max Participants</label>
+                                <input type="number" name="max_participants" class="form-input" value="{{ category.max_participants or '' }}" placeholder="Unlimited" min="2" style="width: 100%;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Entry Fee (Per Person)</label>
+                                <input type="number" name="entry_fee" class="form-input" value="{{ category.entry_fee or 0.0 }}" min="0" step="0.01" style="width: 100%;">
+                            </div>
                         </div>
                     </div>
 
-                    <!-- Spanned Dates Breakdown -->
-                    <div id="manageSpannedDatesContainer" style="border-top: 1px solid var(--border-color); padding-top: 0.65rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.4rem;">
-                            <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">Daily Operating Times per Date:</span>
-                            <button type="button" class="btn btn-secondary btn-small" onclick="applyManageCatDefaultTimes()" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-zap"></use></svg>
-                                <span>Sync Defaults to All Days</span>
-                            </button>
+                    {% if category.status == 'setup' %}
+                    <!-- SECTION 2: COMPETITION & SCORING FORMAT -->
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.9rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap; gap: 0.4rem;">
+                            <span style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.45rem;">
+                                <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-primary); color: #FDFBF6; font-size: 0.75rem; font-weight: 800;">2</span>
+                                <span>Competition &amp; Scoring Format</span>
+                            </span>
+                            <span style="font-size: 0.75rem; color: var(--text-muted);">Bracket type &amp; match scoring</span>
                         </div>
-                        <div id="manageSpannedDatesList" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                            <!-- Injected by JavaScript -->
-                        </div>
-                    </div>
 
-                    {% if category.format in ['single_elimination', 'doubles_elimination', 'group_stage', 'team_doubles_championship'] or (category.format in ['round_robin', 'doubles_round_robin'] and category.qualifiers_per_group and category.qualifiers_per_group > 0) %}
-                    <div style="border-top: 1px dashed var(--border-color); padding-top: 0.75rem; margin-top: 0.5rem;">
-                        <div style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.25rem;">Round 1 Knockout Half Timings (Optional)</div>
-                        <p style="font-size: 0.75rem; color: var(--text-muted); margin: 0 0 0.6rem 0;">
-                            Set separate Round 1 start/end windows for the Top Half and Bottom Half of the knockout draw.
-                        </p>
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
-                            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
-                                <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Top Half (Round 1)</div>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                    <div>
-                                        <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
-                                        <input type="time" name="knockout_top_half_start" value="{{ knockout_half_windows.top_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
-                                    </div>
-                                    <div>
-                                        <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
-                                        <input type="time" name="knockout_top_half_end" value="{{ knockout_half_windows.top_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem; align-items: start;">
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Competition Format *</label>
+                                <select id="format" name="format" class="form-input" required style="width: 100%;" onchange="toggleGroupStageFields()">
+                                    <option value="single_elimination" {% if category.format in ['single_elimination', 'doubles_elimination'] %}selected{% endif %}>Knockout (Single Elimination)</option>
+                                    <option value="group_stage" {% if category.format == 'group_stage' %}selected{% endif %}>Group Stage + Knockout (Team League)</option>
+                                    <option value="round_robin" {% if category.format in ['round_robin', 'doubles_round_robin'] %}selected{% endif %}>Round Robin (League)</option>
+                                    <option value="team_doubles_championship" {% if category.format == 'team_doubles_championship' %}selected{% endif %}>Team Doubles Championship (3-Player Squad)</option>
+                                </select>
+                            </div>
+
+                            <div id="knockout-subformat-fields" style="display: {% if category.format in ['single_elimination', 'doubles_elimination', 'round_robin', 'doubles_round_robin'] %}block{% else %}none{% endif %};">
+                                <div class="form-group" style="margin: 0;">
+                                    <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Match Format *</label>
+                                    <div style="display: flex; gap: 1rem; padding: 0.45rem 0.75rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm);">
+                                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                            <input type="radio" name="sub_format" value="singles" style="width: 16px; height: 16px; accent-color: var(--primary);" onchange="toggleGroupStageFields()" {% if category.format not in ['doubles_elimination', 'doubles_round_robin'] %}checked{% endif %}>
+                                            <span style="font-size: 0.88rem; font-weight: 600;">Singles</span>
+                                        </label>
+                                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer;">
+                                            <input type="radio" name="sub_format" value="doubles" style="width: 16px; height: 16px; accent-color: var(--primary);" onchange="toggleGroupStageFields()" {% if category.format in ['doubles_elimination', 'doubles_round_robin'] %}checked{% endif %}>
+                                            <span style="font-size: 0.88rem; font-weight: 600;">Doubles</span>
+                                        </label>
                                     </div>
                                 </div>
                             </div>
-                            <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
-                                <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Bottom Half (Round 1)</div>
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                    <div>
-                                        <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
-                                        <input type="time" name="knockout_bottom_half_start" value="{{ knockout_half_windows.bottom_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
-                                    </div>
-                                    <div>
-                                        <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
-                                        <input type="time" name="knockout_bottom_half_end" value="{{ knockout_half_windows.bottom_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
-                                    </div>
+                        </div>
+
+                        <div id="manage-doubles-partner-policy" style="display: {% if category.format == 'doubles_elimination' %}block{% else %}none{% endif %}; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem;">
+                            <input type="hidden" name="require_partner_present" value="1">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                                <input type="checkbox" name="require_partner_on_registration" value="1" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.require_partner_on_registration %}checked{% endif %}>
+                                <span style="font-size: 0.84rem; color: var(--text-secondary); font-weight: 600;">Require Doubles Partner at Registration</span>
+                            </label>
+                        </div>
+
+                        <div class="form-group" id="scoring-format-container" style="margin: 0; display: {% if category.format == 'group_stage' %}none{% else %}flex{% endif %}; flex-direction: column; gap: 0.35rem;">
+                            <label class="form-label" style="font-size: 0.82rem; margin: 0; color: var(--text-secondary); font-weight: 600;">Scoring Format *</label>
+                            <select id="scoring_format" name="scoring_format" class="form-input" required style="width: 100%;" onchange="toggleScoringFields()">
+                                <option value="games" {% if category.scoring_format == 'games' %}selected{% endif %}>Games (Sets &amp; Games)</option>
+                                <option value="traditional_sets" {% if category.scoring_format == 'traditional_sets' %}selected{% endif %}>Classic Tennis Sets</option>
+                                <option value="points" {% if category.scoring_format == 'points' %}selected{% endif %}>Points (Single Target Score)</option>
+                            </select>
+                        </div>
+
+                        <div id="total-games-fields" style="display: {% if category.format == 'group_stage' %}block{% else %}none{% endif %};">
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Total Games Per Rubber (T) *</label>
+                                <input type="number" id="total_games" name="total_games" class="form-input" min="3" max="21" step="2" value="{{ category.total_games or (7 if category.format == 'group_stage' else '') }}" style="width: 100%;">
+                                <small style="display: block; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.78rem;">Total games per rubber (Default: 7). Tiebreak at half-mark all.</small>
+                            </div>
+                        </div>
+
+                        <div id="points-to-win-fields" style="display: {% if category.format != 'group_stage' and category.scoring_format == 'points' %}block{% else %}none{% endif %};">
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Points to Win *</label>
+                                <input type="number" id="points_to_win" name="points_to_win" class="form-input" min="1" max="100" value="{{ category.points_to_win or 11 }}" style="width: 100%;">
+                                <small style="display: block; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.78rem;">Score required to win match (e.g. first to 11 or 21)</small>
+                            </div>
+                        </div>
+
+                        <div id="legacy-scoring-fields" style="display: {% if category.format != 'group_stage' and category.scoring_format != 'points' %}grid{% else %}none{% endif %}; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.85rem;">
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Number of Sets</label>
+                                <input type="number" id="num_sets" name="num_sets" class="form-input" min="1" max="5" value="{{ category.num_sets or 3 }}" style="width: 100%;">
+                            </div>
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Games Per Set</label>
+                                <input type="number" id="games_per_set" name="games_per_set" class="form-input" min="1" max="10" value="{{ category.games_per_set or 6 }}" style="width: 100%;">
+                            </div>
+                        </div>
+
+                        <div class="form-group" id="max-players-per-team-container" style="margin: 0; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; display: {% if category.format == 'group_stage' %}block{% else %}none{% endif %};">
+                            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
+                                <label class="form-label" style="font-size: 0.88rem; margin: 0; color: var(--text-primary); font-weight: 700;">Team League Size (K) &amp; Singles / Doubles Split</label>
+                                <span id="manageTeamSizeBadge" style="font-size: 0.78rem; font-weight: 700; padding: 0.15rem 0.55rem; border-radius: 9999px; background: rgba(15, 61, 46, 0.10); color: var(--accent-primary);">K = {{ category.max_players_per_team or 5 }} ({{ singles_count if singles_count is defined else 1 }}S + {{ doubles_count if doubles_count is defined else 2 }}D)</span>
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 0.35rem; margin-bottom: 0.75rem;">
+                                {% for k_opt in range(2, 9) %}
+                                <button type="button" class="manage-k-chip-btn" data-k="{{ k_opt }}" onclick="selectManageTeamSize({{ k_opt }})" style="padding: 0.35rem 0; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.85rem; cursor: pointer; border: 1px solid {% if (category.max_players_per_team or 5) == k_opt %}#0F3D2E{% else %}var(--border-color){% endif %}; background: {% if (category.max_players_per_team or 5) == k_opt %}#0F3D2E{% else %}var(--bg-secondary){% endif %}; color: {% if (category.max_players_per_team or 5) == k_opt %}#FDFBF6{% else %}var(--text-primary){% endif %};">{{ k_opt }}</button>
+                                {% endfor %}
+                            </div>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 0.75rem;">
+                                <div>
+                                    <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Singles Matches (S)</label>
+                                    <input type="number" id="manage_singles_count" name="singles_count" class="form-input" min="0" max="12" value="{{ singles_count if singles_count is defined else 1 }}" oninput="syncManageTeamSizeFromRubbers()" style="width: 100%;">
                                 </div>
+                                <div>
+                                    <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Doubles Matches (D)</label>
+                                    <input type="number" id="manage_doubles_count" name="doubles_count" class="form-input" min="0" max="6" value="{{ doubles_count if doubles_count is defined else 2 }}" oninput="syncManageTeamSizeFromRubbers()" style="width: 100%;">
+                                </div>
+                                <div>
+                                    <label style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); display: block; margin-bottom: 0.2rem;">Max Players / Team (K)</label>
+                                    <input type="number" id="max_players_per_team" name="max_players_per_team" class="form-input" min="2" max="12" value="{{ category.max_players_per_team or (5 if category.format == 'group_stage' else '') }}" oninput="selectManageTeamSize(this.value)" placeholder="5 for Team League" style="width: 100%;">
+                                </div>
+                            </div>
+                            <div id="manageLiveFormulaBox" style="margin-top: 0.75rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem; font-size: 0.8rem;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.45rem;">
+                                    <span id="manageFormulaText" style="font-weight: 700; color: var(--accent-primary);">Formula: {{ singles_count if singles_count is defined else 1 }}S + 2×{{ doubles_count if doubles_count is defined else 2 }}D = {{ category.max_players_per_team or 5 }} Players</span>
+                                    <span id="manageZeroRepeatBadge" style="font-size: 0.72rem; font-weight: 700; padding: 0.12rem 0.5rem; border-radius: 9999px; background: rgba(5, 150, 105, 0.12); color: #065F46;">{{ category.max_players_per_team or 5 }}/{{ category.max_players_per_team or 5 }} Slots ✓ Zero Repeats</span>
+                                </div>
+                                <div id="manageRubberBreakdownBox" style="display: flex; flex-wrap: wrap; gap: 0.4rem;"></div>
                             </div>
                         </div>
                     </div>
                     {% endif %}
-                </div>
+
+                    <!-- SECTION 3: SCHEDULE & COURT TIMINGS -->
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+                            <span style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.45rem;">
+                                <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-primary); color: #FDFBF6; font-size: 0.75rem; font-weight: 800;">3</span>
+                                <span>Schedule &amp; Court Timings</span>
+                            </span>
+                            <span style="font-size: 0.75rem; color: var(--text-muted); background: var(--bg-card); padding: 0.15rem 0.55rem; border-radius: 9999px; border: 1px solid var(--border-color);">
+                                Order of Play Scheduling
+                            </span>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.75rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Start Date</label>
+                                <input type="date" id="manage_cat_start_date" name="start_date" class="form-input"
+                                       value="{{ category.start_date.strftime('%Y-%m-%d') if category.start_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '') }}"
+                                       onchange="onManageCatDateChange()" style="width: 100%;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">End Date</label>
+                                <input type="date" id="manage_cat_end_date" name="end_date" class="form-input"
+                                       value="{{ category.end_date.strftime('%Y-%m-%d') if category.end_date else (tournament.end_date.strftime('%Y-%m-%d') if tournament.end_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '')) }}"
+                                       onchange="onManageCatDateChange()" style="width: 100%;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily Start Time</label>
+                                <input type="time" id="manage_cat_start_time" name="start_time" class="form-input"
+                                       value="{{ category.start_time or tournament.court_operating_start or '09:00' }}"
+                                       onchange="applyManageCatDefaultTimes()" style="width: 100%;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily End Time</label>
+                                <input type="time" id="manage_cat_end_time" name="end_time" class="form-input"
+                                       value="{{ category.end_time or tournament.court_operating_end or '19:00' }}"
+                                       onchange="applyManageCatDefaultTimes()" style="width: 100%;">
+                            </div>
+                        </div>
+
+                        <div id="manageSpannedDatesContainer" style="border-top: 1px solid var(--border-color); padding-top: 0.65rem;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.4rem;">
+                                <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">Daily Operating Times per Date:</span>
+                                <button type="button" class="btn btn-secondary btn-small" onclick="applyManageCatDefaultTimes()" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-zap"></use></svg>
+                                    <span>Sync Defaults to All Days</span>
+                                </button>
+                            </div>
+                            <div id="manageSpannedDatesList" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                                <!-- Injected by JavaScript -->
+                            </div>
+                        </div>
+
+                        {% if category.format in ['single_elimination', 'doubles_elimination', 'group_stage', 'team_doubles_championship'] or (category.format in ['round_robin', 'doubles_round_robin'] and category.qualifiers_per_group and category.qualifiers_per_group > 0) %}
+                        <details {% if knockout_half_windows and (knockout_half_windows.top_start or knockout_half_windows.bottom_start) %}open{% endif %} style="border-top: 1px dashed var(--border-color); padding-top: 0.65rem;">
+                            <summary style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary); cursor: pointer;">
+                                Round 1 Knockout Half Timings (Optional)
+                            </summary>
+                            <p style="font-size: 0.75rem; color: var(--text-muted); margin: 0.35rem 0 0.6rem 0;">
+                                Set separate Round 1 start/end windows for the Top Half and Bottom Half of the knockout draw.
+                            </p>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
+                                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
+                                    <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Top Half (Round 1)</div>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                                        <div>
+                                            <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
+                                            <input type="time" name="knockout_top_half_start" value="{{ knockout_half_windows.top_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                                        </div>
+                                        <div>
+                                            <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
+                                            <input type="time" name="knockout_top_half_end" value="{{ knockout_half_windows.top_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
+                                    <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Bottom Half (Round 1)</div>
+                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                                        <div>
+                                            <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
+                                            <input type="time" name="knockout_bottom_half_start" value="{{ knockout_half_windows.bottom_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                                        </div>
+                                        <div>
+                                            <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
+                                            <input type="time" name="knockout_bottom_half_end" value="{{ knockout_half_windows.bottom_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+                        {% endif %}
+                    </div>
                 </div>
 
                 {% if category.status == 'setup' %}
                 <div id="step1SubPane-structure_tab" style="display: {% if category.format == 'group_stage' %}none{% else %}flex{% endif %}; flex-direction: column; gap: 1rem;">
-                <div id="group-stage-fields" style="display: {% if category.format in ['group_stage', 'team_doubles_championship', 'round_robin', 'doubles_round_robin'] %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.85rem; background: var(--bg-secondary); padding: 1rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+                <!-- SECTION 4: GROUP STAGE & ADVANCEMENT RULES -->
+                <div id="group-stage-fields" style="display: {% if category.format in ['group_stage', 'team_doubles_championship', 'round_robin', 'doubles_round_robin'] %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.9rem; background: var(--bg-secondary); padding: 1.1rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap; gap: 0.4rem;">
+                        <span style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.45rem;">
+                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-primary); color: #FDFBF6; font-size: 0.75rem; font-weight: 800;">4</span>
+                            <span>Group Stage &amp; Advancement Rules</span>
+                        </span>
+                        <span style="font-size: 0.75rem; color: var(--text-muted);">Pools, qualifiers &amp; knockout targets</span>
+                    </div>
+
                     {% if category.format == 'group_stage' and structure_options %}
                     {% set structure_team_count = structure_options[0].group_sizes|sum %}
                     {% set structure_next_target = 'manage' %}
                     {% include "components/group_structure_recommender.html" %}
                     {% endif %}
+
                     {% if category.format in ['round_robin', 'doubles_round_robin'] %}
-                    <div class="form-group" style="margin: 0;">
+                    <div class="form-group" style="margin: 0; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
                             <input type="checkbox" name="has_knockout_stage" id="has_knockout_stage" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.qualifiers_per_group and category.qualifiers_per_group > 0 %}checked{% endif %}>
-                            <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Include Knockout Stage after Round Robin</span>
+                            <span style="font-size: 0.85rem; color: var(--text-primary); font-weight: 600;">Include Knockout Stage after Round Robin</span>
                         </label>
                     </div>
                     {% endif %}
+
                     <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Group Structure Mode</label>
+                        <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Group Structure Mode</label>
                         <div style="display: flex; gap: 1.5rem;">
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; cursor: pointer;">
                                 <input type="radio" name="group_structure_mode" value="auto" {{ 'checked' if category.group_structure_mode == 'auto' else '' }}> Auto-Recommend
                             </label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
+                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem; cursor: pointer;">
                                 <input type="radio" name="group_structure_mode" value="manual" {{ 'checked' if category.group_structure_mode != 'auto' else '' }}> Manual
                             </label>
                         </div>
                     </div>
+
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0.75rem;">
                         <div class="form-group" style="margin: 0;">
-                            <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Number of Groups *</label>
-                            <input type="number" id="num_groups" name="num_groups" class="form-input" min="2" max="16" value="{{ category.num_groups or 2 }}" placeholder="e.g. 2, 3, 4" style="width: 100%;">
-                            <small style="display: block; margin-top: 0.25rem; color: var(--text-muted); font-size: 0.78rem;">Teams per group are balanced dynamically (N ÷ G). Use Structure Options above after registration to split with or without Lucky Losers.</small>
+                            <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Number of Groups *</label>
+                            <input type="number" id="num_groups" name="num_groups" class="form-input" min="2" max="16" value="{{ category.num_groups or 2 }}" placeholder="e.g. 2, 3, 4" oninput="syncLuckyLosersForGroupCount(this.value)" style="width: 100%;">
                         </div>
                         <div class="form-group" id="manage-teams-per-group-container" style="margin: 0; display: {% if category.format == 'group_stage' %}none{% else %}block{% endif %};">
-                            <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Teams Per Group *</label>
+                            <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Teams Per Group *</label>
                             <input type="number" id="teams_per_group" name="teams_per_group" class="form-input" min="2" value="{{ category.teams_per_group or '' }}" placeholder="e.g. 4" style="width: 100%;">
                         </div>
-                    </div>
-                    {% if category.format in ['round_robin', 'doubles_round_robin'] %}
-                    <div class="form-group" style="margin: 0;">
-                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" name="has_knockout_stage" id="has_knockout_stage" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.qualifiers_per_group and category.qualifiers_per_group > 0 %}checked{% endif %}>
-                            <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Include Knockout Stage after Round Robin</span>
-                        </label>
-                    </div>
-                    {% endif %}
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Group Structure Mode</label>
-                        <div style="display: flex; gap: 1.5rem;">
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
-                                <input type="radio" name="group_structure_mode" value="auto" {{ 'checked' if category.group_structure_mode == 'auto' else '' }}> Auto-Recommend
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.85rem;">
-                                <input type="radio" name="group_structure_mode" value="manual" {{ 'checked' if category.group_structure_mode != 'auto' else '' }}> Manual
-                            </label>
-                        </div>
-                    </div>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0.75rem;">
                         <div class="form-group" style="margin: 0;">
-                            <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Matches Per Team Pair</label>
+                            <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Matches Per Team Pair</label>
                             <input type="number" id="matches_per_team_pair" name="matches_per_team_pair" class="form-input" min="1" value="{{ category.matches_per_team_pair or 1 }}" placeholder="1" style="width: 100%;">
                         </div>
                         <div class="form-group" style="margin: 0;">
-                            <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Qualifiers Per Group *</label>
+                            <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Qualifiers Per Group *</label>
                             <input type="number" id="qualifiers_per_group" name="qualifiers_per_group" class="form-input" min="1" value="{{ category.qualifiers_per_group or 2 }}" placeholder="e.g. 2" style="width: 100%;">
                         </div>
                     </div>
+
                     <div class="form-group" style="margin: 0;">
-                        <label style="display: flex; align-items: center; gap: 8px;">
-                            <input type="checkbox" name="allow_lucky_losers" id="allow_lucky_losers" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.allow_lucky_losers %}checked{% endif %}>
-                            <span style="font-size: 0.85rem; color: var(--text-secondary); font-weight: 600;">Enable Lucky Losers (Fill Next Power-of-2 Knockout Bracket)</span>
+                        <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                            <input type="checkbox" name="allow_lucky_losers" id="allow_lucky_losers" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.allow_lucky_losers or (category.num_groups and category.num_groups % 2 == 1) %}checked{% endif %}>
+                            <span style="font-size: 0.84rem; color: var(--text-secondary); font-weight: 600;">Enable Lucky Losers (Fill Next Power-of-2 Knockout Bracket)</span>
                         </label>
-                        <small style="display: block; margin-left: 24px; color: var(--text-muted); font-size: 0.78rem;">When direct qualifiers aren't a power of 2 (e.g., 3 groups × Top 2 = 6), fills vacant spots up to 4 / 8 / 16 via manual chit draw or normalized group standings.</small>
+                        <small style="display: block; margin-left: 24px; color: var(--text-muted); font-size: 0.76rem;">Auto-enabled when the number of groups is odd. Fills vacant knockout spots up to 4 / 8 / 16 via manual chit draw or normalized group standings.</small>
                     </div>
 
                     <!-- Dual-Stage Knockout Scoring & Targets -->
@@ -748,9 +762,18 @@
 
                 <button type="submit" id="saveDivisionSettingsBtn" class="btn btn-primary" style="margin-top: 0.75rem; padding: 0.75rem; font-weight: 600; width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;">
                     <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-save"></use></svg>
-                    <span>Save Division Settings</span>
+                    <span>Save Division Rules &amp; Format</span>
                 </button>
             </form>
+            <script>
+            function syncLuckyLosersForGroupCount(val) {
+                var n = parseInt(val, 10);
+                var ll = document.getElementById('allow_lucky_losers');
+                if (ll && !isNaN(n) && n >= 2 && n % 2 === 1) {
+                    ll.checked = true;
+                }
+            }
+            </script>
 
             {% if category.format in ['group_stage', 'team_doubles_championship'] %}
             <!-- 1C. Group Session Start Timings & Courts -->
@@ -988,12 +1011,18 @@
             if (ptw) { ptw.disabled = false; ptw.required = true; if (!ptw.value) ptw.value = 11; }
             if (numSets) { numSets.required = false; numSets.disabled = true; }
             if (gamesPerSet) { gamesPerSet.required = false; gamesPerSet.disabled = true; }
+        } else if (val === 'traditional_sets') {
+            if (legacyScoringFields) legacyScoringFields.style.display = 'grid';
+            if (pointsToWinFields) pointsToWinFields.style.display = 'none';
+            if (ptw) { ptw.required = false; ptw.disabled = true; }
+            if (numSets) { numSets.disabled = false; numSets.required = true; if (!numSets.value) numSets.value = 3; }
+            if (gamesPerSet) { gamesPerSet.disabled = false; gamesPerSet.required = true; gamesPerSet.value = 6; gamesPerSet.readOnly = true; }
         } else {
             if (legacyScoringFields) legacyScoringFields.style.display = 'grid';
             if (pointsToWinFields) pointsToWinFields.style.display = 'none';
             if (ptw) { ptw.required = false; ptw.disabled = true; }
             if (numSets) { numSets.disabled = false; numSets.required = true; if (!numSets.value) numSets.value = 3; }
-            if (gamesPerSet) { gamesPerSet.disabled = false; gamesPerSet.required = true; if (!gamesPerSet.value) gamesPerSet.value = 6; }
+            if (gamesPerSet) { gamesPerSet.disabled = false; gamesPerSet.required = true; gamesPerSet.readOnly = false; if (!gamesPerSet.value) gamesPerSet.value = 6; }
         }
     }
 

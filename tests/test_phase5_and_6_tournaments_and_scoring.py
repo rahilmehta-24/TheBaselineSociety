@@ -302,14 +302,14 @@ class Phase5And6TestCase(unittest.TestCase):
 
         self._login("host_roger")
 
-        # Official corrects score: actually Carlos won 7-6 (tiebreak 7-5)
+        # Official corrects score: actually Carlos won 6-5 (tiebreak 7-5)
         res = self.client.post(
             f"/tournaments/{tourney.url_slug}/match/{match.id}/report",
             data={
                 "action": "complete_match",
                 "winner_id": str(part2.id),
-                "set1_p1": "6",
-                "set1_p2": "7",
+                "set1_p1": "5",
+                "set1_p2": "6",
                 "tb1_p1": "5",
                 "tb1_p2": "7",
                 "audit_reason": "Score Entry Mistake",

@@ -555,7 +555,7 @@
 
     {% if rounds %}
     <!-- BRACKET VIEW -->
-    {% macro render_set_scores(score_str, num_sets) %}
+    {% macro render_set_scores(score_str, num_sets, scoring_format=None) %}
         {% if score_str and score_str != 'N/A' %}
             {% set set_scores = score_str.split(', ') %}
             {% for score in set_scores %}
@@ -570,15 +570,36 @@
                         {% set games = parts[0] %}
                         {% set tb = parts[1].replace(')', '') %}
                     {% endif %}
-                    
-                    {% set opp_games = opp_games_str.split('(')[0] %}
-                    
+
+                    {% set opp_games = opp_games_str %}
+                    {% if '(' in opp_games_str %}
+                        {% set opp_parts = opp_games_str.split('(') %}
+                        {% set opp_games = opp_parts[0] %}
+                        {% if not tb %}
+                            {% set tb = opp_parts[1].replace(')', '') %}
+                        {% endif %}
+                    {% endif %}
+
                     {% set games_int = games|int %}
                     {% set opp_games_int = opp_games|int %}
                     {% set is_set_winner = games_int > opp_games_int %}
-                    
+                    {% set display_tb = "" %}
+                    {% if tb != "" %}
+                        {% if '-' in tb %}
+                            {% set tb_parts = tb.split('-') %}
+                            {% set display_tb = tb_parts[0] if is_set_winner else tb_parts[1] %}
+                        {% else %}
+                            {% set tb_int = tb|int %}
+                            {% set is_super_tb = ((games_int == 1 and opp_games_int == 0) or (games_int == 0 and opp_games_int == 1)) %}
+                            {% set is_final_10pt = (scoring_format == 'traditional_sets' and (num_sets or 1) >= 3 and loop.index == (num_sets or 1)) or is_super_tb %}
+                            {% set tb_target = 10 if is_final_10pt else 7 %}
+                            {% set winner_tb = tb_target if (tb_int + 2) <= tb_target else (tb_int + 2) %}
+                            {% set display_tb = winner_tb if is_set_winner else tb_int %}
+                        {% endif %}
+                    {% endif %}
+
                     <span class="tennis-set-box {% if is_set_winner %}set-winner{% endif %}">
-                        {{ games }}{% if tb %}<sup style="font-size: 0.7em; opacity: 0.8; margin-left: 1px;">{{ tb }}</sup>{% endif %}
+                        {{ games }}{% if display_tb != "" %}<sup style="font-size: 0.65em; opacity: 0.85; margin-left: 1px; line-height: 0;">{{ display_tb }}</sup>{% endif %}
                     </span>
                 {% elif score == 'RET' %}
                     <span class="tennis-set-box" style="background: rgba(220, 38, 38, 0.12); color: #B91C1C; border-color: rgba(220, 38, 38, 0.35); font-size: 0.7rem; font-weight: 700;">RET</span>
@@ -721,9 +742,11 @@
                                         <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">TBD</span>
                                     {% endif %}
                                 </div>
+                                {% if not is_bye_match %}
                                 <div class="tennis-set-scores">
-                                    {{ render_set_scores(match.score1, category.num_sets) }}
+                                    {{ render_set_scores(match.score1, category.num_sets, category.scoring_format) }}
                                 </div>
+                                {% endif %}
                             </div>
                             <!-- Player 2 Row -->
                             <div class="tennis-player-row {% if match.winner_id and match.winner_id == match.participant2_id %}winner{% endif %}" data-player-id="{{ match.participant2_id or '' }}">
@@ -747,9 +770,11 @@
                                         <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">TBD</span>
                                     {% endif %}
                                 </div>
+                                {% if not is_bye_match %}
                                 <div class="tennis-set-scores">
-                                    {{ render_set_scores(match.score2, category.num_sets) }}
+                                    {{ render_set_scores(match.score2, category.num_sets, category.scoring_format) }}
                                 </div>
+                                {% endif %}
                             </div>
                         </div>
                         {% if match.status != 'completed' and match.participant1 and match.participant2 %}
@@ -926,7 +951,7 @@
                                                 {% endif %}
                                             </div>
                                             <div class="tennis-set-scores">
-                                                {{ render_set_scores(match.score1, category.num_sets) }}
+                                                {{ render_set_scores(match.score1, category.num_sets, category.scoring_format) }}
                                             </div>
                                         </div>
                                         <!-- Player 2 Row -->
@@ -950,7 +975,7 @@
                                                 {% endif %}
                                             </div>
                                             <div class="tennis-set-scores">
-                                                {{ render_set_scores(match.score2, category.num_sets) }}
+                                                {{ render_set_scores(match.score2, category.num_sets, category.scoring_format) }}
                                             </div>
                                         </div>
                                     </div>

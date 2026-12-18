@@ -250,6 +250,8 @@ def report_match_result(slug, match_id):
                     is_live_update=is_live_update,
                     outcome_type=outcome_type,
                     retiring_player=retiring_player,
+                    scoring_format=getattr(match, "scoring_format", None)
+                    or getattr(match.category, "scoring_format", "games"),
                 )
 
                 match.score1 = score1
