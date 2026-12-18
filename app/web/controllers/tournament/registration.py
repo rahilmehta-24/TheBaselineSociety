@@ -434,10 +434,6 @@ def register_for_tournament(slug):
                 participant_email and current_u.email
                 and participant_email.strip().lower() == current_u.email.strip().lower()
             )
-            mobile_matches_player = bool(
-                player and player.contact_number and participant_mobile
-                and participant_mobile.strip() == player.contact_number.strip()
-            )
             is_self_entry = False if is_third_party_mode else bool(
                 player and (
                     not clean_p_name

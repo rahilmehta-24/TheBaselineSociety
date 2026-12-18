@@ -1,7 +1,7 @@
 import os
 import tempfile
 import unittest
-from datetime import date, timedelta
+from datetime import date
 
 from app import create_app
 from app.domain.models import (
@@ -14,7 +14,6 @@ from app.domain.models import (
     User,
     db,
 )
-from app.services.utils.time_utils import now_utc
 
 
 class ThirdPartyRegistrationPreservesUserNameTestCase(unittest.TestCase):
