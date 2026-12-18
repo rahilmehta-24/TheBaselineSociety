@@ -98,7 +98,7 @@ class GroupStageKnockoutMixin:
                 m[slot_a], other[slot_b] = other[slot_b], m[slot_a]
 
     @classmethod
-    def generate_knockout_from_groups(cls, category, lucky_loser_ids=None):
+    def generate_knockout_from_groups(cls, category, lucky_loser_ids=None, use_d_slots=False):
         """
         Transition from Group Stage to Knockout:
         1. Qualify top `qualifiers_per_group` teams from each group.
@@ -117,7 +117,7 @@ class GroupStageKnockoutMixin:
         slots_to_fill = preview["slots_to_fill"]
         is_uneven = preview["is_uneven_groups"]
 
-        if category.allow_lucky_losers and slots_to_fill > 0:
+        if category.allow_lucky_losers and slots_to_fill > 0 and not use_d_slots:
             candidates_by_id = {p.id: p for p in preview["lucky_loser_candidates"]}
             selected_lls = []
             if lucky_loser_ids is not None:
@@ -482,5 +482,13 @@ class GroupStageKnockoutMixin:
                     p2=p2_obj,
                     match_type="knockout",
                 )
+
+        if use_d_slots:
+            for match in matches:
+                if (match.get("round") or 1) == 1 and (
+                    not match.get("participant1_id") or not match.get("participant2_id")
+                ):
+                    match["score1"] = "D."
+                    match["score2"] = "D."
 
         return matches

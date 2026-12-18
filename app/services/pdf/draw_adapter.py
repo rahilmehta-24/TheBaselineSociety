@@ -71,16 +71,22 @@ class DrawExportAdapter:
             seed = participant.manual_seed or participant.seed
         else:
             other_p = match.participant2 if is_p1 else match.participant1
-            # Check if this slot represents a Bye
-            is_bye_match = (match.score1 == "Bye" or match.score2 == "Bye") or (
-                match.round == 1 and other_p is not None and match.status == "completed"
+            # Check if this slot represents a Bye or D. slot
+            is_explicit_d_slot = (match.score1 == "D." or match.score2 == "D.")
+            is_bye_match = (
+                is_explicit_d_slot
+                or (match.score1 == "Bye" or match.score2 == "Bye")
+                or (match.round == 1 and other_p is not None and match.status == "completed")
             )
             if is_bye_match:
-                is_seeded_bye = bool(
-                    other_p
-                    and (getattr(other_p, "manual_seed", None) or getattr(other_p, "seed", None))
-                )
-                p_name = "Bye" if is_seeded_bye else "D."
+                if is_explicit_d_slot:
+                    p_name = "D."
+                else:
+                    is_seeded_bye = bool(
+                        other_p
+                        and (getattr(other_p, "manual_seed", None) or getattr(other_p, "seed", None))
+                    )
+                    p_name = "Bye" if is_seeded_bye else "D."
                 is_bye = True
             else:
                 p_name = "TBD"
