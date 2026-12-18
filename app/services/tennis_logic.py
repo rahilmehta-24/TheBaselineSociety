@@ -625,13 +625,14 @@ def validate_points_score(
         if winning_score < points_to_win:
             raise ValueError(f"One player must reach {points_to_win} points to win.")
 
-        diff = winning_score - losing_score
-        if diff < 2:
-            raise ValueError("A player must win by a difference of at least 2 points.")
-
-        if winning_score > points_to_win and diff > 2:
+        if winning_score > points_to_win:
             raise ValueError(
-                f"Invalid score. When extending past {points_to_win} points, the match ends as soon as a 2-point difference is reached."
+                f"Invalid score. First player to {points_to_win} points wins (maximum {points_to_win})."
+            )
+
+        if losing_score >= points_to_win or p1_score == p2_score:
+            raise ValueError(
+                f"Invalid score. Only the winner can reach {points_to_win} points."
             )
 
         actual_winner_id = p1_id if p1_score > p2_score else p2_id

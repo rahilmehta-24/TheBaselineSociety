@@ -718,8 +718,20 @@ def view_category(slug, category_id):
             category.id, is_admin_viewer
         )
 
+    has_started_matches = (
+        category.status == "completed"
+        or Match.query.filter(
+            Match.category_id == category_id,
+            Match.participant1_id.isnot(None),
+            Match.participant2_id.isnot(None),
+            Match.status.in_(["in_progress", "completed"]),
+        ).count()
+        > 0
+    )
+
     return render_template(
         "category/view.html",
+        has_started_matches=has_started_matches,
         is_export=is_export,
         is_admin_viewer=is_admin_viewer,
         tdc_stage_scoring=tdc_stage_scoring,
