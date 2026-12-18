@@ -211,7 +211,7 @@
         </button>
         <button type="button" class="btn btn-sm btn-secondary tournament-tab-btn" data-tab="performance" onclick="switchTournamentTab('performance')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem;">
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
-            <span>Player Performance</span>
+            <span>Tournament Analytics</span>
         </button>
     </div>
 
@@ -525,7 +525,7 @@
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
                 <h2 class="section-title" style="margin: 0; display: inline-flex; align-items: center; gap: 0.5rem;">
                     <svg class="tp-icon" aria-hidden="true"><use href="#icon-users"></use></svg>
-                    <span>Player Performance</span>
+                    <span>Tournament Analytics</span>
                 </h2>
                 <div style="min-width: 280px;">
                     <input type="text" id="playerSearch" placeholder="Filter players by name..." class="form-input"
@@ -533,21 +533,180 @@
                 </div>
             </div>
 
-            <!-- Statistics Cards -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
-                <div style="background: var(--bg-card); padding: 1.25rem 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
-                    <div style="font-size: 1.85rem; font-weight: 700; color: var(--primary);">{{ player_registry|length }}</div>
-                    <div style="color: var(--text-secondary); font-size: 0.875rem;">Total Players</div>
+            <!-- Overall Tournament Performance KPIs -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.9rem; margin-bottom: 1.25rem;">
+                <div style="background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Matches Played</div>
+                    <div style="font-size: 1.65rem; font-weight: 700; color: var(--primary); line-height: 1.15;">{{ perf_kpis.played_matches }} <span style="font-size: 0.95rem; font-weight: 500; color: var(--text-muted);">/ {{ perf_kpis.total_active_matches }}</span></div>
+                    <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">
+                        {{ perf_kpis.completion_pct }}% Complete{% if perf_kpis.live_matches %} &bull; <span style="color: #B5593A; font-weight: 700;">● {{ perf_kpis.live_matches }} Live</span>{% endif %}
+                    </div>
                 </div>
-                <div style="background: var(--bg-card); padding: 1.25rem 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
-                    <div style="font-size: 1.85rem; font-weight: 700; color: var(--primary);">{{ tournament.categories|selectattr('status', 'equalto', 'completed')|list|length }}</div>
-                    <div style="color: var(--text-secondary); font-size: 0.875rem;">Completed Divisions</div>
+                <div style="background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Players &amp; Academies</div>
+                    <div style="font-size: 1.65rem; font-weight: 700; color: var(--primary); line-height: 1.15;">{{ perf_kpis.total_players }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">{{ perf_kpis.academies_count }} Academies &bull; {{ perf_kpis.total_divisions }} Divs</div>
                 </div>
-                <div style="background: var(--bg-card); padding: 1.25rem 1.5rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
-                    <div style="font-size: 1.85rem; font-weight: 700; color: var(--primary);">{{ (player_registry|sum(attribute='total_matches')) // 2 }}</div>
-                    <div style="color: var(--text-secondary); font-size: 0.875rem;">Played Matches</div>
+                <div style="background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Total Games Played</div>
+                    <div style="font-size: 1.65rem; font-weight: 700; color: var(--primary); line-height: 1.15;">{{ perf_kpis.total_games }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">Avg {{ perf_kpis.avg_games_per_match }} games/match</div>
+                </div>
+                <div style="background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Sets &amp; 6–0 Bagels</div>
+                    <div style="font-size: 1.65rem; font-weight: 700; color: var(--primary); line-height: 1.15;">{{ perf_kpis.total_sets }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">{{ perf_kpis.bagel_sets }} 6–0 Sets &bull; {{ perf_kpis.completed_divisions }}/{{ perf_kpis.total_divisions }} Divs Done</div>
+                </div>
+                <div style="background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Tiebreak Thrillers</div>
+                    <div style="font-size: 1.65rem; font-weight: 700; color: var(--primary); line-height: 1.15;">{{ perf_kpis.tiebreak_matches }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">{{ perf_kpis.tiebreak_pct }}% of played matches</div>
+                </div>
+                <div style="background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">On-Court vs W/O</div>
+                    <div style="font-size: 1.65rem; font-weight: 700; color: var(--primary); line-height: 1.15;">{{ perf_kpis.completed_on_court }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">{{ perf_kpis.walkover_ret_matches }} W/O or RET</div>
                 </div>
             </div>
+
+            {% if perf_kpis.played_matches > 0 %}
+            <!-- Tournament Leader & Match Spotlights -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0.9rem; margin-bottom: 1.5rem;">
+                {% if perf_kpis.top_wins_player %}
+                <div style="background: var(--bg-secondary); padding: 0.95rem 1.15rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-secondary-text);">Most Wins</div>
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;">{{ perf_kpis.top_wins_player.name }}</div>
+                    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.15rem;">{{ perf_kpis.top_wins_player.total_wins }}–{{ perf_kpis.top_wins_player.total_losses }} &bull; {{ perf_kpis.top_wins_player.win_rate }}% Win</div>
+                </div>
+                {% endif %}
+                {% if perf_kpis.top_diff_player %}
+                <div style="background: var(--bg-secondary); padding: 0.95rem 1.15rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-secondary-text);">Best Game Diff</div>
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;">{{ perf_kpis.top_diff_player.name }}</div>
+                    <div style="font-size: 0.8rem; color: var(--accent-success-text); font-weight: 600; margin-top: 0.15rem;">{% if perf_kpis.top_diff_player.game_diff > 0 %}+{{ perf_kpis.top_diff_player.game_diff }}{% else %}{{ perf_kpis.top_diff_player.game_diff }}{% endif %} games</div>
+                </div>
+                {% endif %}
+                {% if perf_kpis.top_winrate_player %}
+                <div style="background: var(--bg-secondary); padding: 0.95rem 1.15rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-secondary-text);">Top Win Rate</div>
+                    <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;">{{ perf_kpis.top_winrate_player.name }}</div>
+                    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.15rem;">{{ perf_kpis.top_winrate_player.win_rate }}% ({{ perf_kpis.top_winrate_player.total_wins }}–{{ perf_kpis.top_winrate_player.total_losses }})</div>
+                </div>
+                {% endif %}
+                {% if perf_kpis.marathon_match %}
+                <div style="background: var(--bg-secondary); padding: 0.95rem 1.15rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-secondary-text);">Closest Battle</div>
+                    <div style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;">{{ perf_kpis.marathon_match.winner_name }} def. {{ perf_kpis.marathon_match.loser_name }}</div>
+                    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.15rem;">{{ perf_kpis.marathon_match.score }} &bull; {{ perf_kpis.marathon_match.category_name }}</div>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            <!-- Visual Tournament Analytics Panels -->
+            {% if perf_analytics %}
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+                <!-- Panel 1: Division Progress & Intensity -->
+                {% if perf_analytics.division_breakdown %}
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem 1.25rem;">
+                    <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.85rem;">Division Progress &amp; Intensity</div>
+                    <div style="display: flex; flex-direction: column; gap: 0.7rem;">
+                        {% for div in perf_analytics.division_breakdown[:8] %}
+                        <div>
+                            <div style="display: flex; justify-content: space-between; align-items: baseline; font-size: 0.8rem; margin-bottom: 0.25rem; gap: 0.5rem;">
+                                <span style="font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                    {{ div.name }}{% if div.live %} <span style="color: #B5593A; font-size: 0.7rem; font-weight: 700;">● Live</span>{% endif %}
+                                </span>
+                                <span style="color: var(--text-secondary); white-space: nowrap; font-size: 0.76rem;">{{ div.played }}/{{ div.total }} ({{ div.completion_pct }}%) &bull; {{ div.total_games }}G</span>
+                            </div>
+                            <div style="height: 7px; background: var(--bg-tertiary); border-radius: 9999px; overflow: hidden;">
+                                <div style="height: 100%; width: {{ div.completion_pct }}%; background: var(--primary); border-radius: 9999px;"></div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+
+                <!-- Panel 2: Match Competitiveness & Court Load -->
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem 1.25rem; display: flex; flex-direction: column; gap: 1rem;">
+                    <div>
+                        <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.6rem;">Match Competitiveness</div>
+                        {% set comp = perf_analytics.competitiveness %}
+                        {% if comp.total > 0 %}
+                        <div style="display: flex; height: 10px; border-radius: 9999px; overflow: hidden; background: var(--bg-tertiary); margin-bottom: 0.55rem;">
+                            {% if comp.dominant_pct > 0 %}<div style="width: {{ comp.dominant_pct }}%; background: #0F3D2E;" title="Dominant: {{ comp.dominant }}"></div>{% endif %}
+                            {% if comp.competitive_pct > 0 %}<div style="width: {{ comp.competitive_pct }}%; background: #C9A55C;" title="Competitive: {{ comp.competitive }}"></div>{% endif %}
+                            {% if comp.thrillers_pct > 0 %}<div style="width: {{ comp.thrillers_pct }}%; background: #B5593A;" title="Thrillers: {{ comp.thrillers }}"></div>{% endif %}
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.76rem; color: var(--text-secondary);">
+                            <span><strong style="color: #0F3D2E;">●</strong> Dominant: {{ comp.dominant }} ({{ comp.dominant_pct }}%)</span>
+                            <span><strong style="color: #C9A55C;">●</strong> Competitive: {{ comp.competitive }} ({{ comp.competitive_pct }}%)</span>
+                            <span><strong style="color: #B5593A;">●</strong> Thrillers: {{ comp.thrillers }} ({{ comp.thrillers_pct }}%)</span>
+                        </div>
+                        {% else %}
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">No completed on-court matches yet.</div>
+                        {% endif %}
+                    </div>
+
+                    <div>
+                        <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.6rem;">Court Utilization</div>
+                        {% if perf_analytics.court_utilization %}
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            {% for ct in perf_analytics.court_utilization[:6] %}
+                            <div>
+                                <div style="display: flex; justify-content: space-between; font-size: 0.78rem; margin-bottom: 0.2rem;">
+                                    <span style="font-weight: 600; color: var(--text-primary);">{{ ct.court_name }}</span>
+                                    <span style="color: var(--text-secondary);">{{ ct.completed }} done &bull; {{ ct.upcoming }} queued</span>
+                                </div>
+                                <div style="height: 6px; background: var(--bg-tertiary); border-radius: 9999px; overflow: hidden;">
+                                    <div style="height: 100%; width: {{ ct.pct_of_max }}%; background: var(--accent-secondary-text); border-radius: 9999px;"></div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div style="font-size: 0.8rem; color: var(--text-muted);">No courts assigned yet.</div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Panel 3: Upsets & Seed Tracker -->
+                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem 1.25rem;">
+                    <div style="font-size: 0.85rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.75rem;">Upsets &amp; Seed Tracker</div>
+                    {% set up = perf_analytics.upset_analytics %}
+                    {% if up.seeded_matches > 0 %}
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem; margin-bottom: 0.85rem;">
+                        <div style="background: var(--bg-secondary); padding: 0.65rem 0.75rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                            <div style="font-size: 1.25rem; font-weight: 700; color: var(--primary);">{{ up.favorite_hold_pct }}%</div>
+                            <div style="font-size: 0.74rem; color: var(--text-secondary);">Seeds Held ({{ up.seeded_matches - up.upset_count }}/{{ up.seeded_matches }})</div>
+                        </div>
+                        <div style="background: var(--bg-secondary); padding: 0.65rem 0.75rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                            <div style="font-size: 1.25rem; font-weight: 700; color: #B5593A;">{{ up.upset_pct }}%</div>
+                            <div style="font-size: 0.74rem; color: var(--text-secondary);">Upsets ({{ up.upset_count }}/{{ up.seeded_matches }})</div>
+                        </div>
+                    </div>
+                    {% if up.biggest_upsets %}
+                    <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.4rem;">Biggest Upsets</div>
+                    <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+                        {% for u in up.biggest_upsets %}
+                        <div style="font-size: 0.79rem; padding: 0.45rem 0.6rem; background: var(--bg-secondary); border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+                            <span style="font-weight: 700; color: var(--text-primary);">{% if u.winner_seed %}[#{{ u.winner_seed }}] {% endif %}{{ u.winner_name }}</span>
+                            <span style="color: var(--text-secondary);"> def. </span>
+                            <span style="font-weight: 600; color: var(--text-primary);">[#{{ u.loser_seed }}] {{ u.loser_name }}</span>
+                            <span style="color: var(--text-muted);"> ({{ u.score }})</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">All seeded favorites have held so far.</div>
+                    {% endif %}
+                    {% else %}
+                    <div style="font-size: 0.8rem; color: var(--text-muted);">No completed seeded matches yet.</div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
 
             <!-- Player Performance Table -->
             <div style="background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden;">

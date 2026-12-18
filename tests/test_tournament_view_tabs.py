@@ -84,7 +84,7 @@ class TournamentViewTabsTestCase(unittest.TestCase):
 
         p1 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Aarav Shah")
         p2 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Rohan Mehta")
-        p3 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Kabir Patel")
+        p3 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Kabir Patel", seed=1)
         db.session.add_all([p1, p2, p3])
         db.session.flush()
 
@@ -140,7 +140,7 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         # 3 tabs in exact order, no Player Registry or Order of Play tab bubble
         idx_overview = html.find("Overview &amp; Divisions")
         idx_search = html.find("Search the Player")
-        idx_perf = html.find("Player Performance")
+        idx_perf = html.find("Tournament Analytics")
         self.assertNotEqual(idx_overview, -1)
         self.assertNotEqual(idx_search, -1)
         self.assertNotEqual(idx_perf, -1)
@@ -166,6 +166,22 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         self.assertIn("0–1", html)
         self.assertIn("+2", html)
         self.assertIn("-2", html)
+
+        # Verify overall tournament performance KPIs and spotlights
+        self.assertIn("Matches Played", html)
+        self.assertIn("Total Games Played", html)
+        self.assertIn("Tiebreak Thrillers", html)
+        self.assertIn("Most Wins", html)
+        self.assertIn("Best Game Diff", html)
+        self.assertIn("Closest Battle", html)
+        self.assertIn("Rohan Mehta def. Kabir Patel", html)
+
+        # Verify visual analytics panels (Division Progress, Competitiveness, Court Utilization, Upsets)
+        self.assertIn("Division Progress &amp; Intensity", html)
+        self.assertIn("Match Competitiveness", html)
+        self.assertIn("Court Utilization", html)
+        self.assertIn("Upsets &amp; Seed Tracker", html)
+        self.assertIn("[#1] Kabir Patel", html)
 
 
 if __name__ == "__main__":

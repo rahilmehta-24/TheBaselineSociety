@@ -620,6 +620,271 @@ def view_tournament(slug):
             }
         )
 
+    # Compute overall tournament performance KPIs
+    academies_set = set()
+    for p in participants:
+        p_player = getattr(p, "player", None)
+        p_player_acad = getattr(p_player, "academy", None) if p_player else None
+        if p_player_acad and not isinstance(p_player_acad, str):
+            p_player_acad = getattr(p_player_acad, "name", "")
+        acad = (getattr(p, "academy_name", None) or p_player_acad or "").strip()
+        if acad and acad.lower() != "other":
+            academies_set.add(acad)
+
+    total_active_matches = 0
+    played_matches = 0
+    live_matches = 0
+    walkover_ret_matches = 0
+    total_games = 0
+    total_sets = 0
+    bagel_sets = 0
+    tiebreak_matches = 0
+    marathon_match = None
+
+    for match in matches:
+        if not match.category_id or _is_bye_match(match):
+            continue
+        total_active_matches += 1
+        if match.status == "in_progress":
+            live_matches += 1
+        elif match.status == "completed" and match.participant1_id and match.participant2_id:
+            played_matches += 1
+            s1_raw = (match.score1 or "").strip()
+            s2_raw = (match.score2 or "").strip()
+            combined_lower = f"{s1_raw} {s2_raw}".lower()
+            is_wo_ret = ("w/o" in combined_lower) or ("ret" in combined_lower)
+            if is_wo_ret:
+                walkover_ret_matches += 1
+            g1, g2 = _parse_match_games(s1_raw)
+            match_games = g1 + g2
+            total_games += match_games
+            if "(" in s1_raw:
+                tiebreak_matches += 1
+            for tok in s1_raw.split(","):
+                part = tok.strip()
+                if "-" in part and part.upper() not in ("W/O", "RET"):
+                    total_sets += 1
+                    l_str, r_str = part.split("-", 1)
+                    l_num = l_str.split("(")[0].strip()
+                    r_num = r_str.split("(")[0].strip()
+                    if l_num.isdigit() and r_num.isdigit():
+                        li, ri = int(l_num), int(r_num)
+                        if (li == 6 and ri == 0) or (li == 0 and ri == 6):
+                            bagel_sets += 1
+            if not is_wo_ret and match_games > 0 and match.winner:
+                if marathon_match is None or match_games > marathon_match["total_games"]:
+                    loser_obj = (
+                        match.participant2
+                        if match.winner_id == match.participant1_id
+                        else match.participant1
+                    )
+                    win_score = s1_raw if match.winner_id == match.participant1_id else s2_raw
+                    cat_obj = cat_by_id.get(match.category_id)
+                    marathon_match = {
+                        "winner_name": match.winner.name,
+                        "loser_name": loser_obj.name if loser_obj else "Opponent",
+                        "score": win_score,
+                        "total_games": match_games,
+                        "category_name": cat_obj.name if cat_obj else "",
+                    }
+
+    completed_on_court = max(0, played_matches - walkover_ret_matches)
+    completion_pct = (
+        round((played_matches / total_active_matches) * 100, 1)
+        if total_active_matches > 0
+        else 0.0
+    )
+    avg_games_per_match = round(total_games / played_matches, 1) if played_matches > 0 else 0.0
+    tiebreak_pct = round((tiebreak_matches / played_matches) * 100, 1) if played_matches > 0 else 0.0
+
+    played_players = [p for p in player_registry if p["total_matches"] > 0]
+    top_wins_player = (
+        max(played_players, key=lambda x: (x["total_wins"], x["win_rate"], x["game_diff"]))
+        if played_players
+        else None
+    )
+    top_diff_player = (
+        max(played_players, key=lambda x: (x["game_diff"], x["total_wins"], x["win_rate"]))
+        if played_players
+        else None
+    )
+    eligible_wr = [p for p in played_players if p["total_matches"] >= 2] or played_players
+    top_winrate_player = (
+        max(eligible_wr, key=lambda x: (x["win_rate"], x["total_wins"], x["game_diff"]))
+        if eligible_wr
+        else None
+    )
+
+    perf_kpis = {
+        "total_players": len(player_registry),
+        "academies_count": len(academies_set),
+        "total_divisions": len(tournament.categories),
+        "completed_divisions": sum(1 for c in tournament.categories if c.status == "completed"),
+        "played_matches": played_matches,
+        "total_active_matches": total_active_matches,
+        "live_matches": live_matches,
+        "completion_pct": completion_pct,
+        "total_games": total_games,
+        "avg_games_per_match": avg_games_per_match,
+        "total_sets": total_sets,
+        "bagel_sets": bagel_sets,
+        "tiebreak_matches": tiebreak_matches,
+        "tiebreak_pct": tiebreak_pct,
+        "walkover_ret_matches": walkover_ret_matches,
+        "completed_on_court": completed_on_court,
+        "top_wins_player": top_wins_player,
+        "top_diff_player": top_diff_player,
+        "top_winrate_player": top_winrate_player,
+        "marathon_match": marathon_match,
+    }
+
+    # Compute detailed analytics panels
+    div_stats_map = {
+        c.id: {
+            "name": c.name,
+            "played": 0,
+            "total": 0,
+            "live": 0,
+            "total_games": 0,
+        }
+        for c in tournament.categories
+    }
+    court_map = {}
+    comp_dominant = 0
+    comp_competitive = 0
+    comp_thrillers = 0
+    seeded_matches = 0
+    upset_count = 0
+    biggest_upsets = []
+
+    for match in matches:
+        if not match.category_id or _is_bye_match(match):
+            continue
+        d_entry = div_stats_map.get(match.category_id)
+        if d_entry is not None:
+            d_entry["total"] += 1
+            if match.status == "in_progress":
+                d_entry["live"] += 1
+            elif match.status == "completed" and match.participant1_id and match.participant2_id:
+                d_entry["played"] += 1
+                dg1, dg2 = _parse_match_games(match.score1)
+                d_entry["total_games"] += dg1 + dg2
+
+        c_name = (match.court_name or "").strip()
+        if c_name:
+            c_entry = court_map.setdefault(
+                c_name, {"court_name": c_name, "completed": 0, "upcoming": 0, "total": 0}
+            )
+            c_entry["total"] += 1
+            if match.status == "completed":
+                c_entry["completed"] += 1
+            else:
+                c_entry["upcoming"] += 1
+
+        if match.status == "completed" and match.participant1_id and match.participant2_id:
+            s1_raw = (match.score1 or "").strip()
+            s2_raw = (match.score2 or "").strip()
+            combined_lower = f"{s1_raw} {s2_raw}".lower()
+            is_wo_ret = ("w/o" in combined_lower) or ("ret" in combined_lower)
+            if not is_wo_ret and s1_raw:
+                g1, g2 = _parse_match_games(s1_raw)
+                loser_games = g2 if match.winner_id == match.participant1_id else g1
+                num_sets_played = sum(
+                    1
+                    for tok in s1_raw.split(",")
+                    if "-" in tok and tok.strip().upper() not in ("W/O", "RET")
+                )
+                if (
+                    "(" in s1_raw
+                    or num_sets_played >= 3
+                    or (num_sets_played > 0 and (loser_games / num_sets_played) >= 5)
+                ):
+                    comp_thrillers += 1
+                elif num_sets_played > 0 and (loser_games / num_sets_played) <= 2:
+                    comp_dominant += 1
+                else:
+                    comp_competitive += 1
+
+            if match.winner_id and match.participant1 and match.participant2:
+                s_p1 = match.participant1.manual_seed or match.participant1.seed
+                s_p2 = match.participant2.manual_seed or match.participant2.seed
+                if s_p1 or s_p2:
+                    seeded_matches += 1
+                    is_p1_win = match.winner_id == match.participant1_id
+                    win_p = match.participant1 if is_p1_win else match.participant2
+                    lose_p = match.participant2 if is_p1_win else match.participant1
+                    win_seed = s_p1 if is_p1_win else s_p2
+                    lose_seed = s_p2 if is_p1_win else s_p1
+                    is_upset = False
+                    seed_gap = 0
+                    if lose_seed and not win_seed:
+                        is_upset = True
+                        seed_gap = 100 - lose_seed
+                    elif lose_seed and win_seed and win_seed > lose_seed:
+                        is_upset = True
+                        seed_gap = win_seed - lose_seed
+                    if is_upset:
+                        upset_count += 1
+                        cat_obj = cat_by_id.get(match.category_id)
+                        win_score = s1_raw if is_p1_win else s2_raw
+                        biggest_upsets.append(
+                            {
+                                "winner_name": win_p.name,
+                                "winner_seed": win_seed,
+                                "loser_name": lose_p.name,
+                                "loser_seed": lose_seed,
+                                "score": win_score,
+                                "category_name": cat_obj.name if cat_obj else "",
+                                "_gap": seed_gap,
+                            }
+                        )
+
+    division_breakdown = []
+    for d in div_stats_map.values():
+        d["completion_pct"] = round((d["played"] / d["total"]) * 100, 1) if d["total"] > 0 else 0.0
+        division_breakdown.append(d)
+
+    court_utilization = sorted(
+        court_map.values(),
+        key=lambda c: (-c["total"], -c["completed"], c["court_name"].lower()),
+    )
+    max_court_total = max((c["total"] for c in court_utilization), default=1)
+    for c in court_utilization:
+        c["pct_of_max"] = round((c["total"] / max_court_total) * 100, 1)
+
+    comp_total = comp_dominant + comp_competitive + comp_thrillers
+    competitiveness = {
+        "total": comp_total,
+        "dominant": comp_dominant,
+        "competitive": comp_competitive,
+        "thrillers": comp_thrillers,
+        "dominant_pct": round((comp_dominant / comp_total) * 100, 1) if comp_total > 0 else 0.0,
+        "competitive_pct": (
+            round((comp_competitive / comp_total) * 100, 1) if comp_total > 0 else 0.0
+        ),
+        "thrillers_pct": round((comp_thrillers / comp_total) * 100, 1) if comp_total > 0 else 0.0,
+    }
+
+    biggest_upsets.sort(key=lambda u: u["_gap"], reverse=True)
+    clean_upsets = [
+        {k: v for k, v in u.items() if k != "_gap"} for u in biggest_upsets[:5]
+    ]
+    upset_pct = round((upset_count / seeded_matches) * 100, 1) if seeded_matches > 0 else 0.0
+    upset_analytics = {
+        "seeded_matches": seeded_matches,
+        "upset_count": upset_count,
+        "upset_pct": upset_pct,
+        "favorite_hold_pct": round(100.0 - upset_pct, 1) if seeded_matches > 0 else 0.0,
+        "biggest_upsets": clean_upsets,
+    }
+
+    perf_analytics = {
+        "division_breakdown": division_breakdown,
+        "court_utilization": court_utilization,
+        "competitiveness": competitiveness,
+        "upset_analytics": upset_analytics,
+    }
+
     return render_template(
         "tournament/view.html",
         tournament=tournament,
@@ -631,6 +896,8 @@ def view_tournament(slug):
         grand_finals=grand_finals,
         player_registry=player_registry,
         searchable_players=searchable_players,
+        perf_kpis=perf_kpis,
+        perf_analytics=perf_analytics,
         formats=TOURNAMENT_FORMATS,
     )
 
