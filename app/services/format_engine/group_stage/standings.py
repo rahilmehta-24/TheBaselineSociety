@@ -57,7 +57,10 @@ class GroupStageStandingsMixin:
         ).all()
 
         completed_matches = []
+        resolved_winner_by_match = {}
         for match in matches:
+            if match.status != "completed":
+                continue
             winner_id = match.winner_id
             if not winner_id and match.score1 is not None and match.score2 is not None:
                 try:
@@ -95,11 +98,9 @@ class GroupStageStandingsMixin:
                     elif p2_total > p1_total:
                         winner_id = match.participant2_id
 
-            if (
-                match.status == "completed"
-                or (match.score1 is not None and match.score2 is not None)
-            ) and winner_id:
+            if winner_id:
                 completed_matches.append(match)
+                resolved_winner_by_match[match.id] = winner_id
                 p1 = participant_map.get(match.participant1_id)
                 p2 = participant_map.get(match.participant2_id)
                 if p1 and p2:
@@ -114,8 +115,8 @@ class GroupStageStandingsMixin:
                 if m.participant1_id == p.id or m.participant2_id == p.id
             ]
 
-            wins = sum(1 for m in p_matches if m.winner_id == p.id)
-            losses = sum(1 for m in p_matches if m.winner_id != p.id)
+            wins = sum(1 for m in p_matches if resolved_winner_by_match.get(m.id) == p.id)
+            losses = sum(1 for m in p_matches if resolved_winner_by_match.get(m.id) != p.id)
 
             pts_w, pts_l = 0, 0
             sets_w, sets_l = 0, 0
@@ -136,8 +137,8 @@ class GroupStageStandingsMixin:
                     games_l += gl
                     pts_w += gw
                     pts_l += gl
-                    sets_w += 1 if m.winner_id == p.id else 0
-                    sets_l += 0 if m.winner_id == p.id else 1
+                    sets_w += 1 if resolved_winner_by_match.get(m.id) == p.id else 0
+                    sets_l += 0 if resolved_winner_by_match.get(m.id) == p.id else 1
                 else:
                     sw, sl, gw, gl, pw, pl, _ = RoundRobinFormat.parse_match_score(
                         m, p.id, category=category

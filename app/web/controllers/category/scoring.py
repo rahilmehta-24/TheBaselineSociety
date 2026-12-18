@@ -727,6 +727,8 @@ def update_grid_scores(slug, category_id):
                     continue
 
     # Update matches
+    action_type = (request.form.get("action_type") or "complete_match").strip().lower()
+    is_live_mode = action_type == "live_score"
     updated_count = 0
     for match_id, scores in match_updates.items():
         match = db.session.get(Match, match_id)
@@ -740,6 +742,13 @@ def update_grid_scores(slug, category_id):
         if score1 is not None and score2 is not None:
             match.score1 = str(score1)
             match.score2 = str(score2)
+
+            if is_live_mode:
+                if match.status != "completed":
+                    match.status = "in_progress"
+                    match.winner_id = None
+                    updated_count += 1
+                continue
 
             # Determine winner based on scores
             if score1 > score2:
@@ -757,7 +766,7 @@ def update_grid_scores(slug, category_id):
                 updated_count += 1
         elif score1 is None and score2 is None:
             # If scores are cleared, revert match to pending
-            if match.status == "completed":
+            if match.status in ("completed", "in_progress"):
                 match.status = "pending"
                 match.score1 = None
                 match.score2 = None

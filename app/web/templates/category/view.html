@@ -1092,7 +1092,10 @@
             <h2 style="margin: 0;">Group Stage</h2>
             {% if not (category.max_players_per_team and category.max_players_per_team > 1) and can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
             <div style="display: flex; gap: 8px;">
-                <button type="submit" form="group-matrix-form" class="btn btn-primary" title="Save Entries" style="padding: 0.5rem 1rem; display: flex; align-items: center; gap: 8px; border-radius: 4px;">
+                <button type="submit" form="group-matrix-form" name="action_type" value="live_score" class="btn btn-secondary" title="Save In-Progress Live Scores" style="padding: 0.5rem 1rem; display: flex; align-items: center; gap: 6px; border-radius: 4px; font-weight: 600;">
+                    <span style="color: #B5593A; font-size: 0.75rem;">●</span> Save Live Score
+                </button>
+                <button type="submit" form="group-matrix-form" name="action_type" value="complete_match" class="btn btn-primary" title="Save Entries" style="padding: 0.5rem 1rem; display: flex; align-items: center; gap: 8px; border-radius: 4px;">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                     Save All Grid Scores
                 </button>
@@ -1119,8 +1122,9 @@
         {% endif %}
         
         {% if not (category.max_players_per_team and category.max_players_per_team > 1) and can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
-        <form id="group-matrix-form" method="POST" action="{{ url_for('category.update_grid_scores', slug=tournament.url_slug, category_id=category.id) }}">
+        <form id="group-matrix-form" method="POST" action="{{ url_for('category.update_grid_scores', slug=tournament.url_slug, category_id=category.id) }}" style="display: none;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        </form>
         {% endif %}
 
         {% if groups_data and groups_data|length > 1 %}
@@ -1174,7 +1178,7 @@
         </div>
         {% endif %}
 
-        {% if is_admin_viewer and groups_data|length >= 2 and category.format in ['round_robin', 'doubles_round_robin', 'group_stage'] and not (category.max_players_per_team and category.max_players_per_team > 1) and not is_export %}
+        {% if is_admin_viewer and not has_started_matches and groups_data|length >= 2 and category.format in ['round_robin', 'doubles_round_robin', 'group_stage'] and not (category.max_players_per_team and category.max_players_per_team > 1) and not is_export %}
         <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem 1.25rem; margin-bottom: 1.25rem;">
             <div style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.65rem;">
                 Swap or Move Player Between Groups
@@ -1363,7 +1367,10 @@
                     </h4>
                     {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] and not (category.max_players_per_team and category.max_players_per_team > 1) %}
                     <div style="display: flex; align-items: center; gap: 0.5rem;">
-                        <button type="submit" form="group-matrix-form" class="btn btn-primary btn-small" style="font-weight: 600; padding: 0.35rem 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                        <button type="submit" form="group-matrix-form" name="action_type" value="live_score" class="btn btn-secondary btn-small" style="font-weight: 600; padding: 0.35rem 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                            <span style="color: #B5593A; font-size: 0.7rem;">●</span> Save Live Score
+                        </button>
+                        <button type="submit" form="group-matrix-form" name="action_type" value="complete_match" class="btn btn-primary btn-small" style="font-weight: 600; padding: 0.35rem 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                             <svg class="icon icon-xs"><use href="#icon-check"></use></svg> Save Grid Scores
                         </button>
                     </div>
@@ -1405,6 +1412,7 @@
                                         {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] and not (category.max_players_per_team and category.max_players_per_team > 1) %}
                                         <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
                                             <input type="text" 
+                                                   form="group-matrix-form"
                                                    name="match_{{ m.id }}_p{% if cell.is_p1 %}1{% else %}2{% endif %}" 
                                                    id="matrix-input-{{ m.id }}-{% if cell.is_p1 %}1{% else %}2{% endif %}" 
                                                    data-match-id="{{ m.id }}" 
@@ -1840,7 +1848,10 @@
         
         {% if not (category.max_players_per_team and category.max_players_per_team > 1) and can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
         <div style="display: flex; gap: 8px; justify-content: flex-end; margin-top: 1.5rem; margin-bottom: 1rem;">
-            <button type="submit" form="group-matrix-form" class="btn btn-primary" title="Save Entries" style="padding: 0.75rem 1.5rem; display: flex; align-items: center; gap: 8px; border-radius: 4px;">
+            <button type="submit" form="group-matrix-form" name="action_type" value="live_score" class="btn btn-secondary" title="Save In-Progress Live Scores" style="padding: 0.75rem 1.25rem; display: flex; align-items: center; gap: 6px; border-radius: 4px; font-weight: 600;">
+                <span style="color: #B5593A; font-size: 0.75rem;">●</span> Save Live Score
+            </button>
+            <button type="submit" form="group-matrix-form" name="action_type" value="complete_match" class="btn btn-primary" title="Save Entries" style="padding: 0.75rem 1.5rem; display: flex; align-items: center; gap: 8px; border-radius: 4px;">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 Save All Grid Scores
             </button>
@@ -1849,7 +1860,6 @@
                 Undo Changes
             </button>
         </div>
-        </form>
         {% endif %}
 
         {% set knockout_exists = matches | selectattr('match_type', 'equalto', 'knockout') | list | length > 0 %}
@@ -2236,6 +2246,7 @@
                                         {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                                         <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
                                             <input type="text" 
+                                                   form="group-matrix-form"
                                                    name="match_{{ m.id }}_p{% if cell.is_p1 %}1{% else %}2{% endif %}" 
                                                    id="matrix-input-{{ m.id }}-{% if cell.is_p1 %}1{% else %}2{% endif %}" 
                                                    data-match-id="{{ m.id }}" 

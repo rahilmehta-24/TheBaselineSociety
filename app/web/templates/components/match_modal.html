@@ -282,7 +282,7 @@
                             <span>Points Score</span>
                         </label>
                         <span id="pointsRuleBadge" style="font-size: 0.76rem; font-weight: 600; color: var(--accent-primary-text); background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.2rem 0.6rem; border-radius: 9999px;">
-                            First to 11 Points (Win by 2)
+                            First to 11 Points
                         </span>
                     </div>
                     <div style="display: flex; gap: 1rem; align-items: center; justify-content: center;">
@@ -512,7 +512,7 @@ function updateStandardRuleBadge() {
     const ptsBadge = document.getElementById('pointsRuleBadge');
     if (ptsBadge) {
         const ptw = parseInt(document.getElementById('modalMatchPointsToWin')?.value, 10) || defaultCategoryPointsToWin;
-        ptsBadge.innerText = `First to ${ptw} Points (Win by 2)`;
+        ptsBadge.innerText = `First to ${ptw} Points`;
     }
 }
 
@@ -758,7 +758,7 @@ function onPointsInputChange() {
     const p1 = parseInt(document.getElementById('points_p1')?.value, 10);
     const p2 = parseInt(document.getElementById('points_p2')?.value, 10);
     const target = parseInt(document.getElementById('modalMatchPointsToWin')?.value, 10) || defaultCategoryPointsToWin;
-    if (!isNaN(p1) && !isNaN(p2) && Math.max(p1, p2) >= target && Math.abs(p1 - p2) >= 2) {
+    if (!isNaN(p1) && !isNaN(p2) && Math.max(p1, p2) === target && p1 !== p2) {
         document.getElementById('winner1').checked = (p1 > p2);
         document.getElementById('winner2').checked = (p2 > p1);
         highlightWinnerCards();

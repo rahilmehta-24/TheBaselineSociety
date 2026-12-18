@@ -217,6 +217,19 @@ def swap_rr_players(slug, category_id):
     def _back():
         return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
+    if (
+        category.status == "completed"
+        or Match.query.filter(
+            Match.category_id == category_id,
+            Match.participant1_id.isnot(None),
+            Match.participant2_id.isnot(None),
+            Match.status.in_(["in_progress", "completed"]),
+        ).count()
+        > 0
+    ):
+        flash("Cannot swap or move players once matches have started.", "error")
+        return _back()
+
     mode = (request.form.get("mode") or "swap").strip().lower()
     if mode == "move":
         player_id = request.form.get("player_id", type=int)
