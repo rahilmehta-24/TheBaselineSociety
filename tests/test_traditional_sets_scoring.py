@@ -384,6 +384,8 @@ class TraditionalSetsScoringTestCase(unittest.TestCase):
         self.assertNotIn("0-6", pdf_text)
         self.assertIn("6-5(7-5)", pdf_text)
         self.assertNotIn("5-6(5)", pdf_text)
+        self.assertNotIn("Match #", pdf_text)
+        self.assertIn("The Baseline Society", pdf_text)
 
         # Verify Bye match card does not render a score-cell in draw_pdf.html
         from flask import render_template

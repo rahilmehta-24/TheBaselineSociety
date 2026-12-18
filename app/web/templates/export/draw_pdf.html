@@ -534,7 +534,7 @@
                         <table class="match-card-table">
                             <tr>
                                 <td colspan="2" class="match-header-cell">
-                                    <span>Match #{{ m.match_number }} ({{ m.round_name }})</span>
+                                    <span>{{ m.round_name }}</span>
                                     {% if m.court_name %}
                                     <span class="match-court">&nbsp;Crt: {{ m.court_name }}</span>
                                     {% elif m.scheduled_time %}
@@ -599,7 +599,8 @@
     </table>
     {% endif %}
 
-    <!-- Footer -->
+    <!-- Footer (last page only) -->
+    {% if page.is_final_page %}
     <div class="page-footer">
         <table class="footer-table">
             <tr>
@@ -612,6 +613,7 @@
             </tr>
         </table>
     </div>
+    {% endif %}
 </div>
 {% endfor %}
 
