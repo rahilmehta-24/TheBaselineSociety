@@ -939,6 +939,97 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             )
             self.assertIn("Cannot edit knockout matchups after knockout matches have started", locked_resp.get_data(as_text=True))
 
+    def test_10_return_to_redirect_preserved_and_validated(self):
+        """Score updates preserve safe relative return_to URLs and reject external URLs."""
+        from app.domain.models import User
+
+        admin = User(
+            username="ret_admin",
+            email="ret_admin@example.com",
+            role="admin",
+            full_name="Ret Admin",
+            account_status="ACTIVE",
+        )
+        admin.set_password("Secret123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        t = Tournament(
+            name="Return To Tourn",
+            url_slug="return-to-tourn",
+            format="round_robin",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 2),
+            user_id=admin.id,
+        )
+        db.session.add(t)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=t.id,
+            name="Open",
+            format="round_robin",
+            scoring_format="points",
+            points_to_win=11,
+            status="in_progress",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        p1 = Participant(tournament_id=t.id, category_id=cat.id, name="A")
+        p2 = Participant(tournament_id=t.id, category_id=cat.id, name="B")
+        db.session.add_all([p1, p2])
+        db.session.flush()
+
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            match_type="round_robin",
+            round=1,
+            match_number=1,
+            participant1_id=p1.id,
+            participant2_id=p2.id,
+            status="pending",
+        )
+        db.session.add(m)
+        db.session.commit()
+
+        with self.app.test_client() as client:
+            with client.session_transaction() as sess:
+                sess["user_id"] = admin.id
+                sess["_fresh"] = True
+
+            safe_target = f"/tournaments/{t.url_slug}/categories/{cat.id}?tab=knockout#bracket"
+            resp = client.post(
+                f"/tournaments/{t.url_slug}/categories/{cat.id}/update_grid",
+                data={
+                    f"match_{m.id}_p1": "11",
+                    f"match_{m.id}_p2": "5",
+                    "return_to": safe_target,
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(resp.status_code, 302)
+            self.assertTrue(resp.headers["Location"].endswith(safe_target))
+
+            # Unsafe protocol-relative or external URLs must fall back to view_category
+            unsafe_resp = client.post(
+                f"/tournaments/{t.url_slug}/categories/{cat.id}/update_grid",
+                data={
+                    f"match_{m.id}_p1": "11",
+                    f"match_{m.id}_p2": "6",
+                    "return_to": "//evil.com/phish",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(unsafe_resp.status_code, 302)
+            self.assertNotIn("evil.com", unsafe_resp.headers["Location"])
+            self.assertTrue(
+                unsafe_resp.headers["Location"].endswith(
+                    f"/tournaments/{t.url_slug}/categories/{cat.id}"
+                )
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,7 @@
 """Shared category lifecycle, group sync, and knockout advancement helpers."""
 
+from flask import request
+
 from app.services.utils.time_utils import now_utc
 
 from app.domain.models import (
@@ -561,3 +563,11 @@ def sync_knockout_advancement(category):
 
     if updated:
         db.session.commit()
+
+
+def get_safe_return_url(fallback_url: str) -> str:
+    """Return a safe relative return_to URL from form data, or fallback_url."""
+    target = (request.form.get("return_to") or "").strip()
+    if target.startswith("/") and not target.startswith("//"):
+        return target
+    return fallback_url

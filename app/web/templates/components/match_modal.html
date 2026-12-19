@@ -111,6 +111,7 @@
             </div>
             
             <form id="reportForm" style="display: none; margin-top: 1.5rem; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                <input type="hidden" name="return_to" id="modalReturnTo">
                 <!-- Match Scoring Override (Shown in Standard Knockout / Round Robin modes; hidden for Group Stage Rubbers) -->
                 <div id="modalScoringFormatOverride" class="glass-modal-form-group" style="display: none; margin-bottom: 1.25rem; background: var(--bg-secondary); padding: 0.85rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
                     <div style="font-size: 0.8rem; font-weight: 700; color: var(--text-secondary); margin-bottom: 0.55rem; text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 0.35rem;">
@@ -1100,6 +1101,20 @@ function openMatchModal(matchId, currentStatus, currentScheduledTime, p1Name, p1
             form.action = `/tournaments/${slug}/categories/${catId}/match/${matchId}/report`;
         } else {
             form.action = `/tournaments/${slug}/match/${matchId}/report`;
+        }
+        const returnInput = document.getElementById('modalReturnTo');
+        if (returnInput) {
+            returnInput.value = window.location.pathname + window.location.search + window.location.hash;
+        }
+        if (!form.dataset.returnBound) {
+            form.dataset.returnBound = '1';
+            form.addEventListener('submit', function() {
+                const ri = document.getElementById('modalReturnTo');
+                if (ri) ri.value = window.location.pathname + window.location.search + window.location.hash;
+                try {
+                    sessionStorage.setItem('tourneypro_scroll_restore', JSON.stringify({ path: window.location.pathname, y: window.scrollY }));
+                } catch (e) {}
+            });
         }
         
         document.getElementById('winner1').value = p1Id || '';

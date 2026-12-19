@@ -1,6 +1,7 @@
 """Tournament match reporting, court schedule, and Order of Play routes."""
 
 from app.services.utils.time_utils import now_utc
+from app.web.controllers.category.helpers import get_safe_return_url
 from datetime import datetime
 
 from flask import (
@@ -51,7 +52,7 @@ def report_match_result(slug, match_id):
         check_scoring_conflict_of_interest(match, current_u)
     except PermissionError as pe:
         flash(str(pe), "error")
-        return redirect(url_for("tournament.view_tournament", slug=slug))
+        return redirect(get_safe_return_url(url_for("tournament.view_tournament", slug=slug)))
 
     # 2. Optimistic Concurrency Locking Check
     client_lock_version = request.form.get("lock_version", type=int)
@@ -60,7 +61,7 @@ def report_match_result(slug, match_id):
             "Conflict detected: This match was recently updated by another official. Please review the updated score.",
             "warning",
         )
-        return redirect(url_for("tournament.view_tournament", slug=slug))
+        return redirect(get_safe_return_url(url_for("tournament.view_tournament", slug=slug)))
 
     match.lock_version = (match.lock_version or 1) + 1
 
@@ -84,7 +85,7 @@ def report_match_result(slug, match_id):
         allowed, reason = check_match_progression_allowed(match)
         if not allowed:
             flash(f"Progression locked: {reason}", "error")
-            return redirect(url_for("tournament.view_tournament", slug=slug))
+            return redirect(get_safe_return_url(url_for("tournament.view_tournament", slug=slug)))
     else:
         from app.services.utils.audit import log_audit
 
@@ -287,7 +288,7 @@ def report_match_result(slug, match_id):
             match.status = "in_progress"
             db.session.commit()
             flash("Live score updated successfully.", "success")
-            return redirect(url_for("tournament.view_tournament", slug=slug))
+            return redirect(get_safe_return_url(url_for("tournament.view_tournament", slug=slug)))
 
         if is_score_modification:
             from app.domain.models import MatchScoreRevision
@@ -342,7 +343,7 @@ def report_match_result(slug, match_id):
         db.session.rollback()
         flash(f"Failed to report match result: {str(e)}", "error")
 
-    return redirect(url_for("tournament.view_tournament", slug=slug))
+    return redirect(get_safe_return_url(url_for("tournament.view_tournament", slug=slug)))
 
 
 @tournament_bp.route("/match/<int:match_id>/toggle-status", methods=["POST"])
