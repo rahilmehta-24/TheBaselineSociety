@@ -79,7 +79,7 @@
     <noscript>
         <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     </noscript>
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4.5">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4.6">
     <!-- Turbo.js for instant page navigation with Subresource Integrity -->
     <script type="module"
             src="https://unpkg.com/@hotwired/turbo@8.0.4/dist/turbo.es2017-umd.js"
@@ -321,7 +321,7 @@
             <span class="mobile-bottom-icon">
                 <svg class="mobile-bottom-svg" aria-hidden="true"><use href="#icon-trophy"></use></svg>
             </span>
-            <span class="mobile-bottom-label">Tourneys</span>
+            <span class="mobile-bottom-label">Tournaments</span>
         </a>
         <a href="{{ url_for('leaderboard.view_leaderboard') }}" class="mobile-bottom-item {% if request.endpoint == 'leaderboard.view_leaderboard' %}active{% endif %}">
             <span class="mobile-bottom-icon">
