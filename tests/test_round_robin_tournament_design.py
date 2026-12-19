@@ -1030,6 +1030,44 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
                 )
             )
 
+    def test_11_tournament_results_tab_contains_standings(self):
+        """Tournament view renders Results tab next to Search the Player with Tournament Standings."""
+        t = Tournament(
+            name="Results Tab Tourn",
+            url_slug="results-tab-tourn",
+            format="round_robin",
+            status="completed",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 2),
+            user_id=1,
+        )
+        db.session.add(t)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=t.id,
+            name="U10 Feeding Point",
+            format="round_robin",
+            status="completed",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        p1 = Participant(tournament_id=t.id, category_id=cat.id, name="Winner Player", final_rank=1)
+        p2 = Participant(tournament_id=t.id, category_id=cat.id, name="Runner Player", final_rank=2)
+        db.session.add_all([p1, p2])
+        db.session.commit()
+
+        with self.app.test_client() as client:
+            resp = client.get(f"/tournaments/{t.url_slug}")
+            self.assertEqual(resp.status_code, 200)
+            html = resp.get_data(as_text=True)
+            self.assertIn('data-tab="results"', html)
+            self.assertIn('id="tabPanelResults"', html)
+            results_section = html.split('id="tabPanelResults"', 1)[1].split("<!-- /#tabPanelResults -->", 1)[0]
+            self.assertIn("Tournament Standings", results_section)
+            self.assertIn("Winner Player", results_section)
+
 
 if __name__ == "__main__":
     unittest.main()

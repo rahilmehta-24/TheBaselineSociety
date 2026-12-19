@@ -209,6 +209,10 @@
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-search"></use></svg>
             <span>Search the Player</span>
         </button>
+        <button type="button" class="btn btn-sm btn-secondary tournament-tab-btn" data-tab="results" onclick="switchTournamentTab('results')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem;">
+            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trophy"></use></svg>
+            <span>Results</span>
+        </button>
         <button type="button" class="btn btn-sm btn-secondary tournament-tab-btn" data-tab="performance" onclick="switchTournamentTab('performance')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem;">
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
             <span>Tournament Analytics</span>
@@ -397,10 +401,13 @@
         {% endif %}
     </div>
 
-    <!-- OVERALL LEADERBOARD -->
+    </div><!-- /#tabPanelOverview -->
+
+    <!-- RESULTS TAB (Tournament Standings) -->
+    <div id="tabPanelResults" class="tournament-tab-panel" style="display: none; margin: 1.5rem 0 2.5rem;">
     {% set completed_categories_exist = tournament.categories|selectattr('status', 'equalto', 'completed')|list|length > 0 %}
     {% if completed_categories_exist %}
-    <div class="overall-leaderboard" style="margin: 2rem 0;">
+    <div class="overall-leaderboard" style="margin: 0;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
             <h2 class="section-title" style="margin: 0; display: inline-flex; align-items: center; gap: 0.5rem;">
                 <svg class="tp-icon" style="color: var(--accent-secondary);" aria-hidden="true"><use href="#icon-trophy"></use></svg>
@@ -491,8 +498,12 @@
             });
         }
     </script>
+    {% else %}
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 2rem; text-align: center; color: var(--text-secondary);">
+        No completed divisions yet. Results will appear here once a division finishes.
+    </div>
     {% endif %}
-    </div><!-- /#tabPanelOverview -->
+    </div><!-- /#tabPanelResults -->
 
     <!-- TAB 2: SEARCH THE PLAYER (Scheduled / Upcoming Matches Only) -->
     <div id="tabPanelSearchPlayer" class="tournament-tab-panel" style="display: none; margin: 1.5rem 0 2.5rem;">
@@ -804,6 +815,7 @@
             const panelMap = {
                 'overview': 'tabPanelOverview',
                 'search-player': 'tabPanelSearchPlayer',
+                'results': 'tabPanelResults',
                 'performance': 'tabPanelPerformance'
             };
             Object.keys(panelMap).forEach(key => {
@@ -820,6 +832,13 @@
                 window.history.replaceState(null, '', '#' + tabName);
             }
         }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const hashTab = (window.location.hash || '').replace('#', '').toLowerCase();
+            if (['overview', 'search-player', 'results', 'performance'].includes(hashTab)) {
+                switchTournamentTab(hashTab);
+            }
+        });
 
         function escapeHtml(str) {
             return String(str || '')
