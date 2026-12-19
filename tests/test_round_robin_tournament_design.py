@@ -807,6 +807,138 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         self.assertEqual(cat_doubles.fee_multiplier, 2)
         self.assertEqual(cat_doubles.team_entry_fee, 1000.0)
 
+    def test_09_edit_knockout_matchups(self):
+        """Admin can reorder Round 1 knockout matchups before matches start, and not after."""
+        from app.domain.models import User
+
+        admin = User(
+            username="ko_edit_admin",
+            email="ko_edit@example.com",
+            role="admin",
+            full_name="KO Edit Admin",
+            account_status="ACTIVE",
+        )
+        admin.set_password("Secret123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        t = Tournament(
+            name="KO Edit Tourn",
+            url_slug="ko-edit-tourn",
+            format="group_stage",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 2),
+            user_id=admin.id,
+        )
+        db.session.add(t)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=t.id,
+            name="U12 Singles",
+            format="group_stage",
+            scoring_format="points",
+            points_to_win=11,
+            has_group_stage=True,
+            status="in_progress",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        p1 = Participant(tournament_id=t.id, category_id=cat.id, name="P1")
+        p2 = Participant(tournament_id=t.id, category_id=cat.id, name="P2")
+        p3 = Participant(tournament_id=t.id, category_id=cat.id, name="P3")
+        p4 = Participant(tournament_id=t.id, category_id=cat.id, name="P4")
+        db.session.add_all([p1, p2, p3, p4])
+        db.session.flush()
+
+        sf1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            match_type="knockout",
+            bracket_type="main",
+            round=1,
+            match_number=1,
+            participant1_id=p1.id,
+            participant2_id=p4.id,
+            status="pending",
+        )
+        sf2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            match_type="knockout",
+            bracket_type="main",
+            round=1,
+            match_number=2,
+            participant1_id=p2.id,
+            participant2_id=p3.id,
+            status="pending",
+        )
+        final_m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            match_type="knockout",
+            bracket_type="main",
+            round=2,
+            match_number=1,
+            status="pending",
+        )
+        db.session.add_all([sf1, sf2, final_m])
+        db.session.commit()
+
+        with self.app.test_client() as client:
+            with client.session_transaction() as sess:
+                sess["user_id"] = admin.id
+                sess["_fresh"] = True
+
+            # Duplicate player should be rejected
+            dup_resp = client.post(
+                f"/tournaments/{t.url_slug}/categories/{cat.id}/knockout/update-matchups",
+                data={
+                    f"match_{sf1.id}_p1": str(p1.id),
+                    f"match_{sf1.id}_p2": str(p1.id),
+                    f"match_{sf2.id}_p1": str(p2.id),
+                    f"match_{sf2.id}_p2": str(p3.id),
+                },
+                follow_redirects=True,
+            )
+            self.assertEqual(dup_resp.status_code, 200)
+            self.assertIn("cannot play against themselves", dup_resp.get_data(as_text=True))
+
+            # Valid swap: SF1 = P1 vs P2, SF2 = P3 vs P4
+            ok_resp = client.post(
+                f"/tournaments/{t.url_slug}/categories/{cat.id}/knockout/update-matchups",
+                data={
+                    f"match_{sf1.id}_p1": str(p1.id),
+                    f"match_{sf1.id}_p2": str(p2.id),
+                    f"match_{sf2.id}_p1": str(p3.id),
+                    f"match_{sf2.id}_p2": str(p4.id),
+                },
+                follow_redirects=True,
+            )
+            self.assertEqual(ok_resp.status_code, 200)
+            self.assertIn("Knockout bracket matchups updated successfully", ok_resp.get_data(as_text=True))
+            db.session.refresh(sf1)
+            db.session.refresh(sf2)
+            self.assertEqual((sf1.participant1_id, sf1.participant2_id), (p1.id, p2.id))
+            self.assertEqual((sf2.participant1_id, sf2.participant2_id), (p3.id, p4.id))
+
+            # Once a knockout match is completed, edits are blocked
+            sf1.status = "completed"
+            sf1.winner_id = p1.id
+            db.session.commit()
+            locked_resp = client.post(
+                f"/tournaments/{t.url_slug}/categories/{cat.id}/knockout/update-matchups",
+                data={
+                    f"match_{sf1.id}_p1": str(p1.id),
+                    f"match_{sf1.id}_p2": str(p3.id),
+                    f"match_{sf2.id}_p1": str(p2.id),
+                    f"match_{sf2.id}_p2": str(p4.id),
+                },
+                follow_redirects=True,
+            )
+            self.assertIn("Cannot edit knockout matchups after knockout matches have started", locked_resp.get_data(as_text=True))
+
 
 if __name__ == "__main__":
     unittest.main()
