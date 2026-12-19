@@ -505,6 +505,74 @@ def export_participants_pdf(slug):
     return make_pdf_response(pdf_buffer.getvalue(), filename)
 
 
+@export_bp.route("/tournaments/<slug>/results/export_pdf")
+@export_bp.route("/t/<slug>/results/export_pdf")
+def export_results_pdf(slug):
+    """Export official Tournament Results & Standings (Champion, Runner-Up, Semi-Finalists) as PDF."""
+    from app.services.format_engine import TOURNAMENT_FORMATS
+
+    slug = slug.strip()
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    current_user = get_current_user()
+    if not can_user_export_pdfs(current_user, tournament):
+        if not current_user:
+            return redirect(url_for("auth.login", next=request.url))
+        abort(403)
+
+    category_id = request.args.get("category_id", type=int)
+    completed_cats = [c for c in tournament.categories if c.status == "completed"]
+    if category_id:
+        completed_cats = [c for c in completed_cats if c.id == category_id]
+
+    if not completed_cats:
+        flash("No completed divisions available to export.", "warning")
+        return redirect(url_for("tournament.view_tournament", slug=slug) + "#results")
+
+    divisions = []
+    for cat in completed_cats:
+        champ = next((p for p in cat.participants if p.final_rank == 1), None)
+        runner_up = next((p for p in cat.participants if p.final_rank == 2), None)
+        sf_list = [p.name for p in cat.participants if p.final_rank in (3, 4)][:2]
+        fmt_obj = TOURNAMENT_FORMATS.get(cat.format)
+        fmt_label = (
+            fmt_obj.get("name")
+            if isinstance(fmt_obj, dict)
+            else getattr(fmt_obj, "name", None)
+        ) or (cat.format or "Division")
+        divisions.append(
+            {
+                "name": cat.name,
+                "format_label": fmt_label,
+                "champion": champ.name if champ else None,
+                "champion_seed": (champ.manual_seed or champ.seed) if champ else None,
+                "runner_up": runner_up.name if runner_up else None,
+                "semi_finalists": sf_list,
+            }
+        )
+
+    results_data = {
+        "tournament_name": tournament.name,
+        "venue": getattr(tournament, "venue", None),
+        "generated_at": format_datetime_ist(now_ist()),
+        "divisions": divisions,
+    }
+
+    t_part = tournament.name or f"Tournament-{tournament.id}"
+    if category_id and len(completed_cats) == 1:
+        filename = _build_pdf_filename(t_part, completed_cats[0].name or "Division", "Results")
+    else:
+        filename = _build_pdf_filename(t_part, "Results")
+
+    try:
+        pdf_buffer = DrawPdfService.render_results_pdf(results_data)
+    except Exception as e:
+        logger.error("Error exporting results PDF for tournament %s: %s", tournament.id, e, exc_info=True)
+        flash("An error occurred while generating the results PDF.", "danger")
+        return redirect(url_for("tournament.view_tournament", slug=slug) + "#results")
+
+    return make_pdf_response(pdf_buffer.getvalue(), filename)
+
+
 @export_bp.route("/tournaments/<slug>/export/financial-report")
 @export_bp.route("/t/<slug>/export/financial-report")
 @login_required

@@ -552,16 +552,30 @@
                 <svg class="tp-icon" style="color: var(--accent-secondary);" aria-hidden="true"><use href="#icon-trophy"></use></svg>
                 <span>Tournament Standings</span>
             </h2>
-            <div style="min-width: 250px;">
-                <select id="categoryFilter" onchange="filterLeaderboard()" class="form-input"
-                    style="padding: 0.625rem 1rem; font-size: 1rem; cursor: pointer;">
-                    <option value="all">All Divisions</option>
-                    {% for cat in tournament.categories %}
-                    {% if cat.status == 'completed' %}
-                    <option value="{{ cat.id }}">{{ cat.name }}</option>
-                    {% endif %}
-                    {% endfor %}
-                </select>
+            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+                <div style="min-width: 220px;">
+                    <select id="categoryFilter" onchange="filterLeaderboard()" class="form-input"
+                        style="padding: 0.55rem 0.9rem; font-size: 0.95rem; cursor: pointer;">
+                        <option value="all">All Divisions</option>
+                        {% for cat in tournament.categories %}
+                        {% if cat.status == 'completed' %}
+                        <option value="{{ cat.id }}">{{ cat.name }}</option>
+                        {% endif %}
+                        {% endfor %}
+                    </select>
+                </div>
+                {% if can_user_export_pdfs(current_user, tournament) %}
+                <a id="btnExportResults"
+                   href="{{ url_for('export.export_results_pdf', slug=tournament.url_slug) }}"
+                   data-base-href="{{ url_for('export.export_results_pdf', slug=tournament.url_slug) }}"
+                   data-turbo="false"
+                   class="btn btn-secondary"
+                   style="padding: 0.5rem 0.95rem; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none;"
+                   title="Export Tournament Results PDF">
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-file-text"></use></svg>
+                    <span>Export Results</span>
+                </a>
+                {% endif %}
             </div>
         </div>
 
@@ -650,6 +664,12 @@
                     card.style.display = 'none';
                 }
             });
+            const exportBtn = document.getElementById('btnExportResults');
+            if (exportBtn && exportBtn.dataset.baseHref) {
+                exportBtn.href = filter === 'all'
+                    ? exportBtn.dataset.baseHref
+                    : exportBtn.dataset.baseHref + '?category_id=' + encodeURIComponent(filter);
+            }
         }
     </script>
     {% else %}

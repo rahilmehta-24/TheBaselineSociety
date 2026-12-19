@@ -1032,6 +1032,19 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
 
     def test_11_tournament_results_tab_contains_standings(self):
         """Tournament view renders Results tab next to Search the Player with Tournament Standings."""
+        from app.domain.models import User
+
+        admin = User(
+            username="res_export_admin",
+            email="res_export@example.com",
+            role="admin",
+            full_name="Results Export Admin",
+            account_status="ACTIVE",
+        )
+        admin.set_password("Secret123!")
+        db.session.add(admin)
+        db.session.flush()
+
         t = Tournament(
             name="Results Tab Tourn",
             url_slug="results-tab-tourn",
@@ -1039,7 +1052,7 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             status="completed",
             start_date=date(2026, 6, 1),
             end_date=date(2026, 6, 2),
-            user_id=1,
+            user_id=admin.id,
         )
         db.session.add(t)
         db.session.flush()
@@ -1074,6 +1087,43 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             self.assertIn('id="btnCatViewList"', html)
             self.assertIn('id="btnCatViewCard"', html)
             self.assertIn('id="categoryFilterTabs"', html)
+            self.assertNotIn('id="btnExportResults"', html)
+
+            # Unauthenticated export redirects to login
+            anon_pdf = client.get(f"/tournaments/{t.url_slug}/results/export_pdf", follow_redirects=False)
+            self.assertEqual(anon_pdf.status_code, 302)
+            self.assertIn("/login", anon_pdf.headers["Location"])
+
+            # Regular player / non-authorized user does not see Export Results button
+            player_user = User(
+                username="res_player_user",
+                email="res_player@example.com",
+                role="player",
+                full_name="Regular Player",
+                account_status="ACTIVE",
+            )
+            player_user.set_password("Secret123!")
+            db.session.add(player_user)
+            db.session.commit()
+            with client.session_transaction() as sess:
+                sess["user_id"] = player_user.id
+                sess["_fresh"] = True
+            player_resp = client.get(f"/tournaments/{t.url_slug}")
+            self.assertNotIn('id="btnExportResults"', player_resp.get_data(as_text=True))
+
+            # Authorized owner/admin sees Export Results button and can download PDF
+            with client.session_transaction() as sess:
+                sess["user_id"] = admin.id
+                sess["_fresh"] = True
+
+            auth_resp = client.get(f"/tournaments/{t.url_slug}")
+            self.assertIn('id="btnExportResults"', auth_resp.get_data(as_text=True))
+
+            pdf_resp = client.get(f"/tournaments/{t.url_slug}/results/export_pdf")
+            self.assertEqual(pdf_resp.status_code, 200)
+            self.assertEqual(pdf_resp.headers["Content-Type"], "application/pdf")
+            self.assertIn("fileDownloadToken=true", pdf_resp.headers.get("Set-Cookie", ""))
+            self.assertTrue(pdf_resp.data.startswith(b"%PDF"))
 
 
 if __name__ == "__main__":
