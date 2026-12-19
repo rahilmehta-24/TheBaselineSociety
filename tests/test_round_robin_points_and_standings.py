@@ -156,7 +156,10 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         self.assertEqual(view_resp.status_code, 200)
         view_html = view_resp.get_data(as_text=True)
         self.assertNotIn("Swap or Move Player Between Groups", view_html)
-        self.assertIn("Save Live Score", view_html)
+        self.assertNotIn('value="live_score"', view_html)
+        self.assertNotIn("Save All Grid Scores", view_html)
+        self.assertIn("Save Grid Scores", view_html)
+        self.assertIn("<th>Played</th>", view_html.replace(' style="text-align: center;"', ""))
         self.assertIn('form="group-matrix-form"', view_html)
 
         # Server-side swap must be blocked once matches have started

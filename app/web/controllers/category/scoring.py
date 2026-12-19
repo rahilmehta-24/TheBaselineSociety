@@ -730,6 +730,7 @@ def update_grid_scores(slug, category_id):
     action_type = (request.form.get("action_type") or "complete_match").strip().lower()
     is_live_mode = action_type == "live_score"
     updated_count = 0
+    tied_errors = []
     for match_id, scores in match_updates.items():
         match = db.session.get(Match, match_id)
         if not match or match.category_id != category.id:
@@ -740,10 +741,9 @@ def update_grid_scores(slug, category_id):
 
         # Only update if both scores are provided, or if they were previously completed and now being updated
         if score1 is not None and score2 is not None:
-            match.score1 = str(score1)
-            match.score2 = str(score2)
-
             if is_live_mode:
+                match.score1 = str(score1)
+                match.score2 = str(score2)
                 if match.status != "completed":
                     match.status = "in_progress"
                     match.winner_id = None
@@ -756,14 +756,18 @@ def update_grid_scores(slug, category_id):
             elif score2 > score1:
                 winner_id = match.participant2_id
             else:
-                winner_id = None
+                p1_name = match.participant1.name if match.participant1 else "Player 1"
+                p2_name = match.participant2.name if match.participant2 else "Player 2"
+                tied_errors.append(f"{p1_name} vs {p2_name} ({score1}-{score2})")
+                continue
 
-            if winner_id:
-                match.winner_id = winner_id
-                if match.status != "completed":
-                    match.status = "completed"
-                    match.completed_at = now_utc()
-                updated_count += 1
+            match.score1 = str(score1)
+            match.score2 = str(score2)
+            match.winner_id = winner_id
+            if match.status != "completed":
+                match.status = "completed"
+                match.completed_at = now_utc()
+            updated_count += 1
         elif score1 is None and score2 is None:
             # If scores are cleared, revert match to pending
             if match.status in ("completed", "in_progress"):
@@ -801,7 +805,13 @@ def update_grid_scores(slug, category_id):
 
         assign_leaderboard_points(category)
 
-    flash(f"Successfully updated {updated_count} matches.", "success")
+    if tied_errors:
+        flash(
+            f"Could not complete tied match(es): {', '.join(tied_errors)}. Scores cannot be tied.",
+            "error",
+        )
+    if updated_count > 0 or not tied_errors:
+        flash(f"Successfully updated {updated_count} matches.", "success")
     return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
 

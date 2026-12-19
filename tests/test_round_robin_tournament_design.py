@@ -597,6 +597,25 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             self.assertEqual(m1.score2, "15")
             self.assertEqual(m1.winner_id, m1.participant1_id)
 
+            # 4. Test POST /update_grid with tied score (11-11) is rejected on completion
+            m2 = next(m for m in created_matches if m.id not in (m0.id, m1.id))
+            tied_resp = client.post(
+                f"/tournaments/{t.url_slug}/categories/{cat.id}/update_grid",
+                data={
+                    f"match_{m2.id}_p1": "11",
+                    f"match_{m2.id}_p2": "11",
+                },
+                follow_redirects=True,
+            )
+            self.assertEqual(tied_resp.status_code, 200)
+            tied_html = tied_resp.get_data(as_text=True)
+            self.assertIn("Could not complete tied match(es)", tied_html)
+            db.session.refresh(m2)
+            self.assertEqual(m2.status, "pending")
+            self.assertIsNone(m2.score1)
+            self.assertIsNone(m2.score2)
+            self.assertIsNone(m2.winner_id)
+
     def test_07_knockout_generation_order_of_play_and_winner_advancement(self):
         """Test knockout generation from round robin / groups, auto-scheduling onto Order of Play, and winner advancement to next round."""
         from app.services.utils.scheduler import get_order_of_play
