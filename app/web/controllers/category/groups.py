@@ -279,6 +279,76 @@ def swap_rr_players(slug, category_id):
 
 
 @category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/knockout/update-matchups",
+    methods=["POST"],
+)
+@login_required
+@role_required("admin", "superadmin")
+def update_knockout_matchups(slug, category_id):
+    """Allow admin to reorder Round 1 knockout matchups before any knockout match starts."""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+
+    def _back():
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+
+    ko_matches = (
+        Match.query.filter_by(
+            category_id=category.id,
+            match_type="knockout",
+            bracket_type="main",
+            parent_match_id=None,
+        )
+        .order_by(Match.round.asc(), Match.match_number.asc())
+        .all()
+    )
+    if not ko_matches:
+        flash("No knockout bracket found.", "error")
+        return _back()
+
+    if any(m.status in ("completed", "in_progress") for m in ko_matches):
+        flash("Cannot edit knockout matchups after knockout matches have started.", "error")
+        return _back()
+
+    r1_matches = [m for m in ko_matches if m.round == 1]
+    allowed_ids = {
+        pid for m in r1_matches for pid in (m.participant1_id, m.participant2_id) if pid
+    }
+
+    assignments = {}
+    seen_ids = set()
+    for m in r1_matches:
+        p1_id = request.form.get(f"match_{m.id}_p1", type=int)
+        p2_id = request.form.get(f"match_{m.id}_p2", type=int)
+        if p1_id and p2_id and p1_id == p2_id:
+            flash("A player cannot play against themselves.", "error")
+            return _back()
+        for pid in (p1_id, p2_id):
+            if pid is None:
+                continue
+            if pid not in allowed_ids:
+                flash("Invalid participant selected for knockout bracket.", "error")
+                return _back()
+            if pid in seen_ids:
+                flash("Each qualified player can only be assigned once in Round 1.", "error")
+                return _back()
+            seen_ids.add(pid)
+        assignments[m.id] = (p1_id, p2_id)
+
+    if len(seen_ids) != len(allowed_ids):
+        flash("All qualified players must remain assigned in Round 1.", "error")
+        return _back()
+
+    for m in r1_matches:
+        m.participant1_id, m.participant2_id = assignments[m.id]
+
+    db.session.commit()
+    flash("Knockout bracket matchups updated successfully.", "success")
+    return _back()
+
+
+@category_bp.route(
     "/tournaments/<slug>/categories/<int:category_id>/configure-structure", methods=["POST"]
 )
 @login_required
