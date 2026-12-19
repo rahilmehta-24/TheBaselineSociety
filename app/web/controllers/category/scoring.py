@@ -26,6 +26,7 @@ from app.web.controllers.category import category_bp
 from app.web.controllers.category.helpers import (
     check_category_auto_completion,
     get_safe_return_url,
+    sync_knockout_advancement,
 )
 
 
@@ -270,13 +271,17 @@ def report_category_match_result(slug, category_id, match_id):
 
         from app.services.leaderboard import update_live_player_stats
 
-        update_live_player_stats(match)
+        if not is_score_correction:
+            update_live_player_stats(match)
 
         # Stats will be recalculated at the end
 
         fmt = get_format(category.format)
         if fmt:
             fmt.advance_match(match, category, winner_id)
+            sync_knockout_advancement(category)
+            if category.status == "completed":
+                fmt.calculate_final_rankings(category)
 
         # Auto-completion removed. Admin must click Finish Tournament.
 

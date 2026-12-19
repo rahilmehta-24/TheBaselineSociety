@@ -493,13 +493,27 @@ class SingleEliminationFormat(TournamentFormat):
 
         if next_match:
             if match.match_number % 2 == 1:
+                old_slot_id = next_match.participant1_id
                 next_match.participant1_id = winner_id
             else:
+                old_slot_id = next_match.participant2_id
                 next_match.participant2_id = winner_id
+
+            if old_slot_id and old_slot_id != winner_id and next_match.status in ("completed", "in_progress"):
+                next_match.status = "pending"
+                next_match.score1 = None
+                next_match.score2 = None
+                next_match.winner_id = None
+                next_match.completed_at = None
+                cls.advance_match(next_match, category=category, winner_id=None)
+
             db.session.flush()
 
     @classmethod
     def calculate_final_rankings(cls, category):
+        # Clear stale ranks before recomputing so post-completion edits stay accurate
+        Participant.query.filter_by(category_id=category.id).update({"final_rank": None})
+
         final_match = (
             Match.query.filter_by(category_id=category.id, match_type="knockout")
             .order_by(Match.round.desc())
