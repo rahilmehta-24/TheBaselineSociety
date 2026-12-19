@@ -1180,6 +1180,7 @@
         {% if not (category.max_players_per_team and category.max_players_per_team > 1) and can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
         <form id="group-matrix-form" method="POST" action="{{ url_for('category.update_grid_scores', slug=tournament.url_slug, category_id=category.id) }}" style="display: none;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="return_to" class="js-return-to-input">
         </form>
         {% endif %}
 
@@ -2264,6 +2265,7 @@
             {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
             <form id="rr-matrix-form" method="POST" action="{{ url_for('category.update_grid_scores', slug=tournament.url_slug, category_id=category.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="return_to" class="js-return-to-input">
             {% endif %}
             <div style="margin-top: 1.25rem; margin-bottom: 1.5rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
@@ -2796,11 +2798,34 @@ window.reapplyActiveGroupView = function() {
     }
 };
 
-// Restore active group view on load
+// Restore active group view and scroll position on load, and preserve return_to on matrix submit
 document.addEventListener('DOMContentLoaded', function() {
     if (typeof window.reapplyActiveGroupView === 'function') {
         window.reapplyActiveGroupView();
     }
+    ['group-matrix-form', 'rr-matrix-form'].forEach(function(fid) {
+        const f = document.getElementById(fid);
+        if (!f) return;
+        f.addEventListener('submit', function() {
+            const ri = f.querySelector('.js-return-to-input');
+            if (ri) ri.value = window.location.pathname + window.location.search + window.location.hash;
+            try {
+                sessionStorage.setItem('tourneypro_scroll_restore', JSON.stringify({ path: window.location.pathname, y: window.scrollY }));
+            } catch (e) {}
+        });
+    });
+    try {
+        const raw = sessionStorage.getItem('tourneypro_scroll_restore');
+        if (raw) {
+            sessionStorage.removeItem('tourneypro_scroll_restore');
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.path === window.location.pathname && typeof parsed.y === 'number') {
+                requestAnimationFrame(function() {
+                    window.scrollTo(0, parsed.y);
+                });
+            }
+        }
+    } catch (e) {}
 });
 
 

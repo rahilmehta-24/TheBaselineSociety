@@ -25,6 +25,7 @@ from app.services.tennis_logic import validate_and_format_score
 from app.web.controllers.category import category_bp
 from app.web.controllers.category.helpers import (
     check_category_auto_completion,
+    get_safe_return_url,
 )
 
 
@@ -47,7 +48,7 @@ def report_category_match_result(slug, category_id, match_id):
         check_scoring_conflict_of_interest(match, current_u)
     except PermissionError as pe:
         flash(str(pe), "error")
-        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+        return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
     # 2. Optimistic Concurrency Locking Check
     client_lock_version = request.form.get("lock_version", type=int)
@@ -56,7 +57,7 @@ def report_category_match_result(slug, category_id, match_id):
             "Conflict detected: This match was recently updated by another official. Please review the updated score.",
             "warning",
         )
-        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+        return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
     match.lock_version = (match.lock_version or 1) + 1
 
@@ -260,7 +261,7 @@ def report_category_match_result(slug, category_id, match_id):
             match.status = "in_progress"
             db.session.commit()
             flash("Live score updated successfully.", "success")
-            return redirect(url_for("category.view_category", slug=slug, category_id=category.id))
+            return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category.id)))
 
         match.winner_id = winner_id
         match.status = "completed"
@@ -324,7 +325,7 @@ def report_category_match_result(slug, category_id, match_id):
         db.session.rollback()
         flash(f"Failed to report match result: {str(e)}", "error")
 
-    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+    return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
 
 @category_bp.route(
@@ -349,7 +350,7 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
 
     if fixture.tournament_id != tournament.id or fixture.category_id != category.id:
         flash("Invalid fixture or category.", "error")
-        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+        return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
     user = get_current_user()
     try:
@@ -529,7 +530,7 @@ def save_tie_score_progress(slug, category_id, fixture_id):
         if request.is_json:
             return jsonify({"success": False, "error": "Invalid fixture or category."}), 400
         flash("Invalid fixture or category.", "error")
-        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+        return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
     total_games_t = category.total_games or 7
     tb_trigger = (total_games_t - 1) // 2
@@ -812,7 +813,7 @@ def update_grid_scores(slug, category_id):
         )
     if updated_count > 0 or not tied_errors:
         flash(f"Successfully updated {updated_count} matches.", "success")
-    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+    return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
 
 # =========================================================================
