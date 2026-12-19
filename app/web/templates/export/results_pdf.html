@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ results_data.tournament_name }} - Tournament Results</title>
+    <style>
+        @page {
+            size: a4 portrait;
+            margin: 10mm 12mm 12mm 12mm;
+        }
+
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            color: #0B2B20;
+            background-color: #ffffff;
+            margin: 0;
+            padding: 0;
+            font-size: 8.5pt;
+        }
+
+        .header-table {
+            width: 100%;
+            border-bottom: 2px solid #C9A55C;
+            padding-bottom: 6px;
+            margin-bottom: 12px;
+        }
+
+        .tourney-title {
+            font-size: 15pt;
+            font-weight: bold;
+            color: #0B2B20;
+            line-height: 1.15;
+        }
+
+        .tourney-subtitle {
+            font-size: 9pt;
+            font-weight: bold;
+            color: #0F3D2E;
+            margin-top: 2px;
+        }
+
+        .tourney-meta {
+            font-size: 7.5pt;
+            color: #55695E;
+            text-align: right;
+        }
+
+        .division-block {
+            border: 1px solid #D6DDD9;
+            margin-bottom: 12px;
+            page-break-inside: avoid;
+        }
+
+        .division-header {
+            background-color: #0F3D2E;
+            color: #FDFBF6;
+            padding: 6px 10px;
+            border-bottom: 2px solid #C9A55C;
+        }
+
+        .division-name {
+            font-size: 10pt;
+            font-weight: bold;
+        }
+
+        .division-format {
+            font-size: 7.5pt;
+            color: #DCE5E0;
+            margin-top: 1px;
+        }
+
+        .results-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .results-table td {
+            padding: 6px 10px;
+            border-bottom: 1px solid #E7ECE9;
+            vertical-align: middle;
+        }
+
+        .results-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .tier-label {
+            width: 28%;
+            font-size: 7.5pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .tier-champion {
+            background-color: #FBF6EA;
+            color: #7A5F1E;
+        }
+
+        .tier-runnerup {
+            background-color: #F4F6F5;
+            color: #46574E;
+        }
+
+        .tier-semifinalist {
+            background-color: #FAF2EF;
+            color: #8C3D23;
+        }
+
+        .player-name {
+            font-size: 9pt;
+            font-weight: bold;
+            color: #0B2B20;
+        }
+
+        .seed-tag {
+            font-size: 7.2pt;
+            color: #7A5F1E;
+            font-weight: normal;
+            margin-left: 6px;
+        }
+    </style>
+</head>
+<body>
+    <table class="header-table">
+        <tr>
+            <td>
+                <div class="tourney-title">{{ results_data.tournament_name }}</div>
+                <div class="tourney-subtitle">Official Tournament Results &amp; Standings</div>
+            </td>
+            <td class="tourney-meta">
+                <div>Generated: {{ results_data.generated_at }}</div>
+                {% if results_data.venue %}
+                <div>Venue: {{ results_data.venue }}</div>
+                {% endif %}
+            </td>
+        </tr>
+    </table>
+
+    {% for div in results_data.divisions %}
+    <div class="division-block">
+        <div class="division-header">
+            <div class="division-name">{{ div.name }}</div>
+            <div class="division-format">{{ div.format_label }}</div>
+        </div>
+        <table class="results-table">
+            {% if div.champion %}
+            <tr>
+                <td class="tier-label tier-champion">Champion</td>
+                <td class="tier-champion">
+                    <span class="player-name">{{ div.champion }}</span>
+                    {% if div.champion_seed %}<span class="seed-tag">(Seed #{{ div.champion_seed }})</span>{% endif %}
+                </td>
+            </tr>
+            {% endif %}
+            {% if div.runner_up %}
+            <tr>
+                <td class="tier-label tier-runnerup">Runner-Up</td>
+                <td class="tier-runnerup"><span class="player-name">{{ div.runner_up }}</span></td>
+            </tr>
+            {% endif %}
+            {% if div.semi_finalists %}
+            <tr>
+                <td class="tier-label tier-semifinalist">Semi-Finalists</td>
+                <td class="tier-semifinalist">
+                    <span class="player-name">{{ div.semi_finalists | join(', ') }}</span>
+                </td>
+            </tr>
+            {% endif %}
+        </table>
+    </div>
+    {% endfor %}
+</body>
+</html>

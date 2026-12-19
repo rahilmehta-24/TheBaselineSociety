@@ -269,6 +269,51 @@ class DrawPdfService:
         return pdf_buffer
 
     @classmethod
+    def render_results_pdf(
+        cls, results_data: dict, cache_key: Optional[str] = None
+    ) -> io.BytesIO:
+        """Render the official Tournament Results & Standings PDF."""
+        if cache_key:
+            cached_bytes = cls.get_cached_pdf(cache_key)
+            if cached_bytes:
+                return io.BytesIO(cached_bytes)
+
+        try:
+            rendered_html = render_template(
+                "export/results_pdf.html", results_data=results_data
+            )
+        except Exception as e:
+            logger.error(f"Template rendering failed for results PDF: {e}", exc_info=True)
+            raise RuntimeError(f"Failed to render results template: {e}") from e
+
+        pdf_buffer = io.BytesIO()
+        try:
+            pisa_status = pisa.CreatePDF(
+                src=rendered_html,
+                dest=pdf_buffer,
+                encoding="utf-8",
+                link_callback=safe_pdf_link_callback,
+            )
+        except Exception as e:
+            logger.error(f"xhtml2pdf compiler exception during results PDF export: {e}", exc_info=True)
+            raise RuntimeError(f"xhtml2pdf compilation failure: {e}") from e
+
+        if pisa_status.err:
+            raise RuntimeError(f"PDF rendering engine returned error status: {pisa_status.err}")
+
+        pdf_buffer.seek(0)
+        reader = PdfReader(pdf_buffer)
+        if len(reader.pages) == 0:
+            raise RuntimeError("Generated results PDF document contains no pages.")
+        _ = reader.pages[0].mediabox
+
+        if cache_key:
+            cls.set_cached_pdf(cache_key, pdf_buffer.getvalue())
+
+        pdf_buffer.seek(0)
+        return pdf_buffer
+
+    @classmethod
     def render_financial_report_pdf(
         cls, tournament, analytics_data: dict, generated_at_ist: str
     ) -> io.BytesIO:

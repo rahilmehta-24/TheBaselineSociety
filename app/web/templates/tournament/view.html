@@ -199,6 +199,116 @@
     {% endif %}
 
 
+    <style>
+        @media (max-width: 640px) {
+            .category-nav-tabs {
+                gap: 0.45rem !important;
+            }
+            .category-nav-tabs .tournament-tab-btn {
+                padding: 0.4rem 0.75rem !important;
+                font-size: 0.8rem !important;
+                min-height: 36px;
+            }
+            .results-header-controls {
+                width: 100%;
+            }
+            .results-header-controls #categoryFilter {
+                flex: 1 1 160px;
+                min-width: 0 !important;
+                max-width: none !important;
+                width: 100% !important;
+            }
+            .results-header-controls #btnExportResults {
+                flex: 0 0 auto;
+            }
+            #categoriesListView {
+                overflow-x: hidden !important;
+            }
+            #categoriesListView table,
+            #categoriesListView tbody {
+                display: block !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                margin-bottom: 0 !important;
+            }
+            #categoriesListView td:first-child {
+                position: static !important;
+                box-shadow: none !important;
+                background: transparent !important;
+            }
+            #categoriesListView thead {
+                display: none;
+            }
+            #categoriesListView tr.category-list-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.45rem 0.85rem;
+                padding: 0.85rem;
+                border-bottom: 1px solid var(--border-color);
+            }
+            #categoriesListView tr.category-list-row:last-child {
+                border-bottom: none;
+            }
+            #categoriesListView td {
+                border: none !important;
+                padding: 0 !important;
+                font-size: 0.82rem !important;
+            }
+            #categoriesListView td:nth-child(1) {
+                flex: 1 1 100%;
+                min-width: 0;
+                text-align: left !important;
+            }
+            #categoriesListView td:nth-child(2) {
+                flex: 0 0 auto;
+                margin-left: 0;
+                text-align: left !important;
+            }
+            #categoriesListView td:nth-child(3)::before {
+                content: "Players: ";
+                color: var(--text-muted);
+                font-weight: 500;
+            }
+            #categoriesListView td:nth-child(4)::before {
+                content: "Matches: ";
+                color: var(--text-muted);
+                font-weight: 500;
+            }
+            #categoriesListView td:nth-child(3),
+            #categoriesListView td:nth-child(4) {
+                flex: 0 0 auto;
+                text-align: left !important;
+            }
+            #categoriesListView td:nth-child(5) {
+                flex: 1 1 100%;
+            }
+            #categoriesListView td:nth-child(6) {
+                flex: 1 1 100%;
+                text-align: left !important;
+                white-space: normal !important;
+                margin-top: 0.25rem;
+            }
+            #categoriesListView td:nth-child(6) > div {
+                display: flex !important;
+                width: 100%;
+                gap: 0.65rem !important;
+            }
+            #categoriesListView td:nth-child(6) a {
+                flex: 1 1 0;
+                min-width: 0;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+            }
+            #categoryFilterTabs {
+                padding: 0.55rem 0.65rem !important;
+                gap: 0.55rem !important;
+            }
+        }
+    </style>
+
     <!-- Tournament View Tab Bar -->
     <div class="category-nav-tabs" style="margin-bottom: 2rem; border-bottom: 1px solid var(--border-color); display: flex; flex-wrap: wrap; gap: 0.65rem; padding-bottom: 0.85rem;">
         <button type="button" class="btn btn-sm btn-primary tournament-tab-btn" data-tab="overview" onclick="switchTournamentTab('overview')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
@@ -209,6 +319,10 @@
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-search"></use></svg>
             <span>Search the Player</span>
         </button>
+        <button type="button" id="btnTournamentResultsTab" class="btn btn-sm tournament-tab-btn" data-tab="results" onclick="switchTournamentTab('results')" style="border-radius: 0; white-space: nowrap; padding: 0.45rem 0.65rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; background: transparent; color: var(--text-primary); border: none; border-bottom: 2.5px solid #C9A55C; box-shadow: none;">
+            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trophy"></use></svg>
+            <span>Results</span>
+        </button>
         <button type="button" class="btn btn-sm btn-secondary tournament-tab-btn" data-tab="performance" onclick="switchTournamentTab('performance')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem;">
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
             <span>Tournament Analytics</span>
@@ -216,65 +330,23 @@
     </div>
 
     <div id="tabPanelOverview" class="tournament-tab-panel">
-
-    <!-- CHAMPIONS PODIUM / HALL OF FAME -->
-    {% set completed_cats = tournament.categories|selectattr('status', 'equalto', 'completed')|list %}
-    {% if completed_cats %}
-    <div class="podium-section" style="margin: 2rem 0; background: linear-gradient(180deg, rgba(201, 165, 92, 0.12) 0%, rgba(253, 251, 246, 0) 100%); border-radius: var(--radius-lg); padding: 2rem 1.5rem; border: 1px solid rgba(201, 165, 92, 0.42);">
-        <div style="text-align: center; margin-bottom: 2rem;">
-            <span style="font-size: 0.85rem; letter-spacing: 2px; text-transform: uppercase; color: var(--accent-secondary-text); font-weight: 700;">Hall of Fame</span>
-            <h2 style="font-family: var(--font-display); font-size: 2.2rem; margin: 0.25rem 0; color: var(--text-primary); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 0.6rem;">
-                <svg class="tp-icon" style="color: var(--accent-secondary); width: 28px; height: 28px;" aria-hidden="true"><use href="#icon-trophy"></use></svg>
-                <span>Tournament Champions</span>
-            </h2>
-            <p style="color: var(--text-muted); font-size: 0.95rem; margin: 0;">Celebrating division champions and finalists</p>
-        </div>
-
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem;">
-            {% for cat in completed_cats %}
-            {% set champ = cat.participants|selectattr('final_rank', 'equalto', 1)|first %}
-            {% set runner_up = cat.participants|selectattr('final_rank', 'equalto', 2)|first %}
-            <div class="podium-card winner-card" style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; border: 1px solid var(--border-color); border-top: 4px solid var(--accent-secondary); box-shadow: var(--shadow-md); text-align: center;">
-                <div style="font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--accent-primary-text); font-weight: 700; margin-bottom: 0.5rem;">{{ cat.name }}</div>
-                <div style="width: 44px; height: 44px; border-radius: 50%; background: rgba(201, 165, 92, 0.18); border: 1px solid rgba(201, 165, 92, 0.45); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 0.35rem; color: var(--accent-secondary-text);">
-                    <svg class="tp-icon" style="width: 22px; height: 22px;" aria-hidden="true"><use href="#icon-crown"></use></svg>
-                </div>
-                <div style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--accent-secondary-text); font-weight: 700;">Champion</div>
-                <div style="font-size: 1.4rem; font-weight: 800; color: var(--text-primary); margin: 0.25rem 0 0.5rem;">
-                    {{ champ.name if champ else 'TBD' }}
-                </div>
-                {% if champ and champ.manual_seed %}
-                <span class="tabular-nums" style="font-size: 0.75rem; background: rgba(201, 165, 92, 0.20); color: var(--accent-secondary-text); border: 1px solid rgba(122, 95, 30, 0.35); padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600;">Seed #{{ champ.manual_seed }}</span>
-                {% elif champ and champ.seed %}
-                <span class="tabular-nums" style="font-size: 0.75rem; background: rgba(201, 165, 92, 0.20); color: var(--accent-secondary-text); border: 1px solid rgba(122, 95, 30, 0.35); padding: 0.15rem 0.5rem; border-radius: 9999px; font-weight: 600;">Seed #{{ champ.seed }}</span>
-                {% endif %}
-
-                {% if runner_up %}
-                <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem;">
-                    <span style="color: var(--text-secondary); font-weight: 600; display: inline-flex; align-items: center; gap: 0.35rem;">
-                        <svg class="tp-icon tp-icon-sm" style="color: var(--text-muted);" aria-hidden="true"><use href="#icon-medal"></use></svg>
-                        Runner-Up
-                    </span>
-                    <span style="color: var(--text-primary); font-weight: 600;">{{ runner_up.name }}</span>
-                </div>
-                {% endif %}
-
-                <div style="margin-top: 1.25rem;">
-                    <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=cat.id) }}" class="btn btn-secondary" style="width: 100%; font-size: 0.8rem; padding: 0.4rem; border-radius: var(--radius-sm); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;">
-                        <span>View Bracket</span>
-                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-                    </a>
-                </div>
-            </div>
-            {% endfor %}
-        </div>
-    </div>
-    {% endif %}
     <!-- CATEGORIES SECTION -->
     <div class="category-section" style="margin: 2rem 0;">
-        <div class="page-header">
-            <h2 class="section-title">Categories</h2>
-            <div class="page-actions">
+        <div class="page-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+            <h2 class="section-title" style="margin: 0;">Categories</h2>
+            <div class="page-actions" style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                {% if tournament.categories %}
+                <div style="display: inline-flex; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; background: var(--bg-secondary);">
+                    <button type="button" id="btnCatViewList" onclick="setCategoriesViewMode('list')" class="btn btn-sm btn-primary" style="border-radius: 0; border: none; padding: 0.4rem 0.75rem; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.3rem;">
+                        <svg class="tp-icon tp-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
+                        <span>List</span>
+                    </button>
+                    <button type="button" id="btnCatViewCard" onclick="setCategoriesViewMode('card')" class="btn btn-sm btn-secondary" style="border-radius: 0; border: none; padding: 0.4rem 0.75rem; font-size: 0.82rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.3rem;">
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-grid"></use></svg>
+                        <span>Cards</span>
+                    </button>
+                </div>
+                {% endif %}
                 {% if current_user and current_user.role in ['admin', 'superadmin'] %}
                 <a href="{{ url_for('category.create_category', slug=tournament.url_slug) }}" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 0.4rem;">
                     <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-plus"></use></svg>
@@ -285,10 +357,106 @@
         </div>
 
         {% if tournament.categories %}
-        <div class="category-grid"
-            style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; margin-top: 1.5rem;">
+        {% set cat_statuses = tournament.categories | map(attribute='status') | list %}
+        {% set cat_formats = tournament.categories | map(attribute='format') | list %}
+        {% set has_team_formats = ('group_stage' in cat_formats) or ('team_doubles_championship' in cat_formats) %}
+        <!-- Category Filter Tabs (Status + Format/Type) -->
+        <div id="categoryFilterTabs" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1rem; padding: 0.65rem 0.85rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;">
+                <span style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0.25rem;">Status:</span>
+                <button type="button" class="btn btn-sm btn-primary cat-status-tab" data-status-filter="all" onclick="filterCategoriesByStatus('all')" style="border-radius: 9999px; padding: 0.28rem 0.75rem; font-size: 0.8rem;">All ({{ tournament.categories|length }})</button>
+                {% for st_key, st_label in [('in_progress', 'In Progress'), ('setup', 'Setup'), ('upcoming', 'Upcoming'), ('completed', 'Completed')] %}
+                {% set st_count = tournament.categories | selectattr('status', 'equalto', st_key) | list | length %}
+                {% if st_count > 0 %}
+                <button type="button" class="btn btn-sm btn-secondary cat-status-tab" data-status-filter="{{ st_key }}" onclick="filterCategoriesByStatus('{{ st_key }}')" style="border-radius: 9999px; padding: 0.28rem 0.75rem; font-size: 0.8rem;">{{ st_label }} ({{ st_count }})</button>
+                {% endif %}
+                {% endfor %}
+            </div>
+            <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;">
+                <span style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0.25rem;">Format:</span>
+                <button type="button" class="btn btn-sm btn-primary cat-format-tab" data-format-filter="all" onclick="filterCategoriesByFormat('all')" style="border-radius: 9999px; padding: 0.28rem 0.75rem; font-size: 0.8rem;">All</button>
+                {% if 'single_elimination' in cat_formats or 'doubles_elimination' in cat_formats or 'double_elimination' in cat_formats %}
+                <button type="button" class="btn btn-sm btn-secondary cat-format-tab" data-format-filter="knockout" onclick="filterCategoriesByFormat('knockout')" style="border-radius: 9999px; padding: 0.28rem 0.75rem; font-size: 0.8rem;">Knockout</button>
+                {% endif %}
+                {% if 'round_robin' in cat_formats or 'doubles_round_robin' in cat_formats %}
+                <button type="button" class="btn btn-sm btn-secondary cat-format-tab" data-format-filter="round_robin" onclick="filterCategoriesByFormat('round_robin')" style="border-radius: 9999px; padding: 0.28rem 0.75rem; font-size: 0.8rem;">Round Robin</button>
+                {% endif %}
+                {% if 'group_stage' in cat_formats %}
+                <button type="button" class="btn btn-sm btn-secondary cat-format-tab" data-format-filter="group_stage" onclick="filterCategoriesByFormat('group_stage')" style="border-radius: 9999px; padding: 0.28rem 0.75rem; font-size: 0.8rem;">Group Stage</button>
+                {% endif %}
+                {% if has_team_formats %}
+                <button type="button" class="btn btn-sm btn-secondary cat-format-tab" data-format-filter="doubles_team" onclick="filterCategoriesByFormat('doubles_team')" style="border-radius: 9999px; padding: 0.28rem 0.75rem; font-size: 0.8rem;">Team</button>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- LIST VIEW (Default) -->
+        <div id="categoriesListView" class="table-container" style="margin-top: 1rem; overflow-x: auto; border: 1px solid var(--border-color); border-radius: var(--radius-lg); background: var(--bg-card);">
+            <table class="standings-table" style="width: 100%; border-collapse: collapse;">
+                <thead>
+                    <tr>
+                        <th style="text-align: left;">Division</th>
+                        <th style="text-align: center;">Status</th>
+                        <th style="text-align: center;">Participants</th>
+                        <th style="text-align: center;">Matches</th>
+                        <th style="min-width: 140px;">Progress</th>
+                        <th style="text-align: right;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for category in tournament.categories %}
+                    {% set completed_matches = category.matches|selectattr('status', 'equalto', 'completed')|list|length %}
+                    {% set total_matches = category.matches|length %}
+                    {% set progress = (completed_matches / total_matches * 100)|int if total_matches > 0 else 0 %}
+                    {% set fmt_group = 'knockout' if category.format in ['single_elimination', 'doubles_elimination', 'double_elimination'] else ('round_robin' if category.format in ['round_robin', 'doubles_round_robin'] else ('group_stage' if category.format == 'group_stage' else 'other')) %}
+                    {% set is_dt = '1' if category.format in ['group_stage', 'team_doubles_championship'] else '0' %}
+                    <tr class="category-list-row" data-status="{{ category.status }}" data-format-group="{{ fmt_group }}" data-is-doubles-team="{{ is_dt }}">
+                        <td>
+                            <div style="font-weight: 600; color: var(--text-primary);">{{ category.name }}</div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted);">
+                                {% if category.format_status == 'NOT_DECIDED' or not category.format %}
+                                    To Be Announced (TBA)
+                                {% else %}
+                                    {{ formats[category.format].name if category.format in formats else category.format }}
+                                {% endif %}
+                            </div>
+                        </td>
+                        <td style="text-align: center;">
+                            <span class="status-badge status-{{ category.status }}" style="padding: 0.2rem 0.65rem; border-radius: 6px; font-size: 0.75rem; font-weight: 600;">
+                                {{ category.status.replace('_', ' ').title() }}
+                            </span>
+                        </td>
+                        <td class="tabular-nums" style="text-align: center; font-weight: 600;">{{ category.participants|length }}</td>
+                        <td class="tabular-nums" style="text-align: center; font-weight: 600;">{{ completed_matches }}/{{ total_matches }}</td>
+                        <td class="tabular-nums">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <div style="flex: 1; height: 7px; background: var(--bg-secondary); border-radius: 10px; overflow: hidden;">
+                                    <div style="width: {{ progress }}%; height: 100%; background: var(--accent-primary);"></div>
+                                </div>
+                                <span style="font-size: 0.78rem; font-weight: 600; min-width: 34px; text-align: right;">{{ progress }}%</span>
+                            </div>
+                        </td>
+                        <td style="text-align: right; white-space: nowrap;">
+                            <div style="display: inline-flex; align-items: center; gap: 0.55rem;">
+                                <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-primary btn-small" style="text-decoration: none; padding: 0.4rem 0.85rem; font-size: 0.8rem;">View Bracket</a>
+                                {% if current_user and current_user.role in ['admin', 'superadmin'] %}
+                                <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" style="text-decoration: none; padding: 0.4rem 0.85rem; font-size: 0.8rem;">Manage</a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- CARD VIEW -->
+        <div id="categoriesCardView" class="category-grid"
+            style="display: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 1.25rem; margin-top: 1.25rem;">
             {% for category in tournament.categories %}
-            <div class="category-card"
+            {% set fmt_group = 'knockout' if category.format in ['single_elimination', 'doubles_elimination', 'double_elimination'] else ('round_robin' if category.format in ['round_robin', 'doubles_round_robin'] else ('group_stage' if category.format == 'group_stage' else 'other')) %}
+            {% set is_dt = '1' if category.format in ['group_stage', 'team_doubles_championship'] else '0' %}
+            <div class="category-card" data-status="{{ category.status }}" data-format-group="{{ fmt_group }}" data-is-doubles-team="{{ is_dt }}"
                 style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.5rem; border: 1px solid var(--border-color); transition: transform 0.2s, box-shadow 0.2s;">
                 <!-- Category Header -->
                 <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
@@ -385,6 +553,91 @@
             </div>
             {% endfor %}
         </div>
+        <div id="categoriesEmptyFilterMsg" style="display: none; margin-top: 1rem; padding: 1.5rem; text-align: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); color: var(--text-muted);">
+            No categories match the selected filters.
+        </div>
+        <script>
+            let activeCatStatusFilter = 'all';
+            let activeCatFormatFilter = 'all';
+
+            function setCategoriesViewMode(mode) {
+                const listEl = document.getElementById('categoriesListView');
+                const cardEl = document.getElementById('categoriesCardView');
+                const btnList = document.getElementById('btnCatViewList');
+                const btnCard = document.getElementById('btnCatViewCard');
+                if (!listEl || !cardEl) return;
+
+                const isCard = mode === 'card';
+                listEl.style.display = isCard ? 'none' : 'block';
+                cardEl.style.display = isCard ? 'grid' : 'none';
+                if (btnList) {
+                    btnList.classList.toggle('btn-primary', !isCard);
+                    btnList.classList.toggle('btn-secondary', isCard);
+                }
+                if (btnCard) {
+                    btnCard.classList.toggle('btn-primary', isCard);
+                    btnCard.classList.toggle('btn-secondary', !isCard);
+                }
+                try {
+                    localStorage.setItem('tourneypro_categories_view', isCard ? 'card' : 'list');
+                } catch (e) {}
+            }
+
+            function applyCategoryFilters() {
+                let visibleCount = 0;
+                document.querySelectorAll('.category-list-row, .category-card').forEach(el => {
+                    const statusMatch = activeCatStatusFilter === 'all' || el.dataset.status === activeCatStatusFilter;
+                    let formatMatch = true;
+                    if (activeCatFormatFilter === 'doubles_team') {
+                        formatMatch = el.dataset.isDoublesTeam === '1';
+                    } else if (activeCatFormatFilter !== 'all') {
+                        formatMatch = el.dataset.formatGroup === activeCatFormatFilter;
+                    }
+                    const show = statusMatch && formatMatch;
+                    el.style.display = show ? '' : 'none';
+                    if (show && el.classList.contains('category-list-row')) visibleCount++;
+                });
+                const emptyMsg = document.getElementById('categoriesEmptyFilterMsg');
+                if (emptyMsg) emptyMsg.style.display = visibleCount === 0 ? 'block' : 'none';
+            }
+
+            function filterCategoriesByStatus(status) {
+                activeCatStatusFilter = status;
+                document.querySelectorAll('.cat-status-tab').forEach(btn => {
+                    const active = btn.dataset.statusFilter === status;
+                    btn.classList.toggle('btn-primary', active);
+                    btn.classList.toggle('btn-secondary', !active);
+                });
+                applyCategoryFilters();
+            }
+
+            function filterCategoriesByFormat(fmt) {
+                activeCatFormatFilter = fmt;
+                document.querySelectorAll('.cat-format-tab').forEach(btn => {
+                    const active = btn.dataset.formatFilter === fmt;
+                    btn.classList.toggle('btn-primary', active);
+                    btn.classList.toggle('btn-secondary', !active);
+                });
+                applyCategoryFilters();
+            }
+
+            window.reapplyTournamentViewState = function() {
+                let savedMode = 'list';
+                try {
+                    const stored = localStorage.getItem('tourneypro_categories_view');
+                    if (stored === 'card' || stored === 'list') savedMode = stored;
+                } catch (e) {}
+                setCategoriesViewMode(savedMode);
+                applyCategoryFilters();
+                if (typeof window.activeTournamentTab === 'string' && typeof switchTournamentTab === 'function') {
+                    switchTournamentTab(window.activeTournamentTab);
+                }
+            };
+
+            document.addEventListener('DOMContentLoaded', function() {
+                window.reapplyTournamentViewState();
+            });
+        </script>
         {% else %}
         <div class="alert alert-info" style="margin-top: 1rem;">
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-alert"></use></svg>
@@ -397,18 +650,21 @@
         {% endif %}
     </div>
 
-    <!-- OVERALL LEADERBOARD -->
+    </div><!-- /#tabPanelOverview -->
+
+    <!-- RESULTS TAB (Tournament Standings) -->
+    <div id="tabPanelResults" class="tournament-tab-panel" style="display: none; margin: 1.5rem 0 2.5rem;">
     {% set completed_categories_exist = tournament.categories|selectattr('status', 'equalto', 'completed')|list|length > 0 %}
     {% if completed_categories_exist %}
-    <div class="overall-leaderboard" style="margin: 2rem 0;">
+    <div class="overall-leaderboard" style="margin: 0;">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
             <h2 class="section-title" style="margin: 0; display: inline-flex; align-items: center; gap: 0.5rem;">
                 <svg class="tp-icon" style="color: var(--accent-secondary);" aria-hidden="true"><use href="#icon-trophy"></use></svg>
                 <span>Tournament Standings</span>
             </h2>
-            <div style="min-width: 250px;">
+            <div class="results-header-controls" style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
                 <select id="categoryFilter" onchange="filterLeaderboard()" class="form-input"
-                    style="padding: 0.625rem 1rem; font-size: 1rem; cursor: pointer;">
+                    style="width: auto; min-width: 190px; max-width: 280px; height: 38px; padding: 0 2rem 0 0.85rem; font-size: 0.88rem; border-radius: 8px; cursor: pointer;">
                     <option value="all">All Divisions</option>
                     {% for cat in tournament.categories %}
                     {% if cat.status == 'completed' %}
@@ -416,29 +672,49 @@
                     {% endif %}
                     {% endfor %}
                 </select>
+                {% if can_user_export_pdfs(current_user, tournament) %}
+                <a id="btnExportResults"
+                   href="{{ url_for('export.export_results_pdf', slug=tournament.url_slug) }}"
+                   data-base-href="{{ url_for('export.export_results_pdf', slug=tournament.url_slug) }}"
+                   data-turbo="false"
+                   class="btn btn-secondary"
+                   style="height: 38px; padding: 0 0.95rem; font-size: 0.88rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none; white-space: nowrap;"
+                   title="Export Tournament Results PDF">
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-file-text"></use></svg>
+                    <span>Export Results</span>
+                </a>
+                {% endif %}
             </div>
         </div>
 
-        <div style="display: flex; gap: 1.5rem; overflow-x: auto; padding-bottom: 1rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 1.25rem;">
             {% for category in tournament.categories %}
             {% if category.status == 'completed' %}
             
             <div data-category="{{ category.id }}" class="category-leaderboard-card"
-                style="min-width: 250px; background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); overflow: hidden;">
-                <div style="background: var(--gradient-court); border-bottom: 2px solid var(--accent-secondary); padding: 1rem; text-align: center;">
-                    <h3 style="margin: 0; color: #FDFBF6; font-family: var(--font-display); font-size: 1.25rem; font-weight: 600;">{{ category.name }}</h3>
+                style="display: flex; flex-direction: column; background: var(--bg-card); border-radius: var(--radius-lg); border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); overflow: hidden;">
+                <div style="background: var(--gradient-court); border-bottom: 2px solid var(--accent-secondary); padding: 1rem 1.15rem; text-align: center;">
+                    <h3 style="margin: 0; color: #FDFBF6; font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; line-height: 1.3;">{{ category.name }}</h3>
+                    <div style="margin-top: 0.25rem; font-size: 0.78rem; color: rgba(253, 251, 246, 0.82);">
+                        {{ formats[category.format].name if category.format in formats else (category.format or 'Division') }}
+                    </div>
                 </div>
 
-                <div style="padding: 0;">
+                <div style="padding: 0; flex: 1; display: flex; flex-direction: column;">
                     {% set winner = category.participants | selectattr('final_rank', 'equalto', 1) | first %}
                     {% if winner %}
                     <div style="border-bottom: 1px solid var(--border-color);">
-                        <div style="padding: 0.75rem 1rem; background: rgba(201, 165, 92, 0.16); border-left: 3px solid #C9A55C;">
-                            <div style="font-weight: 700; font-size: 0.82rem; color: var(--accent-secondary-text); margin-bottom: 0.25rem; display: inline-flex; align-items: center; gap: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">
-                                <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-crown"></use></svg>
-                                <span>Champion</span>
+                        <div style="padding: 0.85rem 1.1rem; background: rgba(201, 165, 92, 0.14); border-left: 3px solid #C9A55C;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                                <span style="font-weight: 700; font-size: 0.78rem; color: var(--accent-secondary-text); display: inline-flex; align-items: center; gap: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-crown"></use></svg>
+                                    <span>Champion</span>
+                                </span>
+                                {% if winner.manual_seed or winner.seed %}
+                                <span class="tabular-nums" style="font-size: 0.72rem; background: rgba(201, 165, 92, 0.22); color: var(--accent-secondary-text); border: 1px solid rgba(122, 95, 30, 0.3); padding: 0.1rem 0.45rem; border-radius: 9999px; font-weight: 600;">Seed #{{ winner.manual_seed or winner.seed }}</span>
+                                {% endif %}
                             </div>
-                            <div style="color: var(--text-primary); font-weight: 600;">{{ winner.name }}</div>
+                            <div style="color: var(--text-primary); font-weight: 700; font-size: 1.05rem;">{{ winner.name }}</div>
                         </div>
                     </div>
                     {% endif %}
@@ -446,8 +722,8 @@
                     {% set runner_up = category.participants | selectattr('final_rank', 'equalto', 2) | first %}
                     {% if runner_up %}
                     <div style="border-bottom: 1px solid var(--border-color);">
-                        <div style="padding: 0.75rem 1rem; background: rgba(85, 105, 94, 0.10); border-left: 3px solid #55695E;">
-                            <div style="font-weight: 700; font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.25rem; display: inline-flex; align-items: center; gap: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                        <div style="padding: 0.75rem 1.1rem; background: rgba(85, 105, 94, 0.08); border-left: 3px solid #55695E;">
+                            <div style="font-weight: 700; font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 0.2rem; display: inline-flex; align-items: center; gap: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">
                                 <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-medal"></use></svg>
                                 <span>Runner-Up</span>
                             </div>
@@ -460,16 +736,23 @@
                     {% set sf2 = category.participants | selectattr('final_rank', 'equalto', 4) | list %}
                     {% set sf_combined = sf1 + sf2 %}
                     {% if sf_combined %}
-                    <div style="padding: 0.75rem 1rem; background: rgba(181, 89, 58, 0.10); border-left: 3px solid #B5593A;">
-                        <div style="font-weight: 700; font-size: 0.82rem; color: var(--accent-tertiary-text); margin-bottom: 0.5rem; display: inline-flex; align-items: center; gap: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">
+                    <div style="padding: 0.75rem 1.1rem; background: rgba(181, 89, 58, 0.08); border-left: 3px solid #B5593A; border-bottom: 1px solid var(--border-color);">
+                        <div style="font-weight: 700; font-size: 0.78rem; color: var(--accent-tertiary-text); margin-bottom: 0.35rem; display: inline-flex; align-items: center; gap: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">
                             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-award"></use></svg>
                             <span>Semi-Finalists</span>
                         </div>
                         {% for sf in sf_combined[:2] %}
-                        <div style="color: var(--text-primary); font-weight: 500; padding: 0.25rem 0;">{{ sf.name }}</div>
+                        <div style="color: var(--text-primary); font-weight: 500; padding: 0.15rem 0;">{{ sf.name }}</div>
                         {% endfor %}
                     </div>
                     {% endif %}
+
+                    <div style="margin-top: auto; padding: 0.85rem 1.1rem; background: var(--bg-secondary);">
+                        <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" style="width: 100%; font-size: 0.82rem; padding: 0.45rem; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;">
+                            <span>View Bracket</span>
+                            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+                        </a>
+                    </div>
                 </div>
             </div>
             {% endif %}
@@ -484,15 +767,25 @@
 
             cards.forEach(card => {
                 if (filter === 'all' || card.dataset.category === filter) {
-                    card.style.display = 'block';
+                    card.style.display = 'flex';
                 } else {
                     card.style.display = 'none';
                 }
             });
+            const exportBtn = document.getElementById('btnExportResults');
+            if (exportBtn && exportBtn.dataset.baseHref) {
+                exportBtn.href = filter === 'all'
+                    ? exportBtn.dataset.baseHref
+                    : exportBtn.dataset.baseHref + '?category_id=' + encodeURIComponent(filter);
+            }
         }
     </script>
+    {% else %}
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 2rem; text-align: center; color: var(--text-secondary);">
+        No completed divisions yet. Results will appear here once a division finishes.
+    </div>
     {% endif %}
-    </div><!-- /#tabPanelOverview -->
+    </div><!-- /#tabPanelResults -->
 
     <!-- TAB 2: SEARCH THE PLAYER (Scheduled / Upcoming Matches Only) -->
     <div id="tabPanelSearchPlayer" class="tournament-tab-panel" style="display: none; margin: 1.5rem 0 2.5rem;">
@@ -789,6 +1082,91 @@
             </div>
             {% endif %}
         </div>
+        <div id="categoriesEmptyFilterMsg" style="display: none; margin-top: 1rem; padding: 1.5rem; text-align: center; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); color: var(--text-muted);">
+            No categories match the selected filters.
+        </div>
+        <script>
+            let activeCatStatusFilter = 'all';
+            let activeCatFormatFilter = 'all';
+
+            function setCategoriesViewMode(mode) {
+                const listEl = document.getElementById('categoriesListView');
+                const cardEl = document.getElementById('categoriesCardView');
+                const btnList = document.getElementById('btnCatViewList');
+                const btnCard = document.getElementById('btnCatViewCard');
+                if (!listEl || !cardEl) return;
+
+                const isCard = mode === 'card';
+                listEl.style.display = isCard ? 'none' : 'block';
+                cardEl.style.display = isCard ? 'grid' : 'none';
+                if (btnList) {
+                    btnList.classList.toggle('btn-primary', !isCard);
+                    btnList.classList.toggle('btn-secondary', isCard);
+                }
+                if (btnCard) {
+                    btnCard.classList.toggle('btn-primary', isCard);
+                    btnCard.classList.toggle('btn-secondary', !isCard);
+                }
+                try {
+                    localStorage.setItem('tourneypro_categories_view', isCard ? 'card' : 'list');
+                } catch (e) {}
+            }
+
+            function applyCategoryFilters() {
+                let visibleCount = 0;
+                document.querySelectorAll('.category-list-row, .category-card').forEach(el => {
+                    const statusMatch = activeCatStatusFilter === 'all' || el.dataset.status === activeCatStatusFilter;
+                    let formatMatch = true;
+                    if (activeCatFormatFilter === 'doubles_team') {
+                        formatMatch = el.dataset.isDoublesTeam === '1';
+                    } else if (activeCatFormatFilter !== 'all') {
+                        formatMatch = el.dataset.formatGroup === activeCatFormatFilter;
+                    }
+                    const show = statusMatch && formatMatch;
+                    el.style.display = show ? '' : 'none';
+                    if (show && el.classList.contains('category-list-row')) visibleCount++;
+                });
+                const emptyMsg = document.getElementById('categoriesEmptyFilterMsg');
+                if (emptyMsg) emptyMsg.style.display = visibleCount === 0 ? 'block' : 'none';
+            }
+
+            function filterCategoriesByStatus(status) {
+                activeCatStatusFilter = status;
+                document.querySelectorAll('.cat-status-tab').forEach(btn => {
+                    const active = btn.dataset.statusFilter === status;
+                    btn.classList.toggle('btn-primary', active);
+                    btn.classList.toggle('btn-secondary', !active);
+                });
+                applyCategoryFilters();
+            }
+
+            function filterCategoriesByFormat(fmt) {
+                activeCatFormatFilter = fmt;
+                document.querySelectorAll('.cat-format-tab').forEach(btn => {
+                    const active = btn.dataset.formatFilter === fmt;
+                    btn.classList.toggle('btn-primary', active);
+                    btn.classList.toggle('btn-secondary', !active);
+                });
+                applyCategoryFilters();
+            }
+
+            window.reapplyTournamentViewState = function() {
+                let savedMode = 'list';
+                try {
+                    const stored = localStorage.getItem('tourneypro_categories_view');
+                    if (stored === 'card' || stored === 'list') savedMode = stored;
+                } catch (e) {}
+                setCategoriesViewMode(savedMode);
+                applyCategoryFilters();
+                if (typeof window.activeTournamentTab === 'string' && typeof switchTournamentTab === 'function') {
+                    switchTournamentTab(window.activeTournamentTab);
+                }
+            };
+
+            document.addEventListener('DOMContentLoaded', function() {
+                window.reapplyTournamentViewState();
+            });
+        </script>
         {% else %}
         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 2rem; text-align: center; color: var(--text-secondary);">
             No player performance data available yet.
@@ -800,10 +1178,14 @@
         const searchablePlayersData = {{ searchable_players | tojson }};
         let showAllPerfRows = false;
 
+        window.activeTournamentTab = 'overview';
+
         function switchTournamentTab(tabName) {
+            window.activeTournamentTab = tabName;
             const panelMap = {
                 'overview': 'tabPanelOverview',
                 'search-player': 'tabPanelSearchPlayer',
+                'results': 'tabPanelResults',
                 'performance': 'tabPanelPerformance'
             };
             Object.keys(panelMap).forEach(key => {
@@ -812,6 +1194,22 @@
             });
             document.querySelectorAll('.tournament-tab-btn').forEach(btn => {
                 const isActive = btn.dataset.tab === tabName;
+                if (btn.dataset.tab === 'results') {
+                    btn.classList.remove('btn-primary', 'btn-secondary');
+                    btn.style.background = 'transparent';
+                    btn.style.border = 'none';
+                    btn.style.boxShadow = 'none';
+                    if (isActive) {
+                        btn.style.borderBottom = '2.5px solid #9A7428';
+                        btn.style.color = '#7A5F1E';
+                        btn.style.fontWeight = '700';
+                    } else {
+                        btn.style.borderBottom = '2.5px solid #C9A55C';
+                        btn.style.color = 'var(--text-primary)';
+                        btn.style.fontWeight = '600';
+                    }
+                    return;
+                }
                 btn.classList.toggle('btn-primary', isActive);
                 btn.classList.toggle('btn-secondary', !isActive);
                 btn.style.fontWeight = isActive ? '600' : '500';
@@ -820,6 +1218,13 @@
                 window.history.replaceState(null, '', '#' + tabName);
             }
         }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            const hashTab = (window.location.hash || '').replace('#', '').toLowerCase();
+            if (['overview', 'search-player', 'results', 'performance'].includes(hashTab)) {
+                switchTournamentTab(hashTab);
+            }
+        });
 
         function escapeHtml(str) {
             return String(str || '')
