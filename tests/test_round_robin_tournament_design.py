@@ -1125,6 +1125,138 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             self.assertIn("fileDownloadToken=true", pdf_resp.headers.get("Set-Cookie", ""))
             self.assertTrue(pdf_resp.data.startswith(b"%PDF"))
 
+    def test_12_knockout_score_correction_resets_downstream_and_recomputes_ranks(self):
+        """Correcting an SF winner after Final completion resets Final and recomputes final_rank cleanly."""
+        from app.domain.models import User
+
+        admin = User(
+            username="ko_fix_admin",
+            email="ko_fix@example.com",
+            role="admin",
+            full_name="KO Fix Admin",
+            account_status="ACTIVE",
+        )
+        admin.set_password("Secret123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        t = Tournament(
+            name="KO Fix Tourn",
+            url_slug="ko-fix-tourn",
+            format="group_stage",
+            status="completed",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 2),
+            user_id=admin.id,
+        )
+        db.session.add(t)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=t.id,
+            name="U10",
+            format="group_stage",
+            scoring_format="points",
+            points_to_win=11,
+            status="completed",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        p_purv = Participant(tournament_id=t.id, category_id=cat.id, name="Purv", final_rank=3)
+        p_jaiveer = Participant(tournament_id=t.id, category_id=cat.id, name="Jaiveer", final_rank=3)
+        p_ziva = Participant(tournament_id=t.id, category_id=cat.id, name="Ziva", final_rank=2)
+        p_kabir = Participant(tournament_id=t.id, category_id=cat.id, name="Kabir", final_rank=1)
+        db.session.add_all([p_purv, p_jaiveer, p_ziva, p_kabir])
+        db.session.flush()
+
+        # SF1 initially had Purv winning over Jaiveer? No: Ziva vs Purv -> Ziva won, advancing to Final
+        sf1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            match_type="knockout",
+            bracket_type="main",
+            round=1,
+            match_number=1,
+            participant1_id=p_ziva.id,
+            participant2_id=p_jaiveer.id,
+            score1="11",
+            score2="6",
+            winner_id=p_ziva.id,
+            status="completed",
+        )
+        sf2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            match_type="knockout",
+            bracket_type="main",
+            round=1,
+            match_number=2,
+            participant1_id=p_purv.id,
+            participant2_id=p_kabir.id,
+            score1="4",
+            score2="11",
+            winner_id=p_kabir.id,
+            status="completed",
+        )
+        final_m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            match_type="knockout",
+            bracket_type="main",
+            round=2,
+            match_number=1,
+            participant1_id=p_ziva.id,
+            participant2_id=p_kabir.id,
+            score1="3",
+            score2="11",
+            winner_id=p_kabir.id,
+            status="completed",
+        )
+        db.session.add_all([sf1, sf2, final_m])
+        db.session.commit()
+
+        with self.app.test_client() as client:
+            with client.session_transaction() as sess:
+                sess["user_id"] = admin.id
+                sess["_fresh"] = True
+
+            # Correct SF1: Jaiveer beat Ziva 11-6
+            resp1 = client.post(
+                f"/tournaments/{t.url_slug}/categories/{cat.id}/match/{sf1.id}/report",
+                data={
+                    "points_p1": "6",
+                    "points_p2": "11",
+                    "winner_id": str(p_jaiveer.id),
+                    "audit_reason": "Score Entry Mistake",
+                    "audit_explanation": "Corrected semifinal winner to Jaiveer.",
+                },
+                follow_redirects=True,
+            )
+            self.assertEqual(resp1.status_code, 200)
+            db.session.refresh(final_m)
+            self.assertEqual(final_m.participant1_id, p_jaiveer.id)
+            self.assertEqual(final_m.status, "pending")
+            self.assertIsNone(final_m.winner_id)
+
+            # Re-enter Final: Kabir beats Jaiveer 11-5
+            resp2 = client.post(
+                f"/tournaments/{t.url_slug}/categories/{cat.id}/match/{final_m.id}/report",
+                data={
+                    "points_p1": "5",
+                    "points_p2": "11",
+                    "winner_id": str(p_kabir.id),
+                },
+                follow_redirects=True,
+            )
+            self.assertEqual(resp2.status_code, 200)
+            for p in (p_kabir, p_jaiveer, p_ziva, p_purv):
+                db.session.refresh(p)
+            self.assertEqual(p_kabir.final_rank, 1)
+            self.assertEqual(p_jaiveer.final_rank, 2)
+            self.assertEqual(p_ziva.final_rank, 3)
+            self.assertEqual(p_purv.final_rank, 3)
+
 
 if __name__ == "__main__":
     unittest.main()
