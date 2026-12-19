@@ -648,6 +648,10 @@
                         if (typeof window.reapplyActiveGroupView === 'function') {
                             window.reapplyActiveGroupView();
                         }
+                        // Re-evaluate tournament category view/filters and active tab after live update
+                        if (typeof window.reapplyTournamentViewState === 'function') {
+                            window.reapplyTournamentViewState();
+                        }
                         // Re-render bracket connectors if bracket rounds were updated or connectors missing
                         if (typeof window.renderBracketConnectors === 'function') {
                             window.renderBracketConnectors();

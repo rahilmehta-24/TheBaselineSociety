@@ -1067,6 +1067,11 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             results_section = html.split('id="tabPanelResults"', 1)[1].split("<!-- /#tabPanelResults -->", 1)[0]
             self.assertIn("Tournament Standings", results_section)
             self.assertIn("Winner Player", results_section)
+            self.assertIn('id="categoriesListView"', html)
+            self.assertIn('id="categoriesCardView"', html)
+            self.assertIn('id="btnCatViewList"', html)
+            self.assertIn('id="btnCatViewCard"', html)
+            self.assertIn('id="categoryFilterTabs"', html)
 
 
 if __name__ == "__main__":
