@@ -244,7 +244,7 @@ class GroupStageStandingsMixin:
         standings = []
         for rank_idx, s in enumerate(final_ordered, start=1):
             p = s["participant"]
-            p._matches_played = (p.group_wins or 0) + (p.group_losses or 0)
+            p._matches_played = s.get("played", (p.group_wins or 0) + (p.group_losses or 0))
             p._group_size = group_size
             p._group_rank = rank_idx
             p._group_name = group_label
