@@ -209,7 +209,7 @@
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-search"></use></svg>
             <span>Search the Player</span>
         </button>
-        <button type="button" class="btn btn-sm btn-secondary tournament-tab-btn" data-tab="results" onclick="switchTournamentTab('results')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.4rem;">
+        <button type="button" id="btnTournamentResultsTab" class="btn btn-sm tournament-tab-btn" data-tab="results" onclick="switchTournamentTab('results')" style="border-radius: 0; white-space: nowrap; padding: 0.45rem 0.65rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem; background: transparent; color: var(--text-primary); border: none; border-bottom: 2.5px solid #C9A55C; box-shadow: none;">
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trophy"></use></svg>
             <span>Results</span>
         </button>
@@ -552,25 +552,23 @@
                 <svg class="tp-icon" style="color: var(--accent-secondary);" aria-hidden="true"><use href="#icon-trophy"></use></svg>
                 <span>Tournament Standings</span>
             </h2>
-            <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
-                <div style="min-width: 220px;">
-                    <select id="categoryFilter" onchange="filterLeaderboard()" class="form-input"
-                        style="padding: 0.55rem 0.9rem; font-size: 0.95rem; cursor: pointer;">
-                        <option value="all">All Divisions</option>
-                        {% for cat in tournament.categories %}
-                        {% if cat.status == 'completed' %}
-                        <option value="{{ cat.id }}">{{ cat.name }}</option>
-                        {% endif %}
-                        {% endfor %}
-                    </select>
-                </div>
+            <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+                <select id="categoryFilter" onchange="filterLeaderboard()" class="form-input"
+                    style="width: auto; min-width: 190px; max-width: 280px; height: 38px; padding: 0 2rem 0 0.85rem; font-size: 0.88rem; border-radius: 8px; cursor: pointer;">
+                    <option value="all">All Divisions</option>
+                    {% for cat in tournament.categories %}
+                    {% if cat.status == 'completed' %}
+                    <option value="{{ cat.id }}">{{ cat.name }}</option>
+                    {% endif %}
+                    {% endfor %}
+                </select>
                 {% if can_user_export_pdfs(current_user, tournament) %}
                 <a id="btnExportResults"
                    href="{{ url_for('export.export_results_pdf', slug=tournament.url_slug) }}"
                    data-base-href="{{ url_for('export.export_results_pdf', slug=tournament.url_slug) }}"
                    data-turbo="false"
                    class="btn btn-secondary"
-                   style="padding: 0.5rem 0.95rem; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none;"
+                   style="height: 38px; padding: 0 0.95rem; font-size: 0.88rem; border-radius: 8px; display: inline-flex; align-items: center; gap: 0.4rem; text-decoration: none; white-space: nowrap;"
                    title="Export Tournament Results PDF">
                     <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-file-text"></use></svg>
                     <span>Export Results</span>
@@ -1086,6 +1084,22 @@
             });
             document.querySelectorAll('.tournament-tab-btn').forEach(btn => {
                 const isActive = btn.dataset.tab === tabName;
+                if (btn.dataset.tab === 'results') {
+                    btn.classList.remove('btn-primary', 'btn-secondary');
+                    btn.style.background = 'transparent';
+                    btn.style.border = 'none';
+                    btn.style.boxShadow = 'none';
+                    if (isActive) {
+                        btn.style.borderBottom = '2.5px solid #9A7428';
+                        btn.style.color = '#7A5F1E';
+                        btn.style.fontWeight = '700';
+                    } else {
+                        btn.style.borderBottom = '2.5px solid #C9A55C';
+                        btn.style.color = 'var(--text-primary)';
+                        btn.style.fontWeight = '600';
+                    }
+                    return;
+                }
                 btn.classList.toggle('btn-primary', isActive);
                 btn.classList.toggle('btn-secondary', !isActive);
                 btn.style.fontWeight = isActive ? '600' : '500';
