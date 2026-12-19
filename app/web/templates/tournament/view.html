@@ -199,6 +199,116 @@
     {% endif %}
 
 
+    <style>
+        @media (max-width: 640px) {
+            .category-nav-tabs {
+                gap: 0.45rem !important;
+            }
+            .category-nav-tabs .tournament-tab-btn {
+                padding: 0.4rem 0.75rem !important;
+                font-size: 0.8rem !important;
+                min-height: 36px;
+            }
+            .results-header-controls {
+                width: 100%;
+            }
+            .results-header-controls #categoryFilter {
+                flex: 1 1 160px;
+                min-width: 0 !important;
+                max-width: none !important;
+                width: 100% !important;
+            }
+            .results-header-controls #btnExportResults {
+                flex: 0 0 auto;
+            }
+            #categoriesListView {
+                overflow-x: hidden !important;
+            }
+            #categoriesListView table,
+            #categoriesListView tbody {
+                display: block !important;
+                width: 100% !important;
+                min-width: 0 !important;
+                margin-bottom: 0 !important;
+            }
+            #categoriesListView td:first-child {
+                position: static !important;
+                box-shadow: none !important;
+                background: transparent !important;
+            }
+            #categoriesListView thead {
+                display: none;
+            }
+            #categoriesListView tr.category-list-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.45rem 0.85rem;
+                padding: 0.85rem;
+                border-bottom: 1px solid var(--border-color);
+            }
+            #categoriesListView tr.category-list-row:last-child {
+                border-bottom: none;
+            }
+            #categoriesListView td {
+                border: none !important;
+                padding: 0 !important;
+                font-size: 0.82rem !important;
+            }
+            #categoriesListView td:nth-child(1) {
+                flex: 1 1 100%;
+                min-width: 0;
+                text-align: left !important;
+            }
+            #categoriesListView td:nth-child(2) {
+                flex: 0 0 auto;
+                margin-left: 0;
+                text-align: left !important;
+            }
+            #categoriesListView td:nth-child(3)::before {
+                content: "Players: ";
+                color: var(--text-muted);
+                font-weight: 500;
+            }
+            #categoriesListView td:nth-child(4)::before {
+                content: "Matches: ";
+                color: var(--text-muted);
+                font-weight: 500;
+            }
+            #categoriesListView td:nth-child(3),
+            #categoriesListView td:nth-child(4) {
+                flex: 0 0 auto;
+                text-align: left !important;
+            }
+            #categoriesListView td:nth-child(5) {
+                flex: 1 1 100%;
+            }
+            #categoriesListView td:nth-child(6) {
+                flex: 1 1 100%;
+                text-align: left !important;
+                white-space: normal !important;
+                margin-top: 0.25rem;
+            }
+            #categoriesListView td:nth-child(6) > div {
+                display: flex !important;
+                width: 100%;
+                gap: 0.65rem !important;
+            }
+            #categoriesListView td:nth-child(6) a {
+                flex: 1 1 0;
+                min-width: 0;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                text-align: center;
+            }
+            #categoryFilterTabs {
+                padding: 0.55rem 0.65rem !important;
+                gap: 0.55rem !important;
+            }
+        }
+    </style>
+
     <!-- Tournament View Tab Bar -->
     <div class="category-nav-tabs" style="margin-bottom: 2rem; border-bottom: 1px solid var(--border-color); display: flex; flex-wrap: wrap; gap: 0.65rem; padding-bottom: 0.85rem;">
         <button type="button" class="btn btn-sm btn-primary tournament-tab-btn" data-tab="overview" onclick="switchTournamentTab('overview')" style="border-radius: 9999px; white-space: nowrap; padding: 0.45rem 1.05rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
@@ -327,10 +437,10 @@
                             </div>
                         </td>
                         <td style="text-align: right; white-space: nowrap;">
-                            <div style="display: inline-flex; gap: 0.4rem;">
-                                <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-primary btn-small" style="text-decoration: none; padding: 0.35rem 0.75rem; font-size: 0.8rem;">View Bracket</a>
+                            <div style="display: inline-flex; align-items: center; gap: 0.55rem;">
+                                <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-primary btn-small" style="text-decoration: none; padding: 0.4rem 0.85rem; font-size: 0.8rem;">View Bracket</a>
                                 {% if current_user and current_user.role in ['admin', 'superadmin'] %}
-                                <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" style="text-decoration: none; padding: 0.35rem 0.75rem; font-size: 0.8rem;">Manage</a>
+                                <a href="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary btn-small" style="text-decoration: none; padding: 0.4rem 0.85rem; font-size: 0.8rem;">Manage</a>
                                 {% endif %}
                             </div>
                         </td>
@@ -342,7 +452,7 @@
 
         <!-- CARD VIEW -->
         <div id="categoriesCardView" class="category-grid"
-            style="display: none; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; margin-top: 1.25rem;">
+            style="display: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 1.25rem; margin-top: 1.25rem;">
             {% for category in tournament.categories %}
             {% set fmt_group = 'knockout' if category.format in ['single_elimination', 'doubles_elimination', 'double_elimination'] else ('round_robin' if category.format in ['round_robin', 'doubles_round_robin'] else ('group_stage' if category.format == 'group_stage' else 'other')) %}
             {% set is_dt = '1' if category.format in ['group_stage', 'team_doubles_championship'] else '0' %}
@@ -552,7 +662,7 @@
                 <svg class="tp-icon" style="color: var(--accent-secondary);" aria-hidden="true"><use href="#icon-trophy"></use></svg>
                 <span>Tournament Standings</span>
             </h2>
-            <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
+            <div class="results-header-controls" style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
                 <select id="categoryFilter" onchange="filterLeaderboard()" class="form-input"
                     style="width: auto; min-width: 190px; max-width: 280px; height: 38px; padding: 0 2rem 0 0.85rem; font-size: 0.88rem; border-radius: 8px; cursor: pointer;">
                     <option value="all">All Divisions</option>
@@ -577,7 +687,7 @@
             </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem;">
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 1.25rem;">
             {% for category in tournament.categories %}
             {% if category.status == 'completed' %}
             
