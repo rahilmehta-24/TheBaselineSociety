@@ -412,3 +412,98 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         # 4. _collect_draft_pool returns teams in deterministic ascending ID order
         _, _, collected_teams, _ = _collect_draft_pool(cat)
         self.assertEqual([tm.id for tm in collected_teams], sorted(tm.id for tm in teams))
+
+    def test_12_tdc_rubber_points_modal_and_tie_progress(self):
+        import json
+
+        t, cat = self._setup_category("tdc-t12", num_a=2, num_b=2, num_c=2)
+        cat.stage_scoring_config = json.dumps(
+            {
+                "group": {"target": 15, "margin": 1, "cap": 15},
+                "semifinal": {"target": 15, "margin": 1, "cap": 15},
+                "final": {"target": 21, "margin": 1, "cap": 21},
+            }
+        )
+        db.session.commit()
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        grp = Group.query.filter_by(category_id=cat.id).first()
+        cat.status = "in_progress"
+        fixture = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            participant1_id=teams[0].id,
+            participant2_id=teams[1].id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+            match_stage="group",
+            status="in_progress",
+        )
+        db.session.add(fixture)
+        db.session.flush()
+        rubber = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            parent_match_id=fixture.id,
+            round=1,
+            match_number=1,
+            rubber_number=1,
+            rubber_type="doubles_1",
+            participant1_id=teams[0].id,
+            participant2_id=teams[1].id,
+            match_type="group_stage",
+            match_stage="group",
+            scoring_format="points",
+            points_to_win=15,
+            status="pending",
+        )
+        db.session.add(rubber)
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        # 1. Category view opens Points modal ('points', 1, null, 15, ..., 'standard'), not 'rubber'
+        resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}?tab=lineups")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("'points', 1, null, 15,", html)
+        self.assertIn("Target: 15 pts (win by +1, cap 15)", html)
+
+        # 2. Inline tie progress accepts 14 - 15 points and completes rubber
+        prog_resp = client.post(
+            f"/t/{t.url_slug}/categories/{cat.id}/ties/{fixture.id}/save-score-progress",
+            json={"rubbers": [{"rubber_id": rubber.id, "score1": "14", "score2": "15"}]},
+        )
+        self.assertEqual(prog_resp.status_code, 200, prog_resp.get_data(as_text=True))
+        self.assertTrue(prog_resp.get_json()["success"])
+        updated_rubber = db.session.get(Match, rubber.id)
+        self.assertEqual(updated_rubber.status, "completed")
+        self.assertEqual(updated_rubber.score1, "14")
+        self.assertEqual(updated_rubber.score2, "15")
+        self.assertEqual(updated_rubber.winner_id, teams[1].id)
+
+        # 3. Modal report endpoint also accepts points format for TDC child rubber
+        rep_resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/match/{rubber.id}/report",
+            data={
+                "status": "completed",
+                "scoring_format": "points",
+                "points_to_win": "15",
+                "points_p1": "15",
+                "points_p2": "12",
+                "winner_id": str(teams[0].id),
+                "audit_reason": "Score Entry Mistake",
+                "audit_explanation": "Verified score sheet",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(rep_resp.status_code, 200)
+        updated_rubber = db.session.get(Match, rubber.id)
+        self.assertEqual(updated_rubber.score1, "15")
+        self.assertEqual(updated_rubber.score2, "12")
+        self.assertEqual(updated_rubber.winner_id, teams[0].id)

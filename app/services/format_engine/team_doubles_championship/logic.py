@@ -370,3 +370,49 @@ class TeamDoublesChampionshipFormat(TournamentFormat):
     @classmethod
     def generate(cls, category, participants):
         return GroupStageFormat.generate(category, participants)
+
+    @classmethod
+    def advance_match(cls, match, category, winner_id=None):
+        """Update parent tie rubber wins/status and advance knockout rounds when decided."""
+        if match.parent_match_id:
+            parent = db.session.get(Match, match.parent_match_id)
+            if not parent:
+                return
+            rubbers = list(parent.sub_matches or [])
+            p1_wins = sum(
+                1
+                for r in rubbers
+                if r.status == "completed" and r.winner_id == parent.participant1_id
+            )
+            p2_wins = sum(
+                1
+                for r in rubbers
+                if r.status == "completed" and r.winner_id == parent.participant2_id
+            )
+            parent.score1 = str(p1_wins)
+            parent.score2 = str(p2_wins)
+
+            majority = (len(rubbers) // 2) + 1 if rubbers else 1
+            all_done = bool(rubbers) and all(r.status == "completed" for r in rubbers)
+            if p1_wins >= majority or p2_wins >= majority or (all_done and p1_wins != p2_wins):
+                parent.status = "completed"
+                parent.winner_id = (
+                    parent.participant1_id if p1_wins > p2_wins else parent.participant2_id
+                )
+                parent.completed_at = datetime.now(timezone.utc)
+                if parent.match_type == "knockout":
+                    from app.services.format_engine.single_elimination.logic import (
+                        SingleEliminationFormat,
+                    )
+
+                    SingleEliminationFormat.advance_match(parent, category, parent.winner_id)
+            elif parent.status != "completed":
+                parent.status = "in_progress"
+                parent.winner_id = None
+                parent.completed_at = None
+        elif match.match_type == "knockout":
+            from app.services.format_engine.single_elimination.logic import (
+                SingleEliminationFormat,
+            )
+
+            SingleEliminationFormat.advance_match(match, category, winner_id or match.winner_id)
