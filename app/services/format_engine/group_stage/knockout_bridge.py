@@ -156,8 +156,11 @@ class GroupStageKnockoutMixin:
         num_groups = len(preview["groups"])
         qual_per_grp = category.qualifiers_per_group or 2
 
-        # Deterministic Cross-Pairing for standard groups without lucky losers
-        if not is_team_event and not category.allow_lucky_losers and slots_to_fill == 0:
+        # Deterministic Cross-Pairing for 2-group Top-2 (A1 vs B2, B1 vs A2) and standard groups without lucky losers
+        if slots_to_fill == 0 and (
+            (num_groups == 2 and qual_per_grp in (1, 2))
+            or (not is_team_event and not category.allow_lucky_losers)
+        ):
             if num_groups == 2 and qual_per_grp == 2:
                 # 2 Groups, Top 2: Semifinals A1 vs B2, B1 vs A2 -> Final
                 gA_standings = cls.calculate_group_standings(preview["groups"][0].id)
@@ -181,8 +184,8 @@ class GroupStageKnockoutMixin:
                         "category_id": category.id,
                         "round": 1,
                         "match_number": 2,
-                        "participant1_id": b1.id,
-                        "participant2_id": a2.id,
+                        "participant1_id": a2.id if is_team_event else b1.id,
+                        "participant2_id": b1.id if is_team_event else a2.id,
                         "bracket_type": "main",
                         "match_type": "knockout",
                         "match_stage": "semifinal",

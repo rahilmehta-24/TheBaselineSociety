@@ -172,7 +172,12 @@ def create_category(slug):
         max_players_per_team = scoring_cfg["max_players_per_team"]
 
         # Advanced settings for group stage
-        has_group_stage = format_type in ["group_stage", "round_robin", "doubles_round_robin"]
+        has_group_stage = format_type in [
+            "group_stage",
+            "round_robin",
+            "doubles_round_robin",
+            "team_doubles_championship",
+        ]
         group_structure_mode = (
             request.form.get("group_structure_mode", "auto")
             if format_type == "group_stage"
@@ -442,7 +447,7 @@ def view_category(slug, category_id):
     losers_rounds = {}
     grand_finals = []
     for match in matches:
-        if match.match_type == "knockout":
+        if match.match_type == "knockout" and getattr(match, "parent_match_id", None) is None:
             if match.round not in rounds:
                 rounds[match.round] = []
             rounds[match.round].append(match)
@@ -1387,6 +1392,7 @@ def manage_category(slug, category_id):
                         "group_stage",
                         "round_robin",
                         "doubles_round_robin",
+                        "team_doubles_championship",
                     ]
                     if category.has_group_stage:
                         if format_type == "group_stage":
@@ -1735,7 +1741,7 @@ def start_knockout_stage(slug, category_id):
     check_tournament_ownership(tournament)
     category = Category.query.get_or_404(category_id)
 
-    if not category.has_group_stage:
+    if not (category.has_group_stage or category.format == "team_doubles_championship"):
         flash("This category does not have a group stage.", "error")
         return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
@@ -1832,6 +1838,9 @@ def start_knockout_stage(slug, category_id):
             pass
 
         flash("Knockout stage started successfully!", "success")
+        return redirect(
+            url_for("category.view_category", slug=slug, category_id=category_id, tab="knockout")
+        )
     except Exception as e:
         db.session.rollback()
         flash(f"Failed to start knockout stage: {str(e)}", "error")

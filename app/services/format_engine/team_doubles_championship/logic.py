@@ -420,6 +420,7 @@ class TeamDoublesChampionshipFormat(TournamentFormat):
                     )
 
                     SingleEliminationFormat.advance_match(parent, category, parent.winner_id)
+                    GroupStageFormat._propagate_knockout_team_rubbers(parent, category)
             elif parent.status != "completed":
                 parent.status = "in_progress"
                 parent.winner_id = None
