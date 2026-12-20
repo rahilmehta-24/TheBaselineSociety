@@ -211,17 +211,37 @@ def report_category_match_result(slug, category_id, match_id):
                 winner_id = actual_winner_id
         elif scoring_format == "points" or (
             category
-            and category.format in ["round_robin", "doubles_round_robin"]
+            and category.format in ["round_robin", "doubles_round_robin", "team_doubles_championship"]
             and scoring_format not in ("games", "traditional_sets")
         ):
             from app.services.tennis_logic import validate_points_score
 
-            if scoring_format == "points":
+            if scoring_format == "points" or (
+                category and category.format == "team_doubles_championship"
+            ):
                 p1_raw = request.form.get("points_p1")
                 p2_raw = request.form.get("points_p2")
             else:
                 p1_raw = request.form.get("set1_p1")
                 p2_raw = request.form.get("set1_p2")
+
+            win_by_margin = getattr(match, "win_by_margin", None) or getattr(category, "win_by_margin", None) or 1
+            score_cap = getattr(match, "score_cap", None) or getattr(category, "score_cap", None)
+            if category and category.format == "team_doubles_championship":
+                from app.services.format_engine.team_doubles_championship.logic import (
+                    TeamDoublesChampionshipFormat,
+                )
+
+                stage_cfg = TeamDoublesChampionshipFormat.get_stage_scoring(category)
+                stage_key = "group"
+                if match.match_stage in ("semifinal", "final"):
+                    stage_key = match.match_stage
+                elif match.match_type == "knockout":
+                    stage_key = "final" if match.round and match.round >= 2 else "semifinal"
+                sc = stage_cfg.get(stage_key, stage_cfg.get("group", {}))
+                points_to_win = sc.get("target", 21)
+                win_by_margin = sc.get("margin", 2)
+                score_cap = sc.get("cap", 25)
 
             score1, score2, winner_id = validate_points_score(
                 winner_id=winner_id,
@@ -233,6 +253,8 @@ def report_category_match_result(slug, category_id, match_id):
                 is_live_update=is_live_update,
                 outcome_type=outcome_type,
                 retiring_player=retiring_player,
+                win_by_margin=win_by_margin,
+                score_cap=score_cap,
             )
         else:
             if (

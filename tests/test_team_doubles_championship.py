@@ -309,3 +309,54 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertIn(f"/tournaments/{t.url_slug}/categories/{cat.id}/draft#teams", resp.location)
         self.assertEqual(Participant.query.filter_by(category_id=cat.id).count(), 2)
+
+    def test_10_tdc_lineup_ui_and_win_by_2_cap_scoring(self):
+        from app.domain.models import Group
+        from app.services.tennis_logic import validate_points_score
+
+        # 1. Validate win-by-2 and cap-25 points scoring
+        self.assertEqual(
+            validate_points_score(1, 1, 2, "21", "19", points_to_win=21, win_by_margin=2, score_cap=25),
+            ("21", "19", 1),
+        )
+        self.assertEqual(
+            validate_points_score(1, 1, 2, "22", "20", points_to_win=21, win_by_margin=2, score_cap=25),
+            ("22", "20", 1),
+        )
+        self.assertEqual(
+            validate_points_score(2, 1, 2, "24", "25", points_to_win=21, win_by_margin=2, score_cap=25),
+            ("24", "25", 2),
+        )
+        with self.assertRaises(ValueError):
+            validate_points_score(1, 1, 2, "21", "20", points_to_win=21, win_by_margin=2, score_cap=25)
+
+        # 2. Category view renders Allot Lineup & tdcLineupModal for admin
+        t, cat = self._setup_category("tdc-t10", num_a=2, num_b=2, num_c=2)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        grp = Group.query.filter_by(category_id=cat.id).first()
+        cat.status = "in_progress"
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            participant1_id=teams[0].id,
+            participant2_id=teams[1].id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+            status="pending",
+        )
+        db.session.add(m)
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn('id="tdcLineupModal"', html)
+        self.assertIn("Allot Lineup", html)
+        self.assertIn(f"openTdcLineupModal({m.id}", html)

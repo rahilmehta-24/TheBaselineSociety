@@ -694,7 +694,7 @@
                 {% set p1_name = match.participant1.name if match.participant1 else '' %}
                 {% set p2_name = match.participant2.name if match.participant2 else '' %}
                 <div class="match-card-wrapper {% if not has_vertical %}no-vertical-connector{% endif %} {% if loop.index % 2 == 1 %}match-pair-top{% else %}match-pair-bottom{% endif %}" data-match-id="{{ match.id }}" data-round="{{ round_num }}" data-match-idx="{{ loop.index0 }}" data-match-number="{{ match.match_number }}" data-p1="{{ p1_name|lower }}" data-p2="{{ p2_name|lower }}">
-                    <div class="tennis-match {% if match.status == 'completed' %}tennis-match-completed{% endif %} {% if is_bye_match %}tennis-match-bye{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" data-p1-id="{{ match.participant1_id or '' }}" data-p2-id="{{ match.participant2_id or '' }}" onmouseenter="highlightPlayerPath(this)" onmouseleave="clearPlayerPath(this)" {% if is_bye_match %}style="opacity: 0.72; border-style: dashed;"{% endif %} {% if match.participant1 and match.participant2 %}onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, '{{ 'rubber' if (match.parent_match_id or match.rubber_type or category.format == 'group_stage') else 'standard' }}')" title="Click to view details"{% endif %}>
+                    <div class="tennis-match {% if match.status == 'completed' %}tennis-match-completed{% endif %} {% if is_bye_match %}tennis-match-bye{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" data-p1-id="{{ match.participant1_id or '' }}" data-p2-id="{{ match.participant2_id or '' }}" onmouseenter="highlightPlayerPath(this)" onmouseleave="clearPlayerPath(this)" {% if is_bye_match %}style="opacity: 0.72; border-style: dashed;"{% endif %} {% if match.participant1 and match.participant2 %}onclick="{% if category.format == 'team_doubles_championship' and can_score and match.status == 'pending' %}openTdcLineupModal({{ match.id }}, {{ match.participant1_id }}, '{{ match.participant1.name|escape }}', {{ match.participant2_id }}, '{{ match.participant2.name|escape }}'){% else %}openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, '{{ 'rubber' if (match.parent_match_id or match.rubber_type or category.format == 'group_stage') else 'standard' }}'){% endif %}" title="Click to view details"{% endif %}>
                         <div class="tennis-match-header" style="display: flex; align-items: center; justify-content: space-between;">
                             <span>Match #{{ match.match_number }}</span>
                             <div style="display: flex; align-items: center; gap: 6px;">
@@ -1847,7 +1847,7 @@
                                 id="match-card-{{ match.id }}"
                                 data-match-id="{{ match.id }}"
                                 {% if match.participant1 and match.participant2 %}
-                                onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')"
+                                onclick="{% if category.format == 'team_doubles_championship' and can_score and match.status == 'pending' %}openTdcLineupModal({{ match.id }}, {{ match.participant1_id }}, '{{ match.participant1.name|escape }}', {{ match.participant2_id }}, '{{ match.participant2.name|escape }}'){% else %}openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard'){% endif %}"
                                 title="Click to view/score match"
                                 style="cursor: pointer;"
                                 {% endif %}>
@@ -1855,11 +1855,27 @@
                                     R{{ match.round }} &bull; #{{ match.match_number }}
                                 </td>
                                 <td style="font-weight: {% if match.winner_id and match.winner_id == match.participant1_id %}800{% else %}600{% endif %}; color: {% if match.winner_id and match.winner_id == match.participant1_id %}#065F46{% else %}var(--text-primary){% endif %};">
-                                    {{ match.participant1.name if match.participant1 else 'TBD' }}
+                                    <div>{{ match.participant1.name if match.participant1 else 'TBD' }}</div>
+                                    {% if category.format == 'team_doubles_championship' and match.p1_player1_id and match.p1_player2_id %}
+                                    <div style="font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); margin-top: 2px;">
+                                        Playing: {{ tdc_player_names_map.get(match.p1_player1_id, 'P1') }} / {{ tdc_player_names_map.get(match.p1_player2_id, 'P2') }}
+                                        {% if match.p1_out_player_id %}
+                                        <span style="color: #7A5F1E;">(OUT: {{ tdc_player_names_map.get(match.p1_out_player_id, '') }})</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
                                 </td>
                                 <td style="text-align: center; color: var(--text-muted); font-size: 0.8rem;">vs</td>
                                 <td style="font-weight: {% if match.winner_id and match.winner_id == match.participant2_id %}800{% else %}600{% endif %}; color: {% if match.winner_id and match.winner_id == match.participant2_id %}#065F46{% else %}var(--text-primary){% endif %};">
-                                    {{ match.participant2.name if match.participant2 else 'TBD' }}
+                                    <div>{{ match.participant2.name if match.participant2 else 'TBD' }}</div>
+                                    {% if category.format == 'team_doubles_championship' and match.p2_player1_id and match.p2_player2_id %}
+                                    <div style="font-size: 0.75rem; font-weight: 500; color: var(--text-secondary); margin-top: 2px;">
+                                        Playing: {{ tdc_player_names_map.get(match.p2_player1_id, 'P1') }} / {{ tdc_player_names_map.get(match.p2_player2_id, 'P2') }}
+                                        {% if match.p2_out_player_id %}
+                                        <span style="color: #7A5F1E;">(OUT: {{ tdc_player_names_map.get(match.p2_out_player_id, '') }})</span>
+                                        {% endif %}
+                                    </div>
+                                    {% endif %}
                                 </td>
                                 <td style="font-size: 0.8rem; color: var(--text-muted); white-space: nowrap;">
                                     {% if match.scheduled_time %}{{ match.scheduled_time | ist('%d %b %H:%M') }} IST{% endif %}{% if match.scheduled_time and match.court_name %} &bull; {% endif %}{% if match.court_name %}{{ match.court_name }}{% endif %}{% if not match.scheduled_time and not match.court_name %}—{% endif %}
@@ -1875,16 +1891,45 @@
                                         </span>
                                     {% elif match.status == 'in_progress' %}
                                         <span class="match-status-badge badge-inprogress">● Live</span>
+                                    {% elif match.status == 'suspended' %}
+                                        <span class="match-status-badge" style="background: rgba(180, 83, 9, 0.14); color: #B45309;">⏸ Suspended</span>
                                     {% else %}
                                         <span class="match-status-badge badge-pending">To be played</span>
                                     {% endif %}
                                 </td>
                                 {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
-                                <td style="text-align: center;">
+                                <td style="text-align: center; white-space: nowrap;" onclick="event.stopPropagation();">
                                     {% if match.participant1 and match.participant2 %}
-                                    <button type="button" onclick="event.stopPropagation(); openReportModal({{ match.id or 0 }})" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
-                                        {{ 'Edit' if match.status == 'completed' else 'Report' }}
-                                    </button>
+                                        {% if category.format == 'team_doubles_championship' %}
+                                            {% if match.status == 'pending' %}
+                                            <button type="button" onclick="openTdcLineupModal({{ match.id }}, {{ match.participant1_id }}, '{{ match.participant1.name|escape }}', {{ match.participant2_id }}, '{{ match.participant2.name|escape }}')" class="btn btn-small btn-primary" style="font-size: 0.75rem; padding: 0.28rem 0.65rem;">
+                                                Allot Lineup
+                                            </button>
+                                            {% elif match.status == 'in_progress' %}
+                                            <div style="display: inline-flex; gap: 4px; align-items: center;">
+                                                <button type="button" onclick="openReportModal({{ match.id or 0 }})" class="btn btn-small btn-primary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">Score</button>
+                                                <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0; display: inline;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <input type="hidden" name="action" value="suspend_match">
+                                                    <input type="hidden" name="match_id" value="{{ match.id }}">
+                                                    <button type="submit" class="btn btn-small btn-secondary" style="font-size: 0.72rem; padding: 0.25rem 0.5rem;">Suspend</button>
+                                                </form>
+                                            </div>
+                                            {% elif match.status == 'suspended' %}
+                                            <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0; display: inline;">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <input type="hidden" name="action" value="resume_match">
+                                                <input type="hidden" name="match_id" value="{{ match.id }}">
+                                                <button type="submit" class="btn btn-small btn-primary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">Resume</button>
+                                            </form>
+                                            {% else %}
+                                            <button type="button" onclick="openReportModal({{ match.id or 0 }})" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">Edit</button>
+                                            {% endif %}
+                                        {% else %}
+                                        <button type="button" onclick="openReportModal({{ match.id or 0 }})" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
+                                            {{ 'Edit' if match.status == 'completed' else 'Report' }}
+                                        </button>
+                                        {% endif %}
                                     {% else %}—{% endif %}
                                 </td>
                                 {% endif %}
@@ -2894,6 +2939,81 @@ async function toggleMatchStatus(matchId, checkbox) {
 
 </script>
 
+{% if category.format == 'team_doubles_championship' and can_score %}
+<div id="tdcLineupModal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 2150; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 1.5rem; box-shadow: var(--shadow-lg);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h3 style="margin: 0; font-size: 1.15rem;">Allot Tie Lineup (Chit-OUT Player)</h3>
+            <button type="button" onclick="closeTdcLineupModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+        <p style="font-size: 0.84rem; color: var(--text-secondary); margin: 0 0 1rem 0;">
+            Select the player who sits <strong>OUT</strong> (via chit draw) for each 3-player squad. Dummy or Absent/Unfit players sit out automatically.
+        </p>
+        <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="action" value="start_match_lineup">
+            <input type="hidden" name="match_id" id="tdcLineupMatchId">
+
+            <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.25rem;">
+                <div style="padding: 0.85rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px;">
+                    <div id="tdcTeam1Title" style="font-weight: 700; margin-bottom: 0.45rem;">Team 1</div>
+                    <div id="tdcTeam1Body"></div>
+                </div>
+                <div style="padding: 0.85rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px;">
+                    <div id="tdcTeam2Title" style="font-weight: 700; margin-bottom: 0.45rem;">Team 2</div>
+                    <div id="tdcTeam2Body"></div>
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+                <button type="button" class="btn btn-secondary btn-small" onclick="closeTdcLineupModal()">Cancel</button>
+                <button type="submit" class="btn btn-primary btn-small">Lock Lineup &amp; Start Tie</button>
+            </div>
+        </form>
+    </div>
+</div>
+<script>
+    const tdcSquadsMap = {{ tdc_squads_map | tojson }};
+
+    function _renderTdcTeamSelector(containerId, teamId, fieldName) {
+        const box = document.getElementById(containerId);
+        if (!box) return;
+        const roster = tdcSquadsMap[String(teamId)] || tdcSquadsMap[teamId] || [];
+        const dummy = roster.find(m => m.is_dummy);
+        const absent = roster.find(m => !m.is_dummy && m.is_absent);
+        const fit = roster.filter(m => !m.is_dummy && !m.is_absent && !m.is_unfit);
+
+        if (fit.length < 2) {
+            box.innerHTML = '<div style="font-size: 0.82rem; color: #991B1B; font-weight: 600;">Fewer than 2 fit players available — starting will record a 21–0 Walkover.</div>';
+            return;
+        }
+        if (dummy) {
+            box.innerHTML = `<div style="font-size: 0.84rem; color: #7A5F1E;">Auto OUT: <strong>${dummy.name}</strong> (Dummy). Playing: ${fit.slice(0, 2).map(m => m.name).join(' / ')}</div>`;
+            return;
+        }
+        if (absent) {
+            box.innerHTML = `<div style="font-size: 0.84rem; color: #B45309;">Auto OUT: <strong>${absent.name}</strong> (Absent). Playing: ${fit.slice(0, 2).map(m => m.name).join(' / ')}</div>`;
+            return;
+        }
+        const opts = fit.map((m, idx) => `<option value="${m.player_id}" ${idx === fit.length - 1 ? 'selected' : ''}>${m.name} (OUT)</option>`).join('');
+        box.innerHTML = `<label style="display: block; font-size: 0.78rem; color: var(--text-muted); margin-bottom: 0.3rem;">Chit-OUT Player (other 2 play):</label><select name="${fieldName}" class="form-input" style="width: 100%; padding: 0.4rem 0.6rem; font-size: 0.85rem;">${opts}</select>`;
+    }
+
+    function openTdcLineupModal(matchId, t1Id, t1Name, t2Id, t2Name) {
+        document.getElementById('tdcLineupMatchId').value = matchId;
+        document.getElementById('tdcTeam1Title').textContent = t1Name;
+        document.getElementById('tdcTeam2Title').textContent = t2Name;
+        _renderTdcTeamSelector('tdcTeam1Body', t1Id, 'out_p1_id');
+        _renderTdcTeamSelector('tdcTeam2Body', t2Id, 'out_p2_id');
+        document.getElementById('tdcLineupModal').style.display = 'flex';
+    }
+
+    function closeTdcLineupModal() {
+        const el = document.getElementById('tdcLineupModal');
+        if (el) el.style.display = 'none';
+    }
+</script>
+{% endif %}
 {% include "components/match_modal.html" %}
 
 <!-- CAPTAINS' MATCH LINEUP NOMINATION MODAL -->
