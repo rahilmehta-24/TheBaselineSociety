@@ -599,3 +599,58 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         standings = GroupStageFormat.calculate_group_standings(grp.id)
         # Ranked by Points Won first: t2 (49 pts, 1W) -> t1 (48 pts, beat t3 H2H) -> t3 (48 pts)
         self.assertEqual([p.id for p in standings], [t2.id, t1.id, t3.id])
+
+    def test_14_tdc_start_knockout_stage_works_with_has_group_stage_false(self):
+        t, cat = self._setup_category("tdc-t14", num_a=4, num_b=4, num_c=4)
+        cat.has_group_stage = False
+        cat.qualifiers_per_group = 2
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=2)
+        groups = Group.query.filter_by(category_id=cat.id).order_by(Group.id.asc()).all()
+        self.assertEqual(len(groups), 2)
+
+        cat.status = "in_progress"
+        # Add 1 completed group match per group
+        for g in groups:
+            g_teams = [tm for tm in teams if tm.group_id == g.id]
+            m = Match(
+                tournament_id=t.id,
+                category_id=cat.id,
+                group_id=g.id,
+                participant1_id=g_teams[0].id,
+                participant2_id=g_teams[1].id,
+                winner_id=g_teams[0].id,
+                score1="21",
+                score2="15",
+                round=1,
+                match_number=1,
+                match_type="group_stage",
+                status="completed",
+            )
+            db.session.add(m)
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/start-knockout",
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertNotIn("This category does not have a group stage.", html)
+        ko_matches = Match.query.filter_by(
+            category_id=cat.id, match_type="knockout", parent_match_id=None
+        ).all()
+        self.assertGreater(len(ko_matches), 0)
+        # Knockout bracket should not duplicate parent ties with child rubbers,
+        # and 2-group Semi-Finals must cross-pair (no same-group clash)
+        sf_matches = [m for m in ko_matches if m.round == 1]
+        self.assertEqual(len(sf_matches), 2)
+        for sf in sf_matches:
+            self.assertEqual(html.count(f'id="match-card-{sf.id}"'), 1)
+            p1 = db.session.get(Participant, sf.participant1_id)
+            p2 = db.session.get(Participant, sf.participant2_id)
+            self.assertNotEqual(p1.group_id, p2.group_id)
