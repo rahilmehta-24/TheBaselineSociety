@@ -913,7 +913,9 @@
                 {% endif %}
                 {% if perf_kpis.top_diff_player %}
                 <div style="background: var(--bg-secondary); padding: 0.95rem 1.15rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-secondary-text);">Best Score Diff</div>
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-secondary-text);">
+                        {{ 'Best Point Diff' if perf_kpis.top_diff_player.points_won > 0 and perf_kpis.top_diff_player.games_won == 0 else ('Best Game Diff' if perf_kpis.top_diff_player.games_won > 0 and perf_kpis.top_diff_player.points_won == 0 else 'Best Score Diff') }}
+                    </div>
                     <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;">{{ perf_kpis.top_diff_player.name }}</div>
                     <div style="font-size: 0.8rem; color: var(--accent-success-text); font-weight: 600; margin-top: 0.15rem;">
                         {% set td_val = perf_kpis.top_diff_player.net_diff %}
