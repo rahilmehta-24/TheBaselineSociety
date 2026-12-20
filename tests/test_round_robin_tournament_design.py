@@ -1257,6 +1257,94 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             self.assertEqual(p_ziva.final_rank, 3)
             self.assertEqual(p_purv.final_rank, 3)
 
+    def test_13_tournament_analytics_stage_and_format_separation(self):
+        """Tournament Analytics separates Round Robin vs Knockout and Points vs Games."""
+        t = Tournament(
+            name="Mixed Analytics Tourn",
+            url_slug="mixed-analytics-tourn",
+            format="group_stage",
+            has_categories=True,
+            status="in_progress",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 2),
+            user_id=1,
+        )
+        db.session.add(t)
+        db.session.flush()
+
+        cat_rr = Category(
+            tournament_id=t.id,
+            name="U10 Points",
+            format="round_robin",
+            scoring_format="points",
+            points_to_win=11,
+            status="in_progress",
+        )
+        cat_ko = Category(
+            tournament_id=t.id,
+            name="U14 Games",
+            format="single_elimination",
+            scoring_format="games",
+            games_per_set=6,
+            status="in_progress",
+        )
+        db.session.add_all([cat_rr, cat_ko])
+        db.session.flush()
+
+        pa = Participant(tournament_id=t.id, category_id=cat_rr.id, name="Alice")
+        pb = Participant(tournament_id=t.id, category_id=cat_rr.id, name="Bob")
+        pc = Participant(tournament_id=t.id, category_id=cat_ko.id, name="Charlie")
+        pd = Participant(tournament_id=t.id, category_id=cat_ko.id, name="Dave")
+        db.session.add_all([pa, pb, pc, pd])
+        db.session.flush()
+
+        # RR points thriller (11-9)
+        m_rr = Match(
+            tournament_id=t.id,
+            category_id=cat_rr.id,
+            match_type="round_robin",
+            round=1,
+            match_number=1,
+            participant1_id=pa.id,
+            participant2_id=pb.id,
+            score1="11",
+            score2="9",
+            winner_id=pa.id,
+            status="completed",
+        )
+        # KO games dominant (6-1)
+        m_ko = Match(
+            tournament_id=t.id,
+            category_id=cat_ko.id,
+            match_type="knockout",
+            bracket_type="main",
+            round=1,
+            match_number=1,
+            participant1_id=pc.id,
+            participant2_id=pd.id,
+            score1="6-1",
+            score2="1-6",
+            winner_id=pc.id,
+            status="completed",
+        )
+        db.session.add_all([m_rr, m_ko])
+        db.session.commit()
+
+        with self.app.test_client() as client:
+            # Round Robin stage filter shows Total Points Played (20) and Thriller: 1
+            rr_resp = client.get(f"/tournaments/{t.url_slug}?analytics_stage=round_robin")
+            self.assertEqual(rr_resp.status_code, 200)
+            rr_html = rr_resp.get_data(as_text=True)
+            self.assertIn("Total Points Played", rr_html)
+            self.assertIn("Thrillers: 1 (100.0%)", rr_html)
+
+            # Knockout stage filter shows Total Games Played (7) and Dominant: 1
+            ko_resp = client.get(f"/tournaments/{t.url_slug}?analytics_stage=knockout")
+            self.assertEqual(ko_resp.status_code, 200)
+            ko_html = ko_resp.get_data(as_text=True)
+            self.assertIn("Total Games Played", ko_html)
+            self.assertIn("Dominant: 1 (100.0%)", ko_html)
+
 
 if __name__ == "__main__":
     unittest.main()

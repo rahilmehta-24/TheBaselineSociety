@@ -815,14 +815,38 @@
     <div id="tabPanelPerformance" class="tournament-tab-panel" style="display: none; margin: 1.5rem 0 2.5rem;">
         {% if player_registry %}
         <div class="player-performance-section">
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
                 <h2 class="section-title" style="margin: 0; display: inline-flex; align-items: center; gap: 0.5rem;">
                     <svg class="tp-icon" aria-hidden="true"><use href="#icon-users"></use></svg>
                     <span>Tournament Analytics</span>
                 </h2>
-                <div style="min-width: 280px;">
+                <div style="min-width: 240px; flex: 0 1 280px;">
                     <input type="text" id="playerSearch" placeholder="Filter players by name..." class="form-input"
-                        style="padding: 0.625rem 1rem; font-size: 0.95rem;">
+                        style="padding: 0.55rem 0.9rem; font-size: 0.9rem;">
+                </div>
+            </div>
+
+            <!-- Stage & Division Filter Bar -->
+            <div id="analyticsFilterBar" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; margin-bottom: 1.25rem; padding: 0.65rem 0.85rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem;">
+                    <span style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 0.25rem;">Stage:</span>
+                    {% for st_val, st_lbl in [('all', 'All Stages'), ('round_robin', 'Round Robin / Group'), ('knockout', 'Knockout')] %}
+                    <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug, analytics_stage=st_val, analytics_cat=analytics_cat) }}#performance"
+                       data-turbo="false"
+                       class="btn btn-sm {{ 'btn-primary' if analytics_stage == st_val else 'btn-secondary' }}"
+                       style="border-radius: 9999px; padding: 0.28rem 0.8rem; font-size: 0.8rem; text-decoration: none;">{{ st_lbl }}</a>
+                    {% endfor %}
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.5rem;">
+                    <span style="font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;">Division:</span>
+                    <select id="analyticsCatFilter" class="form-input"
+                        style="width: auto; min-width: 180px; max-width: 260px; height: 34px; padding: 0 2rem 0 0.75rem; font-size: 0.82rem; border-radius: 8px; cursor: pointer;"
+                        onchange="window.location.href = this.value;">
+                        <option value="{{ url_for('tournament.view_tournament', slug=tournament.url_slug, analytics_stage=analytics_stage) }}#performance" {% if not analytics_cat %}selected{% endif %}>All Divisions</option>
+                        {% for cat in tournament.categories %}
+                        <option value="{{ url_for('tournament.view_tournament', slug=tournament.url_slug, analytics_stage=analytics_stage, analytics_cat=cat.id) }}#performance" {% if analytics_cat == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
                 </div>
             </div>
 
@@ -834,6 +858,11 @@
                     <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">
                         {{ perf_kpis.completion_pct }}% Complete{% if perf_kpis.live_matches %} &bull; <span style="color: #B5593A; font-weight: 700;">● {{ perf_kpis.live_matches }} Live</span>{% endif %}
                     </div>
+                    {% if analytics_stage == 'all' and (perf_kpis.rr_total > 0 or perf_kpis.ko_total > 0) %}
+                    <div style="color: var(--text-muted); font-size: 0.74rem; margin-top: 0.2rem;">
+                        RR: {{ perf_kpis.rr_played }}/{{ perf_kpis.rr_total }} &bull; KO: {{ perf_kpis.ko_played }}/{{ perf_kpis.ko_total }}
+                    </div>
+                    {% endif %}
                 </div>
                 <div style="background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
                     <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Players &amp; Academies</div>
@@ -841,9 +870,19 @@
                     <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">{{ perf_kpis.academies_count }} Academies &bull; {{ perf_kpis.total_divisions }} Divs</div>
                 </div>
                 <div style="background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
+                    {% if perf_kpis.points_match_count > 0 and perf_kpis.games_match_count == 0 %}
+                    <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Total Points Played</div>
+                    <div style="font-size: 1.65rem; font-weight: 700; color: var(--primary); line-height: 1.15;">{{ perf_kpis.total_points }}</div>
+                    <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">Avg {{ perf_kpis.avg_points_per_match }} pts/match</div>
+                    {% elif perf_kpis.points_match_count > 0 and perf_kpis.games_match_count > 0 %}
+                    <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Games &amp; Points</div>
+                    <div style="font-size: 1.35rem; font-weight: 700; color: var(--primary); line-height: 1.2;">{{ perf_kpis.total_games }}G &bull; {{ perf_kpis.total_points }} pts</div>
+                    <div style="color: var(--text-secondary); font-size: 0.76rem; margin-top: 0.35rem;">Avg {{ perf_kpis.avg_games_per_match }}G / {{ perf_kpis.avg_points_per_match }} pts</div>
+                    {% else %}
                     <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Total Games Played</div>
                     <div style="font-size: 1.65rem; font-weight: 700; color: var(--primary); line-height: 1.15;">{{ perf_kpis.total_games }}</div>
                     <div style="color: var(--text-secondary); font-size: 0.8rem; margin-top: 0.35rem;">Avg {{ perf_kpis.avg_games_per_match }} games/match</div>
+                    {% endif %}
                 </div>
                 <div style="background: var(--bg-card); padding: 1.1rem 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color);">
                     <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-muted); margin-bottom: 0.3rem;">Sets &amp; 6–0 Bagels</div>
@@ -874,9 +913,15 @@
                 {% endif %}
                 {% if perf_kpis.top_diff_player %}
                 <div style="background: var(--bg-secondary); padding: 0.95rem 1.15rem; border-radius: var(--radius-md); border: 1px solid var(--border-color);">
-                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-secondary-text);">Best Game Diff</div>
+                    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--accent-secondary-text);">
+                        {{ 'Best Point Diff' if perf_kpis.top_diff_player.points_won > 0 and perf_kpis.top_diff_player.games_won == 0 else ('Best Game Diff' if perf_kpis.top_diff_player.games_won > 0 and perf_kpis.top_diff_player.points_won == 0 else 'Best Score Diff') }}
+                    </div>
                     <div style="font-size: 1rem; font-weight: 700; color: var(--text-primary); margin-top: 0.25rem;">{{ perf_kpis.top_diff_player.name }}</div>
-                    <div style="font-size: 0.8rem; color: var(--accent-success-text); font-weight: 600; margin-top: 0.15rem;">{% if perf_kpis.top_diff_player.game_diff > 0 %}+{{ perf_kpis.top_diff_player.game_diff }}{% else %}{{ perf_kpis.top_diff_player.game_diff }}{% endif %} games</div>
+                    <div style="font-size: 0.8rem; color: var(--accent-success-text); font-weight: 600; margin-top: 0.15rem;">
+                        {% set td_val = perf_kpis.top_diff_player.net_diff %}
+                        {% if td_val > 0 %}+{{ td_val }}{% else %}{{ td_val }}{% endif %}
+                        {{ 'pts' if perf_kpis.top_diff_player.points_won > 0 and perf_kpis.top_diff_player.games_won == 0 else ('games' if perf_kpis.top_diff_player.games_won > 0 and perf_kpis.top_diff_player.points_won == 0 else 'net') }}
+                    </div>
                 </div>
                 {% endif %}
                 {% if perf_kpis.top_winrate_player %}
@@ -910,7 +955,7 @@
                                 <span style="font-weight: 600; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                                     {{ div.name }}{% if div.live %} <span style="color: #B5593A; font-size: 0.7rem; font-weight: 700;">● Live</span>{% endif %}
                                 </span>
-                                <span style="color: var(--text-secondary); white-space: nowrap; font-size: 0.76rem;">{{ div.played }}/{{ div.total }} ({{ div.completion_pct }}%) &bull; {{ div.total_games }}G</span>
+                                <span style="color: var(--text-secondary); white-space: nowrap; font-size: 0.76rem;">{{ div.played }}/{{ div.total }} ({{ div.completion_pct }}%){% if div.total_games %} &bull; {{ div.total_games }}G{% endif %}{% if div.total_points %} &bull; {{ div.total_points }}P{% endif %}</span>
                             </div>
                             <div style="height: 7px; background: var(--bg-tertiary); border-radius: 9999px; overflow: hidden;">
                                 <div style="height: 100%; width: {{ div.completion_pct }}%; background: var(--primary); border-radius: 9999px;"></div>
@@ -1007,20 +1052,20 @@
                     <table id="playerTable" class="data-table player-registry-mobile-table" style="width: 100%; border-collapse: collapse;">
                         <thead>
                             <tr style="background: var(--bg-secondary); border-bottom: 2px solid var(--border-color);">
-                                <th style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
+                                <th style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; white-space: nowrap;"
                                     onclick="sortTable(0)">Player ↕</th>
-                                <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
+                                <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; white-space: nowrap;"
                                     onclick="sortTable(1)">W–L ↕</th>
-                                <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
+                                <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; white-space: nowrap;"
                                     onclick="sortTable(2)">Win % ↕</th>
-                                <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;"
-                                    onclick="sortTable(3)">Games +/- ↕</th>
-                                <th style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em;">
+                                <th style="padding: 0.85rem 1rem; text-align: center; font-weight: 700; color: var(--text-primary); cursor: pointer; text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; white-space: nowrap;"
+                                    onclick="sortTable(3)">Score +/- ↕</th>
+                                <th style="padding: 0.85rem 1rem; text-align: left; font-weight: 700; color: var(--text-primary); text-transform: uppercase; font-size: 0.78rem; letter-spacing: 0.05em; white-space: nowrap;">
                                     Best Placement</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {% for player in player_registry %}
+                            {% for player in analytics_player_registry %}
                             <tr class="player-row {% if loop.index > 10 %}pr-extra-row{% endif %}"
                                 style="border-bottom: 1px solid var(--border-color); transition: background 0.2s; {% if loop.index > 10 %}display: none;{% endif %}">
                                 <td data-label="Player" class="pr-cell-name" style="padding: 0.9rem 1rem;">
@@ -1035,14 +1080,14 @@
                                         {{ player.categories | join(', ') }}
                                     </div>
                                 </td>
-                                <td data-label="W–L" class="pr-cell-stat" data-sort-val="{{ player.total_wins }}" style="padding: 0.9rem 1rem; text-align: center; font-weight: 600; color: var(--text-primary);">
+                                <td data-label="W–L" class="pr-cell-stat tabular-nums" data-sort-val="{{ player.total_wins }}" style="padding: 0.9rem 1rem; text-align: center; font-weight: 600; color: var(--text-primary); white-space: nowrap;">
                                     {{ player.total_wins }}–{{ player.total_losses }}
                                 </td>
-                                <td data-label="Win %" class="pr-cell-stat" data-sort-val="{{ player.win_rate }}" style="padding: 0.9rem 1rem; text-align: center; color: var(--text-primary);">
+                                <td data-label="Win %" class="pr-cell-stat tabular-nums" data-sort-val="{{ player.win_rate }}" style="padding: 0.9rem 1rem; text-align: center; color: var(--text-primary); white-space: nowrap;">
                                     {{ player.win_rate }}%
                                 </td>
-                                <td data-label="Games +/-" class="pr-cell-stat" data-sort-val="{{ player.game_diff }}" style="padding: 0.9rem 1rem; text-align: center; font-weight: 600; color: {% if player.game_diff > 0 %}var(--accent-success-text){% elif player.game_diff < 0 %}#B91C1C{% else %}var(--text-secondary){% endif %};">
-                                    {% if player.game_diff > 0 %}+{{ player.game_diff }}{% else %}{{ player.game_diff }}{% endif %}
+                                <td data-label="Score +/-" class="pr-cell-stat tabular-nums" data-sort-val="{{ player.net_diff }}" style="padding: 0.9rem 1rem; text-align: center; font-weight: 600; white-space: nowrap; color: {% if player.net_diff > 0 %}var(--accent-success-text){% elif player.net_diff < 0 %}#B91C1C{% else %}var(--text-secondary){% endif %};">
+                                    {% if player.net_diff > 0 %}+{{ player.net_diff }}{% else %}{{ player.net_diff }}{% endif %}
                                 </td>
                                 <td data-label="Best Placement" class="pr-cell-place" style="padding: 0.9rem 1rem;">
                                     {% if player.placements %}

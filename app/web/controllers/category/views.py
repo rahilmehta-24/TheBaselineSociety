@@ -460,7 +460,7 @@ def view_category(slug, category_id):
     # Get group stage data if applicable
     groups_data = None
     rr_has_groups = (
-        category.format in ["round_robin", "doubles_round_robin"]
+        category.format in ["round_robin", "doubles_round_robin", "team_doubles_championship"]
         and Group.query.filter_by(category_id=category_id).count() > 0
     )
     if category.has_group_stage or rr_has_groups:
@@ -708,6 +708,8 @@ def view_category(slug, category_id):
 
     tdc_stage_scoring = None
     tdc_buckets = []
+    tdc_squads_map = {}
+    tdc_player_names_map = {}
     if category.format == "team_doubles_championship":
         from app.services.format_engine.team_doubles_championship.logic import (
             TeamDoublesChampionshipFormat,
@@ -717,6 +719,22 @@ def view_category(slug, category_id):
         tdc_buckets = TeamDoublesChampionshipFormat.serialize_buckets_for_role(
             category.id, is_admin_viewer
         )
+        for p in participants:
+            members = sorted(p.team_members or [], key=lambda m: (m.roster_order or 99, m.id))
+            roster = []
+            for tm in members:
+                if tm.player:
+                    tdc_player_names_map[tm.player_id] = tm.player.name
+                    roster.append(
+                        {
+                            "player_id": tm.player_id,
+                            "name": tm.player.name,
+                            "is_dummy": bool(getattr(tm.player, "is_dummy", False)),
+                            "is_absent": bool(tm.is_absent),
+                            "is_unfit": bool(tm.is_unfit),
+                        }
+                    )
+            tdc_squads_map[p.id] = roster
 
     has_started_matches = (
         category.status == "completed"
@@ -736,6 +754,8 @@ def view_category(slug, category_id):
         is_admin_viewer=is_admin_viewer,
         tdc_stage_scoring=tdc_stage_scoring,
         tdc_buckets=tdc_buckets,
+        tdc_squads_map=tdc_squads_map,
+        tdc_player_names_map=tdc_player_names_map,
         tiers_map=tiers_map,
         active_tier_letters=active_tier_letters,
         singles_count=s_count,

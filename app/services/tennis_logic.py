@@ -567,6 +567,8 @@ def validate_points_score(
     is_live_update=False,
     outcome_type="normal",
     retiring_player=None,
+    win_by_margin=1,
+    score_cap=None,
 ):
     """Validate and format points-based match scores, including walkovers and retirements."""
     outcome = (outcome_type or "normal").strip().lower()
@@ -625,15 +627,29 @@ def validate_points_score(
         if winning_score < points_to_win:
             raise ValueError(f"One player must reach {points_to_win} points to win.")
 
-        if winning_score > points_to_win:
-            raise ValueError(
-                f"Invalid score. First player to {points_to_win} points wins (maximum {points_to_win})."
-            )
+        if win_by_margin and win_by_margin > 1:
+            if score_cap and winning_score > score_cap:
+                raise ValueError(f"Invalid score. Maximum score cap is {score_cap} points.")
+            if p1_score == p2_score:
+                raise ValueError("Scores cannot be tied.")
+            margin_ok = (winning_score - losing_score) >= win_by_margin
+            cap_reached = bool(score_cap and winning_score == score_cap and winning_score > losing_score)
+            if not margin_ok and not cap_reached:
+                raise ValueError(
+                    f"Winner must lead by {win_by_margin} points (or reach cap {score_cap})."
+                    if score_cap
+                    else f"Winner must lead by {win_by_margin} points."
+                )
+        else:
+            if winning_score > points_to_win:
+                raise ValueError(
+                    f"Invalid score. First player to {points_to_win} points wins (maximum {points_to_win})."
+                )
 
-        if losing_score >= points_to_win or p1_score == p2_score:
-            raise ValueError(
-                f"Invalid score. Only the winner can reach {points_to_win} points."
-            )
+            if losing_score >= points_to_win or p1_score == p2_score:
+                raise ValueError(
+                    f"Invalid score. Only the winner can reach {points_to_win} points."
+                )
 
         actual_winner_id = p1_id if p1_score > p2_score else p2_id
         if winner_id and winner_id != actual_winner_id:

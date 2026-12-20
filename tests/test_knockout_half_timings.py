@@ -2,7 +2,7 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, timedelta
 
 from app import create_app
 from app.domain.models import Category, Match, Participant, Tournament, User, db
@@ -142,13 +142,14 @@ class KnockoutHalfTimingsTestCase(unittest.TestCase):
         self.assertIsNone(resolve_knockout_half_key(r3_m1, max_round=3))
 
     def test_auto_schedule_respects_round_1_top_and_bottom_half_windows(self):
+        future_day = date.today() + timedelta(days=7)
         t = Tournament(
             user_id=self.admin.id,
             name="Half Window Open",
             url_slug="half-window-open",
             status="in_progress",
-            start_date=date(2026, 12, 20),
-            end_date=date(2026, 12, 20),
+            start_date=future_day,
+            end_date=future_day,
             num_courts=2,
             court_operating_start="08:00",
             court_operating_end="20:00",
@@ -162,8 +163,8 @@ class KnockoutHalfTimingsTestCase(unittest.TestCase):
             name="Mens Singles",
             format="single_elimination",
             status="in_progress",
-            start_date=date(2026, 12, 20),
-            end_date=date(2026, 12, 20),
+            start_date=future_day,
+            end_date=future_day,
             start_time="08:00",
             end_time="20:00",
             avg_match_duration=45,
