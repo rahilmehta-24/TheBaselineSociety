@@ -272,7 +272,7 @@
 
     <!-- In-Page Section Subnav -->
     {% if not is_export %}
-    {% if category.format == 'group_stage' %}
+    {% if category.format in ['group_stage', 'team_doubles_championship'] %}
     <!-- Unified 3-Tab Workspace: Teams & Squads | Lineups & Score Progress | Knockouts & Finals -->
     <div class="category-subnav-bar" id="publicGsTabBar" style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.55rem 0.85rem; border-radius: var(--radius-lg); margin-bottom: 1.25rem;">
         <span style="font-size: 0.76rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-right: 0.35rem;">
