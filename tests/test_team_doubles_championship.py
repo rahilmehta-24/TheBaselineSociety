@@ -525,3 +525,16 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(t1_after.group_points, 15)
         self.assertEqual(t1_after.group_points_conceded, 12)
         self.assertEqual(t1_after.group_point_diff, 3)
+
+        # 4. Stale parent tie scores (0-1) are auto-synced to rubber points totals on view_category load
+        updated_fixture.score1 = "0"
+        updated_fixture.score2 = "1"
+        db.session.commit()
+        sync_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}?tab=lineups")
+        self.assertEqual(sync_resp.status_code, 200)
+        synced_fixture = db.session.get(Match, fixture.id)
+        self.assertEqual(synced_fixture.score1, "15")
+        self.assertEqual(synced_fixture.score2, "12")
+        t1_resynced = db.session.get(Participant, teams[0].id)
+        self.assertEqual(t1_resynced.group_points, 15)
+        self.assertEqual(t1_resynced.group_points_conceded, 12)

@@ -1319,7 +1319,7 @@
                         <th>Played</th>
                         <th>W</th>
                         <th>L</th>
-                        <th>Games Won (Pts)</th>
+                        <th>{% if category.format == 'team_doubles_championship' %}Points Won{% else %}Games Won (Pts){% endif %}</th>
                         <th>Conceded</th>
                         <th>Diff</th>
                         {% else %}
@@ -1495,7 +1495,7 @@
                                              title="Click to view match details">
                                             {% if cell.score_display %}
                                                 <span style="font-weight: 700; color: {% if m.status == 'completed' and m.winner_id == row_p.id %}#065F46{% elif m.status == 'completed' %}var(--text-muted){% else %}var(--text-primary){% endif %};">
-                                                    {{ cell.score_display }}
+                                                    {{ cell.val if (category.format == 'team_doubles_championship' and cell.val) else cell.score_display }}
                                                 </span>
                                             {% else %}
                                                 <span style="color: var(--text-muted); font-size: 0.85rem;">—</span>

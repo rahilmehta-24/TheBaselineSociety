@@ -430,3 +430,42 @@ class TeamDoublesChampionshipFormat(TournamentFormat):
             )
 
             SingleEliminationFormat.advance_match(match, category, winner_id or match.winner_id)
+
+    @classmethod
+    def sync_tie_points_totals(cls, category) -> None:
+        """Backfill parent tie score1/score2 from rubber points totals if out of sync."""
+        parents = Match.query.filter(
+            Match.category_id == category.id,
+            Match.parent_match_id.is_(None),
+            Match.status.in_(["in_progress", "completed"]),
+        ).all()
+        changed = False
+
+        def _int_score(val):
+            try:
+                return int(str(val).strip()) if val is not None else 0
+            except (ValueError, TypeError):
+                return 0
+
+        for parent in parents:
+            rubbers = list(parent.sub_matches or [])
+            if not rubbers:
+                continue
+            has_any_score = any(
+                r.score1 is not None or r.score2 is not None for r in rubbers
+            )
+            if not has_any_score:
+                continue
+            p1_pts = sum(_int_score(r.score1) for r in rubbers)
+            p2_pts = sum(_int_score(r.score2) for r in rubbers)
+            if str(parent.score1 or "") != str(p1_pts) or str(parent.score2 or "") != str(p2_pts):
+                parent.score1 = str(p1_pts)
+                parent.score2 = str(p2_pts)
+                changed = True
+
+        if changed:
+            from app.services.leaderboard import recalculate_all_group_stats
+
+            db.session.flush()
+            recalculate_all_group_stats(category.id)
+            db.session.commit()

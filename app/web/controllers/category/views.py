@@ -717,6 +717,7 @@ def view_category(slug, category_id):
             TeamDoublesChampionshipFormat,
         )
 
+        TeamDoublesChampionshipFormat.sync_tie_points_totals(category)
         tdc_stage_scoring = TeamDoublesChampionshipFormat.get_stage_scoring(category)
         tdc_buckets = TeamDoublesChampionshipFormat.serialize_buckets_for_role(
             category.id, is_admin_viewer
