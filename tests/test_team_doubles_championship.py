@@ -476,6 +476,7 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertIn('id="tdc-squads-management-panel"', html)
         self.assertIn('id="publicGsTabBar"', html)
         self.assertIn("tdcSquadsPanel", html)
+        self.assertIn(teams[0].display_name_with_captain, html)
 
         # 2. Inline tie progress accepts 14 - 15 points and updates parent fixture + leaderboard points
         prog_resp = client.post(

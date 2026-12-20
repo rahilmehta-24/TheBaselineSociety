@@ -466,6 +466,15 @@ class Participant(db.Model):
             return self.player.name
         return None
 
+    @property
+    def display_name_with_captain(self):
+        """Returns 'Team Name - Captain Name' for team participants, or self.name otherwise."""
+        if hasattr(self, "team_members") and self.team_members:
+            cap = self.captain_name
+            if cap and cap.lower() not in (self.name or "").lower():
+                return f"{self.name} - {cap}"
+        return self.name
+
     @validates("name", "partner_name")
     def _validate_names(self, key, value):
         cleaned = collapse_spaces(value)

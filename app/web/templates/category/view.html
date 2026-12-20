@@ -415,7 +415,7 @@
                 {% for tm in participants %}
                 <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem;">
                     <div style="font-weight: 750; font-size: 0.95rem; color: var(--text-primary); margin-bottom: 0.4rem;">
-                        {{ tm.name }}{% if tm.captain_name %} <span style="font-weight: 500; font-size: 0.82em; color: var(--text-muted);">(C: {{ tm.captain_name }})</span>{% endif %}
+                        {{ tm.display_name_with_captain }}
                     </div>
                     <div style="display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: 0.78rem;">
                         {% for m in tm.team_members|sort(attribute='roster_order') %}
@@ -729,6 +729,9 @@
                                         {% if p1_seed %}
                                         <span class="tennis-player-seed {% if p1_seed <= 2 %}seed-top2{% endif %}">#{{ p1_seed }}</span>
                                         {% endif %}
+                                        {% if match.participant1.team_members %}
+                                        <span class="tennis-player-name">{{ match.participant1.display_name_with_captain }}</span>
+                                        {% else %}
                                         {% for pl in match.participant1 | participant_players %}
                                             {% if pl.player_id %}
                                             <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" class="tennis-player-name" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
@@ -737,6 +740,7 @@
                                             {% endif %}
                                             {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
                                         {% endfor %}
+                                        {% endif %}
                                     {% elif match.participant2 and match.round == 1 %}
                                         <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">{{ bye_label }}</span>
                                     {% else %}
@@ -757,6 +761,9 @@
                                         {% if p2_seed %}
                                         <span class="tennis-player-seed {% if p2_seed <= 2 %}seed-top2{% endif %}">#{{ p2_seed }}</span>
                                         {% endif %}
+                                        {% if match.participant2.team_members %}
+                                        <span class="tennis-player-name">{{ match.participant2.display_name_with_captain }}</span>
+                                        {% else %}
                                         {% for pl in match.participant2 | participant_players %}
                                             {% if pl.player_id %}
                                             <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" class="tennis-player-name" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
@@ -765,6 +772,7 @@
                                             {% endif %}
                                             {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
                                         {% endfor %}
+                                        {% endif %}
                                     {% elif match.participant1 and match.round == 1 %}
                                         <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">{{ bye_label }}</span>
                                     {% else %}
@@ -949,7 +957,10 @@
                                                     {% if p1_seed %}
                                                     <span class="tennis-player-seed {% if p1_seed <= 2 %}seed-top2{% endif %}">#{{ p1_seed }}</span>
                                                     {% endif %}
-                                                    {% for pl in match.participant1 | participant_players %}
+                                                    {% if match.participant1.team_members %}
+                                        <span class="tennis-player-name">{{ match.participant1.display_name_with_captain }}</span>
+                                        {% else %}
+                                        {% for pl in match.participant1 | participant_players %}
                                             {% if pl.player_id %}
                                             <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" class="tennis-player-name" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
                                             {% else %}
@@ -957,6 +968,7 @@
                                             {% endif %}
                                             {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
                                         {% endfor %}
+                                        {% endif %}
                                                 {% else %}
                                                     <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">Winners Champ</span>
                                                 {% endif %}
@@ -973,7 +985,10 @@
                                                     {% if p2_seed %}
                                                     <span class="tennis-player-seed {% if p2_seed <= 2 %}seed-top2{% endif %}">#{{ p2_seed }}</span>
                                                     {% endif %}
-                                                    {% for pl in match.participant2 | participant_players %}
+                                                    {% if match.participant2.team_members %}
+                                        <span class="tennis-player-name">{{ match.participant2.display_name_with_captain }}</span>
+                                        {% else %}
+                                        {% for pl in match.participant2 | participant_players %}
                                             {% if pl.player_id %}
                                             <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" class="tennis-player-name" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
                                             {% else %}
@@ -981,6 +996,7 @@
                                             {% endif %}
                                             {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
                                         {% endfor %}
+                                        {% endif %}
                                                 {% else %}
                                                     <span class="tennis-player-name" style="color: var(--text-muted); font-style: italic;">Losers Champ</span>
                                                 {% endif %}
@@ -1357,7 +1373,7 @@
                         </td>
                         {% if category.max_players_per_team and category.max_players_per_team > 1 %}
                         <td style="font-weight: 700; color: var(--text-primary);">
-                            <svg class="icon icon-xs" style="color: var(--court-green); vertical-align: -1px; margin-right: 4px;"><use href="#icon-shield"></use></svg>{{ participant.name }}{% if participant.captain_name %} <span style="font-weight: normal; font-size: 0.85em; color: var(--text-muted);">(C: {{ participant.captain_name }})</span>{% endif %}
+                            <svg class="icon icon-xs" style="color: var(--court-green); vertical-align: -1px; margin-right: 4px;"><use href="#icon-shield"></use></svg>{{ participant.display_name_with_captain }}
                         </td>
                         <td style="font-size: 0.82rem;">
                             {% set members = participant.team_members | sort(attribute='roster_order') %}
@@ -1421,7 +1437,7 @@
 
             <!-- Results Crosstab Matrix (§6.3a) -->
             {% if group_info.standings and group_info.standings|length >= 2 %}
-            <div style="margin-top: 1.25rem; margin-bottom: 1.25rem;">
+            <div class="group-matrix-container" style="margin-top: 1.25rem; margin-bottom: 1.25rem; {% if (active_group_param == 'all' or not active_group_param) and groups_data and groups_data|length > 1 %}display: none;{% endif %}">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.5rem;">
                     <h4 style="font-size: 0.95rem; font-weight: 700; margin: 0; color: var(--text-muted); display: flex; align-items: center; gap: 0.35rem;">
                         <svg class="icon icon-xs"><use href="#icon-grid"></use></svg> Results Matrix Grid
@@ -1445,8 +1461,8 @@
                             <tr style="background: var(--bg-secondary);">
                                 <th style="text-align: left; padding: 0.5rem 0.75rem;">Player / Opponent</th>
                                 {% for opp in group_info.standings %}
-                                <th style="text-align: center; padding: 0.5rem; min-width: 80px;" title="{{ opp.name }}">
-                                    {{ opp.name[:12] }}{% if opp.name|length > 12 %}…{% endif %}
+                                <th style="text-align: center; padding: 0.5rem; min-width: 110px; white-space: normal;" title="{{ opp.display_name_with_captain }}">
+                                    {{ opp.display_name_with_captain }}
                                 </th>
                                 {% endfor %}
                             </tr>
@@ -1455,7 +1471,7 @@
                             {% for row_p in group_info.standings %}
                             <tr>
                                 <td style="text-align: left; font-weight: 600; padding: 0.5rem 0.75rem; background: var(--bg-secondary);">
-                                    {{ row_p.name }}
+                                    {{ row_p.display_name_with_captain }}
                                 </td>
                                 {% for col_p in group_info.standings %}
                                 {% if row_p.id == col_p.id %}
@@ -1613,9 +1629,9 @@
                     {% set tie_target_clinch = (((category.total_games or 7) * total_rubbers_count) // 2) + 1 %}
                     <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); padding: 0.65rem 0.75rem; border-radius: var(--radius-md); min-height: 52px;">
                         <div style="flex: 1; text-align: left; min-width: 0;">
-                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant1_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant1.name if fixture.participant1 else 'TBD' }}">
+                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant1_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant1.display_name_with_captain if fixture.participant1 else 'TBD' }}">
                                 {% if fixture.winner_id == fixture.participant1_id %}<span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>{% endif %}
-                                <span>{{ fixture.participant1.name if fixture.participant1 else 'TBD' }}{% if fixture.participant1 and fixture.participant1.captain_name %} <span style="font-weight: normal; font-size: 0.85em; color: var(--text-muted);">(C: {{ fixture.participant1.captain_name }})</span>{% endif %}</span>
+                                <span>{{ fixture.participant1.display_name_with_captain if fixture.participant1 else 'TBD' }}</span>
                             </div>
                         </div>
                         
@@ -1627,8 +1643,8 @@
                         </div>
 
                         <div style="flex: 1; text-align: right; min-width: 0;">
-                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant2_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant2.name if fixture.participant2 else 'TBD' }}">
-                                <span>{{ fixture.participant2.name if fixture.participant2 else 'TBD' }}{% if fixture.participant2 and fixture.participant2.captain_name %} <span style="font-weight: normal; font-size: 0.85em; color: var(--text-muted);">(C: {{ fixture.participant2.captain_name }})</span>{% endif %}</span>
+                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant2_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant2.display_name_with_captain if fixture.participant2 else 'TBD' }}">
+                                <span>{{ fixture.participant2.display_name_with_captain if fixture.participant2 else 'TBD' }}</span>
                                 {% if fixture.winner_id == fixture.participant2_id %}<span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>{% endif %}
                             </div>
                         </div>
@@ -2807,6 +2823,8 @@ function switchGroupView(groupId, btnElement, saveToStorage = true) {
             pane.style.display = '';
             const sc = pane.querySelector('.group-standings-container');
             if (sc) sc.style.display = '';
+            const mc = pane.querySelector('.group-matrix-container');
+            if (mc) mc.style.display = 'none';
             const fc = pane.querySelector('.group-fixtures-container');
             if (fc) fc.style.display = isGroupStageTeamView ? '' : 'none';
         });
@@ -2817,6 +2835,8 @@ function switchGroupView(groupId, btnElement, saveToStorage = true) {
                 pane.style.display = '';
                 const sc = pane.querySelector('.group-standings-container');
                 if (sc) sc.style.display = isGroupStageTeamView ? '' : 'none';
+                const mc = pane.querySelector('.group-matrix-container');
+                if (mc) mc.style.display = '';
                 const fc = pane.querySelector('.group-fixtures-container');
                 if (fc) fc.style.display = '';
             } else {
@@ -3421,7 +3441,7 @@ function switchPublicGsTab(tabName) {
     const podiumSection = document.querySelector('.podium-container');
 
     if (squadsPanel) squadsPanel.style.display = tabName === 'squads' ? 'block' : 'none';
-    if (tdcSquadsPanel) tdcSquadsPanel.style.display = tabName === 'squads' ? 'block' : 'none';
+    if (tdcSquadsPanel) tdcSquadsPanel.style.setProperty('display', tabName === 'squads' ? 'block' : 'none', 'important');
     if (groupsSection) groupsSection.style.display = tabName === 'lineups' ? 'block' : 'none';
     if (bracketSection) bracketSection.style.display = tabName === 'knockout' ? 'block' : 'none';
     if (knockoutEmptyPanel) knockoutEmptyPanel.style.display = tabName === 'knockout' ? 'block' : 'none';
