@@ -360,3 +360,181 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertIn('id="tdcLineupModal"', html)
         self.assertIn("Allot Lineup", html)
         self.assertIn(f"openTdcLineupModal({m.id}", html)
+
+    def test_11_manage_entrants_team_rename_and_deterministic_order(self):
+        from app.web.controllers.category.helpers import _collect_draft_pool
+
+        t, cat = self._setup_category("tdc-t11", num_a=2, num_b=2, num_c=2)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        self.assertEqual(len(teams), 2)
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        # 1. Manage page shows individual entrants (6 players), not 2 team rows
+        resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/manage")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("Entrants &amp; Seeds (6)", html)
+        self.assertIn("A1", html)
+        self.assertIn("C2", html)
+        self.assertIn("Teams formed (2)", html)
+
+        # 2. Save draft progress updates both draft_progress and formed Participant.name
+        save_resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/teams/save-progress",
+            json={
+                "slots": [[], []],
+                "team_names": ["Alpha Aces", "Bravo Blazers"],
+                "formation_method": "chit",
+            },
+        )
+        self.assertEqual(save_resp.status_code, 200)
+        self.assertTrue(save_resp.get_json()["success"])
+
+        draft_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/draft")
+        self.assertEqual(draft_resp.status_code, 200)
+        draft_html = draft_resp.get_data(as_text=True)
+        self.assertIn("Alpha Aces", draft_html)
+        self.assertIn("Bravo Blazers", draft_html)
+
+        # 3. Inline rename_team updates Participant.name and syncs draft_progress
+        rename_resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/teams/{teams[0].id}/rename",
+            data={"team_name": "Royal Strikers"},
+            follow_redirects=True,
+        )
+        self.assertEqual(rename_resp.status_code, 200)
+        self.assertEqual(db.session.get(Participant, teams[0].id).name, "Royal Strikers")
+
+        # 4. _collect_draft_pool returns teams in deterministic ascending ID order
+        _, _, collected_teams, _ = _collect_draft_pool(cat)
+        self.assertEqual([tm.id for tm in collected_teams], sorted(tm.id for tm in teams))
+
+    def test_12_tdc_rubber_points_modal_and_tie_progress(self):
+        import json
+
+        t, cat = self._setup_category("tdc-t12", num_a=2, num_b=2, num_c=2)
+        cat.stage_scoring_config = json.dumps(
+            {
+                "group": {"target": 15, "margin": 1, "cap": 15},
+                "semifinal": {"target": 15, "margin": 1, "cap": 15},
+                "final": {"target": 21, "margin": 1, "cap": 21},
+            }
+        )
+        db.session.commit()
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        grp = Group.query.filter_by(category_id=cat.id).first()
+        cat.status = "in_progress"
+        fixture = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            participant1_id=teams[0].id,
+            participant2_id=teams[1].id,
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+            match_stage="group",
+            status="in_progress",
+        )
+        db.session.add(fixture)
+        db.session.flush()
+        rubber = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            parent_match_id=fixture.id,
+            round=1,
+            match_number=1,
+            rubber_number=1,
+            rubber_type="doubles_1",
+            participant1_id=teams[0].id,
+            participant2_id=teams[1].id,
+            match_type="group_stage",
+            match_stage="group",
+            scoring_format="points",
+            points_to_win=15,
+            status="pending",
+        )
+        db.session.add(rubber)
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        # 1. Category view opens Points modal ('points', 1, null, 15, ..., 'standard') and scopes TDC panel to Squads tab
+        resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}?tab=lineups")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("'points', 1, null, 15,", html)
+        self.assertIn("Target: 15 pts (win by +1, cap 15)", html)
+        self.assertIn('id="tdc-squads-management-panel"', html)
+        self.assertIn('id="publicGsTabBar"', html)
+        self.assertIn("tdcSquadsPanel", html)
+
+        # 2. Inline tie progress accepts 14 - 15 points and updates parent fixture + leaderboard points
+        prog_resp = client.post(
+            f"/t/{t.url_slug}/categories/{cat.id}/ties/{fixture.id}/save-score-progress",
+            json={"rubbers": [{"rubber_id": rubber.id, "score1": "14", "score2": "15"}]},
+        )
+        self.assertEqual(prog_resp.status_code, 200, prog_resp.get_data(as_text=True))
+        self.assertTrue(prog_resp.get_json()["success"])
+        updated_rubber = db.session.get(Match, rubber.id)
+        updated_fixture = db.session.get(Match, fixture.id)
+        self.assertEqual(updated_rubber.status, "completed")
+        self.assertEqual(updated_rubber.score1, "14")
+        self.assertEqual(updated_rubber.score2, "15")
+        self.assertEqual(updated_rubber.winner_id, teams[1].id)
+        self.assertEqual(updated_fixture.score1, "14")
+        self.assertEqual(updated_fixture.score2, "15")
+        self.assertEqual(updated_fixture.winner_id, teams[1].id)
+        t2_after = db.session.get(Participant, teams[1].id)
+        self.assertEqual(t2_after.group_points, 15)
+        self.assertEqual(t2_after.group_points_conceded, 14)
+        self.assertEqual(t2_after.group_point_diff, 1)
+
+        # 3. Modal report endpoint also accepts points format and updates parent fixture + leaderboard points
+        rep_resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/match/{rubber.id}/report",
+            data={
+                "status": "completed",
+                "scoring_format": "points",
+                "points_to_win": "15",
+                "points_p1": "15",
+                "points_p2": "12",
+                "winner_id": str(teams[0].id),
+                "audit_reason": "Score Entry Mistake",
+                "audit_explanation": "Verified score sheet",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(rep_resp.status_code, 200)
+        updated_rubber = db.session.get(Match, rubber.id)
+        updated_fixture = db.session.get(Match, fixture.id)
+        self.assertEqual(updated_rubber.score1, "15")
+        self.assertEqual(updated_rubber.score2, "12")
+        self.assertEqual(updated_rubber.winner_id, teams[0].id)
+        self.assertEqual(updated_fixture.score1, "15")
+        self.assertEqual(updated_fixture.score2, "12")
+        t1_after = db.session.get(Participant, teams[0].id)
+        self.assertEqual(t1_after.group_points, 15)
+        self.assertEqual(t1_after.group_points_conceded, 12)
+        self.assertEqual(t1_after.group_point_diff, 3)
+
+        # 4. Stale parent tie scores (0-1) are auto-synced to rubber points totals on view_category load
+        updated_fixture.score1 = "0"
+        updated_fixture.score2 = "1"
+        db.session.commit()
+        sync_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}?tab=lineups")
+        self.assertEqual(sync_resp.status_code, 200)
+        synced_fixture = db.session.get(Match, fixture.id)
+        self.assertEqual(synced_fixture.score1, "15")
+        self.assertEqual(synced_fixture.score2, "12")
+        t1_resynced = db.session.get(Participant, teams[0].id)
+        self.assertEqual(t1_resynced.group_points, 15)
+        self.assertEqual(t1_resynced.group_points_conceded, 12)

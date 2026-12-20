@@ -370,3 +370,102 @@ class TeamDoublesChampionshipFormat(TournamentFormat):
     @classmethod
     def generate(cls, category, participants):
         return GroupStageFormat.generate(category, participants)
+
+    @classmethod
+    def advance_match(cls, match, category, winner_id=None):
+        """Update parent tie points/status and advance knockout rounds when decided."""
+        if match.parent_match_id:
+            parent = db.session.get(Match, match.parent_match_id)
+            if not parent:
+                return
+            rubbers = list(parent.sub_matches or [])
+            p1_wins = sum(
+                1
+                for r in rubbers
+                if r.status == "completed" and r.winner_id == parent.participant1_id
+            )
+            p2_wins = sum(
+                1
+                for r in rubbers
+                if r.status == "completed" and r.winner_id == parent.participant2_id
+            )
+
+            def _int_score(val):
+                try:
+                    return int(str(val).strip()) if val is not None else 0
+                except (ValueError, TypeError):
+                    return 0
+
+            p1_pts = sum(_int_score(r.score1) for r in rubbers)
+            p2_pts = sum(_int_score(r.score2) for r in rubbers)
+            parent.score1 = str(p1_pts)
+            parent.score2 = str(p2_pts)
+
+            majority = (len(rubbers) // 2) + 1 if rubbers else 1
+            all_done = bool(rubbers) and all(r.status == "completed" for r in rubbers)
+            if p1_wins >= majority or p2_wins >= majority or (all_done and (p1_wins != p2_wins or p1_pts != p2_pts)):
+                parent.status = "completed"
+                if p1_wins != p2_wins:
+                    parent.winner_id = (
+                        parent.participant1_id if p1_wins > p2_wins else parent.participant2_id
+                    )
+                else:
+                    parent.winner_id = (
+                        parent.participant1_id if p1_pts > p2_pts else parent.participant2_id
+                    )
+                parent.completed_at = datetime.now(timezone.utc)
+                if parent.match_type == "knockout":
+                    from app.services.format_engine.single_elimination.logic import (
+                        SingleEliminationFormat,
+                    )
+
+                    SingleEliminationFormat.advance_match(parent, category, parent.winner_id)
+            elif parent.status != "completed":
+                parent.status = "in_progress"
+                parent.winner_id = None
+                parent.completed_at = None
+        elif match.match_type == "knockout":
+            from app.services.format_engine.single_elimination.logic import (
+                SingleEliminationFormat,
+            )
+
+            SingleEliminationFormat.advance_match(match, category, winner_id or match.winner_id)
+
+    @classmethod
+    def sync_tie_points_totals(cls, category) -> None:
+        """Backfill parent tie score1/score2 from rubber points totals if out of sync."""
+        parents = Match.query.filter(
+            Match.category_id == category.id,
+            Match.parent_match_id.is_(None),
+            Match.status.in_(["in_progress", "completed"]),
+        ).all()
+        changed = False
+
+        def _int_score(val):
+            try:
+                return int(str(val).strip()) if val is not None else 0
+            except (ValueError, TypeError):
+                return 0
+
+        for parent in parents:
+            rubbers = list(parent.sub_matches or [])
+            if not rubbers:
+                continue
+            has_any_score = any(
+                r.score1 is not None or r.score2 is not None for r in rubbers
+            )
+            if not has_any_score:
+                continue
+            p1_pts = sum(_int_score(r.score1) for r in rubbers)
+            p2_pts = sum(_int_score(r.score2) for r in rubbers)
+            if str(parent.score1 or "") != str(p1_pts) or str(parent.score2 or "") != str(p2_pts):
+                parent.score1 = str(p1_pts)
+                parent.score2 = str(p2_pts)
+                changed = True
+
+        if changed:
+            from app.services.leaderboard import recalculate_all_group_stats
+
+            db.session.flush()
+            recalculate_all_group_stats(category.id)
+            db.session.commit()

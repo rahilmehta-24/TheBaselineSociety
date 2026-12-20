@@ -164,7 +164,12 @@ def report_category_match_result(slug, category_id, match_id):
         retiring_player = request.form.get("retiring_player", type=int)
 
         # Validate and format score
-        if (
+        is_tdc_points_rubber = bool(
+            category
+            and category.format == "team_doubles_championship"
+            and scoring_format == "points"
+        )
+        if not is_tdc_points_rubber and (
             match.parent_match_id
             or getattr(match, "rubber_type", None)
             or (
@@ -310,7 +315,12 @@ def report_category_match_result(slug, category_id, match_id):
         db.session.commit()
 
         # Recalculate group/round-robin stats
-        if category.format in ["group_stage", "round_robin", "doubles_round_robin"]:
+        if category.format in [
+            "group_stage",
+            "round_robin",
+            "doubles_round_robin",
+            "team_doubles_championship",
+        ]:
             from app.services.leaderboard import recalculate_all_group_stats
 
             recalculate_all_group_stats(category.id)
@@ -579,6 +589,24 @@ def save_tie_score_progress(slug, category_id, fixture_id):
                 }
             )
 
+    is_tdc = category.format == "team_doubles_championship"
+    tdc_target, tdc_margin, tdc_cap = 21, 2, 25
+    if is_tdc:
+        from app.services.format_engine.team_doubles_championship.logic import (
+            TeamDoublesChampionshipFormat,
+        )
+
+        stage_cfg = TeamDoublesChampionshipFormat.get_stage_scoring(category)
+        stage_key = "group"
+        if fixture.match_stage in ("semifinal", "final"):
+            stage_key = fixture.match_stage
+        elif fixture.match_type == "knockout":
+            stage_key = "final" if fixture.round and fixture.round >= 2 else "semifinal"
+        sc = stage_cfg.get(stage_key, stage_cfg.get("group", {}))
+        tdc_target = sc.get("target", 21)
+        tdc_margin = sc.get("margin", 2)
+        tdc_cap = sc.get("cap", 25)
+
     try:
         updated_count = 0
         for item in rubber_entries:
@@ -601,6 +629,49 @@ def save_tie_score_progress(slug, category_id, fixture_id):
 
             g1 = int(raw_s1)
             g2 = int(raw_s2)
+
+            if is_tdc:
+                from app.services.tennis_logic import validate_points_score
+
+                hi = max(g1, g2)
+                lo = min(g1, g2)
+                is_complete_candidate = (
+                    g1 != g2
+                    and hi >= tdc_target
+                    and ((hi - lo) >= tdc_margin or (tdc_cap and hi >= tdc_cap))
+                )
+                cand_winner_id = (
+                    (rubber.participant1_id if g1 > g2 else rubber.participant2_id)
+                    if is_complete_candidate
+                    else None
+                )
+                s1_fmt, s2_fmt, w_id = validate_points_score(
+                    winner_id=cand_winner_id,
+                    p1_id=rubber.participant1_id,
+                    p2_id=rubber.participant2_id,
+                    p1_score_raw=raw_s1,
+                    p2_score_raw=raw_s2,
+                    points_to_win=tdc_target,
+                    is_live_update=not is_complete_candidate,
+                    win_by_margin=tdc_margin,
+                    score_cap=tdc_cap,
+                )
+                rubber.score1 = s1_fmt
+                rubber.score2 = s2_fmt
+                if is_complete_candidate and w_id:
+                    rubber.winner_id = w_id
+                    rubber.status = "completed"
+                    rubber.completed_at = now_utc()
+                    db.session.flush()
+                    update_live_player_stats(rubber)
+                    TeamDoublesChampionshipFormat.advance_match(rubber, category, w_id)
+                else:
+                    rubber.winner_id = None
+                    rubber.status = "in_progress"
+                    rubber.completed_at = None
+                updated_count += 1
+                continue
+
             has_tb = raw_tb1 != "" and raw_tb2 != ""
 
             if g1 == tb_trigger and g2 == tb_trigger and not has_tb:
@@ -641,24 +712,29 @@ def save_tie_score_progress(slug, category_id, fixture_id):
         if updated_count == 0:
             raise ValueError("Enter at least one rubber score before saving progress.")
 
-        status_res = calculate_team_fixture_status(fixture.sub_matches, total_games=total_games_t)
-        fixture.score1 = status_res["summary_score1"]
-        fixture.score2 = status_res["summary_score2"]
-
-        if status_res["is_decided"]:
-            fixture.status = "completed"
-            fixture.winner_id = (
-                fixture.participant1_id
-                if status_res["winner_indicator"] == 1
-                else fixture.participant2_id
+        if not is_tdc:
+            status_res = calculate_team_fixture_status(
+                fixture.sub_matches, total_games=total_games_t
             )
-            fixture.completed_at = now_utc()
-            if fixture.match_type == "knockout":
-                GroupStageFormat.advance_match(fixture, category, fixture.winner_id)
-        else:
+            fixture.score1 = status_res["summary_score1"]
+            fixture.score2 = status_res["summary_score2"]
+
+            if status_res["is_decided"]:
+                fixture.status = "completed"
+                fixture.winner_id = (
+                    fixture.participant1_id
+                    if status_res["winner_indicator"] == 1
+                    else fixture.participant2_id
+                )
+                fixture.completed_at = now_utc()
+                if fixture.match_type == "knockout":
+                    GroupStageFormat.advance_match(fixture, category, fixture.winner_id)
+            else:
+                fixture.status = "in_progress"
+                fixture.winner_id = None
+                fixture.completed_at = None
+        elif fixture.status == "pending":
             fixture.status = "in_progress"
-            fixture.winner_id = None
-            fixture.completed_at = None
 
         recalculate_all_group_stats(category.id)
         db.session.commit()

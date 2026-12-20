@@ -481,15 +481,17 @@
                     <input type="hidden" name="num_teams" value="{{ calculated_teams }}">
 
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
+                        {% set saved_team_names = draft_progress.get('team_names', []) if draft_progress else [] %}
                         {% for i in range(1, calculated_teams + 1) %}
                         {% set card_idx = i - 1 %}
                         {% set existing_team = teams[card_idx] if teams|length >= i else None %}
                         {% set saved_row = saved_slots[card_idx] if saved_slots|length > card_idx else [] %}
+                        {% set saved_name = saved_team_names[card_idx] if saved_team_names|length > card_idx and saved_team_names[card_idx] else None %}
                         {% set card_saved_at = card_ts_map.get(card_idx|string) or (draft_progress.get('saved_at') if draft_progress else None) %}
                         <div class="team-setup-card" data-team-idx="{{ card_idx }}" style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.15rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.85rem;">
                             <div>
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; gap: 0.5rem; flex-wrap: wrap;">
-                                    <input type="text" name="team_{{ i }}_name" class="team-chit-name-input" {% if category.status != 'setup' %}readonly{% endif %} value="{{ existing_team.name if existing_team else 'Team ' ~ i }}" placeholder="Team Name" style="font-weight: 800; font-size: 1.05rem; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.35rem 0.65rem; flex: 1; min-width: 0; width: 100%;">
+                                    <input type="text" name="team_{{ i }}_name" class="team-chit-name-input" {% if category.status != 'setup' %}readonly{% endif %} value="{{ existing_team.name if existing_team else (saved_name if saved_name else 'Team ' ~ i) }}" placeholder="Team Name" style="font-weight: 800; font-size: 1.05rem; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.35rem 0.65rem; flex: 1; min-width: 0; width: 100%;">
                                     <span class="card-filled-pill" id="cardFilledPill-{{ card_idx }}" style="font-size: 0.75rem; font-weight: 700; background: var(--bg-card); padding: 0.2rem 0.55rem; border-radius: 9999px; color: var(--text-muted); border: 1px solid var(--border-color);">0/{{ players_per_team }}</span>
                                 </div>
 
@@ -651,7 +653,15 @@
                         {% for team in grp_teams %}
                         <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.9rem;">
                             <div style="font-weight: 800; font-size: 1rem; color: var(--text-primary); margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                                {% if category.status == 'setup' %}
+                                <form method="POST" action="{{ url_for('category.rename_team', slug=tournament.url_slug, category_id=category.id, participant_id=team.id) }}" style="display: flex; align-items: center; gap: 0.3rem; flex: 1; min-width: 0; margin: 0;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="text" name="team_name" value="{{ team.name }}" maxlength="100" required class="form-input" style="font-weight: 800; font-size: 0.92rem; padding: 0.2rem 0.45rem; min-width: 0; flex: 1;">
+                                    <button type="submit" class="btn btn-secondary" style="font-size: 0.72rem; padding: 0.22rem 0.5rem; white-space: nowrap;" title="Save team name">Save</button>
+                                </form>
+                                {% else %}
                                 <span>{{ team.name }}</span>
+                                {% endif %}
                                 {% if category.status == 'setup' and groups|length > 1 %}
                                 <form method="POST" action="{{ url_for('category.assign_team_group', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -689,8 +699,16 @@
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 0.85rem;">
                         {% for team in unassigned_teams %}
                         <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.9rem;">
-                            <div style="font-weight: 800; font-size: 1rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between;">
+                            <div style="font-weight: 800; font-size: 1rem; margin-bottom: 0.5rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                                {% if category.status == 'setup' %}
+                                <form method="POST" action="{{ url_for('category.rename_team', slug=tournament.url_slug, category_id=category.id, participant_id=team.id) }}" style="display: flex; align-items: center; gap: 0.3rem; flex: 1; min-width: 0; margin: 0;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="text" name="team_name" value="{{ team.name }}" maxlength="100" required class="form-input" style="font-weight: 800; font-size: 0.92rem; padding: 0.2rem 0.45rem; min-width: 0; flex: 1;">
+                                    <button type="submit" class="btn btn-secondary" style="font-size: 0.72rem; padding: 0.22rem 0.5rem; white-space: nowrap;" title="Save team name">Save</button>
+                                </form>
+                                {% else %}
                                 <span>{{ team.name }}</span>
+                                {% endif %}
                                 <form method="POST" action="{{ url_for('category.assign_team_group', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <input type="hidden" name="next_target" value="draft_teams">

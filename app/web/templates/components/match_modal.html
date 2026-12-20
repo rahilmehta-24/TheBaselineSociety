@@ -52,10 +52,23 @@
     width: 68px !important;
     padding: 0.4rem !important;
 }
+#matchManagementModal .winner-options {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.75rem;
+}
+@media (max-width: 520px) {
+    #matchManagementModal .winner-options {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
 #matchManagementModal .winner-option {
     background: var(--bg-card);
     border: 1.5px solid var(--border-strong);
     color: var(--text-primary);
+    min-width: 0;
+    overflow: hidden;
+    box-sizing: border-box;
 }
 #matchManagementModal .winner-option input[type="radio"] {
     display: inline-block !important;
@@ -150,17 +163,17 @@
                         <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trophy"></use></svg>
                         <span>Select Winner (If Completed)</span>
                     </label>
-                    <div class="winner-options" style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div class="winner-options">
                         <label class="winner-option" id="winner1Card" onclick="selectWinnerCard(1)" style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s ease;">
                             <span style="display: flex; align-items: center; min-width: 0; flex: 1;">
-                                <input type="radio" name="winner_id" id="winner1" value="" style="margin-right: 0.65rem; width: 18px; height: 18px;" onchange="highlightWinnerCards()">
+                                <input type="radio" name="winner_id" id="winner1" value="" style="margin-right: 0.65rem; width: 18px; height: 18px; flex-shrink: 0;" onchange="highlightWinnerCards()">
                                 <span id="winner1Label" class="winner-name-text" style="font-size: 0.95rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Participant 1</span>
                             </span>
                             <span id="winner1Badge" style="display: none; font-size: 0.72rem; font-weight: 700; color: var(--accent-primary-text); background: rgba(15, 61, 46, 0.14); padding: 2px 7px; border-radius: 9999px; flex-shrink: 0;">Winner</span>
                         </label>
                         <label class="winner-option" id="winner2Card" onclick="selectWinnerCard(2)" style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.75rem 1rem; border-radius: var(--radius-md); cursor: pointer; transition: all 0.2s ease;">
                             <span style="display: flex; align-items: center; min-width: 0; flex: 1;">
-                                <input type="radio" name="winner_id" id="winner2" value="" style="margin-right: 0.65rem; width: 18px; height: 18px;" onchange="highlightWinnerCards()">
+                                <input type="radio" name="winner_id" id="winner2" value="" style="margin-right: 0.65rem; width: 18px; height: 18px; flex-shrink: 0;" onchange="highlightWinnerCards()">
                                 <span id="winner2Label" class="winner-name-text" style="font-size: 0.95rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Participant 2</span>
                             </span>
                             <span id="winner2Badge" style="display: none; font-size: 0.72rem; font-weight: 700; color: var(--accent-primary-text); background: rgba(15, 61, 46, 0.14); padding: 2px 7px; border-radius: 9999px; flex-shrink: 0;">Winner</span>
