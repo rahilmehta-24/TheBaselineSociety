@@ -539,3 +539,63 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         t1_resynced = db.session.get(Participant, teams[0].id)
         self.assertEqual(t1_resynced.group_points, 15)
         self.assertEqual(t1_resynced.group_points_conceded, 12)
+
+    def test_13_tdc_standings_ranked_by_points_won_then_h2h(self):
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+
+        t, cat = self._setup_category("tdc-t13", num_a=3, num_b=3, num_c=3)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        grp = Group.query.filter_by(category_id=cat.id).first()
+        t1, t2, t3 = teams[0], teams[1], teams[2]
+
+        # t1: 2 wins, 48 pts; t2: 1 win, 49 pts; t3: 0 wins, 48 pts (lost to t1 H2H)
+        m1 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            participant1_id=t1.id,
+            participant2_id=t3.id,
+            winner_id=t1.id,
+            score1="24",
+            score2="22",
+            round=1,
+            match_number=1,
+            match_type="group_stage",
+            status="completed",
+        )
+        m2 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            participant1_id=t1.id,
+            participant2_id=t2.id,
+            winner_id=t1.id,
+            score1="24",
+            score2="23",
+            round=2,
+            match_number=2,
+            match_type="group_stage",
+            status="completed",
+        )
+        m3 = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            group_id=grp.id,
+            participant1_id=t2.id,
+            participant2_id=t3.id,
+            winner_id=t3.id,
+            score1="26",
+            score2="26",  # wait: keep distinct scores so t2=49 total, t3=48 total
+            round=3,
+            match_number=3,
+            match_type="group_stage",
+            status="completed",
+        )
+        # Adjust m3 so t2 gets 26 pts (total 23+26=49) and t3 gets 26? No: t3 had 22 in m1, so 26 -> 48!
+        m3.winner_id = t2.id
+        db.session.add_all([m1, m2, m3])
+        db.session.commit()
+
+        standings = GroupStageFormat.calculate_group_standings(grp.id)
+        # Ranked by Points Won first: t2 (49 pts, 1W) -> t1 (48 pts, beat t3 H2H) -> t3 (48 pts)
+        self.assertEqual([p.id for p in standings], [t2.id, t1.id, t3.id])

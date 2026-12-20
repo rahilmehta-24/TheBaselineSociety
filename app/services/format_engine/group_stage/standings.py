@@ -184,8 +184,25 @@ class GroupStageStandingsMixin:
             )
 
         if is_team_event:
-            # Team League format: Total games won decides rank in 3-way circular ties, H2H when tied
+            is_tdc = bool(category and category.format == "team_doubles_championship")
+
             def compare_teams(a, b):
+                if is_tdc:
+                    if a.group_points != b.group_points:
+                        return 1 if a.group_points > b.group_points else -1
+                    h2h = getattr(a, "_h2h", {}).get(b.id)
+                    if h2h is not None and h2h != 0:
+                        return h2h
+                    a_diff = a.group_points - getattr(a, "_games_conceded", 0)
+                    b_diff = b.group_points - getattr(b, "_games_conceded", 0)
+                    if a_diff != b_diff:
+                        return 1 if a_diff > b_diff else -1
+                    if a.group_wins != b.group_wins:
+                        return 1 if a.group_wins > b.group_wins else -1
+                    if a.group_losses != b.group_losses:
+                        return 1 if a.group_losses < b.group_losses else -1
+                    return 0
+
                 if a.group_wins != b.group_wins:
                     return 1 if a.group_wins > b.group_wins else -1
                 if a.group_points != b.group_points:
@@ -260,7 +277,12 @@ class GroupStageStandingsMixin:
         return standings
 
     @staticmethod
-    def _cross_group_sort_key(participant, is_uneven_groups=False, include_group_rank=False):
+    def _cross_group_sort_key(
+        participant,
+        is_uneven_groups=False,
+        include_group_rank=False,
+        prioritize_points=False,
+    ):
         """
         Return comparable sort key across groups.
         When group sizes differ (e.g., 4+4+3), normalizes win rate, differential, and points per tie played.
@@ -274,14 +296,25 @@ class GroupStageStandingsMixin:
         mp = getattr(participant, "_matches_played", wins + losses)
 
         if is_uneven_groups and mp > 0:
-            metrics = (
-                round(wins / mp, 6),
-                round(diff / mp, 6),
-                round(pts / mp, 6),
-                pts,
-                wins,
-                -losses,
-            )
+            if prioritize_points:
+                metrics = (
+                    round(pts / mp, 6),
+                    round(diff / mp, 6),
+                    round(wins / mp, 6),
+                    pts,
+                    diff,
+                    wins,
+                    -losses,
+                )
+            else:
+                metrics = (
+                    round(wins / mp, 6),
+                    round(diff / mp, 6),
+                    round(pts / mp, 6),
+                    pts,
+                    wins,
+                    -losses,
+                )
         elif is_uneven_groups:
             metrics = (0.0, 0.0, 0.0, pts, wins, -losses)
         else:
@@ -316,12 +349,14 @@ class GroupStageStandingsMixin:
         target_bracket = cls.compute_target_bracket_size(direct_count)
         extra_needed = max(0, target_bracket - direct_count)
 
+        is_tdc = bool(category and category.format == "team_doubles_championship")
         candidates_sorted = sorted(
             non_qualifiers,
             key=lambda p: cls._cross_group_sort_key(
                 p,
                 is_uneven_groups=is_uneven,
                 include_group_rank=True,
+                prioritize_points=is_tdc,
             ),
             reverse=True,
         )
