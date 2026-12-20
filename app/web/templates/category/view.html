@@ -3421,7 +3421,7 @@ function switchPublicGsTab(tabName) {
     const podiumSection = document.querySelector('.podium-container');
 
     if (squadsPanel) squadsPanel.style.display = tabName === 'squads' ? 'block' : 'none';
-    if (tdcSquadsPanel) tdcSquadsPanel.style.display = tabName === 'squads' ? 'block' : 'none';
+    if (tdcSquadsPanel) tdcSquadsPanel.style.setProperty('display', tabName === 'squads' ? 'block' : 'none', 'important');
     if (groupsSection) groupsSection.style.display = tabName === 'lineups' ? 'block' : 'none';
     if (bracketSection) bracketSection.style.display = tabName === 'knockout' ? 'block' : 'none';
     if (knockoutEmptyPanel) knockoutEmptyPanel.style.display = tabName === 'knockout' ? 'block' : 'none';
