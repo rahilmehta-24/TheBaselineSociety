@@ -359,9 +359,22 @@ def save_team_draft_progress(slug, category_id):
             normalized_slots.append(norm_row)
 
         saved_at = now_ist().strftime("%H:%M IST")
+        clean_team_names = [
+            str(n).strip()[:100] if n is not None else "" for n in (team_names or [])
+        ]
+        existing_teams = (
+            Participant.query.filter_by(category_id=category_id)
+            .order_by(Participant.id.asc())
+            .all()
+        )
+        formed_teams = [p for p in existing_teams if p.team_members]
+        for idx, team in enumerate(formed_teams):
+            if idx < len(clean_team_names) and clean_team_names[idx]:
+                team.name = clean_team_names[idx]
+
         payload = {
             "slots": normalized_slots,
-            "team_names": team_names,
+            "team_names": clean_team_names,
             "formation_method": formation_method,
             "card_timestamps": card_timestamps,
             "filled_count": filled_count,
@@ -383,6 +396,55 @@ def save_team_draft_progress(slug, category_id):
     except Exception as e:
         db.session.rollback()
         return jsonify({"success": False, "error": str(e)}), 400
+
+
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/teams/<int:participant_id>/rename",
+    methods=["POST"],
+)
+@login_required
+@role_required("admin", "superadmin")
+def rename_team(slug, category_id, participant_id):
+    """Rename a formed team participant and sync draft_progress if present."""
+    import json
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+
+    if category.status != "setup":
+        flash("Cannot rename teams once matches have started.", "error")
+        return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
+
+    team = Participant.query.filter_by(id=participant_id, category_id=category.id).first_or_404()
+    new_name = (request.form.get("team_name") or "").strip()[:100]
+    if not new_name:
+        flash("Team name cannot be empty.", "error")
+        return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
+
+    team.name = new_name
+    if category.draft_progress:
+        try:
+            dp = json.loads(category.draft_progress)
+            formed_teams = [
+                p
+                for p in Participant.query.filter_by(category_id=category.id)
+                .order_by(Participant.id.asc())
+                .all()
+                if p.team_members
+            ]
+            if team in formed_teams and isinstance(dp.get("team_names"), list):
+                t_idx = formed_teams.index(team)
+                while len(dp["team_names"]) <= t_idx:
+                    dp["team_names"].append("")
+                dp["team_names"][t_idx] = new_name
+                category.draft_progress = json.dumps(dp)
+        except Exception:
+            pass
+
+    db.session.commit()
+    flash(f"Renamed team to '{new_name}'.", "success")
+    return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
 
 
 @category_bp.route(

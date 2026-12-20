@@ -58,7 +58,9 @@ def start_single_category(category, tournament):
     """Helper to start a single category and generate brackets."""
     from app.domain.models import Participant, Match, db
 
-    participants_list = Participant.query.filter_by(category_id=category.id).all()
+    participants_list = (
+        Participant.query.filter_by(category_id=category.id).order_by(Participant.id.asc()).all()
+    )
     fmt = get_format(category.format)
     if fmt:
         if category.format in ["round_robin", "doubles_round_robin"] and (
@@ -316,7 +318,9 @@ def _sync_category_groups(category, target_num_groups, rebalance_participants=Fa
             synced_groups.append(new_g)
 
     valid_ids = {g.id for g in synced_groups}
-    category_participants = Participant.query.filter_by(category_id=category.id).all()
+    category_participants = (
+        Participant.query.filter_by(category_id=category.id).order_by(Participant.id.asc()).all()
+    )
 
     # Clear participant references to removed groups before deleting excess Group rows
     for eg in existing_groups:
@@ -361,7 +365,9 @@ def _collect_draft_pool(category):
             tier_records.append(tr)
     tier_records.reverse()
 
-    participants = Participant.query.filter_by(category_id=category.id).all()
+    participants = (
+        Participant.query.filter_by(category_id=category.id).order_by(Participant.id.asc()).all()
+    )
 
     unassigned_players = []
     seen_unassigned_ids = set()

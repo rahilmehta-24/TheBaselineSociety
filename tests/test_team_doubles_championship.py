@@ -360,3 +360,55 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertIn('id="tdcLineupModal"', html)
         self.assertIn("Allot Lineup", html)
         self.assertIn(f"openTdcLineupModal({m.id}", html)
+
+    def test_11_manage_entrants_team_rename_and_deterministic_order(self):
+        from app.web.controllers.category.helpers import _collect_draft_pool
+
+        t, cat = self._setup_category("tdc-t11", num_a=2, num_b=2, num_c=2)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        self.assertEqual(len(teams), 2)
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        # 1. Manage page shows individual entrants (6 players), not 2 team rows
+        resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/manage")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertIn("Entrants &amp; Seeds (6)", html)
+        self.assertIn("A1", html)
+        self.assertIn("C2", html)
+        self.assertIn("Teams formed (2)", html)
+
+        # 2. Save draft progress updates both draft_progress and formed Participant.name
+        save_resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/teams/save-progress",
+            json={
+                "slots": [[], []],
+                "team_names": ["Alpha Aces", "Bravo Blazers"],
+                "formation_method": "chit",
+            },
+        )
+        self.assertEqual(save_resp.status_code, 200)
+        self.assertTrue(save_resp.get_json()["success"])
+
+        draft_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/draft")
+        self.assertEqual(draft_resp.status_code, 200)
+        draft_html = draft_resp.get_data(as_text=True)
+        self.assertIn("Alpha Aces", draft_html)
+        self.assertIn("Bravo Blazers", draft_html)
+
+        # 3. Inline rename_team updates Participant.name and syncs draft_progress
+        rename_resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/teams/{teams[0].id}/rename",
+            data={"team_name": "Royal Strikers"},
+            follow_redirects=True,
+        )
+        self.assertEqual(rename_resp.status_code, 200)
+        self.assertEqual(db.session.get(Participant, teams[0].id).name, "Royal Strikers")
+
+        # 4. _collect_draft_pool returns teams in deterministic ascending ID order
+        _, _, collected_teams, _ = _collect_draft_pool(cat)
+        self.assertEqual([tm.id for tm in collected_teams], sorted(tm.id for tm in teams))

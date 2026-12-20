@@ -377,7 +377,9 @@ def view_category(slug, category_id):
         sync_knockout_advancement(category)
 
     participants = (
-        Participant.query.filter_by(category_id=category_id).order_by(Participant.seed).all()
+        Participant.query.filter_by(category_id=category_id)
+        .order_by(Participant.seed, Participant.id.asc())
+        .all()
     )
     matches = (
         Match.query.options(
@@ -840,7 +842,7 @@ def manage_category(slug, category_id):
     category = Category.query.get_or_404(category_id)
     participants = (
         Participant.query.filter_by(category_id=category_id)
-        .order_by(Participant.manual_seed, Participant.seed)
+        .order_by(Participant.manual_seed, Participant.seed, Participant.id.asc())
         .all()
     )
 
@@ -1583,11 +1585,93 @@ def manage_category(slug, category_id):
         getattr(category, "doubles_count", None),
     )
 
+    is_team_entrants_mode = category.format == "team_doubles_championship" or (
+        category.format == "group_stage"
+        and ((category.max_players_per_team or 1) > 1 or any(p.team_members for p in participants))
+    )
+    teams_formed = any(p.team_members for p in participants)
+    entrants_list = []
+    if is_team_entrants_mode:
+        seen_player_ids = set()
+        for p in participants:
+            if not p.team_members:
+                if p.player_id:
+                    seen_player_ids.add(p.player_id)
+                entrants_list.append(
+                    {
+                        "name": p.name,
+                        "display_mobile": p.display_mobile,
+                        "display_age": p.display_age,
+                        "participant_id": p.id,
+                        "manual_seed": p.manual_seed,
+                        "seed": p.seed,
+                        "team_name": None,
+                        "role": None,
+                    }
+                )
+        for p in sorted((p for p in participants if p.team_members), key=lambda x: x.id):
+            for m in sorted(p.team_members, key=lambda x: (x.roster_order or 0, x.id)):
+                if m.player and m.player_id not in seen_player_ids:
+                    seen_player_ids.add(m.player_id)
+                    entrants_list.append(
+                        {
+                            "name": m.player.name,
+                            "display_mobile": m.player.mobile,
+                            "display_age": m.player.age,
+                            "participant_id": None,
+                            "manual_seed": None,
+                            "seed": None,
+                            "team_name": p.name,
+                            "role": m.role,
+                        }
+                    )
+        for tr in (
+            PlayerCategoryTier.query.filter_by(category_id=category.id)
+            .order_by(PlayerCategoryTier.id.asc())
+            .all()
+        ):
+            if tr.player and tr.player_id not in seen_player_ids:
+                seen_player_ids.add(tr.player_id)
+                entrants_list.append(
+                    {
+                        "name": tr.player.name,
+                        "display_mobile": tr.player.mobile,
+                        "display_age": tr.player.age,
+                        "participant_id": None,
+                        "manual_seed": None,
+                        "seed": None,
+                        "team_name": None,
+                        "role": None,
+                    }
+                )
+        for reg in (
+            Registration.query.filter_by(category_id=category.id, status="approved")
+            .order_by(Registration.id.asc())
+            .all()
+        ):
+            if reg.player and reg.player_id not in seen_player_ids:
+                seen_player_ids.add(reg.player_id)
+                entrants_list.append(
+                    {
+                        "name": reg.player.name,
+                        "display_mobile": reg.player.mobile,
+                        "display_age": reg.player.age,
+                        "participant_id": None,
+                        "manual_seed": None,
+                        "seed": None,
+                        "team_name": None,
+                        "role": None,
+                    }
+                )
+
     return render_template(
         "category/manage.html",
         tournament=tournament,
         category=category,
         participants=participants,
+        entrants_list=entrants_list,
+        is_team_entrants_mode=is_team_entrants_mode,
+        teams_formed=teams_formed,
         structure_options=structure_options,
         groups=manage_groups,
         teams=manage_teams,
@@ -1611,7 +1695,11 @@ def manage_seeding(slug, category_id):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)
     category = Category.query.get_or_404(category_id)
-    participants = Participant.query.filter_by(category_id=category_id).all()
+    participants = (
+        Participant.query.filter_by(category_id=category_id)
+        .order_by(Participant.manual_seed, Participant.seed, Participant.id.asc())
+        .all()
+    )
 
     if request.method == "POST":
         try:
