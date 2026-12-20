@@ -467,14 +467,16 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
             sess["user_id"] = self.admin.id
             sess["_fresh"] = True
 
-        # 1. Category view opens Points modal ('points', 1, null, 15, ..., 'standard'), not 'rubber'
+        # 1. Category view opens Points modal ('points', 1, null, 15, ..., 'standard') and scopes TDC panel to Squads tab
         resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}?tab=lineups")
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
         self.assertIn("'points', 1, null, 15,", html)
         self.assertIn("Target: 15 pts (win by +1, cap 15)", html)
+        self.assertIn('id="tdc-squads-management-panel"', html)
+        self.assertIn("tdcSquadsPanel", html)
 
-        # 2. Inline tie progress accepts 14 - 15 points and completes rubber
+        # 2. Inline tie progress accepts 14 - 15 points and updates parent fixture + leaderboard points
         prog_resp = client.post(
             f"/t/{t.url_slug}/categories/{cat.id}/ties/{fixture.id}/save-score-progress",
             json={"rubbers": [{"rubber_id": rubber.id, "score1": "14", "score2": "15"}]},
@@ -482,12 +484,20 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(prog_resp.status_code, 200, prog_resp.get_data(as_text=True))
         self.assertTrue(prog_resp.get_json()["success"])
         updated_rubber = db.session.get(Match, rubber.id)
+        updated_fixture = db.session.get(Match, fixture.id)
         self.assertEqual(updated_rubber.status, "completed")
         self.assertEqual(updated_rubber.score1, "14")
         self.assertEqual(updated_rubber.score2, "15")
         self.assertEqual(updated_rubber.winner_id, teams[1].id)
+        self.assertEqual(updated_fixture.score1, "14")
+        self.assertEqual(updated_fixture.score2, "15")
+        self.assertEqual(updated_fixture.winner_id, teams[1].id)
+        t2_after = db.session.get(Participant, teams[1].id)
+        self.assertEqual(t2_after.group_points, 15)
+        self.assertEqual(t2_after.group_points_conceded, 14)
+        self.assertEqual(t2_after.group_point_diff, 1)
 
-        # 3. Modal report endpoint also accepts points format for TDC child rubber
+        # 3. Modal report endpoint also accepts points format and updates parent fixture + leaderboard points
         rep_resp = client.post(
             f"/tournaments/{t.url_slug}/categories/{cat.id}/match/{rubber.id}/report",
             data={
@@ -504,6 +514,13 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         )
         self.assertEqual(rep_resp.status_code, 200)
         updated_rubber = db.session.get(Match, rubber.id)
+        updated_fixture = db.session.get(Match, fixture.id)
         self.assertEqual(updated_rubber.score1, "15")
         self.assertEqual(updated_rubber.score2, "12")
         self.assertEqual(updated_rubber.winner_id, teams[0].id)
+        self.assertEqual(updated_fixture.score1, "15")
+        self.assertEqual(updated_fixture.score2, "12")
+        t1_after = db.session.get(Participant, teams[0].id)
+        self.assertEqual(t1_after.group_points, 15)
+        self.assertEqual(t1_after.group_points_conceded, 12)
+        self.assertEqual(t1_after.group_point_diff, 3)

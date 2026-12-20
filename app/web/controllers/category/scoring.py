@@ -315,7 +315,12 @@ def report_category_match_result(slug, category_id, match_id):
         db.session.commit()
 
         # Recalculate group/round-robin stats
-        if category.format in ["group_stage", "round_robin", "doubles_round_robin"]:
+        if category.format in [
+            "group_stage",
+            "round_robin",
+            "doubles_round_robin",
+            "team_doubles_championship",
+        ]:
             from app.services.leaderboard import recalculate_all_group_stats
 
             recalculate_all_group_stats(category.id)

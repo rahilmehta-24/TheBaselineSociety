@@ -373,7 +373,7 @@ class TeamDoublesChampionshipFormat(TournamentFormat):
 
     @classmethod
     def advance_match(cls, match, category, winner_id=None):
-        """Update parent tie rubber wins/status and advance knockout rounds when decided."""
+        """Update parent tie points/status and advance knockout rounds when decided."""
         if match.parent_match_id:
             parent = db.session.get(Match, match.parent_match_id)
             if not parent:
@@ -389,16 +389,30 @@ class TeamDoublesChampionshipFormat(TournamentFormat):
                 for r in rubbers
                 if r.status == "completed" and r.winner_id == parent.participant2_id
             )
-            parent.score1 = str(p1_wins)
-            parent.score2 = str(p2_wins)
+
+            def _int_score(val):
+                try:
+                    return int(str(val).strip()) if val is not None else 0
+                except (ValueError, TypeError):
+                    return 0
+
+            p1_pts = sum(_int_score(r.score1) for r in rubbers)
+            p2_pts = sum(_int_score(r.score2) for r in rubbers)
+            parent.score1 = str(p1_pts)
+            parent.score2 = str(p2_pts)
 
             majority = (len(rubbers) // 2) + 1 if rubbers else 1
             all_done = bool(rubbers) and all(r.status == "completed" for r in rubbers)
-            if p1_wins >= majority or p2_wins >= majority or (all_done and p1_wins != p2_wins):
+            if p1_wins >= majority or p2_wins >= majority or (all_done and (p1_wins != p2_wins or p1_pts != p2_pts)):
                 parent.status = "completed"
-                parent.winner_id = (
-                    parent.participant1_id if p1_wins > p2_wins else parent.participant2_id
-                )
+                if p1_wins != p2_wins:
+                    parent.winner_id = (
+                        parent.participant1_id if p1_wins > p2_wins else parent.participant2_id
+                    )
+                else:
+                    parent.winner_id = (
+                        parent.participant1_id if p1_pts > p2_pts else parent.participant2_id
+                    )
                 parent.completed_at = datetime.now(timezone.utc)
                 if parent.match_type == "knockout":
                     from app.services.format_engine.single_elimination.logic import (

@@ -2874,18 +2874,6 @@ document.addEventListener('DOMContentLoaded', function() {
             } catch (e) {}
         });
     });
-    try {
-        const raw = sessionStorage.getItem('tourneypro_scroll_restore');
-        if (raw) {
-            sessionStorage.removeItem('tourneypro_scroll_restore');
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.path === window.location.pathname && typeof parsed.y === 'number') {
-                requestAnimationFrame(function() {
-                    window.scrollTo(0, parsed.y);
-                });
-            }
-        }
-    } catch (e) {}
 });
 
 
@@ -3426,12 +3414,14 @@ function validateLineupDuplicates() {
 
 function switchPublicGsTab(tabName) {
     const squadsPanel = document.getElementById('public-squads-panel');
+    const tdcSquadsPanel = document.getElementById('tdc-squads-management-panel');
     const groupsSection = document.getElementById('groups-section');
     const bracketSection = document.querySelector('.bracket-section');
     const knockoutEmptyPanel = document.getElementById('gs-knockout-empty-panel');
     const podiumSection = document.querySelector('.podium-container');
 
     if (squadsPanel) squadsPanel.style.display = tabName === 'squads' ? 'block' : 'none';
+    if (tdcSquadsPanel) tdcSquadsPanel.style.display = tabName === 'squads' ? 'block' : 'none';
     if (groupsSection) groupsSection.style.display = tabName === 'lineups' ? 'block' : 'none';
     if (bracketSection) bracketSection.style.display = tabName === 'knockout' ? 'block' : 'none';
     if (knockoutEmptyPanel) knockoutEmptyPanel.style.display = tabName === 'knockout' ? 'block' : 'none';
@@ -3519,6 +3509,9 @@ async function saveInlineTieScoreProgress(fixtureId, btnEl) {
             stEl.textContent = '✓ ' + (data.message || 'Score progress saved!');
             stEl.style.color = '#065F46';
         }
+        try {
+            sessionStorage.setItem('tourneypro_scroll_restore', JSON.stringify({ path: window.location.pathname, y: window.scrollY }));
+        } catch (e) {}
         window.location.reload();
     } catch (err) {
         if (stEl) {
@@ -3536,6 +3529,18 @@ document.addEventListener('DOMContentLoaded', function() {
         const initialTab = ['squads', 'lineups', 'knockout'].includes(tabParam) ? tabParam : 'lineups';
         switchPublicGsTab(initialTab);
     }
+    try {
+        const raw = sessionStorage.getItem('tourneypro_scroll_restore');
+        if (raw) {
+            sessionStorage.removeItem('tourneypro_scroll_restore');
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.path === window.location.pathname && typeof parsed.y === 'number') {
+                requestAnimationFrame(function() {
+                    window.scrollTo(0, parsed.y);
+                });
+            }
+        }
+    } catch (e) {}
 });
 
 // Close on background click
