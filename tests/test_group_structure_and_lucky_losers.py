@@ -278,7 +278,7 @@ class GroupStructureAndLuckyLosersTestCase(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(late_resp.status_code, 200)
-        late_player = Player.query.filter_by(name="Rohan Late Entry").first()
+        late_player = Player.query.filter_by(name="ROHAN LATE ENTRY").first()
         self.assertIsNotNone(late_player)
 
     def test_03_uneven_lucky_losers_manual_chit_draw_and_r1_rematch_avoidance(self):

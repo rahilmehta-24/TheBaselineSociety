@@ -335,7 +335,7 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertTrue(resp.headers["Location"].endswith("#players"))
 
         participant = Participant.query.filter_by(
-            tournament_id=self.tournament.id, name="Somdev Devvarman"
+            tournament_id=self.tournament.id, name="SOMDEV DEVVARMAN"
         ).first()
         self.assertIsNotNone(participant)
         self.assertEqual(participant.payment_method, "online")
@@ -607,7 +607,7 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         html = resp.get_data(as_text=True)
 
         # Player name should appear in the pending list
-        self.assertIn("Heer Shah", html)
+        self.assertIn("HEER SHAH", html)
         # Category count badge
         self.assertIn("2 Categories", html)
         # Category chips
@@ -773,10 +773,10 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         html = resp.get_data(as_text=True)
 
         # Primary player name and partner name
-        self.assertIn("Vatsal Parikh", html)
-        self.assertIn("Anand Shah", html)
+        self.assertIn("VATSAL PARIKH", html)
+        self.assertIn("ANAND SHAH", html)
         # Partner badge in category row
-        self.assertIn("Partner: Anand Shah", html)
+        self.assertIn("Partner: ANAND SHAH", html)
         # Category name
         self.assertTrue("Men&#39;s DOUBLES" in html or "Men's DOUBLES" in html)
 
@@ -854,19 +854,19 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertEqual(post_resp.status_code, 200)
 
         db.session.refresh(participant)
-        self.assertEqual(participant.partner_name, "Rohan Bopanna")
+        self.assertEqual(participant.partner_name, "ROHAN BOPANNA")
         self.assertEqual(participant.partner_mobile, "9876543210")
-        self.assertEqual(participant.name, "Vatsal Parikh / Rohan Bopanna")
+        self.assertEqual(participant.name, "VATSAL PARIKH / ROHAN BOPANNA")
         self.assertIsNotNone(participant.player2_id)
 
         # Verify created Player 2
         p2 = db.session.get(Player, participant.player2_id)
-        self.assertEqual(p2.name, "Rohan Bopanna")
+        self.assertEqual(p2.name, "ROHAN BOPANNA")
         self.assertEqual(p2.contact_number, "9876543210")
 
         # Verify registration was synced
         db.session.refresh(reg)
-        self.assertEqual(reg.partner_name, "Rohan Bopanna")
+        self.assertEqual(reg.partner_name, "ROHAN BOPANNA")
         self.assertEqual(reg.partner_mobile, "9876543210")
         self.assertEqual(reg.player2_id, participant.player2_id)
 
@@ -924,9 +924,9 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertEqual(post_resp.status_code, 200)
 
         db.session.refresh(participant)
-        self.assertEqual(participant.partner_name, "Leander Paes")
+        self.assertEqual(participant.partner_name, "LEANDER PAES")
         self.assertEqual(participant.partner_mobile, "9123456789")
-        self.assertEqual(participant.name, "Vatsal Parikh / Leander Paes")
+        self.assertEqual(participant.name, "VATSAL PARIKH / LEANDER PAES")
         self.assertNotEqual(participant.player2_id, p2_initial.id)
 
     def test_18_remove_doubles_partner(self):
@@ -980,7 +980,7 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertIsNone(participant.partner_name)
         self.assertIsNone(participant.partner_mobile)
         self.assertIsNone(participant.player2_id)
-        self.assertEqual(participant.name, "Vatsal Parikh")
+        self.assertEqual(participant.name, "VATSAL PARIKH")
 
     def test_19_ist_24hr_time_format_and_pending_display(self):
         """Verify format_datetime_ist converts UTC to IST in 24hr format and pending cards show IST"""
@@ -1124,17 +1124,17 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
         self.assertIsNotNone(p_singles)
         self.assertIsNone(p_singles.partner_name)
         self.assertIsNone(p_singles.player2_id)
-        self.assertEqual(p_singles.name, "Sarang Adalja")
+        self.assertEqual(p_singles.name, "SARANG ADALJA")
 
         self.assertIsNotNone(p_doubles)
-        self.assertEqual(p_doubles.partner_name, "Krutarth Shah")
+        self.assertEqual(p_doubles.partner_name, "KRUTARTH SHAH")
         self.assertEqual(p_doubles.partner_mobile, "9898039683")
-        self.assertEqual(p_doubles.name, "Sarang Adalja / Krutarth Shah")
+        self.assertEqual(p_doubles.name, "SARANG ADALJA / KRUTARTH SHAH")
 
         self.assertIsNotNone(p_team)
         self.assertIsNone(p_team.partner_name)
         self.assertIsNone(p_team.player2_id)
-        self.assertEqual(p_team.name, "Sarang Adalja")
+        self.assertEqual(p_team.name, "SARANG ADALJA")
 
     def test_21_extend_registration_deadline(self):
         """Organizer can extend registration_closes_at when tournament is in registration."""

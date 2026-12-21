@@ -611,7 +611,11 @@ def execute_import_batch(
                 if not player and phone:
                     player = Player.query.filter_by(contact_number=phone).first()
                 if not player:
-                    player = Player.query.filter_by(name=full_name).first()
+                    from app.services.utils.validation import normalize_player_name
+
+                    player = Player.query.filter_by(
+                        name=normalize_player_name(full_name) or full_name
+                    ).first()
 
                 if not player:
                     # Match user if exists

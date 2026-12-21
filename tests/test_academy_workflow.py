@@ -240,11 +240,11 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         )
         self.assertEqual(res.status_code, 200)
         html = res.get_data(as_text=True)
-        self.assertIn("Aarav Mehta", html)
+        self.assertIn("AARAV MEHTA", html)
         expected_age = calculate_age_from_dob(date(2012, 6, 15))
         self.assertIn(f"{expected_age} yrs", html)
 
-        p_aarav = Player.query.filter_by(name="Aarav Mehta").first()
+        p_aarav = Player.query.filter_by(name="AARAV MEHTA").first()
         self.assertIsNotNone(p_aarav)
         self.assertEqual(p_aarav.dob, date(2012, 6, 15))
         self.assertEqual(p_aarav.gender, "Male")
@@ -285,7 +285,7 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
             follow_redirects=True,
         )
         self.assertEqual(res_csv.status_code, 200)
-        p_heer = Player.query.filter_by(name="Heer Shah").first()
+        p_heer = Player.query.filter_by(name="HEER SHAH").first()
         self.assertIsNotNone(p_heer)
         self.assertEqual(p_heer.gender, "Female")
         self.assertEqual(p_heer.dob, date(2015, 2, 11))

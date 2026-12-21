@@ -152,7 +152,7 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
 
         player = Player.query.filter_by(user_id=user.id).first()
         self.assertIsNotNone(player)
-        self.assertEqual(player.name, "Competitor One")
+        self.assertEqual(player.name, "COMPETITOR ONE")
         self.assertEqual(player.profile_status, "incomplete")
         self.assertEqual(player.total_points, 0.0)
 
@@ -179,7 +179,7 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
 
         res_web = self.client.get("/leaderboard/")
         self.assertEqual(res_web.status_code, 200)
-        self.assertNotIn(b"Idle One", res_web.data)
+        self.assertNotIn(b"IDLE ONE", res_web.data)
 
         from flask_jwt_extended import create_access_token
 
@@ -192,19 +192,19 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
         self.assertEqual(json_data["count"], 0)
 
         # Now give a player points through competition
-        player = Player.query.filter_by(name="Idle One").first()
+        player = Player.query.filter_by(name="IDLE ONE").first()
         player.total_points = 50.0
         db.session.commit()
 
         res_web2 = self.client.get("/leaderboard/")
-        self.assertIn(b"Idle One", res_web2.data)
+        self.assertIn(b"IDLE ONE", res_web2.data)
 
         res_api2 = self.client.get(
             "/api/v1/leaderboard", headers={"Authorization": f"Bearer {token}"}
         )
         json_data2 = res_api2.get_json()
         self.assertEqual(json_data2["count"], 1)
-        self.assertEqual(json_data2["rankings"][0]["name"], "Idle One")
+        self.assertEqual(json_data2["rankings"][0]["name"], "IDLE ONE")
 
     def test_06_profile_completion_calculates_100_percent(self):
         """Stage 2 onboarding validates fields and elevates completion percentage to 100%."""
@@ -239,7 +239,7 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
         self.assertEqual(user.completion_percentage, 100)
 
         player = Player.query.filter_by(user_id=user.id).first()
-        self.assertEqual(player.name, "Johnathon Doe")
+        self.assertEqual(player.name, "JOHNATHON DOE")
         self.assertEqual(player.gender, "Male")
         self.assertEqual(player.age_category, "Open")
         self.assertEqual(player.profile_status, "complete")
@@ -404,7 +404,7 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
 
         player = Player.query.filter_by(user_id=res.user.id).first()
         self.assertIsNotNone(player)
-        self.assertEqual(player.name, "Edit User Updated")
+        self.assertEqual(player.name, "EDIT USER UPDATED")
         self.assertEqual(player.nationality, "Indian")
         self.assertEqual(player.academy, "Grand Slam Academy")
         self.assertEqual(player.coach, "Coach John")
@@ -455,7 +455,7 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
         self.assertIn(b"Profile updated successfully", res_post.data)
 
         db.session.refresh(player)
-        self.assertEqual(player.name, "Dash User Edited")
+        self.assertEqual(player.name, "DASH USER EDITED")
         self.assertEqual(player.coach, "New Coach")
         self.assertEqual(player.academy, "Elite Academy")
         self.assertEqual(player.dob, date(2006, 6, 15))
@@ -517,14 +517,14 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
         res_filt1 = self.client.get("/leaderboard/?academy=Baseline+Elite")
         self.assertEqual(res_filt1.status_code, 200)
         html_f1 = res_filt1.get_data(as_text=True)
-        self.assertIn("Player Direct Academy", html_f1)
-        self.assertNotIn("Player Member Academy", html_f1)
+        self.assertIn("PLAYER DIRECT ACADEMY", html_f1)
+        self.assertNotIn("PLAYER MEMBER ACADEMY", html_f1)
 
         res_filt2 = self.client.get("/leaderboard/?academy=Navrang+Sports+Academy")
         self.assertEqual(res_filt2.status_code, 200)
         html_f2 = res_filt2.get_data(as_text=True)
-        self.assertIn("Player Member Academy", html_f2)
-        self.assertNotIn("Player Direct Academy", html_f2)
+        self.assertIn("PLAYER MEMBER ACADEMY", html_f2)
+        self.assertNotIn("PLAYER DIRECT ACADEMY", html_f2)
 
 
 if __name__ == "__main__":

@@ -95,7 +95,7 @@ class TestAdminUserCreation(unittest.TestCase):
         # Verify player profile created and isolated to this user ID
         player = Player.query.filter_by(user_id=created_user.id).first()
         self.assertIsNotNone(player)
-        self.assertEqual(player.name, "Carlos Alcaraz")
+        self.assertEqual(player.name, "CARLOS ALCARAZ")
         self.assertEqual(player.user_id, created_user.id)
 
         # Verify strict isolation: no tournaments exist for this user

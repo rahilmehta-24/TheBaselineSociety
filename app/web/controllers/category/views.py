@@ -578,7 +578,7 @@ def view_category(slug, category_id):
     # Group stage structure & knockout qualification preview context
     knockout_preview = None
     structure_options = []
-    if category.has_group_stage:
+    if category.has_group_stage or category.format == "team_doubles_championship":
         from app.services.format_engine.group_stage.logic import GroupStageFormat
 
         if groups_data:
@@ -1407,7 +1407,7 @@ def manage_category(slug, category_id):
                         "doubles_round_robin",
                         "team_doubles_championship",
                     ]
-                    if category.has_group_stage:
+                    if category.has_group_stage or category.format == "team_doubles_championship":
                         if format_type == "group_stage":
                             mode_val = request.form.get("group_structure_mode")
                             if mode_val in ("auto", "manual"):

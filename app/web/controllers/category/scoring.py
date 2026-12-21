@@ -536,8 +536,10 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
         flash(f"Error saving lineup: {str(e)}", "error")
 
     return redirect(
-        url_for("category.view_category", slug=slug, category_id=category_id)
-        + f"#fixture-{fixture.id}"
+        get_safe_return_url(
+            url_for("category.view_category", slug=slug, category_id=category_id)
+            + f"#fixture-{fixture.id}"
+        )
     )
 
 
@@ -775,8 +777,10 @@ def save_tie_score_progress(slug, category_id, fixture_id):
         flash(f"Failed to save tie score progress: {str(e)}", "error")
 
     return redirect(
-        url_for("category.view_category", slug=slug, category_id=category_id)
-        + f"#fixture-{fixture.id}"
+        get_safe_return_url(
+            url_for("category.view_category", slug=slug, category_id=category_id)
+            + f"#fixture-{fixture.id}"
+        )
     )
 
 

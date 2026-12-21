@@ -157,11 +157,11 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         players_data = json.loads(m_json.group(1))
         by_name = {p["name"]: p for p in players_data}
 
-        self.assertEqual(len(by_name["Aarav Shah"]["upcoming_matches"]), 1)
-        self.assertEqual(by_name["Aarav Shah"]["upcoming_matches"][0]["opponent_name"], "Rohan Mehta")
-        self.assertEqual(by_name["Aarav Shah"]["upcoming_matches"][0]["court_name"], "Court 2")
-        self.assertEqual(by_name["Aarav Shah"]["upcoming_matches"][0]["round_label"], "Final")
-        self.assertEqual(len(by_name["Kabir Patel"]["upcoming_matches"]), 0)
+        self.assertEqual(len(by_name["AARAV SHAH"]["upcoming_matches"]), 1)
+        self.assertEqual(by_name["AARAV SHAH"]["upcoming_matches"][0]["opponent_name"], "ROHAN MEHTA")
+        self.assertEqual(by_name["AARAV SHAH"]["upcoming_matches"][0]["court_name"], "Court 2")
+        self.assertEqual(by_name["AARAV SHAH"]["upcoming_matches"][0]["round_label"], "Final")
+        self.assertEqual(len(by_name["KABIR PATEL"]["upcoming_matches"]), 0)
 
         # Verify Player Performance excludes Bye from W-L and includes +2/-2 games diff
         self.assertIn("1–0", html)
@@ -176,14 +176,14 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         self.assertIn("Most Wins", html)
         self.assertIn("Best Game Diff", html)
         self.assertIn("Closest Battle", html)
-        self.assertIn("Rohan Mehta def. Kabir Patel", html)
+        self.assertIn("ROHAN MEHTA def. KABIR PATEL", html)
 
         # Verify visual analytics panels (Division Progress, Competitiveness, Court Utilization, Upsets)
         self.assertIn("Division Progress &amp; Intensity", html)
         self.assertIn("Match Competitiveness", html)
         self.assertIn("Court Utilization", html)
         self.assertIn("Upsets &amp; Seed Tracker", html)
-        self.assertIn("[#1] Kabir Patel", html)
+        self.assertIn("[#1] KABIR PATEL", html)
 
     def test_tournament_staff_manager_sees_manage_button_and_accesses_manage_page(self):
         TournamentStaff.query.delete()

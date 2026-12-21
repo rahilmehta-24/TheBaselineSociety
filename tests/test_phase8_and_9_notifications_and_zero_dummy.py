@@ -313,16 +313,16 @@ class Phase8And9NotificationsAndZeroDummyTestCase(unittest.TestCase):
         all_qualified = get_qualified_leaderboard_query().all()
         q_names = [p.name for p in all_qualified]
 
-        self.assertIn("Champion Star", q_names)
-        self.assertIn("New Active Competitor", q_names)
-        self.assertNotIn("Ghost Unqualified Player", q_names)
+        self.assertIn("CHAMPION STAR", q_names)
+        self.assertIn("NEW ACTIVE COMPETITOR", q_names)
+        self.assertNotIn("GHOST UNQUALIFIED PLAYER", q_names)
 
         # Category and gender filtering
         u18_females = get_qualified_leaderboard_query(
             category_filter="Under 18", gender_filter="Female"
         ).all()
         u18_names = [p.name for p in u18_females]
-        self.assertIn("New Active Competitor", u18_names)
+        self.assertIn("NEW ACTIVE COMPETITOR", u18_names)
         self.assertNotIn("Champion Star", u18_names)
 
     def test_zero_dummy_data_policy_blocks_dummy_generation(self):

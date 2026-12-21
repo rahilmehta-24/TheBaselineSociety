@@ -274,7 +274,7 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
             u14_cat = next(c for c in data["categories"] if c["name"] == "Boys U-14 Singles")
             self.assertEqual(len(u14_cat["participants"]), 2)
 
-            liam_row = next(p for p in u14_cat["participants"] if p["name"] == "Liam O'Connell")
+            liam_row = next(p for p in u14_cat["participants"] if p["name"] == "LIAM O'CONNELL")
             # Payment must be 'Online - Paid' (no transaction ID anywhere)
             self.assertEqual(liam_row["payment_label"], "Online - Paid")
             self.assertNotIn("UPI_TXN_SECRET", liam_row["payment_label"])
@@ -284,7 +284,7 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
             self.assertEqual(tag_names, ["Boys U-14 Singles"])
 
             # Noah row should have 1 category tag and 'Cash - Paid'
-            noah_row = next(p for p in u14_cat["participants"] if p["name"] == "Noah Smith")
+            noah_row = next(p for p in u14_cat["participants"] if p["name"] == "NOAH SMITH")
             self.assertEqual(noah_row["payment_label"], "Cash - Paid")
             self.assertNotIn("CASH_DESK_REF", noah_row["payment_label"])
             self.assertEqual(len(noah_row["category_tags"]), 1)
@@ -348,7 +348,7 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
             self.assertEqual(len(doubles_cat["participants"]), 1)
             p = doubles_cat["participants"][0]
             self.assertTrue(p["is_doubles"])
-            self.assertEqual(p["partner_name"], "Kevin Smith")
+            self.assertEqual(p["partner_name"], "KEVIN SMITH")
             self.assertEqual(p["payment_label"], "Cash - Paid")
 
     def test_08_empty_tournament_handling(self):
@@ -475,23 +475,23 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
 
             # Men's Singles: individual name only, no partner, single tag
             s_row = by_name["Men's Singles"]["participants"][0]
-            self.assertEqual(s_row["name"], "Rahil Mehta")
+            self.assertEqual(s_row["name"], "RAHIL MEHTA")
             self.assertFalse(s_row["is_doubles"])
             self.assertEqual(s_row["partner_name"], "")
             self.assertEqual([tg["name"] for tg in s_row["category_tags"]], ["Men's Singles"])
 
             # Men's DOUBLES: pair name & partner preserved, single tag
             d_row = by_name["Men's DOUBLES - Knock Out"]["participants"][0]
-            self.assertEqual(d_row["name"], "Rahil Mehta / Tapan Patel")
+            self.assertEqual(d_row["name"], "RAHIL MEHTA / TAPAN PATEL")
             self.assertTrue(d_row["is_doubles"])
-            self.assertEqual(d_row["partner_name"], "Tapan Patel")
+            self.assertEqual(d_row["partner_name"], "TAPAN PATEL")
             self.assertEqual(
                 [tg["name"] for tg in d_row["category_tags"]], ["Men's DOUBLES - Knock Out"]
             )
 
             # Surprise Doubles: individual name only, no partner, no group_name
             t_row = by_name["Surprise Doubles - Team Game"]["participants"][0]
-            self.assertEqual(t_row["name"], "Rahil Mehta")
+            self.assertEqual(t_row["name"], "RAHIL MEHTA")
             self.assertFalse(t_row["is_doubles"])
             self.assertEqual(t_row["partner_name"], "")
             self.assertEqual(t_row["group_name"], "")

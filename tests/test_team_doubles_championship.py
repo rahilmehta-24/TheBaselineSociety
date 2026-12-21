@@ -473,7 +473,7 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
         self.assertIn("'points', 1, null, 15,", html)
-        self.assertIn("Target: 15 pts (win by +1, cap 15)", html)
+        self.assertIn('title="Open scoring modal"', html)
         self.assertIn('id="tdc-squads-management-panel"', html)
         self.assertIn('id="publicGsTabBar"', html)
         self.assertIn("tdcSquadsPanel", html)
@@ -644,6 +644,8 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
         self.assertNotIn("This category does not have a group stage.", html)
+        self.assertIn("export_standings_csv", html)
+        self.assertIn("Direct Qualifier", html)
         ko_matches = Match.query.filter_by(
             category_id=cat.id, match_type="knockout", parent_match_id=None
         ).all()
@@ -744,3 +746,37 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         manage_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/manage")
         self.assertEqual(manage_resp.status_code, 200)
         self.assertIn("export_tier_roster_pdf", manage_resp.get_data(as_text=True))
+
+    def test_17_player_names_always_saved_uppercase(self):
+        p = Player(name="rahil mehta", gender="Male")
+        db.session.add(p)
+        db.session.flush()
+        self.assertEqual(p.name, "RAHIL MEHTA")
+
+        dummy = Player(name="TBD / Dummy (Team 1)", gender="Male", is_dummy=True)
+        db.session.add(dummy)
+        db.session.flush()
+        self.assertEqual(dummy.name, "TBD / Dummy (Team 1)")
+
+        t, cat = self._setup_category("tdc-t17", num_a=2, num_b=2, num_c=2)
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/manage",
+            data={
+                "action": "add_participant",
+                "participant_name": "john doe",
+                "participant_age": "24",
+                "participant_mobile": "9876543210",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        saved_p = Player.query.filter_by(name="JOHN DOE").first()
+        self.assertIsNotNone(saved_p)
+        saved_part = Participant.query.filter_by(category_id=cat.id, player_id=saved_p.id).first()
+        self.assertIsNotNone(saved_part)
+        self.assertEqual(saved_part.name, "JOHN DOE")

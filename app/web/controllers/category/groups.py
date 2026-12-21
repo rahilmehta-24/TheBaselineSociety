@@ -1009,7 +1009,8 @@ def team_doubles_championship_action(slug, category_id):
     except ValueError as exc:
         flash(str(exc), "error")
 
-    return_to = (request.form.get("return_to") or "").strip().lower()
+    raw_return_to = (request.form.get("return_to") or "").strip()
+    return_to = raw_return_to.lower()
     next_stage = (request.form.get("next_stage") or "").strip()
     if return_to == "draft":
         target_hash = (
@@ -1018,6 +1019,8 @@ def team_doubles_championship_action(slug, category_id):
         return redirect(
             url_for("category.team_draft_view", slug=slug, category_id=category_id) + target_hash
         )
+    if raw_return_to.startswith("/") and not raw_return_to.startswith("//"):
+        return redirect(raw_return_to)
     return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
 

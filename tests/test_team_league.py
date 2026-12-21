@@ -1155,8 +1155,8 @@ class TeamLeagueTestCase(unittest.TestCase):
         card = court_matches[0]
         # Shows group name and teams facing each other
         self.assertEqual(card["round_name"], "Group Alpha")
-        self.assertEqual(card["p1"], "Dragons")
-        self.assertEqual(card["p2"], "Phoenix")
+        self.assertEqual(card["p1"].upper(), "DRAGONS")
+        self.assertEqual(card["p2"].upper(), "PHOENIX")
         self.assertTrue(card["is_team"])
         self.assertTrue(card["has_rubbers"])
         self.assertEqual(card["sub_matches_count"], 3)

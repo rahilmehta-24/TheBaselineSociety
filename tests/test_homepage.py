@@ -120,11 +120,11 @@ class HomepageTestCase(unittest.TestCase):
         self.assertIn("Live Now", html)
         self.assertIn("Recent Results", html)
         self.assertIn("Court 1", html)
-        self.assertIn("Alice Vance", html)
+        self.assertIn("ALICE VANCE", html)
         self.assertIn("6-2, 6-3", html)
 
         # Leaderboard snapshot with age category bubbles
-        self.assertIn("Rohan Kapoor", html)
+        self.assertIn("ROHAN KAPOOR", html)
         self.assertIn("Baseline Academy", html)
         self.assertIn("850", html)
         self.assertIn('id="lb-btn-all"', html)

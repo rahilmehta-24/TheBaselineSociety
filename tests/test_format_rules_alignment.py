@@ -278,7 +278,7 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
             p.name: p.final_rank for p in Participant.query.filter_by(category_id=cat.id).all()
         }
 
-        self.assertEqual(ranks["Player 1"], 1)
+        self.assertEqual(ranks["PLAYER 1"], 1)
         sf_losers = [p.final_rank for p in participants if p.final_rank == 3]
         self.assertEqual(len(sf_losers), 2)
         qf_losers = [p.final_rank for p in participants if p.final_rank == 5]
@@ -368,7 +368,7 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
         db.session.add_all([tm1, tm2])
         db.session.commit()
 
-        self.assertEqual(team_part.captain_name, "Rohan Bopanna")
+        self.assertEqual(team_part.captain_name, "ROHAN BOPANNA")
 
     def test_round_robin_standings_and_tiebreak_label(self):
         """Verify Round Robin get_standings returns full stats and tiebreak labels."""
@@ -404,7 +404,7 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
 
         standings = RoundRobinFormat.calculate_final_rankings(cat, commit=False)
         self.assertEqual(len(standings), 2)
-        self.assertEqual(standings[0]["participant"].name, "Asha")
+        self.assertEqual(standings[0]["participant"].name, "ASHA")
         self.assertEqual(standings[0]["wins"], 1)
         self.assertEqual(standings[0]["played"], 1)
         self.assertEqual(standings[0]["sets_won"], 2)

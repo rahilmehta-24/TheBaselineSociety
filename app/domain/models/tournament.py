@@ -11,6 +11,7 @@ from app.services.utils.validation import (
     normalize_email,
     normalize_gender,
     normalize_phone,
+    normalize_player_name,
 )
 
 
@@ -491,9 +492,17 @@ class Participant(db.Model):
     @validates("name", "partner_name")
     def _validate_names(self, key, value):
         cleaned = collapse_spaces(value)
-        if key == "name" and cleaned is None:
+        if key == "partner_name":
+            return normalize_player_name(value)
+        if cleaned is None:
             return value
-        return cleaned
+        if getattr(self, "team_members", None) or (
+            getattr(self, "player_id", None) is None
+            and getattr(self, "partner_name", None) is None
+            and cleaned.lower().startswith(("team ", "squad "))
+        ):
+            return cleaned
+        return normalize_player_name(value) or value
 
     @validates("email")
     def _validate_email(self, _key, value):

@@ -254,8 +254,8 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         self.assertEqual(get_resp.status_code, 200)
         get_html = get_resp.get_data(as_text=True)
         reg_as_name = get_html.split("Registering As")[1].split("Mobile:")[0]
-        self.assertIn("Rahil Mehta", reg_as_name)
-        self.assertNotIn("rahil24", reg_as_name)
+        self.assertIn("RAHIL MEHTA", reg_as_name)
+        self.assertNotIn("rahil24", reg_as_name.lower())
 
         # 2. POST /register updates Player.name from "rahil24" to "Rahil Mehta"
         post_resp = client.post(
@@ -273,7 +273,7 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         )
         self.assertIn(post_resp.status_code, (200, 302))
         db.session.refresh(p_shell)
-        self.assertEqual(p_shell.name, "Rahil Mehta")
+        self.assertEqual(p_shell.name, "RAHIL MEHTA")
 
         # 3. Admin manage page displays "Rahil Mehta" in Pending Registrations
         with client.session_transaction() as sess:
@@ -389,9 +389,9 @@ class TeamFormatsIndividualRegistrationTestCase(unittest.TestCase):
         resp = client.get(f"/tournaments/{self.tournament.url_slug}/manage")
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
-        header_block = html.split("Priyanshu Shukla")[1].split("Total Fee:")[0]
-        self.assertNotIn("Vatsal Parikh", header_block)
-        self.assertIn("Partner: Vatsal Parikh", html)
+        header_block = html.split("PRIYANSHU SHUKLA")[1].split("Total Fee:")[0]
+        self.assertNotIn("VATSAL PARIKH", header_block)
+        self.assertIn("Partner: VATSAL PARIKH", html)
         self.assertIn("max-height: calc(100dvh - 2rem);", html)
         self.assertIn("white-space: nowrap;", html)
         # Paired doubles category shows 'teams', individual-entry categories show 'players'

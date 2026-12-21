@@ -221,7 +221,7 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
         self.assertIn("Wimbledon Championship", text)
         self.assertIn("ORDER OF PLAY", text)
         self.assertIn("Court 1", text)
-        self.assertIn("Novak Djokovic", text)
+        self.assertIn("NOVAK DJOKOVIC", text)
 
     def test_02_export_order_of_play_date_filtering(self):
         """Test filtering by date only exports matches for that specific date."""
@@ -338,8 +338,8 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
 
         pdf_reader = PdfReader(BytesIO(res.data))
         text = "".join(p.extract_text() for p in pdf_reader.pages)
-        self.assertIn("Dragons Team", text)
-        self.assertIn("Phoenix Team", text)
+        self.assertIn("DRAGONS TEAM", text)
+        self.assertIn("PHOENIX TEAM", text)
         self.assertIn("Singles", text)
 
     def test_06_completed_matches_display_scores(self):

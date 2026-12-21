@@ -199,7 +199,7 @@ class EmailNotificationsTestCase(unittest.TestCase):
             self.assertEqual(org_call.kwargs["to_email"], organizer.email)
             self.assertEqual(org_call.kwargs["reply_to"], player_user.email)
             self.assertIn("New Registration", org_call.kwargs["subject"])
-            self.assertIn("Dan Player", org_call.kwargs["html_body"])
+            self.assertIn("DAN PLAYER", org_call.kwargs["html_body"])
 
             # Call 3: To Superadmin
             admin_call = calls[2]
