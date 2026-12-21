@@ -58,6 +58,16 @@ def collapse_spaces(val: Optional[str]) -> Optional[str]:
     return s if s else None
 
 
+def normalize_player_name(val: Optional[str]) -> Optional[str]:
+    """Normalize a player name by collapsing whitespace and converting to UPPERCASE."""
+    cleaned = collapse_spaces(val)
+    if cleaned is None:
+        return None
+    if cleaned.startswith("TBD / Dummy"):
+        return cleaned
+    return cleaned.upper()
+
+
 def normalize_email(val: Optional[str]) -> Optional[str]:
     """Strip and lowercase an email string; return None if blank."""
     s = blank_to_none(val)

@@ -12,6 +12,7 @@ from app.services.utils.validation import (
     normalize_email,
     normalize_gender,
     normalize_phone,
+    normalize_player_name,
     normalize_skill_level,
     normalize_username,
 )
@@ -172,10 +173,10 @@ class Player(db.Model):
 
     @validates("name", "academy", "coach", "nationality")
     def _validate_collapsed_fields(self, key, value):
-        cleaned = collapse_spaces(value)
-        if key == "name" and cleaned is None:
-            return value
-        return cleaned
+        if key == "name":
+            cleaned = normalize_player_name(value)
+            return value if cleaned is None else cleaned
+        return collapse_spaces(value)
 
     @validates("email")
     def _validate_email(self, _key, value):

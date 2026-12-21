@@ -61,12 +61,15 @@ def extract_participant_players(
     def _lookup(name: str | None) -> int | None:
         if not name:
             return None
+        from app.services.utils.validation import normalize_player_name
+
+        norm_name = normalize_player_name(name) or name
         if player_cache is not None:
-            if name not in player_cache:
-                matched = Player.query.filter_by(name=name).first()
-                player_cache[name] = matched.id if matched else None
-            return player_cache[name]
-        matched = Player.query.filter_by(name=name).first()
+            if norm_name not in player_cache:
+                matched = Player.query.filter_by(name=norm_name).first()
+                player_cache[norm_name] = matched.id if matched else None
+            return player_cache[norm_name]
+        matched = Player.query.filter_by(name=norm_name).first()
         return matched.id if matched else None
 
     if p1_name and p2_name:
