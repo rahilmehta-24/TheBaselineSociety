@@ -2829,23 +2829,45 @@ window.reapplyActiveGroupView = function() {
     }
 };
 
-// Restore active group view and scroll position on load, and preserve return_to on matrix submit
-document.addEventListener('DOMContentLoaded', function() {
+// Restore active tab, active group view, and scroll position on initial load AND Turbo Drive navigations
+function initCategoryViewState() {
+    if (document.getElementById('publicGsTabBar')) {
+        const urlParams = new URLSearchParams(window.location.search);
+        const tabParam = (urlParams.get('tab') || '').toLowerCase();
+        const initialTab = ['squads', 'lineups', 'knockout'].includes(tabParam) ? tabParam : 'lineups';
+        switchPublicGsTab(initialTab);
+    }
     if (typeof window.reapplyActiveGroupView === 'function') {
         window.reapplyActiveGroupView();
     }
-    ['group-matrix-form', 'rr-matrix-form'].forEach(function(fid) {
+    ['group-matrix-form', 'rr-matrix-form', 'lineupForm', 'tdcLineupForm'].forEach(function(fid) {
         const f = document.getElementById(fid);
-        if (!f) return;
+        if (!f || f.dataset.scrollReturnBound) return;
+        f.dataset.scrollReturnBound = '1';
         f.addEventListener('submit', function() {
             const ri = f.querySelector('.js-return-to-input');
-            if (ri) ri.value = window.location.pathname + window.location.search + window.location.hash;
+            if (ri) ri.value = window.location.pathname + window.location.search;
             try {
                 sessionStorage.setItem('tourneypro_scroll_restore', JSON.stringify({ path: window.location.pathname, y: window.scrollY }));
             } catch (e) {}
         });
     });
-});
+    try {
+        const raw = sessionStorage.getItem('tourneypro_scroll_restore');
+        if (raw) {
+            sessionStorage.removeItem('tourneypro_scroll_restore');
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.path === window.location.pathname && typeof parsed.y === 'number') {
+                requestAnimationFrame(function() {
+                    window.scrollTo(0, parsed.y);
+                });
+            }
+        }
+    } catch (e) {}
+}
+
+document.addEventListener('DOMContentLoaded', initCategoryViewState);
+document.addEventListener('turbo:load', initCategoryViewState);
 
 
 function copyShareLink(url, btn) {
@@ -2923,10 +2945,11 @@ async function toggleMatchStatus(matchId, checkbox) {
         <p style="font-size: 0.84rem; color: var(--text-secondary); margin: 0 0 1rem 0;">
             Select the player who sits <strong>OUT</strong> (via chit draw) for each 3-player squad. Dummy or Absent/Unfit players sit out automatically.
         </p>
-        <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}">
+        <form id="tdcLineupForm" method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="action" value="start_match_lineup">
             <input type="hidden" name="match_id" id="tdcLineupMatchId">
+            <input type="hidden" name="return_to" class="js-return-to-input">
 
             <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.25rem;">
                 <div style="padding: 0.85rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px;">
@@ -2947,7 +2970,7 @@ async function toggleMatchStatus(matchId, checkbox) {
     </div>
 </div>
 <script>
-    const tdcSquadsMap = {{ tdc_squads_map | tojson }};
+    var tdcSquadsMap = {{ tdc_squads_map | tojson }};
 
     function _renderTdcTeamSelector(containerId, teamId, fieldName) {
         const box = document.getElementById(containerId);
@@ -3020,6 +3043,7 @@ async function toggleMatchStatus(matchId, checkbox) {
         </div>
 
         <form id="lineupForm" method="POST" action="">
+            <input type="hidden" name="return_to" class="js-return-to-input">
             <!-- Standard 3-Rubber Container (Preserves 1S+2D field IDs) -->
             <div id="standardRubbersContainer" style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.5rem;">
                 
@@ -3492,27 +3516,6 @@ async function saveInlineTieScoreProgress(fixtureId, btnEl) {
         if (btnEl) { btnEl.disabled = false; btnEl.textContent = origBtn; }
     }
 }
-
-document.addEventListener('DOMContentLoaded', function() {
-    if (document.getElementById('publicGsTabBar')) {
-        const urlParams = new URLSearchParams(window.location.search);
-        const tabParam = (urlParams.get('tab') || '').toLowerCase();
-        const initialTab = ['squads', 'lineups', 'knockout'].includes(tabParam) ? tabParam : 'lineups';
-        switchPublicGsTab(initialTab);
-    }
-    try {
-        const raw = sessionStorage.getItem('tourneypro_scroll_restore');
-        if (raw) {
-            sessionStorage.removeItem('tourneypro_scroll_restore');
-            const parsed = JSON.parse(raw);
-            if (parsed && parsed.path === window.location.pathname && typeof parsed.y === 'number') {
-                requestAnimationFrame(function() {
-                    window.scrollTo(0, parsed.y);
-                });
-            }
-        }
-    } catch (e) {}
-});
 
 // Close on background click
 window.addEventListener('click', function(event) {
