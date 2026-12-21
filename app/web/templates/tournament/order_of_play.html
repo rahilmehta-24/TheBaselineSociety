@@ -927,9 +927,24 @@
     background: rgba(16, 185, 129, 0.08);
     border-color: rgba(16, 185, 129, 0.45);
   }
+  .oop-tl-header {
+    display: grid;
+    grid-template-columns: 104px 84px 200px 115px minmax(0, 1fr) 95px;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.4rem 0.9rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-muted);
+  }
+  .oop-tl-header-status {
+    text-align: right;
+  }
   .oop-tl-row {
     display: grid;
-    grid-template-columns: 118px 92px 175px minmax(0, 1fr) auto;
+    grid-template-columns: 104px 84px 200px 115px minmax(0, 1fr) 95px;
     align-items: center;
     gap: 0.75rem;
     padding: 0.6rem 0.9rem;
@@ -969,7 +984,14 @@
   }
   .oop-tl-cat {
     color: var(--text-secondary);
-    font-size: 0.84rem;
+    font-size: 0.82rem;
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .oop-tl-round {
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1017,11 +1039,14 @@
   }
 
   @media (max-width: 768px) {
+    .oop-tl-header {
+      display: none;
+    }
     .oop-tl-row {
       grid-template-columns: auto 1fr auto;
       grid-template-areas:
         "time court status"
-        "cat cat cat"
+        "cat cat round"
         "matchup matchup matchup";
       gap: 0.25rem 0.6rem;
       padding: 0.65rem 0.8rem;
@@ -1030,6 +1055,7 @@
     .oop-tl-court { grid-area: court; font-size: 0.82rem; }
     .oop-tl-status { grid-area: status; }
     .oop-tl-cat { grid-area: cat; font-size: 0.78rem; }
+    .oop-tl-round { grid-area: round; font-size: 0.78rem; text-align: right; }
     .oop-tl-matchup { grid-area: matchup; white-space: normal; font-size: 0.9rem; }
   }
 
@@ -1864,6 +1890,16 @@
       {% endif %}
     </div>
 
+    <!-- Timeline Column Headers -->
+    <div class="oop-tl-header" aria-hidden="true">
+      <div>Time</div>
+      <div>Court</div>
+      <div>Category</div>
+      <div>Round</div>
+      <div>Matchup</div>
+      <div class="oop-tl-header-status">Status / Score</div>
+    </div>
+
     <div class="oop-timeline-list" id="oopTimelineList">
       {% for item in tl_items %}
       {% set is_done = (item.status == 'completed') %}
@@ -1892,15 +1928,20 @@
           <!-- Court -->
           <div class="oop-tl-court">{{ item.court }}</div>
 
-          <!-- Category · Round -->
-          <div class="oop-tl-cat" title="{{ item.category_name }} · {{ item.round_name }}">
+          <!-- Category -->
+          <div class="oop-tl-cat" title="{{ item.category_name }}">
             {% if item.category_id %}
             <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=item.category_id, match_id=item.match.id) }}" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;">
-              {{ item.category_name }} &middot; {{ item.round_name }}
+              {{ item.category_name }}
             </a>
             {% else %}
-            {{ item.category_name }} &middot; {{ item.round_name }}
+            {{ item.category_name }}
             {% endif %}
+          </div>
+
+          <!-- Round -->
+          <div class="oop-tl-round" title="{{ item.round_name }}">
+            {{ item.round_name }}
           </div>
 
           <!-- Matchup -->

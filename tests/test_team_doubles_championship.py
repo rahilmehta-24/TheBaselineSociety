@@ -731,12 +731,39 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
             sess["user_id"] = self.admin.id
             sess["_fresh"] = True
 
+        # Add an unassigned approved registration and verify assigned tiers + unassigned section in PDF
+        from app.domain.models import Registration
+        import io
+        from pypdf import PdfReader
+
+        unassigned_p = Player(name="Unassigned Ace", gender="Male")
+        db.session.add(unassigned_p)
+        db.session.flush()
+        db.session.add(
+            Registration(
+                tournament_id=t.id,
+                category_id=cat.id,
+                user_id=self.admin.id,
+                player_id=unassigned_p.id,
+                status="approved",
+            )
+        )
+        db.session.commit()
+
         pdf_resp = client.get(
             f"/tournaments/{t.url_slug}/categories/{cat.id}/export_tier_roster_pdf"
         )
         self.assertEqual(pdf_resp.status_code, 200)
         self.assertEqual(pdf_resp.content_type, "application/pdf")
         self.assertTrue(pdf_resp.data.startswith(b"%PDF"))
+
+        reader = PdfReader(io.BytesIO(pdf_resp.data))
+        pdf_text = "\n".join(page.extract_text() or "" for page in reader.pages)
+        self.assertIn("Tier A — Captain (2 players)", pdf_text)
+        self.assertIn("Tier B — Vice-Captain (2 players)", pdf_text)
+        self.assertIn("Tier C — Member 1 (2 players)", pdf_text)
+        self.assertIn("Unassigned Players (1)", pdf_text)
+        self.assertIn("UNASSIGNED ACE", pdf_text)
 
         # Draft & Manage pages show Download Roster PDF link
         draft_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/draft")
