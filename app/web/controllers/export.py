@@ -78,11 +78,11 @@ def get_category_winners(category):
         else:
             standings = category.get_standings()
             if len(standings) > 0:
-                winners.append({"place": "1st", "name": standings[0].name})
+                winners.append({"place": "1st", "name": standings[0].display_name_with_players})
             if len(standings) > 1:
-                winners.append({"place": "2nd", "name": standings[1].name})
+                winners.append({"place": "2nd", "name": standings[1].display_name_with_players})
             if len(standings) > 2:
-                winners.append({"place": "3rd", "name": standings[2].name})
+                winners.append({"place": "3rd", "name": standings[2].display_name_with_players})
     else:
         matches = Match.query.filter_by(category_id=category.id).all()
         if not matches:
@@ -97,11 +97,15 @@ def get_category_winners(category):
             p2 = final_match.participant2
 
             if final_match.winner_id == p1.id:
-                winners.append({"place": "1st", "name": p1.name})
-                winners.append({"place": "2nd", "name": p2.name if p2 else "Unknown"})
+                winners.append({"place": "1st", "name": p1.display_name_with_players})
+                winners.append(
+                    {"place": "2nd", "name": p2.display_name_with_players if p2 else "Unknown"}
+                )
             else:
-                winners.append({"place": "1st", "name": p2.name if p2 else "Unknown"})
-                winners.append({"place": "2nd", "name": p1.name})
+                winners.append(
+                    {"place": "1st", "name": p2.display_name_with_players if p2 else "Unknown"}
+                )
+                winners.append({"place": "2nd", "name": p1.display_name_with_players})
 
     return winners
 

@@ -692,3 +692,20 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(db.session.get(Category, cat.id).status, "completed")
         self.assertEqual(db.session.get(Participant, teams[0].id).final_rank, 1)
         self.assertEqual(db.session.get(Participant, teams[1].id).final_rank, 2)
+
+        t1_obj = db.session.get(Participant, teams[0].id)
+        t2_obj = db.session.get(Participant, teams[1].id)
+        self.assertIn(" - ", t1_obj.display_name_with_players)
+
+        # Tournament Results tab & Category Podium display Team N - All Players
+        t_resp = client.get(f"/tournaments/{t.url_slug}")
+        self.assertEqual(t_resp.status_code, 200)
+        t_html = t_resp.get_data(as_text=True)
+        self.assertIn(t1_obj.display_name_with_players, t_html)
+        self.assertIn(t2_obj.display_name_with_players, t_html)
+
+        c_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}?tab=knockout")
+        self.assertEqual(c_resp.status_code, 200)
+        c_html = c_resp.get_data(as_text=True)
+        self.assertIn(t1_obj.display_name_with_players, c_html)
+        self.assertIn(t2_obj.display_name_with_players, c_html)
