@@ -1933,6 +1933,11 @@
               {% endif %}
             {% elif is_live %}
               <span class="oop-status-badge in-progress"><span class="live-indicator-dot" style="display:inline-block; margin-right:4px;"></span> Live</span>
+            {% elif item.is_locked %}
+              <span class="oop-locked-pill" title="{{ 'Players undecided — cannot start until previous round finishes' if item.players_decided is defined and not item.players_decided else 'Cannot start match until ' ~ previous_day_label ~ ' matches are completed' }}">
+                <svg class="icon icon-xs" style="margin-right: 4px; vertical-align: -1px;"><use href="#icon-lock"></use></svg>
+                {{ 'TBD Lock' if item.players_decided is defined and not item.players_decided else 'Awaiting ' ~ previous_day_label }}
+              </span>
             {% else %}
               <span>To play</span>
             {% endif %}
