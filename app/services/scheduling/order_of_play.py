@@ -316,6 +316,31 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         is_evening = bool(match.scheduled_time and match.scheduled_time.time() >= evening_cutoff)
         session_type = "evening" if is_evening else "day"
         players_decided = are_match_players_decided(match)
+        dur_mins = (
+            getattr(match, "estimated_duration_minutes", None)
+            or (getattr(cat, "planning_duration_minutes", None) if cat else None)
+            or (cat.avg_match_duration if cat else None)
+            or (tournament.avg_match_duration if tournament else None)
+            or 45
+        )
+        start_minutes = (
+            match.scheduled_time.hour * 60 + match.scheduled_time.minute
+            if match.scheduled_time
+            else 0
+        )
+        end_dt = (
+            match.scheduled_end_time
+            or (match.scheduled_time + timedelta(minutes=dur_mins))
+            if match.scheduled_time
+            else None
+        )
+        end_minutes = (
+            end_dt.hour * 60 + end_dt.minute
+            if end_dt
+            else start_minutes + dur_mins
+        )
+        if end_minutes <= start_minutes:
+            end_minutes = start_minutes + dur_mins
 
         order[court].append(
             {
@@ -323,7 +348,12 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
                 "category_name": cat_name,
                 "category_id": match.category_id,
                 "time": time_str,
+                "end_time": end_dt.strftime("%H:%M") if end_dt else "",
+                "start_minutes": start_minutes,
+                "end_minutes": end_minutes,
+                "duration_minutes": max(20, end_minutes - start_minutes),
                 "is_not_before": is_nb,
+                "is_opener": False,
                 "time_display": f"NB {time_str}" if is_nb else time_str,
                 "session": session_type,
                 "session_label": "Evening Session" if is_evening else "Day Session",
@@ -354,14 +384,78 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
                 "is_team": is_team,
                 "has_rubbers": (sub_count > 0),
                 "sub_matches_count": sub_count,
+                "lane_track": 0,
             }
         )
 
+    active_day_start = tournament.court_operating_start or "10:00"
+    active_day_end = tournament.court_operating_end or "20:00"
+    if active_date:
+        act_sched = get_tournament_daily_schedule(tournament, [active_date]).get(active_date)
+        if act_sched:
+            active_day_start = act_sched["start"].strftime("%H:%M")
+            active_day_end = act_sched["end"].strftime("%H:%M")
+
+    # Mark day/court openers and assign non-overlapping lane tracks for Court Lanes view
+    court_lane_tracks: dict[str, int] = {}
     sorted_order = {}
+    timeline_matches: list[dict[str, Any]] = []
     for court, c_matches in sorted(order.items()):
-        day_m = [m for m in c_matches if m.get("session") == "day"]
-        eve_m = [m for m in c_matches if m.get("session") == "evening"]
-        sorted_order[court] = CourtSchedule(c_matches, day_m, eve_m)
+        c_matches_sorted = sorted(
+            c_matches, key=lambda item: (item["start_minutes"], item["match"].id)
+        )
+        min_start = c_matches_sorted[0]["start_minutes"] if c_matches_sorted else None
+        track_ends: list[int] = []
+        for item in c_matches_sorted:
+            if item["time"] == active_day_start or (
+                min_start is not None and item["start_minutes"] == min_start
+            ):
+                item["is_opener"] = True
+                item["is_not_before"] = False
+                item["time_display"] = item["time"]
+
+            assigned_track = None
+            for idx, t_end in enumerate(track_ends):
+                if item["start_minutes"] >= t_end:
+                    assigned_track = idx
+                    track_ends[idx] = item["end_minutes"]
+                    break
+            if assigned_track is None:
+                assigned_track = len(track_ends)
+                track_ends.append(item["end_minutes"])
+            item["lane_track"] = assigned_track
+
+        court_lane_tracks[court] = max(len(track_ends), 1)
+        day_m = [m for m in c_matches_sorted if m.get("session") == "day"]
+        eve_m = [m for m in c_matches_sorted if m.get("session") == "evening"]
+        sorted_order[court] = CourtSchedule(c_matches_sorted, day_m, eve_m)
+        timeline_matches.extend(c_matches_sorted)
+
+    timeline_matches.sort(key=lambda item: (item["start_minutes"], item["court"], item["match"].id))
+
+    start_t = parse_time_str(active_day_start, default=time(8, 0)) or time(8, 0)
+    end_t = parse_time_str(active_day_end, default=time(20, 0)) or time(20, 0)
+    min_hour = start_t.hour
+    max_hour = end_t.hour + (1 if end_t.minute > 0 else 0)
+    if timeline_matches:
+        min_m_hour = min(item["start_minutes"] // 60 for item in timeline_matches)
+        max_m_hour = max((item["end_minutes"] + 59) // 60 for item in timeline_matches)
+        min_hour = max(0, min(min_hour, min_m_hour))
+        max_hour = min(24, max(max_hour, max_m_hour))
+    if max_hour <= min_hour:
+        max_hour = min(24, min_hour + 12)
+    lane_ticks = [
+        {"hour": h, "label": f"{h:02d}:00", "minutes": h * 60}
+        for h in range(min_hour, max_hour + 1, 2)
+    ]
+    lane_bounds = {
+        "min_hour": min_hour,
+        "max_hour": max_hour,
+        "start_minutes": min_hour * 60,
+        "end_minutes": max_hour * 60,
+        "total_minutes": max(60, (max_hour - min_hour) * 60),
+        "ticks": lane_ticks,
+    }
 
     fixtures_per_date: dict[date, int] = {}
     rubbers_per_date: dict[date, int] = {}
@@ -401,14 +495,6 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
             }
         )
 
-    active_day_start = tournament.court_operating_start or "10:00"
-    active_day_end = tournament.court_operating_end or "20:00"
-    if active_date:
-        act_sched = get_tournament_daily_schedule(tournament, [active_date]).get(active_date)
-        if act_sched:
-            active_day_start = act_sched["start"].strftime("%H:%M")
-            active_day_end = act_sched["end"].strftime("%H:%M")
-
     active_day_matches = (
         [
             m
@@ -429,11 +515,21 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         if m.scheduled_time and m.scheduled_time.time() >= evening_cutoff
     )
     overflow_count = sum(1 for r in summary_rows if getattr(r, "overflow", False))
+    active_day_overflow_count = sum(
+        1 for item in timeline_matches if item["overflow"] and item["status"] == "pending"
+    )
+    total_team_ties_scheduled = sum(1 for r in summary_rows if sub_counts.get(r.id, 0) > 0)
+    active_day_matches_count = len(timeline_matches)
+    active_day_team_ties_count = sum(1 for item in timeline_matches if item["has_rubbers"])
+    active_day_rubbers_count = sum(item["sub_matches_count"] for item in timeline_matches)
     detected_violations = detect_progression_violations(tournament.id)
     next_unpublished = next((dm for dm in days_meta if not dm["is_published"]), None)
 
     return {
         "courts": sorted_order,
+        "timeline_matches": timeline_matches,
+        "court_lane_tracks": court_lane_tracks,
+        "lane_bounds": lane_bounds,
         "tournament": tournament,
         "unique_dates": unique_dates,
         "active_date": active_date,
@@ -444,7 +540,11 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         "evening_session_count": total_evening_session,
         "days_meta": days_meta,
         "total_matches_scheduled": len(summary_rows),
+        "total_team_ties_scheduled": total_team_ties_scheduled,
         "total_rubbers_scheduled": sum(sub_counts.values()),
+        "active_day_matches_count": active_day_matches_count,
+        "active_day_team_ties_count": active_day_team_ties_count,
+        "active_day_rubbers_count": active_day_rubbers_count,
         "is_provisional": is_provisional,
         "earlier_pending_count": earlier_pending_count,
         "current_day_number": current_day_number,
@@ -452,6 +552,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         "previous_day_label": f"Day {previous_day_number}",
         "unscheduled_count": unscheduled_count,
         "overflow_count": overflow_count,
+        "active_day_overflow_count": active_day_overflow_count,
         "detected_violations": detected_violations,
         "next_unpublished_day": next_unpublished,
     }

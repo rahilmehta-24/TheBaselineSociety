@@ -624,9 +624,16 @@ def court_schedule(slug):
     else:
         filtered_courts = courts
 
+    timeline_matches = data.get("timeline_matches", [])
+    if selected_court and selected_court in courts:
+        timeline_matches = [m for m in timeline_matches if m.get("court") == selected_court]
+
     return render_template(
         "tournament/order_of_play.html",
         courts=filtered_courts,
+        timeline_matches=timeline_matches,
+        court_lane_tracks=data.get("court_lane_tracks", {}),
+        lane_bounds=data.get("lane_bounds", {}),
         all_courts=list(courts.keys()),
         tournament=data["tournament"],
         days_meta=data.get("days_meta", []),
@@ -638,7 +645,12 @@ def court_schedule(slug):
         evening_session_count=data.get("evening_session_count", 0),
         session_filter=session_filter,
         total_matches_scheduled=data.get("total_matches_scheduled", 0),
+        total_team_ties_scheduled=data.get("total_team_ties_scheduled", 0),
         total_rubbers_scheduled=data.get("total_rubbers_scheduled", 0),
+        active_day_matches_count=data.get("active_day_matches_count", 0),
+        active_day_team_ties_count=data.get("active_day_team_ties_count", 0),
+        active_day_rubbers_count=data.get("active_day_rubbers_count", 0),
+        active_day_overflow_count=data.get("active_day_overflow_count", 0),
         is_provisional=data.get("is_provisional", False),
         earlier_pending_count=data.get("earlier_pending_count", 0),
         current_day_number=data.get("current_day_number", 1),
@@ -821,9 +833,16 @@ def order_of_play(slug):
     else:
         filtered_courts = courts
 
+    timeline_matches = data.get("timeline_matches", [])
+    if selected_court and selected_court in courts:
+        timeline_matches = [m for m in timeline_matches if m.get("court") == selected_court]
+
     return render_template(
         "tournament/order_of_play.html",
         courts=filtered_courts,
+        timeline_matches=timeline_matches,
+        court_lane_tracks=data.get("court_lane_tracks", {}),
+        lane_bounds=data.get("lane_bounds", {}),
         all_courts=list(courts.keys()),
         selected_court=selected_court,
         tournament=data["tournament"],
@@ -836,7 +855,11 @@ def order_of_play(slug):
         evening_session_count=data.get("evening_session_count", 0),
         session_filter=session_filter,
         total_matches_scheduled=data["total_matches_scheduled"],
+        total_team_ties_scheduled=data.get("total_team_ties_scheduled", 0),
         total_rubbers_scheduled=data.get("total_rubbers_scheduled", 0),
+        active_day_matches_count=data.get("active_day_matches_count", 0),
+        active_day_team_ties_count=data.get("active_day_team_ties_count", 0),
+        active_day_rubbers_count=data.get("active_day_rubbers_count", 0),
         is_provisional=data.get("is_provisional", False),
         earlier_pending_count=data.get("earlier_pending_count", 0),
         current_day_number=data.get("current_day_number", 1),
@@ -844,6 +867,7 @@ def order_of_play(slug):
         previous_day_label=data.get("previous_day_label", "Day 1"),
         unscheduled_count=data.get("unscheduled_count", 0),
         overflow_count=data.get("overflow_count", 0),
+        active_day_overflow_count=data.get("active_day_overflow_count", 0),
         detected_violations=data.get("detected_violations", []),
         next_unpublished_day=data.get("next_unpublished_day"),
         is_export=is_export,
