@@ -475,6 +475,19 @@ class Participant(db.Model):
                 return f"{self.name} - {cap}"
         return self.name
 
+    @property
+    def display_name_with_players(self):
+        """Returns 'Team Name - Player 1 / Player 2 / ...' for team participants, or self.name."""
+        if hasattr(self, "team_members") and self.team_members:
+            sorted_members = sorted(
+                self.team_members,
+                key=lambda m: (getattr(m, "roster_order", None) or 99, getattr(m, "id", 0)),
+            )
+            player_names = [m.player.name for m in sorted_members if m.player and m.player.name]
+            if player_names:
+                return f"{self.name} - {' / '.join(player_names)}"
+        return self.name
+
     @validates("name", "partner_name")
     def _validate_names(self, key, value):
         cleaned = collapse_spaces(value)

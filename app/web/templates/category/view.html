@@ -481,7 +481,7 @@
             <div class="podium-card winner-card">
                 <div class="podium-icon" style="color: var(--accent-secondary);"><svg class="icon icon-lg"><use href="#icon-trophy"></use></svg></div>
                 <div class="podium-title">Champion</div>
-                <div class="podium-name">{{ rankings.winner.name }}</div>
+                <div class="podium-name">{{ rankings.winner.display_name_with_players }}</div>
                 {% if rankings.winner.manual_seed %}
                 <div class="podium-seed">Seed #{{ rankings.winner.manual_seed }}</div>
                 {% endif %}
@@ -492,7 +492,7 @@
             <div class="podium-card runner-up-card">
                 <div class="podium-icon" style="color: var(--text-secondary);"><svg class="icon icon-lg"><use href="#icon-award"></use></svg></div>
                 <div class="podium-title">Runner-Up</div>
-                <div class="podium-name">{{ rankings.runner_up.name }}</div>
+                <div class="podium-name">{{ rankings.runner_up.display_name_with_players }}</div>
                 {% if rankings.runner_up.manual_seed %}
                 <div class="podium-seed">Seed #{{ rankings.runner_up.manual_seed }}</div>
                 {% endif %}
@@ -508,7 +508,7 @@
             <div class="semi-finalists-grid">
                 {% for sf in rankings.semi_finalists %}
                 <div class="podium-card semi-finalist-card">
-                    <div class="podium-name" style="font-size: 1.1rem;">{{ sf.name }}</div>
+                    <div class="podium-name" style="font-size: 1.1rem;">{{ sf.display_name_with_players }}</div>
                     {% if sf.manual_seed %}
                     <div class="podium-seed">Seed #{{ sf.manual_seed }}</div>
                     {% endif %}
@@ -526,7 +526,7 @@
             <div class="semi-finalists-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
                 {% for qf in rankings.quarter_finalists %}
                 <div class="podium-card" style="padding: 0.75rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); text-align: center;">
-                    <div class="podium-name" style="font-size: 0.95rem; font-weight: 600;">{{ qf.name }}</div>
+                    <div class="podium-name" style="font-size: 0.95rem; font-weight: 600;">{{ qf.display_name_with_players }}</div>
                     {% if qf.manual_seed or qf.seed %}
                     <div class="podium-seed" style="font-size: 0.75rem; color: var(--text-muted);">Seed #{{ qf.manual_seed or qf.seed }}</div>
                     {% endif %}
