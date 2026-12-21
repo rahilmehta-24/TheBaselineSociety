@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ roster_data.tournament_name }} - {{ roster_data.category_name }} Tier Roster</title>
+    <style>
+        @page {
+            size: a4 portrait;
+            margin: 10mm 12mm 12mm 12mm;
+        }
+
+        body {
+            font-family: Helvetica, Arial, sans-serif;
+            color: #0B2B20;
+            background-color: #ffffff;
+            margin: 0;
+            padding: 0;
+            font-size: 8.5pt;
+        }
+
+        .header-table {
+            width: 100%;
+            border-bottom: 2px solid #C9A55C;
+            padding-bottom: 6px;
+            margin-bottom: 10px;
+        }
+
+        .header-table td {
+            vertical-align: middle;
+            padding: 0;
+        }
+
+        .tourney-title {
+            font-size: 14pt;
+            font-weight: bold;
+            color: #0B2B20;
+            line-height: 1.15;
+        }
+
+        .tourney-subtitle {
+            font-size: 9.5pt;
+            font-weight: bold;
+            color: #0F3D2E;
+            margin-top: 2px;
+        }
+
+        .tourney-meta {
+            font-size: 7.5pt;
+            color: #55695E;
+            margin-top: 2px;
+        }
+
+        .doc-badge {
+            background-color: #0F3D2E;
+            color: #FDFBF6;
+            border-bottom: 2px solid #C9A55C;
+            font-size: 7.5pt;
+            font-weight: bold;
+            padding: 4px 10px;
+            text-align: center;
+            border-radius: 3px;
+            display: inline-block;
+            letter-spacing: 0.4px;
+        }
+
+        .roster-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 6px;
+        }
+
+        .roster-table th {
+            background-color: #0F3D2E;
+            color: #FDFBF6;
+            font-size: 8pt;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+            padding: 6px 8px;
+            text-align: left;
+            border: 1px solid #0F3D2E;
+        }
+
+        .roster-table td {
+            padding: 7px 8px;
+            border: 1px solid #D6D1C4;
+            vertical-align: middle;
+        }
+
+        .roster-table tr:nth-child(even) td {
+            background-color: #FAF8F3;
+        }
+
+        .tier-box {
+            display: inline-block;
+            font-size: 8pt;
+            color: #55695E;
+            letter-spacing: 0.3px;
+        }
+
+        .tier-write-line {
+            border-bottom: 1px solid #8B8576;
+            display: inline-block;
+            width: 38px;
+            height: 11px;
+        }
+
+        .footer-note {
+            margin-top: 10px;
+            font-size: 7.5pt;
+            color: #55695E;
+            border-top: 1px solid #D6D1C4;
+            padding-top: 6px;
+        }
+    </style>
+</head>
+<body>
+    <table class="header-table">
+        <tr>
+            <td>
+                <div class="tourney-title">{{ roster_data.tournament_name }}</div>
+                <div class="tourney-subtitle">{{ roster_data.category_name }} &mdash; {{ roster_data.format_label }}</div>
+                <div class="tourney-meta">
+                    Total Players: <strong>{{ roster_data.players|length }}</strong>
+                    &bull; Tiers: <strong>{{ roster_data.tier_letters|join(', ') }}</strong>
+                    &bull; Generated: {{ roster_data.generated_at }}
+                </div>
+            </td>
+            <td style="text-align: right; width: 155px;">
+                <span class="doc-badge">TIER ASSIGNMENT ROSTER</span>
+            </td>
+        </tr>
+    </table>
+
+    <table class="roster-table">
+        <thead>
+            <tr>
+                <th style="width: 32px; text-align: center;">#</th>
+                <th>Player Name</th>
+                <th style="width: 85px; text-align: center;">Gender</th>
+                <th style="width: 205px; text-align: left;">Tier ({{ roster_data.tier_letters|join(' / ') }})</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in roster_data.players %}
+            <tr>
+                <td style="text-align: center; font-weight: bold; color: #55695E;">{{ loop.index }}</td>
+                <td style="font-weight: bold; color: #0B2B20; font-size: 9pt;">{{ p.name }}</td>
+                <td style="text-align: center; color: #374151;">{{ p.gender or '-' }}</td>
+                <td>
+                    <span class="tier-box">
+                        {% for letter in roster_data.tier_letters %}
+                        [&nbsp;&nbsp;] {{ letter }}&nbsp;&nbsp;
+                        {% endfor %}
+                    </span>
+                    <span class="tier-write-line"></span>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4" style="text-align: center; color: #55695E; padding: 16px;">
+                    No players registered in this category yet.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="footer-note">
+        Mark the assigned Tier box or write the Tier letter next to each player's name.
+    </div>
+</body>
+</html>

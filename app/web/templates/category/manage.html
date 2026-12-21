@@ -234,6 +234,12 @@
                         <span>Registered Entrants</span>
                         <span style="background: var(--bg-secondary); padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 0.8rem; color: var(--text-secondary); border: 1px solid var(--border-color);">{{ display_entrants|length }}</span>
                     </h3>
+                    {% if is_team_entrants_mode and display_entrants %}
+                    <a href="{{ url_for('export.export_category_tier_roster_pdf', slug=tournament.url_slug, category_id=category.id) }}" target="_blank" data-turbo="false" class="btn btn-secondary" style="font-size: 0.78rem; padding: 0.3rem 0.65rem; border-radius: var(--radius-sm); font-weight: 600; display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; text-decoration: none;" title="Download printable player roster with Tier assignment column">
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-file-text"></use></svg>
+                        <span>Download Roster PDF</span>
+                    </a>
+                    {% endif %}
                     {% if category.status == 'setup' and display_entrants and not (is_team_entrants_mode and teams_formed) %}
                     <form id="inlineSeedingForm" method="POST" action="{{ url_for('category.manage_seeding', slug=tournament.url_slug, category_id=category.id) }}" style="display: none;"></form>
                     <div style="display: flex; gap: 0.35rem; align-items: center; flex-wrap: nowrap;">

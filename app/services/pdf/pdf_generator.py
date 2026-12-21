@@ -269,6 +269,35 @@ class DrawPdfService:
         return pdf_buffer
 
     @classmethod
+    def render_category_tier_roster_pdf(cls, roster_data: dict) -> io.BytesIO:
+        """Render a printable Tier-Assignment Roster PDF for Group Stage / TDC categories."""
+        try:
+            rendered_html = render_template(
+                "export/category_tier_roster_pdf.html", roster_data=roster_data
+            )
+        except Exception as e:
+            logger.error(f"Template rendering failed for tier roster PDF: {e}", exc_info=True)
+            raise RuntimeError(f"Failed to render tier roster template: {e}") from e
+
+        pdf_buffer = io.BytesIO()
+        pisa_status = pisa.CreatePDF(
+            src=rendered_html,
+            dest=pdf_buffer,
+            encoding="utf-8",
+            link_callback=safe_pdf_link_callback,
+        )
+        if pisa_status.err:
+            raise RuntimeError(f"PDF rendering engine returned error status: {pisa_status.err}")
+
+        pdf_buffer.seek(0)
+        reader = PdfReader(pdf_buffer)
+        if len(reader.pages) == 0:
+            raise RuntimeError("Generated tier roster PDF document contains no pages.")
+        _ = reader.pages[0].mediabox
+        pdf_buffer.seek(0)
+        return pdf_buffer
+
+    @classmethod
     def render_results_pdf(
         cls, results_data: dict, cache_key: Optional[str] = None
     ) -> io.BytesIO:

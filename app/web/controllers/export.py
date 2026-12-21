@@ -509,6 +509,95 @@ def export_participants_pdf(slug):
     return make_pdf_response(pdf_buffer.getvalue(), filename)
 
 
+@export_bp.route("/tournaments/<slug>/categories/<int:category_id>/export_tier_roster_pdf")
+@export_bp.route("/t/<slug>/categories/<int:category_id>/export_tier_roster_pdf")
+def export_category_tier_roster_pdf(slug, category_id):
+    """Export category player roster (Name, Gender) with blank Tier assignment column as PDF."""
+    from app.domain.models import PlayerCategoryTier
+
+    slug = slug.strip()
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    category = Category.query.get_or_404(category_id)
+    if category.tournament_id != tournament.id:
+        abort(404)
+
+    current_user = get_current_user()
+    if not can_user_export_pdfs(current_user, tournament):
+        if not current_user:
+            return redirect(url_for("auth.login", next=request.url))
+        abort(403)
+    check_tournament_ownership(tournament)
+
+    if category.format not in ("group_stage", "team_doubles_championship"):
+        flash("Tier roster export is only available for Group Stage and Team Doubles Championship.", "warning")
+        return redirect(url_for("category.manage_category", slug=slug, category_id=category_id))
+
+    seen_player_ids = set()
+    players_out = []
+
+    def _add_player(p_obj):
+        if not p_obj or p_obj.id in seen_player_ids:
+            return
+        if getattr(p_obj, "is_dummy", False):
+            return
+        seen_player_ids.add(p_obj.id)
+        players_out.append(
+            {
+                "name": p_obj.name,
+                "gender": getattr(p_obj, "gender", None) or "-",
+            }
+        )
+
+    participants = (
+        Participant.query.filter_by(category_id=category.id).order_by(Participant.id.asc()).all()
+    )
+    for p in participants:
+        if p.team_members:
+            for m in sorted(p.team_members, key=lambda x: (x.roster_order or 99, x.id)):
+                _add_player(m.player)
+        elif p.player:
+            _add_player(p.player)
+        elif p.name:
+            players_out.append({"name": p.name, "gender": "-"})
+
+    for tr in (
+        PlayerCategoryTier.query.filter_by(category_id=category.id)
+        .order_by(PlayerCategoryTier.id.asc())
+        .all()
+    ):
+        _add_player(tr.player)
+
+    for reg in (
+        Registration.query.filter_by(category_id=category.id, status="approved")
+        .order_by(Registration.id.asc())
+        .all()
+    ):
+        _add_player(reg.player)
+
+    players_out.sort(key=lambda item: (item["name"] or "").lower())
+
+    k = 3 if category.format == "team_doubles_championship" else (category.max_players_per_team or 3)
+    k = max(2, min(int(k), 10))
+    tier_letters = [chr(65 + idx) for idx in range(k)]
+
+    roster_data = {
+        "tournament_name": tournament.name,
+        "category_name": category.name,
+        "format_label": (
+            "Team Doubles Championship"
+            if category.format == "team_doubles_championship"
+            else "Group Stage + Knockout"
+        ),
+        "players": players_out,
+        "tier_letters": tier_letters,
+        "generated_at": format_datetime_ist(now_ist(), "%d %b %Y, %H:%M IST"),
+    }
+
+    filename = _build_pdf_filename(tournament.name or f"Tournament-{tournament.id}", category.name, "Tier-Roster")
+    pdf_buffer = DrawPdfService.render_category_tier_roster_pdf(roster_data)
+    return make_pdf_response(pdf_buffer.getvalue(), filename)
+
+
 @export_bp.route("/tournaments/<slug>/results/export_pdf")
 @export_bp.route("/t/<slug>/results/export_pdf")
 def export_results_pdf(slug):
