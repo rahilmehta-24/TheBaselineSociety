@@ -709,3 +709,35 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         c_html = c_resp.get_data(as_text=True)
         self.assertIn(t1_obj.display_name_with_players, c_html)
         self.assertIn(t2_obj.display_name_with_players, c_html)
+
+    def test_16_export_category_tier_roster_pdf(self):
+        t, cat = self._setup_category("tdc-t16", num_a=2, num_b=2, num_c=2)
+
+        # Public/unauthenticated cannot export
+        anon = self.app.test_client()
+        anon_resp = anon.get(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/export_tier_roster_pdf"
+        )
+        self.assertIn(anon_resp.status_code, (302, 403))
+
+        # Admin can download Tier Roster PDF
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        pdf_resp = client.get(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/export_tier_roster_pdf"
+        )
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp.content_type, "application/pdf")
+        self.assertTrue(pdf_resp.data.startswith(b"%PDF"))
+
+        # Draft & Manage pages show Download Roster PDF link
+        draft_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/draft")
+        self.assertEqual(draft_resp.status_code, 200)
+        self.assertIn("export_tier_roster_pdf", draft_resp.get_data(as_text=True))
+
+        manage_resp = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/manage")
+        self.assertEqual(manage_resp.status_code, 200)
+        self.assertIn("export_tier_roster_pdf", manage_resp.get_data(as_text=True))

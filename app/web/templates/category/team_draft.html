@@ -316,6 +316,10 @@
                     </p>
                 </div>
                 <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                    <a href="{{ url_for('export.export_category_tier_roster_pdf', slug=tournament.url_slug, category_id=category.id) }}" target="_blank" data-turbo="false" class="btn btn-secondary" style="font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem; text-decoration: none;">
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-file-text"></use></svg>
+                        <span>Download Roster PDF</span>
+                    </a>
                     {% if category.status == 'setup' %}
                     <button type="button" onclick="clearAllTiersBoard()" class="btn btn-secondary" style="font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                         <span>Clear Tiers</span>
