@@ -535,6 +535,17 @@ def export_category_tier_roster_pdf(slug, category_id):
     seen_player_ids = set()
     players_out = []
 
+    tier_rows = (
+        PlayerCategoryTier.query.filter_by(category_id=category.id)
+        .order_by(PlayerCategoryTier.id.asc())
+        .all()
+    )
+    player_tier_map = {}
+    for tr in tier_rows:
+        lbl = (getattr(tr, "tier", None) or "").strip().upper()
+        if tr.player_id and lbl:
+            player_tier_map[tr.player_id] = lbl
+
     def _add_player(p_obj):
         if not p_obj or p_obj.id in seen_player_ids:
             return
@@ -543,8 +554,10 @@ def export_category_tier_roster_pdf(slug, category_id):
         seen_player_ids.add(p_obj.id)
         players_out.append(
             {
+                "id": p_obj.id,
                 "name": p_obj.name,
                 "gender": getattr(p_obj, "gender", None) or "-",
+                "tier": player_tier_map.get(p_obj.id),
             }
         )
 
@@ -558,13 +571,9 @@ def export_category_tier_roster_pdf(slug, category_id):
         elif p.player:
             _add_player(p.player)
         elif p.name:
-            players_out.append({"name": p.name, "gender": "-"})
+            players_out.append({"id": None, "name": p.name, "gender": "-", "tier": None})
 
-    for tr in (
-        PlayerCategoryTier.query.filter_by(category_id=category.id)
-        .order_by(PlayerCategoryTier.id.asc())
-        .all()
-    ):
+    for tr in tier_rows:
         _add_player(tr.player)
 
     for reg in (
@@ -579,6 +588,28 @@ def export_category_tier_roster_pdf(slug, category_id):
     k = 3 if category.format == "team_doubles_championship" else (category.max_players_per_team or 3)
     k = max(2, min(int(k), 10))
     tier_letters = [chr(65 + idx) for idx in range(k)]
+    tier_set = set(tier_letters)
+
+    def _tier_role_label(idx: int) -> str:
+        if idx == 0:
+            return "Captain"
+        if idx == 1:
+            return "Vice-Captain"
+        return f"Member {idx - 1}"
+
+    tiers_grouped = []
+    for idx, letter in enumerate(tier_letters):
+        t_players = [p for p in players_out if p.get("tier") == letter]
+        tiers_grouped.append(
+            {
+                "letter": letter,
+                "role_label": _tier_role_label(idx),
+                "players": t_players,
+            }
+        )
+
+    unassigned_players = [p for p in players_out if p.get("tier") not in tier_set]
+    assigned_count = len(players_out) - len(unassigned_players)
 
     roster_data = {
         "tournament_name": tournament.name,
@@ -589,6 +620,9 @@ def export_category_tier_roster_pdf(slug, category_id):
             else "Group Stage + Knockout"
         ),
         "players": players_out,
+        "tiers": tiers_grouped,
+        "unassigned_players": unassigned_players,
+        "assigned_count": assigned_count,
         "tier_letters": tier_letters,
         "generated_at": format_datetime_ist(now_ist(), "%d %b %Y, %H:%M IST"),
     }

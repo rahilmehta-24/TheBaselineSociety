@@ -105,6 +105,33 @@
             height: 11px;
         }
 
+        .section-title {
+            font-size: 10pt;
+            font-weight: bold;
+            color: #0F3D2E;
+            margin-top: 12px;
+            margin-bottom: 4px;
+            padding: 4px 8px;
+            background-color: #F4EFE3;
+            border-left: 3px solid #C9A55C;
+        }
+
+        .section-title.unassigned {
+            color: #7A5F1E;
+            background-color: #FDF6E2;
+            border-left: 3px solid #B45309;
+        }
+
+        .tier-pill {
+            background-color: #0F3D2E;
+            color: #FDFBF6;
+            font-size: 7.5pt;
+            font-weight: bold;
+            padding: 2px 7px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+
         .footer-note {
             margin-top: 10px;
             font-size: 7.5pt;
@@ -122,6 +149,8 @@
                 <div class="tourney-subtitle">{{ roster_data.category_name }} &mdash; {{ roster_data.format_label }}</div>
                 <div class="tourney-meta">
                     Total Players: <strong>{{ roster_data.players|length }}</strong>
+                    &bull; Assigned: <strong>{{ roster_data.assigned_count }}</strong>
+                    &bull; Unassigned: <strong>{{ roster_data.unassigned_players|length }}</strong>
                     &bull; Tiers: <strong>{{ roster_data.tier_letters|join(', ') }}</strong>
                     &bull; Generated: {{ roster_data.generated_at }}
                 </div>
@@ -132,6 +161,43 @@
         </tr>
     </table>
 
+    {% for tier in roster_data.tiers %}
+    <div class="section-title">
+        Tier {{ tier.letter }} &mdash; {{ tier.role_label }} ({{ tier.players|length }} player{{ 's' if tier.players|length != 1 else '' }})
+    </div>
+    <table class="roster-table">
+        <thead>
+            <tr>
+                <th style="width: 32px; text-align: center;">#</th>
+                <th>Player Name</th>
+                <th style="width: 85px; text-align: center;">Gender</th>
+                <th style="width: 90px; text-align: center;">Assigned Tier</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in tier.players %}
+            <tr>
+                <td style="text-align: center; font-weight: bold; color: #55695E;">{{ loop.index }}</td>
+                <td style="font-weight: bold; color: #0B2B20; font-size: 9pt;">{{ p.name }}</td>
+                <td style="text-align: center; color: #374151;">{{ p.gender or '-' }}</td>
+                <td style="text-align: center;">
+                    <span class="tier-pill">Tier {{ tier.letter }}</span>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="4" style="text-align: center; color: #55695E; padding: 8px; font-style: italic;">
+                    No players assigned to Tier {{ tier.letter }} yet.
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% endfor %}
+
+    <div class="section-title unassigned">
+        Unassigned Players ({{ roster_data.unassigned_players|length }})
+    </div>
     <table class="roster-table">
         <thead>
             <tr>
@@ -142,7 +208,7 @@
             </tr>
         </thead>
         <tbody>
-            {% for p in roster_data.players %}
+            {% for p in roster_data.unassigned_players %}
             <tr>
                 <td style="text-align: center; font-weight: bold; color: #55695E;">{{ loop.index }}</td>
                 <td style="font-weight: bold; color: #0B2B20; font-size: 9pt;">{{ p.name }}</td>
@@ -158,8 +224,8 @@
             </tr>
             {% else %}
             <tr>
-                <td colspan="4" style="text-align: center; color: #55695E; padding: 16px;">
-                    No players registered in this category yet.
+                <td colspan="4" style="text-align: center; color: #55695E; padding: 10px; font-style: italic;">
+                    All players have been assigned to a Tier.
                 </td>
             </tr>
             {% endfor %}
@@ -167,7 +233,7 @@
     </table>
 
     <div class="footer-note">
-        Mark the assigned Tier box or write the Tier letter next to each player's name.
+        Assigned players are grouped by their saved Tier. For unassigned players, mark the Tier box or write the Tier letter next to their name.
     </div>
 </body>
 </html>
