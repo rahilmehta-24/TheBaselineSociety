@@ -2,7 +2,7 @@ import json
 import os
 import tempfile
 import unittest
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from app import create_app
 from app.domain.models import Category, Match, Participant, Tournament, User, db
@@ -63,13 +63,16 @@ class GlobalTimingRulesTestCase(unittest.TestCase):
 
     def test_per_day_category_schedule_display_and_bracket_court_time_ist(self):
         self._login_admin()
+        d1 = date.today() + timedelta(days=10)
+        d2 = d1 + timedelta(days=1)
+        d3 = d1 + timedelta(days=2)
         t = Tournament(
             user_id=self.admin.id,
             name="IST Timing Open",
             url_slug="ist-timing-open",
             status="in_progress",
-            start_date=date(2026, 12, 19),
-            end_date=date(2026, 12, 21),
+            start_date=d1,
+            end_date=d3,
             num_courts=2,
             court_operating_start="06:00",
             court_operating_end="21:00",
@@ -83,15 +86,15 @@ class GlobalTimingRulesTestCase(unittest.TestCase):
             name="Mens Singles",
             format="single_elimination",
             status="in_progress",
-            start_date=date(2026, 12, 19),
-            end_date=date(2026, 12, 21),
+            start_date=d1,
+            end_date=d3,
             start_time="06:00",
             end_time="11:30",
             daily_schedule=json.dumps(
                 {
-                    "2026-12-19": {"start": "06:00", "end": "11:30"},
-                    "2026-12-20": {"start": "06:00", "end": "11:30"},
-                    "2026-12-21": {"start": "06:00", "end": "11:30"},
+                    d1.isoformat(): {"start": "06:00", "end": "11:30"},
+                    d2.isoformat(): {"start": "06:00", "end": "11:30"},
+                    d3.isoformat(): {"start": "06:00", "end": "11:30"},
                 }
             ),
         )
@@ -119,10 +122,12 @@ class GlobalTimingRulesTestCase(unittest.TestCase):
         # 1. Per-day category schedule string on Manage Tournament
         resp_manage = self.client.get(f"/tournaments/{t.url_slug}/manage")
         self.assertEqual(resp_manage.status_code, 200)
-        self.assertIn(
-            b"Dec 19 06:00 - 11:30, Dec 20 06:00 - 11:30, Dec 21 06:00 - 11:30 IST",
-            resp_manage.data,
-        )
+        expected_sched = (
+            f"{d1.strftime('%b %d')} 06:00 - 11:30, "
+            f"{d2.strftime('%b %d')} 06:00 - 11:30, "
+            f"{d3.strftime('%b %d')} 06:00 - 11:30 IST"
+        ).encode()
+        self.assertIn(expected_sched, resp_manage.data)
 
         # 2. Auto-schedule respects 06:00 - 11:30 category daily window
         m_id = m.id
