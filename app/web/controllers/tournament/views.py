@@ -1072,9 +1072,15 @@ def view_tournament(slug):
         "upset_analytics": upset_analytics,
     }
 
+    sorted_categories = sorted(
+        tournament.categories,
+        key=lambda c: (-len(c.participants), c.id),
+    )
+
     return render_template(
         "tournament/view.html",
         tournament=tournament,
+        sorted_categories=sorted_categories,
         participants=participants,
         matches=matches,
         rounds=rounds,

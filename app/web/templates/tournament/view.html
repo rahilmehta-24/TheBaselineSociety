@@ -404,7 +404,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for category in tournament.categories %}
+                    {% for category in (sorted_categories if sorted_categories is defined else tournament.categories) %}
                     {% set completed_matches = category.matches|selectattr('status', 'equalto', 'completed')|list|length %}
                     {% set total_matches = category.matches|length %}
                     {% set progress = (completed_matches / total_matches * 100)|int if total_matches > 0 else 0 %}
@@ -453,7 +453,7 @@
         <!-- CARD VIEW -->
         <div id="categoriesCardView" class="category-grid"
             style="display: none; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 1.25rem; margin-top: 1.25rem;">
-            {% for category in tournament.categories %}
+            {% for category in (sorted_categories if sorted_categories is defined else tournament.categories) %}
             {% set fmt_group = 'knockout' if category.format in ['single_elimination', 'doubles_elimination', 'double_elimination'] else ('round_robin' if category.format in ['round_robin', 'doubles_round_robin'] else ('group_stage' if category.format == 'group_stage' else 'other')) %}
             {% set is_dt = '1' if category.format in ['group_stage', 'team_doubles_championship'] else '0' %}
             <div class="category-card" data-status="{{ category.status }}" data-format-group="{{ fmt_group }}" data-is-doubles-team="{{ is_dt }}"
