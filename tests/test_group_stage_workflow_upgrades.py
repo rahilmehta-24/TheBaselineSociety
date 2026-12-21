@@ -618,7 +618,8 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         self.assertIn("3. Knockouts &amp; Finals", html)
         self.assertIn("4 Rubbers", html)
         self.assertIn("2 Singles &amp; 2 Doubles per tie", html)
-        self.assertIn("Save Score Progress ✓", html)
+        self.assertIn('title="Open scoring modal"', html)
+        self.assertNotIn("Save Score Progress ✓", html)
         # Ensure .group-fixtures-container is NOT hidden with display: none on All Groups
         self.assertNotIn('class="group-fixtures-container" style="display: none;', html)
 

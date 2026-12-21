@@ -473,7 +473,7 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
         self.assertIn("'points', 1, null, 15,", html)
-        self.assertIn("Target: 15 pts (win by +1, cap 15)", html)
+        self.assertIn('title="Open scoring modal"', html)
         self.assertIn('id="tdc-squads-management-panel"', html)
         self.assertIn('id="publicGsTabBar"', html)
         self.assertIn("tdcSquadsPanel", html)

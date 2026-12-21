@@ -1747,7 +1747,7 @@
                                     </div>
                                 </div>
 
-                                <!-- Inline Score Progress / Details Column -->
+                                <!-- Score Modal Trigger Column -->
                                 {% if is_admin_viewer %}
                                 {% set p1_modal_label = (r.p1_player1.name ~ (' / ' ~ r.p1_player2.name if r.p1_player2 else '')) if r.p1_player1 else (fixture.participant1.name if fixture.participant1 else 'P1') %}
                                 {% set p2_modal_label = (r.p2_player1.name ~ (' / ' ~ r.p2_player2.name if r.p2_player2 else '')) if r.p2_player1 else (fixture.participant2.name if fixture.participant2 else 'P2') %}
@@ -1756,73 +1756,23 @@
                                     {% set tdc_sc = (tdc_stage_scoring.get(tdc_stage_key) or tdc_stage_scoring.get('group') or {}) if tdc_stage_scoring else {} %}
                                     {% set tdc_target = r.points_to_win or tdc_sc.get('target', 21) %}
                                 {% endif %}
-                                <div style="flex-shrink: 0; border-left: 1px solid var(--border-color); padding-left: 0.6rem; display: flex; flex-direction: column; align-items: flex-end; gap: 0.35rem;">
-                                    <div style="display: inline-flex; align-items: center; gap: 0.25rem;">
-                                        {% if r.status != 'completed' and fixture.status != 'completed' %}
-                                        <input type="number" min="0" max="50"
-                                            id="tie-r-{{ r.id }}-p1"
-                                            data-fixture-id="{{ fixture.id }}"
-                                            data-rubber-id="{{ r.id }}"
-                                            class="form-input tie-inline-score-input"
-                                            value="{{ s1 if s1 != '-' and (s1|string).isdigit() else '' }}"
-                                            placeholder="0"
-                                            {% if category.format != 'team_doubles_championship' %}oninput="onInlineTieScoreChange({{ fixture.id }}, {{ r.id }}, {{ tiebreak_trigger or 3 }})"{% endif %}
-                                            style="width: 44px; padding: 0.22rem 0.25rem; text-align: center; font-weight: 800; font-size: 0.82rem;"
-                                            title="{% if category.format == 'team_doubles_championship' %}P1 Points{% else %}P1 Games{% endif %}">
-                                        <span style="font-weight: 800; color: var(--text-muted);">–</span>
-                                        <input type="number" min="0" max="50"
-                                            id="tie-r-{{ r.id }}-p2"
-                                            data-fixture-id="{{ fixture.id }}"
-                                            data-rubber-id="{{ r.id }}"
-                                            class="form-input tie-inline-score-input"
-                                            value="{{ s2 if s2 != '-' and (s2|string).isdigit() else '' }}"
-                                            placeholder="0"
-                                            {% if category.format != 'team_doubles_championship' %}oninput="onInlineTieScoreChange({{ fixture.id }}, {{ r.id }}, {{ tiebreak_trigger or 3 }})"{% endif %}
-                                            style="width: 44px; padding: 0.22rem 0.25rem; text-align: center; font-weight: 800; font-size: 0.82rem;"
-                                            title="{% if category.format == 'team_doubles_championship' %}P2 Points{% else %}P2 Games{% endif %}">
-                                        {% endif %}
-                                        <button type="button"
-                                            class="btn btn-secondary btn-small"
-                                            style="padding: 0.25rem 0.45rem; font-size: 0.72rem; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.2rem;"
-                                            title="Open detailed score modal (walkover, retirement, schedule)"
-                                            {% if category.format == 'team_doubles_championship' %}
-                                            onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ p1_modal_label|escape }}', {{ r.participant1_id or 'null' }}, '{{ p2_modal_label|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'points', 1, null, {{ tdc_target }}, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'standard')"
-                                            {% else %}
-                                            onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ p1_modal_label|escape }}', {{ r.participant1_id or 'null' }}, '{{ p2_modal_label|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'games', 1, {{ category.total_games or 7 }}, null, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'rubber')"
-                                            {% endif %}>
-                                            <svg class="icon icon-xs"><use href="#icon-edit"></use></svg>
-                                        </button>
-                                    </div>
-                                    {% if r.status != 'completed' and fixture.status != 'completed' and category.format != 'team_doubles_championship' %}
-                                    <div id="tie-r-{{ r.id }}-tb-wrap" style="display: none; align-items: center; gap: 0.2rem; background: rgba(201,165,92,0.18); border: 1px solid rgba(122,95,30,0.35); padding: 0.18rem 0.35rem; border-radius: 6px; font-size: 0.7rem; font-weight: 700; color: #78350F;">
-                                        <span>7-pt TB:</span>
-                                        <input type="number" min="0" max="30" id="tie-r-{{ r.id }}-tb1" class="form-input" placeholder="7" style="width: 38px; padding: 0.12rem; text-align: center; font-size: 0.75rem; font-weight: 700;">
-                                        <span>–</span>
-                                        <input type="number" min="0" max="30" id="tie-r-{{ r.id }}-tb2" class="form-input" placeholder="4" style="width: 38px; padding: 0.12rem; text-align: center; font-size: 0.75rem; font-weight: 700;">
-                                    </div>
-                                    {% endif %}
+                                <div style="flex-shrink: 0; border-left: 1px solid var(--border-color); padding-left: 0.6rem; display: flex; align-items: center;">
+                                    <button type="button"
+                                        class="btn btn-secondary btn-small"
+                                        style="padding: 0.3rem 0.55rem; font-size: 0.74rem; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.25rem;"
+                                        title="Open scoring modal"
+                                        {% if category.format == 'team_doubles_championship' %}
+                                        onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ p1_modal_label|escape }}', {{ r.participant1_id or 'null' }}, '{{ p2_modal_label|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'points', 1, null, {{ tdc_target }}, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'standard')"
+                                        {% else %}
+                                        onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ p1_modal_label|escape }}', {{ r.participant1_id or 'null' }}, '{{ p2_modal_label|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'games', 1, {{ category.total_games or 7 }}, null, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'rubber')"
+                                        {% endif %}>
+                                        <svg class="icon icon-xs"><use href="#icon-edit"></use></svg>
+                                    </button>
                                 </div>
                                 {% endif %}
                             </div>
                         </div>
                         {% endfor %}
-
-                        {% if is_admin_viewer and fixture.sub_matches and fixture.status != 'completed' %}
-                        <div class="tie-inline-score-form" style="margin-top: 0.35rem; padding-top: 0.6rem; border-top: 1px dashed var(--border-color); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-                            <span id="tie-progress-status-{{ fixture.id }}" style="font-size: 0.74rem; color: var(--text-muted); font-weight: 600;">
-                                {% if category.format == 'team_doubles_championship' %}
-                                    {% set f_stage_key = 'final' if (fixture.match_stage == 'final' or (fixture.match_type == 'knockout' and fixture.round and fixture.round >= 2)) else ('semifinal' if (fixture.match_stage == 'semifinal' or fixture.match_type == 'knockout') else 'group') %}
-                                    {% set f_sc = (tdc_stage_scoring.get(f_stage_key) or tdc_stage_scoring.get('group') or {}) if tdc_stage_scoring else {} %}
-                                    Target: {{ f_sc.get('target', 21) }} pts (win by +{{ f_sc.get('margin', 2) }}, cap {{ f_sc.get('cap', 25) }}) or partial live score
-                                {% else %}
-                                    Sum = {{ category.total_games or 7 }} games ({{ tiebreak_trigger or 3 }}–{{ tiebreak_trigger or 3 }} triggers 7-pt TB) or partial live score
-                                {% endif %}
-                            </span>
-                            <button type="button" onclick="saveInlineTieScoreProgress({{ fixture.id }}, this)" class="btn btn-primary btn-small" style="font-weight: 700; white-space: nowrap;">
-                                Save Score Progress ✓
-                            </button>
-                        </div>
-                        {% endif %}
                     </div>
                     {% endif %}
                 </div>
