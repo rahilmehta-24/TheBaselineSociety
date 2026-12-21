@@ -86,7 +86,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
         player = Player.query.filter_by(user_id=user.id).first()
         self.assertIsNotNone(player)
-        self.assertEqual(player.name, "Alice Smith")
+        self.assertEqual(player.name, "ALICE SMITH")
         self.assertEqual(player.email, "alice@baseline.test")
         self.assertEqual(player.gender, "Female")
         self.assertTrue(player.registration_no.startswith("TP-"))
@@ -292,7 +292,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         dash_res = self.client.get("/player/dashboard")
         self.assertEqual(dash_res.status_code, 200)
         html = dash_res.get_data(as_text=True)
-        self.assertIn("User Beta", html)
+        self.assertIn("USER BETA", html)
         self.assertNotIn("User Alpha", html)
 
         # Attempt IDOR: User B attempts to edit User A's profile
@@ -305,7 +305,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
         # Verify player_a was not modified
         db.session.refresh(player_a)
-        self.assertEqual(player_a.name, "User Alpha")
+        self.assertEqual(player_a.name, "USER ALPHA")
 
     def test_09_account_deletion_scrubs_pii(self):
         """Account deletion scrubs user and personal details properly."""

@@ -322,7 +322,7 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         assert res.status_code == 200
         reg = Registration.query.filter_by(category_id=self.doubles_cat.id).first()
         assert reg is not None
-        assert reg.partner_name == "Rohit Sharma"
+        assert reg.partner_name == "ROHIT SHARMA"
 
     def test_grouped_approval_does_not_leak_partner_into_surprise_doubles(self):
         """Grouped approval must not copy doubles partner into individual-entry Surprise Doubles."""
@@ -382,12 +382,12 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         p_doubles = Participant.query.filter_by(category_id=self.doubles_cat.id).first()
         p_surprise = Participant.query.filter_by(category_id=surprise_cat.id).first()
         assert p_doubles is not None
-        assert p_doubles.name == "Rahil Mehta / Tapan Patel"
-        assert p_doubles.partner_name == "Tapan Patel"
+        assert p_doubles.name == "RAHIL MEHTA / TAPAN PATEL"
+        assert p_doubles.partner_name == "TAPAN PATEL"
         assert p_doubles.player2_id is not None
 
         assert p_surprise is not None
-        assert p_surprise.name == "Rahil Mehta"
+        assert p_surprise.name == "RAHIL MEHTA"
         assert p_surprise.partner_name is None
         assert p_surprise.player2_id is None
         db.session.refresh(reg_surprise)
@@ -557,7 +557,7 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         assert res.status_code == 200
         reg = Registration.query.filter_by(category_id=self.doubles_cat.id).first()
         assert reg is not None
-        assert reg.partner_name == "Hridhyah Vaidya"
+        assert reg.partner_name == "HRIDHYAH VAIDYA"
         assert reg.player2_id != sibling.id
 
     def test_register_rejects_when_doubles_partner_already_in_category(self):
@@ -684,7 +684,7 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         assert res.status_code == 200
         part = Participant.query.filter_by(category_id=singles_cat.id).first()
         assert part is not None
-        assert part.name == "Rahil Mehta"
+        assert part.name == "RAHIL MEHTA"
         assert part.partner_name is None
         assert part.player2_id is None
 
@@ -799,8 +799,8 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         html1 = self.client.get(url).get_data(as_text=True)
         html2 = self.client.get(url).get_data(as_text=True)
 
-        order1 = re.findall(r"Preview Player \d+", html1)
-        order2 = re.findall(r"Preview Player \d+", html2)
+        order1 = re.findall(r"PREVIEW PLAYER \d+", html1)
+        order2 = re.findall(r"PREVIEW PLAYER \d+", html2)
         assert len(order1) >= 6
         assert order1 == order2
 
@@ -838,9 +838,9 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
         assert ">Gender<" in html
         assert ">Female<" in html
         assert ">Male<" in html
-        idx_aarav = html.index("Aarav Shah")
-        idx_arjun = html.index("arjun Mehta")
-        idx_zoya = html.index("Zoya Khan")
+        idx_aarav = html.index("AARAV SHAH")
+        idx_arjun = html.index("ARJUN MEHTA")
+        idx_zoya = html.index("ZOYA KHAN")
         assert idx_aarav < idx_arjun < idx_zoya
 
     def test_duplicate_add_participant_does_not_flash_empty_success(self):

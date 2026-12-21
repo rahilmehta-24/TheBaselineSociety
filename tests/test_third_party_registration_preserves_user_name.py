@@ -122,9 +122,9 @@ class ThirdPartyRegistrationPreservesUserNameTestCase(unittest.TestCase):
         director = db.session.get(User, self.director.id)
         director_player = db.session.get(Player, self.director_player.id)
         self.assertIsNone(director.full_name)
-        self.assertEqual(director_player.name, "SiDarth")
+        self.assertEqual(director_player.name, "SIDARTH")
 
-        ayan_player = Player.query.filter_by(name="Ayan Patel").first()
+        ayan_player = Player.query.filter_by(name="AYAN PATEL").first()
         self.assertIsNotNone(ayan_player)
         self.assertIsNone(ayan_player.user_id)
 
@@ -148,7 +148,7 @@ class ThirdPartyRegistrationPreservesUserNameTestCase(unittest.TestCase):
         director = db.session.get(User, self.director.id)
         director_player = db.session.get(Player, self.director_player.id)
         self.assertEqual(director.full_name, "Siddharth Mewada")
-        self.assertEqual(director_player.name, "Siddharth Mewada")
+        self.assertEqual(director_player.name, "SIDDHARTH MEWADA")
 
     def test_register_page_renders_myself_and_someone_else_toggle_and_respects_mode(self):
         get_resp = self.client.get(f"/t/{self.tournament.url_slug}/register")
@@ -178,9 +178,9 @@ class ThirdPartyRegistrationPreservesUserNameTestCase(unittest.TestCase):
         director = db.session.get(User, self.director.id)
         director_player = db.session.get(Player, self.director_player.id)
         self.assertIsNone(director.full_name)
-        self.assertEqual(director_player.name, "SiDarth")
+        self.assertEqual(director_player.name, "SIDARTH")
 
-        rohan = Player.query.filter_by(name="Rohan Shah").first()
+        rohan = Player.query.filter_by(name="ROHAN SHAH").first()
         self.assertIsNotNone(rohan)
         self.assertIsNone(rohan.user_id)
 

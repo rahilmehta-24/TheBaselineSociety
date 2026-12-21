@@ -139,10 +139,10 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         # Standings must credit W=1, L=0 to Hetansh and W=0, L=1 to Pradyut
         standings = GroupStageFormat.calculate_group_standings(g1.id)
         by_name = {s.name: s for s in standings}
-        self.assertEqual(by_name["Hetansh"].group_wins, 1)
-        self.assertEqual(by_name["Hetansh"].group_losses, 0)
-        self.assertEqual(by_name["Pradyut"].group_wins, 0)
-        self.assertEqual(by_name["Pradyut"].group_losses, 1)
+        self.assertEqual(by_name["HETANSH"].group_wins, 1)
+        self.assertEqual(by_name["HETANSH"].group_losses, 0)
+        self.assertEqual(by_name["PRADYUT"].group_wins, 0)
+        self.assertEqual(by_name["PRADYUT"].group_losses, 1)
 
         client = self.app.test_client()
         client.post(

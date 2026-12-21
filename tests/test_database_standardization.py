@@ -120,7 +120,7 @@ class DatabaseStandardizationTestCase(unittest.TestCase):
         db.session.add(player)
         db.session.flush()
 
-        self.assertEqual(player.name, "Player One")
+        self.assertEqual(player.name, "PLAYER ONE")
         self.assertIsNone(player.email)
         self.assertEqual(player.contact_number, "9876543210")
         self.assertEqual(player.gender, "Female")
@@ -256,7 +256,7 @@ class DatabaseStandardizationTestCase(unittest.TestCase):
         self.assertEqual(applied["changes"].get("players"), 1)
 
         p1 = Player.query.order_by(Player.id.asc()).first()
-        self.assertEqual(p1.name, "Legacy Player")
+        self.assertEqual(p1.name, "LEGACY PLAYER")
         self.assertEqual(p1.email, "legacy@example.com")
         self.assertEqual(p1.contact_number, "9876543210")
         self.assertEqual(p1.gender, "Female")
@@ -318,7 +318,7 @@ class DatabaseStandardizationTestCase(unittest.TestCase):
         self.assertEqual(len(regs), 2)
         self.assertNotEqual(regs[0].player_id, regs[1].player_id)
         names = {db.session.get(Player, r.player_id).name for r in regs}
-        self.assertEqual(names, {"Diyansh Shah", "Navya Shah"})
+        self.assertEqual(names, {"DIYANSH SHAH", "NAVYA SHAH"})
 
     def test_admin_can_add_siblings_with_same_phone_and_email_to_same_category(self):
         admin = User(
@@ -382,7 +382,7 @@ class DatabaseStandardizationTestCase(unittest.TestCase):
         parts = Participant.query.filter_by(tournament_id=tourn.id, category_id=cat.id).all()
         self.assertEqual(len(parts), 2)
         self.assertNotEqual(parts[0].player_id, parts[1].player_id)
-        self.assertEqual({p.name for p in parts}, {"Vir Virvadiya", "Vihaan Virvadiya"})
+        self.assertEqual({p.name for p in parts}, {"VIR VIRVADIYA", "VIHAAN VIRVADIYA"})
 
     def test_bulk_csv_validates_payment_method_and_status(self):
         from app.services.bulk_import_service import execute_import_batch, validate_and_parse_csv

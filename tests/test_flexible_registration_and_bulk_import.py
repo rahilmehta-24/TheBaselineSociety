@@ -351,7 +351,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         r = Registration.query.filter_by(tournament_id=tourn.id, category_id=cat1.id).first()
         self.assertIsNotNone(p)
         self.assertIsNotNone(r)
-        self.assertEqual(p.name, "Player One")
+        self.assertEqual(p.name, "PLAYER ONE")
 
     # -------------------------------------------------------------------------
     # 7. Unauthorized CSV upload attempts
@@ -489,7 +489,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         self.assertEqual(confirm_resp.status_code, 200)
 
         # Carlos Alcaraz should be in participants
-        part = Participant.query.filter_by(tournament_id=tourn.id, name="Carlos Alcaraz").first()
+        part = Participant.query.filter_by(tournament_id=tourn.id, name="CARLOS ALCARAZ").first()
         self.assertIsNotNone(part)
 
         # Download error CSV
@@ -563,7 +563,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         self.assertEqual(confirm2.status_code, 200)
 
         # Count participants named Daniil Medvedev
-        count = Participant.query.filter_by(tournament_id=tourn.id, name="Daniil Medvedev").count()
+        count = Participant.query.filter_by(tournament_id=tourn.id, name="DANIIL MEDVEDEV").count()
         self.assertEqual(count, 1)
 
     # -------------------------------------------------------------------------
@@ -806,7 +806,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         guest_player = Player.query.filter_by(contact_number="9876543299").first()
         self.assertIsNotNone(guest_player)
         self.assertIsNone(guest_player.user_id)
-        self.assertEqual(guest_player.name, "Guest Tennis Star")
+        self.assertEqual(guest_player.name, "GUEST TENNIS STAR")
 
         reg = Registration.query.filter_by(
             tournament_id=tourn.id, player_id=guest_player.id

@@ -395,7 +395,7 @@
                             Registering As</div>
                         <div
                             style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-top: 0.15rem;">
-                            {{ current_user.full_name if (current_user and current_user.full_name and player.name == current_user.username) else player.name }}
+                            {{ current_user.full_name.upper() if (current_user and current_user.full_name and player.name.lower() == current_user.username.lower()) else player.name }}
                         </div>
                         <div style="color: var(--text-secondary); font-size: 0.85rem; margin-top: 0.25rem;">
                             {{ player.gender }} &bull; {{ player.age_category }} &bull; Mobile: {{ player.contact_number

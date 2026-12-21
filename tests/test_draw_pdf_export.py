@@ -164,7 +164,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
         text = reader.pages[0].extract_text()
         self.assertIn("Wimbledon Open Championship", text)
         self.assertIn("Men's Singles 8", text)
-        self.assertIn("Player 1", text)
+        self.assertIn("PLAYER 1", text)
         self.assertIn("CHAMPION", text)
 
     def test_02_export_16_participant_draw(self):
@@ -177,7 +177,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
         self.assertEqual(len(reader.pages), 1)
         text = reader.pages[0].extract_text()
         self.assertIn("Men's Singles 16", text)
-        self.assertIn("Player 16", text)
+        self.assertIn("PLAYER 16", text)
 
     def test_03_export_32_participant_draw(self):
         cat_id = self._create_single_elim_category(32, "Men's Singles 32")
@@ -189,7 +189,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
         self.assertEqual(len(reader.pages), 1)
         text = reader.pages[0].extract_text()
         self.assertIn("Men's Singles 32", text)
-        self.assertIn("Player 32", text)
+        self.assertIn("PLAYER 32", text)
         self.assertIn("Round of 16", text)
         self.assertIn("Quarter-Finals", text)
         self.assertIn("Semi-Finals", text)
@@ -259,7 +259,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
         text = reader.pages[0].extract_text()
         self.assertIn("Bye", text)
         self.assertNotIn("Bye Bye", text)
-        self.assertIn("Player 1", text)
+        self.assertIn("PLAYER 1", text)
         self.assertIn("Non-Power-of-Two 6 Draw", text)
 
     # -------------------------------------------------------------
@@ -275,7 +275,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         reader = PdfReader(BytesIO(res.data))
         text = reader.pages[0].extract_text()
-        self.assertIn("Player 1A / Player 1B", text)
+        self.assertIn("PLAYER 1A / PLAYER 1B", text)
         self.assertIn("Men's Doubles", text)
 
     # -------------------------------------------------------------
@@ -290,7 +290,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
                 .order_by(Match.round, Match.match_number)
                 .all()
             )
-            p1 = Participant.query.filter_by(category_id=cat_id, name="Player 1").first()
+            p1 = Participant.query.filter_by(category_id=cat_id, name="PLAYER 1").first()
 
             # Set match results
             final_match = [m for m in matches if m.round == 3][0]
@@ -309,7 +309,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         reader = PdfReader(BytesIO(res.data))
         text = reader.pages[0].extract_text()
-        self.assertIn("Player 1", text)
+        self.assertIn("PLAYER 1", text)
         self.assertIn("CHAMPION", text)
         self.assertIn("6-4", text)
 
@@ -713,15 +713,15 @@ class DrawPdfExportTestCase(unittest.TestCase):
         self.assertIn("Group A", gs_page1)
         self.assertIn("Group B", gs_page1)
         self.assertIn("Group C", gs_page1)
-        self.assertIn("Warriors", gs_page1)
-        self.assertIn("Titans", gs_page1)
-        self.assertIn("Arjun Mehta (C)", gs_page1)
-        self.assertIn("Kabir Verma", gs_page1)
-        self.assertIn("Aces", gs_page1)
-        self.assertIn("Strikers", gs_page1)
+        self.assertIn("WARRIORS", gs_page1)
+        self.assertIn("TITANS", gs_page1)
+        self.assertIn("ARJUN MEHTA (C)", gs_page1)
+        self.assertIn("KABIR VERMA", gs_page1)
+        self.assertIn("ACES", gs_page1)
+        self.assertIn("STRIKERS", gs_page1)
         self.assertNotIn("Group D", gs_page1)
         self.assertIn("Group D", gs_page2)
-        self.assertIn("Falcons", gs_page2)
+        self.assertIn("FALCONS", gs_page2)
         self.assertNotIn("Matchup", gs_page1)
 
         # Round Robin PDF still exports pool table + fixtures cleanly
@@ -731,4 +731,4 @@ class DrawPdfExportTestCase(unittest.TestCase):
         rr_reader = PdfReader(BytesIO(rr_res.data))
         self.assertEqual(len(rr_reader.pages), 1)
         rr_text = rr_reader.pages[0].extract_text() or ""
-        self.assertIn("RR Player 1", rr_text)
+        self.assertIn("RR PLAYER 1", rr_text)

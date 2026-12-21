@@ -332,7 +332,7 @@ class Registration(db.Model):
 
     @validates("partner_name")
     def _validate_partner_name(self, _key, value):
-        return collapse_spaces(value)
+        return normalize_player_name(value)
 
     @validates("partner_mobile")
     def _validate_partner_mobile(self, _key, value):
