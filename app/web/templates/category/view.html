@@ -261,7 +261,7 @@
             <a href="{{ url_for('export.export_matches_csv', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary" data-turbo="false" target="_blank" style="white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; padding: 0.45rem 0.85rem;">
                 <svg class="icon icon-xs"><use href="#icon-file-text"></use></svg> Matches CSV
             </a>
-            {% if category.format in ['round_robin', 'group_stage'] %}
+            {% if category.format in ['round_robin', 'group_stage', 'team_doubles_championship'] %}
             <a href="{{ url_for('export.export_standings_csv', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary" data-turbo="false" target="_blank" style="white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; padding: 0.45rem 0.85rem;">
                 <svg class="icon icon-xs"><use href="#icon-layers"></use></svg> Standings CSV
             </a>

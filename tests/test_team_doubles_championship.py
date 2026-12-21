@@ -644,6 +644,8 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
         self.assertNotIn("This category does not have a group stage.", html)
+        self.assertIn("export_standings_csv", html)
+        self.assertIn("Direct Qualifier", html)
         ko_matches = Match.query.filter_by(
             category_id=cat.id, match_type="knockout", parent_match_id=None
         ).all()
