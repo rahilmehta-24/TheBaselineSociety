@@ -42,9 +42,11 @@
             <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" data-turbo="false">
                 <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Order of Play
             </a>
-            <button onclick="copyShareLink('{{ url_for('tournament.view_tournament', slug=tournament.url_slug, _external=True) }}', this)" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;">
-                <svg class="icon icon-xs"><use href="#icon-share-2"></use></svg> Share Link
-            </button>
+            {% if can_user_export_pdfs(current_user, tournament) and tournament.categories %}
+            <a href="{{ url_for('export.export_participants_pdf', slug=tournament.url_slug) }}" class="btn btn-secondary" data-turbo="false" style="padding: 0.35rem 0.75rem; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnExportTournamentManage" title="Export Participants Roster PDF (Organizer Desk Copy)">
+                <svg class="icon icon-xs" aria-hidden="true"><use href="#icon-printer"></use></svg> Desk Roster PDF
+            </a>
+            {% endif %}
         </div>
     </div>
 
