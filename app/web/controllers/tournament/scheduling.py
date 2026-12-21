@@ -457,6 +457,7 @@ def schedule_match(match_id):
         cat = match.category
         dur_mins = (
             getattr(match, "estimated_duration_minutes", None)
+            or (getattr(cat, "planning_duration_minutes", None) if cat else None)
             or (cat.avg_match_duration if cat else None)
             or (tournament.avg_match_duration if tournament else None)
             or 45
@@ -546,6 +547,14 @@ def schedule_match(match_id):
             match.court_name = new_court
         match.manual_lock = True
         match.unscheduled_reason = None
+        for rb in getattr(match, "sub_matches", []) or []:
+            rb.scheduled_time = parsed_dt
+            rb.scheduled_date = target_d
+            rb.scheduled_end_time = end_dt
+            if new_court:
+                rb.court_name = new_court
+            rb.manual_lock = True
+            rb.unscheduled_reason = None
     else:
         match.scheduled_time = None
         match.scheduled_date = None
@@ -615,9 +624,16 @@ def court_schedule(slug):
     else:
         filtered_courts = courts
 
+    timeline_matches = data.get("timeline_matches", [])
+    if selected_court and selected_court in courts:
+        timeline_matches = [m for m in timeline_matches if m.get("court") == selected_court]
+
     return render_template(
         "tournament/order_of_play.html",
         courts=filtered_courts,
+        timeline_matches=timeline_matches,
+        court_lane_tracks=data.get("court_lane_tracks", {}),
+        lane_bounds=data.get("lane_bounds", {}),
         all_courts=list(courts.keys()),
         tournament=data["tournament"],
         days_meta=data.get("days_meta", []),
@@ -629,7 +645,12 @@ def court_schedule(slug):
         evening_session_count=data.get("evening_session_count", 0),
         session_filter=session_filter,
         total_matches_scheduled=data.get("total_matches_scheduled", 0),
+        total_team_ties_scheduled=data.get("total_team_ties_scheduled", 0),
         total_rubbers_scheduled=data.get("total_rubbers_scheduled", 0),
+        active_day_matches_count=data.get("active_day_matches_count", 0),
+        active_day_team_ties_count=data.get("active_day_team_ties_count", 0),
+        active_day_rubbers_count=data.get("active_day_rubbers_count", 0),
+        active_day_overflow_count=data.get("active_day_overflow_count", 0),
         is_provisional=data.get("is_provisional", False),
         earlier_pending_count=data.get("earlier_pending_count", 0),
         current_day_number=data.get("current_day_number", 1),
@@ -651,7 +672,6 @@ def order_of_play(slug):
         reassign_match_court,
         publish_next_day_order_of_play,
         shift_unplayable_to_next_day,
-        enforce_order_of_play_day_progression,
     )
 
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -694,17 +714,22 @@ def order_of_play(slug):
             flash_cat = "warning" if (hard_failures or res.get("unscheduled", 0) > 0) else "success"
             flash(res.get("message", "Tournament matches scheduled!"), flash_cat)
             for msg in hard_failures[:3]:
-                flash(msg, "error")
+                err_text = msg.get("reason") if isinstance(msg, dict) else str(msg)
+                if err_text:
+                    flash(err_text, "error")
             for msg in opt_warnings[:2]:
                 flash(msg, "info")
             return redirect(url_for("tournament.order_of_play", slug=slug))
 
         elif action == "publish_next_day":
             res = publish_next_day_order_of_play(tournament.id)
+            flash_msg = res.get("reason") or res.get("message") or "Order of play published."
             flash(
-                res.get("message", "Order of play published."),
+                flash_msg,
                 "success" if res.get("published") else "info",
             )
+            for w in (res.get("warnings") or [])[:2]:
+                flash(w, "warning")
             return redirect(
                 url_for("tournament.order_of_play", slug=slug, date=res.get("date") or "")
             )
@@ -723,14 +748,6 @@ def order_of_play(slug):
                 )
             )
 
-        elif action == "confirm_sanitize":
-            updated = enforce_order_of_play_day_progression(tournament.id, confirm=True)
-            flash(
-                f"Sanitized {updated} schedule progression violation(s).",
-                "success" if updated else "info",
-            )
-            return redirect(url_for("tournament.order_of_play", slug=slug))
-
         elif action == "apply_delay":
             minutes = request.form.get("delay_minutes", type=int, default=30)
             court_filter = request.form.get("delay_court") or None
@@ -743,8 +760,14 @@ def order_of_play(slug):
             match_id = request.form.get("match_id", type=int)
             new_court = request.form.get("new_court")
             if match_id and new_court:
-                reassign_match_court(match_id, new_court)
-                flash(f"Match moved to {new_court}.", "success")
+                moved = reassign_match_court(match_id, new_court, validate=True)
+                if moved:
+                    flash(f"Match moved to {new_court}.", "success")
+                else:
+                    flash(
+                        f"Cannot move match to {new_court}: court or player time conflict.",
+                        "error",
+                    )
             return redirect(url_for("tournament.order_of_play", slug=slug))
 
         elif action == "set_match_status":
@@ -769,6 +792,10 @@ def order_of_play(slug):
                                     court=court_arg,
                                 )
                             )
+                        if not match.actual_start_time:
+                            from app.services.utils.time_utils import now_utc
+
+                            match.actual_start_time = now_utc().replace(tzinfo=None)
                     match.status = new_status
                     db.session.commit()
                     status_label = "In Progress" if new_status == "in_progress" else "To Play"
@@ -806,9 +833,16 @@ def order_of_play(slug):
     else:
         filtered_courts = courts
 
+    timeline_matches = data.get("timeline_matches", [])
+    if selected_court and selected_court in courts:
+        timeline_matches = [m for m in timeline_matches if m.get("court") == selected_court]
+
     return render_template(
         "tournament/order_of_play.html",
         courts=filtered_courts,
+        timeline_matches=timeline_matches,
+        court_lane_tracks=data.get("court_lane_tracks", {}),
+        lane_bounds=data.get("lane_bounds", {}),
         all_courts=list(courts.keys()),
         selected_court=selected_court,
         tournament=data["tournament"],
@@ -821,7 +855,11 @@ def order_of_play(slug):
         evening_session_count=data.get("evening_session_count", 0),
         session_filter=session_filter,
         total_matches_scheduled=data["total_matches_scheduled"],
+        total_team_ties_scheduled=data.get("total_team_ties_scheduled", 0),
         total_rubbers_scheduled=data.get("total_rubbers_scheduled", 0),
+        active_day_matches_count=data.get("active_day_matches_count", 0),
+        active_day_team_ties_count=data.get("active_day_team_ties_count", 0),
+        active_day_rubbers_count=data.get("active_day_rubbers_count", 0),
         is_provisional=data.get("is_provisional", False),
         earlier_pending_count=data.get("earlier_pending_count", 0),
         current_day_number=data.get("current_day_number", 1),
@@ -829,6 +867,7 @@ def order_of_play(slug):
         previous_day_label=data.get("previous_day_label", "Day 1"),
         unscheduled_count=data.get("unscheduled_count", 0),
         overflow_count=data.get("overflow_count", 0),
+        active_day_overflow_count=data.get("active_day_overflow_count", 0),
         detected_violations=data.get("detected_violations", []),
         next_unpublished_day=data.get("next_unpublished_day"),
         is_export=is_export,

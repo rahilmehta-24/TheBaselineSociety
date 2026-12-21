@@ -11,7 +11,6 @@ from app.services.scheduling.engine import (
     reassign_match_court,
     shift_unplayable_to_next_day,
 )
-from app.services.scheduling.feasibility import simulate_duration_sweep
 from app.services.scheduling.recovery import calculate_player_recovery
 
 
@@ -230,78 +229,22 @@ class SchedulingLogicalVerificationTestCase(unittest.TestCase):
             self.assertEqual(shifted, 0)
             self.assertEqual(Tournament.query.get(t.id).end_date, date(2026, 8, 2))
 
-    def test_03_simulate_duration_sweep_does_not_mutate_db(self):
-        """simulate_duration_sweep must roll back and leave existing match schedules untouched."""
-        with self.app.app_context():
-            t = Tournament(
-                name="Dry Run T",
-                url_slug="dry-run-t",
-                start_date=date(2026, 8, 10),
-                end_date=date(2026, 8, 10),
-                num_courts=1,
-                court_names="C1",
-            )
-            db.session.add(t)
-            db.session.flush()
-            c = Category(tournament_id=t.id, name="Singles", format="single_elimination")
-            db.session.add(c)
-            db.session.flush()
-            p1 = Participant(tournament_id=t.id, category_id=c.id, name="A")
-            p2 = Participant(tournament_id=t.id, category_id=c.id, name="B")
-            db.session.add_all([p1, p2])
-            db.session.flush()
-            m = Match(
-                tournament_id=t.id,
-                category_id=c.id,
-                round=1,
-                match_number=1,
-                participant1_id=p1.id,
-                participant2_id=p2.id,
-            )
-            db.session.add(m)
-            db.session.commit()
-
-            sweep = simulate_duration_sweep(t.id, durations=(30, 60))
-            self.assertEqual(len(sweep), 2)
-            db.session.refresh(m)
-            self.assertIsNone(m.scheduled_time)
-
-    def test_04_dynamic_recovery_workload_and_schedule_match_validation(self):
-        """Dynamic recovery distinguishes 30m vs 120m workloads; schedule_match rejects conflicts & stale versions."""
-        rec_short = calculate_player_recovery(
+    def test_04_deterministic_recovery_and_schedule_match_validation(self):
+        """Recovery enforces min_rest_minutes and sf_final_rest_minutes; schedule_match rejects conflicts & stale versions."""
+        rec_std = calculate_player_recovery(
             1,
-            [
-                {
-                    "actual_start_time": datetime(2026, 9, 1, 10, 30),
-                    "actual_end_time": datetime(2026, 9, 1, 11, 0),
-                    "format": "singles",
-                }
-            ],
+            [{"actual_end_time": datetime(2026, 9, 1, 11, 0)}],
             {"match_stage": "round_1"},
-            {
-                "base_rest_minutes": 15,
-                "high_duration_minutes": 90,
-                "high_workload_rest_minutes": 45,
-            },
+            {"base_rest_minutes": 15, "sf_final_rest_minutes": 30},
         )
-        rec_long = calculate_player_recovery(
+        rec_final = calculate_player_recovery(
             2,
-            [
-                {
-                    "actual_start_time": datetime(2026, 9, 1, 9, 0),
-                    "actual_end_time": datetime(2026, 9, 1, 11, 0),
-                    "format": "singles",
-                }
-            ],
-            {"match_stage": "round_1"},
-            {
-                "base_rest_minutes": 15,
-                "high_duration_minutes": 90,
-                "high_workload_rest_minutes": 45,
-            },
+            [{"actual_end_time": datetime(2026, 9, 1, 11, 0)}],
+            {"match_stage": "final"},
+            {"base_rest_minutes": 15, "sf_final_rest_minutes": 30},
         )
-        self.assertEqual(rec_short["calculated_rest_minutes"], 15)
-        self.assertEqual(rec_long["calculated_rest_minutes"], 45)
+        self.assertEqual(rec_std["calculated_rest_minutes"], 15)
+        self.assertEqual(rec_final["calculated_rest_minutes"], 30)
 
         self._login_admin()
         with self.app.app_context():
@@ -408,3 +351,213 @@ class SchedulingLogicalVerificationTestCase(unittest.TestCase):
             )
             self.assertIsNotNone(Match.query.get(m1_id))
             _ = json.loads(Match.query.get(m2_id).rescheduling_history_json or "[]")
+
+    def test_05_team_member_cross_category_anti_clash_and_rubber_propagation(self):
+        """TeamMember players must not overlap with Singles matches; schedule_match updates child rubbers."""
+        from app.domain.models import Player, TeamMember
+
+        with self.app.app_context():
+            t = Tournament(
+                name="Cross Cat Team T",
+                url_slug="cross-cat-team-t",
+                start_date=date(2026, 10, 1),
+                end_date=date(2026, 10, 1),
+                num_courts=2,
+                court_names="C1, C2",
+                court_operating_start="10:00",
+                court_operating_end="18:00",
+                avg_match_duration=45,
+                min_rest_minutes=15,
+            )
+            db.session.add(t)
+            db.session.flush()
+
+            cat_s = Category(tournament_id=t.id, name="Singles", format="single_elimination")
+            cat_team = Category(
+                tournament_id=t.id,
+                name="Team Doubles",
+                format="team_doubles_championship",
+            )
+            db.session.add_all([cat_s, cat_team])
+            db.session.flush()
+
+            pl_shared = Player(name="SHARED STAR")
+            pl_other = Player(name="OTHER PLAYER")
+            db.session.add_all([pl_shared, pl_other])
+            db.session.flush()
+
+            p_s1 = Participant(
+                tournament_id=t.id,
+                category_id=cat_s.id,
+                player_id=pl_shared.id,
+                name="SHARED STAR",
+            )
+            p_s2 = Participant(
+                tournament_id=t.id,
+                category_id=cat_s.id,
+                player_id=pl_other.id,
+                name="OTHER PLAYER",
+            )
+            team1 = Participant(
+                tournament_id=t.id,
+                category_id=cat_team.id,
+                name="Team 1 - SHARED STAR",
+            )
+            team2 = Participant(
+                tournament_id=t.id,
+                category_id=cat_team.id,
+                name="Team 2 - CAPTAIN B",
+            )
+            db.session.add_all([p_s1, p_s2, team1, team2])
+            db.session.flush()
+
+            db.session.add(TeamMember(participant_id=team1.id, player_id=pl_shared.id, role="captain"))
+            m_singles = Match(
+                tournament_id=t.id,
+                category_id=cat_s.id,
+                round=1,
+                match_number=1,
+                match_type="knockout",
+                participant1_id=p_s1.id,
+                participant2_id=p_s2.id,
+            )
+            m_tie = Match(
+                tournament_id=t.id,
+                category_id=cat_team.id,
+                round=1,
+                match_number=1,
+                match_type="group_stage",
+                participant1_id=team1.id,
+                participant2_id=team2.id,
+            )
+            db.session.add_all([m_singles, m_tie])
+            db.session.flush()
+            rb = Match(
+                tournament_id=t.id,
+                category_id=cat_team.id,
+                parent_match_id=m_tie.id,
+                round=1,
+                match_number=1,
+                rubber_number=1,
+                match_type="group_stage",
+                participant1_id=team1.id,
+                participant2_id=team2.id,
+                p1_player1_id=pl_shared.id,
+            )
+            db.session.add(rb)
+            db.session.commit()
+
+            auto_schedule_tournament(t.id)
+            db.session.refresh(m_singles)
+            db.session.refresh(m_tie)
+            db.session.refresh(rb)
+            self.assertIsNotNone(m_singles.scheduled_time)
+            self.assertIsNotNone(m_tie.scheduled_time)
+            gap_mins = abs((m_tie.scheduled_time - m_singles.scheduled_time).total_seconds()) / 60
+            # 45m match + 15m rest = 60m separation
+            self.assertGreaterEqual(gap_mins, 60)
+
+            tie_id = m_tie.id
+            rb_id = rb.id
+
+        self._login_admin()
+        resp = self.client.post(
+            f"/match/{tie_id}/schedule",
+            json={"scheduled_time": "2026-10-01T15:00", "court_name": "C2"},
+        )
+        self.assertEqual(resp.status_code, 200)
+        with self.app.app_context():
+            rb_after = db.session.get(Match, rb_id)
+            self.assertEqual(rb_after.court_name, "C2")
+            self.assertEqual(rb_after.scheduled_time, datetime(2026, 10, 1, 15, 0))
+
+    def test_06_weather_delay_overflow_and_unscheduled_reason_cleared(self):
+        """apply_weather_delay flags overflow past closing; auto_schedule clears stale unscheduled_reason."""
+        from app.services.scheduling.engine import apply_weather_delay
+
+        with self.app.app_context():
+            t = Tournament(
+                name="Delay T",
+                url_slug="delay-t",
+                start_date=date(2026, 10, 5),
+                end_date=date(2026, 10, 5),
+                num_courts=1,
+                court_names="C1",
+                court_operating_start="10:00",
+                court_operating_end="18:00",
+                avg_match_duration=45,
+            )
+            db.session.add(t)
+            db.session.flush()
+            cat = Category(tournament_id=t.id, name="Singles", format="single_elimination")
+            db.session.add(cat)
+            db.session.flush()
+            p1 = Participant(tournament_id=t.id, category_id=cat.id, name="P1")
+            p2 = Participant(tournament_id=t.id, category_id=cat.id, name="P2")
+            db.session.add_all([p1, p2])
+            db.session.flush()
+            m = Match(
+                tournament_id=t.id,
+                category_id=cat.id,
+                round=1,
+                match_number=1,
+                match_type="knockout",
+                participant1_id=p1.id,
+                participant2_id=p2.id,
+                unscheduled_reason="Old failure message",
+            )
+            db.session.add(m)
+            db.session.commit()
+
+            auto_schedule_tournament(t.id)
+            db.session.refresh(m)
+            self.assertIsNone(m.unscheduled_reason)
+
+            m.scheduled_time = datetime(2026, 10, 5, 17, 15)
+            m.scheduled_end_time = datetime(2026, 10, 5, 18, 0)
+            db.session.commit()
+            apply_weather_delay(t.id, 30)
+            db.session.refresh(m)
+            self.assertTrue(m.overflow)
+
+    def test_07_reschedule_and_publish_flash_messages(self):
+        """reschedule_all flashes readable text (no raw dicts) and publish_next_day flashes reason on failure."""
+        self._login_admin()
+        with self.app.app_context():
+            t = Tournament(
+                name="Flash T",
+                url_slug="flash-t",
+                start_date=date(2026, 10, 10),
+                end_date=date(2026, 10, 10),
+                num_courts=1,
+                published_order_days=json.dumps(["2026-10-10"]),
+            )
+            db.session.add(t)
+            db.session.flush()
+            cat = Category(
+                tournament_id=t.id,
+                name="Bad Window",
+                format="single_elimination",
+                start_date=date(2026, 10, 20),
+                end_date=date(2026, 10, 20),
+            )
+            db.session.add(cat)
+            db.session.commit()
+            slug = t.url_slug
+
+        resp1 = self.client.post(
+            f"/tournaments/{slug}/order-of-play",
+            data={"action": "reschedule_all"},
+            follow_redirects=True,
+        )
+        html1 = resp1.get_data(as_text=True)
+        self.assertIn("does not intersect tournament dates", html1)
+        self.assertNotIn("INVALID_CATEGORY_WINDOW", html1)
+
+        resp2 = self.client.post(
+            f"/tournaments/{slug}/order-of-play",
+            data={"action": "publish_next_day"},
+            follow_redirects=True,
+        )
+        html2 = resp2.get_data(as_text=True)
+        self.assertIn("All scheduled days are already published.", html2)

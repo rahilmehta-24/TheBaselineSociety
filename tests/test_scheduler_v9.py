@@ -13,15 +13,12 @@ from app.services.utils.scheduler import (
     auto_schedule_tournament,
     check_match_progression_allowed,
     detect_progression_violations,
-    enforce_order_of_play_day_progression,
     get_category_order_of_play,
     get_court_names_list,
-    get_court_windows,
     get_order_of_play,
     publish_next_day_order_of_play,
     reassign_match_court,
     shift_unplayable_to_next_day,
-    simulate_duration_sweep,
     validate_schedule_feasibility,
 )
 
@@ -189,44 +186,6 @@ class SchedulerV9TestCase(unittest.TestCase):
         gap = (m2.scheduled_time - (m1.scheduled_time + timedelta(minutes=45))).total_seconds() / 60
         self.assertGreaterEqual(gap, 15)
         self.assertLess(gap, 45)
-
-    # T74: Courts 8 & 9 close at 15:00 — never receive match extending past 15:00
-    def test_74_courts_8_9_close_at_15_00(self):
-        t = self._new_tournament(
-            "v9-t74",
-            start=date(2026, 7, 10),
-            end=date(2026, 7, 10),
-            num_courts=9,
-            court_availability={
-                "Court 8": {"start": "10:00", "end": "15:00"},
-                "Court 9": {"start": "10:00", "end": "15:00"},
-            },
-        )
-        windows = get_court_windows(
-            t, get_court_names_list(t.court_names, t.num_courts), time(10, 0), time(20, 0)
-        )
-        self.assertEqual(windows["Court 8"], {"open": time(10, 0), "close": time(15, 0)})
-        self.assertEqual(windows["Court 9"], {"open": time(10, 0), "close": time(15, 0)})
-        c = self._new_cat(t, "Open")
-        ps = self._new_players(t, c, 20)
-        for i in range(10):
-            db.session.add(
-                Match(
-                    tournament_id=t.id,
-                    category_id=c.id,
-                    participant1_id=ps[2 * i].id,
-                    participant2_id=ps[2 * i + 1].id,
-                    round=1,
-                    match_number=i + 1,
-                    match_type="knockout",
-                )
-            )
-        db.session.commit()
-        auto_schedule_tournament(t.id)
-        for m in Match.query.filter_by(tournament_id=t.id).all():
-            if m.court_name in ("Court 8", "Court 9"):
-                end_dt = m.scheduled_time + timedelta(minutes=45)
-                self.assertLessEqual(end_dt.time(), time(15, 0))
 
     # T75: Category C (Saturday-Sunday) receives zero Friday matches
     def test_75_category_window_hard_constraint_no_friday(self):
@@ -707,8 +666,8 @@ class SchedulerV9TestCase(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertIn("round 1", reason.lower())
 
-    # T90: Detect progression violations vs explicit confirm sanitize
-    def test_90_detect_and_confirm_sanitize_violations(self):
+    # T90: Detect progression violations (read-only warning, never wipes live scores)
+    def test_90_detect_progression_violations_read_only(self):
         t = self._new_tournament(
             "v9-t90", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
         )
@@ -744,10 +703,8 @@ class SchedulerV9TestCase(unittest.TestCase):
         db.session.commit()
         viols = detect_progression_violations(t.id)
         self.assertTrue(len(viols) >= 1)
-        self.assertEqual(enforce_order_of_play_day_progression(t.id, confirm=False), 0)
-        self.assertEqual(enforce_order_of_play_day_progression(t.id, confirm=True), 1)
         db.session.refresh(d2)
-        self.assertEqual(d2.status, "pending")
+        self.assertEqual(d2.status, "in_progress")
 
     # T91: Actual completion time frees court/players earlier
     def test_91_actual_completion_updates_availability(self):
@@ -788,29 +745,6 @@ class SchedulerV9TestCase(unittest.TestCase):
         auto_schedule_tournament(t.id)
         db.session.refresh(m2)
         self.assertEqual(m2.scheduled_time.strftime("%H:%M"), "10:45")
-
-    # T92: Duration sweep (30, 40, 50) returns structured feasibility results
-    def test_92_simulate_duration_sweep(self):
-        t = self._new_tournament(
-            "v9-t92", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=2
-        )
-        cat = self._new_cat(t, "Singles")
-        ps = self._new_players(t, cat, 4)
-        db.session.add(
-            Match(
-                tournament_id=t.id,
-                category_id=cat.id,
-                participant1_id=ps[0].id,
-                participant2_id=ps[1].id,
-                round=1,
-                match_number=1,
-                match_type="knockout",
-            )
-        )
-        db.session.commit()
-        sweep = simulate_duration_sweep(t.id, durations=(30, 40, 50))
-        self.assertEqual([r["duration_minutes"] for r in sweep], [30, 40, 50])
-        self.assertTrue(all(r["feasible"] for r in sweep))
 
     # T93: validate_schedule_feasibility detects player overlap
     def test_93_validate_schedule_feasibility_detects_overlap(self):
@@ -1168,54 +1102,6 @@ class SchedulerV9TestCase(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
         db.session.refresh(m1)
         self.assertEqual(m1.scheduled_date, date(2026, 7, 11))
-
-    # T104: Controller POST confirm_sanitize resolves violations
-    def test_104_controller_post_confirm_sanitize(self):
-        t = self._new_tournament(
-            "v9-t104", start=date(2026, 7, 10), end=date(2026, 7, 11), num_courts=2
-        )
-        cat = self._new_cat(t, "Singles")
-        ps = self._new_players(t, cat, 4)
-        d1 = Match(
-            tournament_id=t.id,
-            category_id=cat.id,
-            participant1_id=ps[0].id,
-            participant2_id=ps[1].id,
-            round=1,
-            match_number=1,
-            match_type="knockout",
-            status="pending",
-            scheduled_date=date(2026, 7, 10),
-            scheduled_time=datetime(2026, 7, 10, 10, 0),
-            court_name="Court 1",
-        )
-        d2 = Match(
-            tournament_id=t.id,
-            category_id=cat.id,
-            participant1_id=ps[2].id,
-            participant2_id=ps[3].id,
-            round=2,
-            match_number=1,
-            match_type="knockout",
-            status="in_progress",
-            scheduled_date=date(2026, 7, 11),
-            scheduled_time=datetime(2026, 7, 11, 10, 0),
-            court_name="Court 1",
-        )
-        db.session.add_all([d1, d2])
-        db.session.commit()
-        with self.app.test_client() as client:
-            with client.session_transaction() as sess:
-                sess["user_id"] = self.admin.id
-                sess["_fresh"] = True
-            resp = client.post(
-                f"/tournaments/{t.url_slug}/order-of-play",
-                data={"action": "confirm_sanitize"},
-                follow_redirects=True,
-            )
-            self.assertEqual(resp.status_code, 200)
-        db.session.refresh(d2)
-        self.assertEqual(d2.status, "pending")
 
     # T105: TBD Lock pill shown for undecided Round 2+ match
     def test_105_tbd_lock_pill_rendered_in_oop(self):

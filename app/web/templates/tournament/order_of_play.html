@@ -846,6 +846,298 @@
       width: 100% !important;
     }
   }
+
+  /* -------------------------------------------------------------
+     LAYOUT 5: COMPACT TIMELINE LIST (DEFAULT)
+     ------------------------------------------------------------- */
+  .oop-view-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 9999px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .oop-view-toggle-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.35rem 0.85rem;
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .oop-view-toggle-btn.active {
+    background: var(--accent-primary);
+    color: #FDFBF6;
+    box-shadow: 0 1px 3px rgba(15, 61, 46, 0.25);
+  }
+
+  .oop-tl-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.9rem;
+  }
+  .oop-tl-pill {
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    padding: 0.35rem 0.85rem;
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .oop-tl-pill:hover {
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
+  .oop-tl-pill.active {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #FDFBF6;
+  }
+
+  .oop-timeline-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .oop-tl-item {
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background: var(--bg-card);
+    overflow: hidden;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .oop-tl-item.is-to-play {
+    background: rgba(201, 165, 92, 0.14);
+    border-color: rgba(201, 165, 92, 0.45);
+  }
+  .oop-tl-item.is-live {
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(16, 185, 129, 0.45);
+  }
+  .oop-tl-row {
+    display: grid;
+    grid-template-columns: 118px 92px 175px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.88rem;
+  }
+  .oop-tl-row.is-clickable {
+    cursor: pointer;
+  }
+  .oop-tl-row.is-clickable:hover {
+    background: rgba(15, 61, 46, 0.03);
+  }
+  .oop-tl-time-cell {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+  .oop-tl-time {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--text-primary);
+  }
+  .oop-tl-time-sub {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .oop-tl-time-sub.is-opener {
+    color: var(--accent-success);
+  }
+  .oop-tl-time-sub.is-nb {
+    color: #9A6B16;
+  }
+  .oop-tl-court {
+    color: var(--text-secondary);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .oop-tl-cat {
+    color: var(--text-secondary);
+    font-size: 0.84rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .oop-tl-matchup {
+    font-weight: 600;
+    color: var(--text-primary);
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .oop-tl-matchup a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .oop-tl-matchup a:hover {
+    text-decoration: underline;
+    color: var(--accent-primary);
+  }
+  .oop-tl-vs {
+    color: var(--text-muted);
+    font-weight: 500;
+    margin: 0 0.25rem;
+  }
+  .oop-tl-status {
+    text-align: right;
+    white-space: nowrap;
+    font-weight: 600;
+    font-size: 0.86rem;
+    color: var(--text-primary);
+  }
+  .oop-tl-actions-drawer {
+    display: none;
+    padding: 0.6rem 0.9rem;
+    border-top: 1px dashed var(--border-color);
+    background: var(--bg-secondary);
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .oop-tl-actions-drawer.open {
+    display: flex;
+  }
+
+  @media (max-width: 768px) {
+    .oop-tl-row {
+      grid-template-columns: auto 1fr auto;
+      grid-template-areas:
+        "time court status"
+        "cat cat cat"
+        "matchup matchup matchup";
+      gap: 0.25rem 0.6rem;
+      padding: 0.65rem 0.8rem;
+    }
+    .oop-tl-time-cell { grid-area: time; flex-direction: row; align-items: baseline; gap: 0.4rem; }
+    .oop-tl-court { grid-area: court; font-size: 0.82rem; }
+    .oop-tl-status { grid-area: status; }
+    .oop-tl-cat { grid-area: cat; font-size: 0.78rem; }
+    .oop-tl-matchup { grid-area: matchup; white-space: normal; font-size: 0.9rem; }
+  }
+
+  /* -------------------------------------------------------------
+     LAYOUT 6: COURT LANES (ORGANISER TOGGLE)
+     ------------------------------------------------------------- */
+  .oop-lanes-wrapper {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 1rem;
+    overflow-x: auto;
+  }
+  .oop-lanes-inner {
+    min-width: 860px;
+  }
+  .oop-lanes-axis {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    align-items: end;
+    margin-bottom: 0.45rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+  .oop-lanes-ticks {
+    position: relative;
+    height: 20px;
+  }
+  .oop-lanes-tick {
+    position: absolute;
+    transform: translateX(-50%);
+    font-variant-numeric: tabular-nums;
+  }
+  .oop-lane-row {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    align-items: stretch;
+    margin-bottom: 0.65rem;
+  }
+  .oop-lane-label {
+    display: flex;
+    align-items: center;
+    font-weight: 700;
+    font-size: 0.88rem;
+    color: var(--text-primary);
+    padding-right: 0.75rem;
+  }
+  .oop-lane-track-area {
+    position: relative;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .oop-lane-track-area.drag-over {
+    border-color: var(--accent-primary);
+    background: rgba(15, 61, 46, 0.06);
+  }
+  .oop-lane-block {
+    position: absolute;
+    height: 52px;
+    border-radius: var(--radius-sm);
+    padding: 5px 8px;
+    font-size: 0.76rem;
+    line-height: 1.25;
+    overflow: hidden;
+    cursor: pointer;
+    border: 1px solid rgba(15, 61, 46, 0.16);
+    background: #DCECE6;
+    color: #0B2B20;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+  }
+  .oop-lane-block.is-to-play {
+    background: #F6E2A6;
+    border-color: #C9A55C;
+    color: #0B2B20;
+  }
+  .oop-lane-block.is-live {
+    background: #BDEAD6;
+    border-color: #047857;
+  }
+  .oop-lane-block:hover {
+    z-index: 5;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+    transform: translateY(-1px);
+  }
+  .oop-lane-block-time {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .oop-lane-block-title {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .oop-lane-detail-bar {
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
 </style>
 
 <div class="container">
@@ -904,15 +1196,40 @@
           </h1>
           <span class="live-indicator-badge" title="Schedule auto-refreshes"><span class="live-indicator-dot"></span> Live</span>
         </div>
+        {% set day_total = active_day_matches_count if active_day_matches_count is defined else (timeline_matches|length if timeline_matches is defined else 0) %}
+        {% set day_ties = active_day_team_ties_count if active_day_team_ties_count is defined else 0 %}
+        {% set day_indiv = day_total - day_ties %}
+        {% set day_rubbers = active_day_rubbers_count if active_day_rubbers_count is defined else 0 %}
         <p class="subtitle" style="margin: 0.35rem 0 0; color: var(--text-secondary);">
           {{ tournament.name }} &bull;
-          {% if total_rubbers_scheduled and total_rubbers_scheduled > 0 %}
-          <strong class="tabular-nums">{{ total_matches_scheduled }}</strong> team tie{{ 's' if total_matches_scheduled != 1 else '' }} ({{ total_rubbers_scheduled }} rubbers: Singles &amp; Doubles) scheduled
+          {% if day_total > 0 %}
+            {% if day_ties > 0 and day_indiv > 0 %}
+              <strong class="tabular-nums">{{ day_indiv }}</strong> match{{ 'es' if day_indiv != 1 else '' }} &amp; <strong class="tabular-nums">{{ day_ties }}</strong> team tie{{ 's' if day_ties != 1 else '' }} ({{ day_rubbers }} rubbers) on Day {{ current_day_number or 1 }}
+            {% elif day_ties > 0 %}
+              <strong class="tabular-nums">{{ day_ties }}</strong> team tie{{ 's' if day_ties != 1 else '' }} ({{ day_rubbers }} rubbers: Singles &amp; Doubles) on Day {{ current_day_number or 1 }}
+            {% else %}
+              <strong class="tabular-nums">{{ day_total }}</strong> match{{ 'es' if day_total != 1 else '' }} scheduled on Day {{ current_day_number or 1 }}
+            {% endif %}
+            {% if total_matches_scheduled and total_matches_scheduled != day_total %}
+              <span style="color: var(--text-muted);">&bull; <span class="tabular-nums">{{ total_matches_scheduled }}</span> total across tournament</span>
+            {% endif %}
           {% else %}
-          <strong class="tabular-nums">{{ total_matches_scheduled }}</strong> match{{ 'es' if total_matches_scheduled != 1 else '' }} scheduled
+            <strong class="tabular-nums">{{ total_matches_scheduled }}</strong> match{{ 'es' if total_matches_scheduled != 1 else '' }} scheduled
           {% endif %}
         </p>
       </div>
+      {% if current_user and current_user.role in ['admin', 'superadmin'] %}
+      <div class="oop-view-toggle" role="group" aria-label="Schedule layout toggle">
+        <button type="button" class="oop-view-toggle-btn active" data-oop-view="timeline" onclick="setOopViewMode('timeline')">
+          <svg class="tp-icon tp-icon-sm"><use href="#icon-layers"></use></svg>
+          <span>Timeline</span>
+        </button>
+        <button type="button" class="oop-view-toggle-btn" data-oop-view="lanes" onclick="setOopViewMode('lanes')">
+          <svg class="tp-icon tp-icon-sm"><use href="#icon-grid"></use></svg>
+          <span>Court Lanes</span>
+        </button>
+      </div>
+      {% endif %}
     </div>
   </div>
 
@@ -1052,21 +1369,31 @@
       </form>
 
       {% if next_unpublished_day %}
+      {% set active_date_str = active_date.strftime('%Y-%m-%d') if active_date else '' %}
+      {% set is_earlier_unpublished = (next_unpublished_day.date_str != active_date_str) %}
       <!-- Single-click Publish Next Day -->
       <form method="POST" style="display: inline; margin: 0;">
         <input type="hidden" name="action" value="publish_next_day">
-        <button type="submit" class="btn btn-gold btn-sm" style="display: inline-flex; align-items: center; gap: 4px; font-weight: 700;">
-          <span>Publish {{ next_unpublished_day.label }}</span>
+        <button type="submit"
+                class="btn btn-gold btn-sm"
+                style="display: inline-flex; align-items: center; gap: 4px; font-weight: 700;"
+                title="{% if is_earlier_unpublished %}Days publish in order — {{ next_unpublished_day.label }} must be published before later days.{% else %}Publish {{ next_unpublished_day.label }} Order of Play{% endif %}">
+          <span>Publish {{ next_unpublished_day.label }}{% if is_earlier_unpublished %} (Next in Queue){% endif %}</span>
         </button>
       </form>
       {% endif %}
 
-      {% if overflow_count and overflow_count > 0 and active_date %}
+      {% set day_overflow = active_day_overflow_count if active_day_overflow_count is defined else 0 %}
+      {% if day_overflow > 0 and active_date %}
       <form method="POST" style="display: inline; margin: 0;">
         <input type="hidden" name="action" value="shift_to_next_day">
         <input type="hidden" name="from_date" value="{{ active_date.strftime('%Y-%m-%d') }}">
-        <button type="submit" class="btn btn-secondary btn-sm" style="display: inline-flex; align-items: center; gap: 4px;">
-          <span>Shift Unplayable &rarr; Next Day ({{ overflow_count }})</span>
+        <button type="submit"
+                class="btn btn-secondary btn-sm"
+                onclick="return confirm('Shift {{ day_overflow }} unplayable/overflow match{{ 'es' if day_overflow != 1 else '' }} from Day {{ current_day_number or 1 }} to the next day?');"
+                title="Moves {{ day_overflow }} overflow pending match{{ 'es' if day_overflow != 1 else '' }} on Day {{ current_day_number or 1 }} to the next day"
+                style="display: inline-flex; align-items: center; gap: 4px;">
+          <span>Shift Day {{ current_day_number or 1 }} Overflow &rarr; Next Day ({{ day_overflow }})</span>
         </button>
       </form>
       {% endif %}
@@ -1502,145 +1829,267 @@
         <p class="oop-provisional-desc">{{ detected_violations[0] }}</p>
       </div>
     </div>
-    {% if current_user and current_user.role in ['admin', 'superadmin'] %}
-    <form method="POST" style="margin: 0;">
-      <input type="hidden" name="action" value="confirm_sanitize">
-      <button type="submit" class="btn btn-secondary btn-sm">Confirm &amp; Sanitize</button>
-    </form>
-    {% endif %}
   </div>
   {% endif %}
 
 {% if courts %}
+  {% if not is_export %}
+  {% set tl_items = timeline_matches if timeline_matches is defined else [] %}
+  {% set is_organiser = current_user and current_user.role in ['admin', 'superadmin'] %}
+
+  <!-- =========================================================
+       LAYOUT 5: COMPACT TIMELINE LIST (DEFAULT)
+       ========================================================= -->
+  <div id="oopTimelineView">
+    <!-- Quick Filter Pills -->
+    <div class="oop-tl-pills" id="oopTimelinePills">
+      <button type="button" class="oop-tl-pill active" data-tl-status="all" onclick="setTimelineStatusFilter('all', this)">
+        All <span class="tabular-nums">{{ tl_items|length }}</span>
+      </button>
+      <button type="button" class="oop-tl-pill" data-tl-status="to_play" onclick="setTimelineStatusFilter('to_play', this)">
+        To play
+      </button>
+      <button type="button" class="oop-tl-pill" data-tl-status="completed" onclick="setTimelineStatusFilter('completed', this)">
+        Completed
+      </button>
+      {% if all_courts and all_courts|length > 1 %}
+      <button type="button" class="oop-tl-pill active" data-tl-court="all" onclick="setTimelineCourtFilter('all', this)" style="margin-left: 0.25rem;">
+        All Courts
+      </button>
+      {% for c in all_courts %}
+      <button type="button" class="oop-tl-pill" data-tl-court="{{ c|lower }}" onclick="setTimelineCourtFilter('{{ c|lower }}', this)">
+        {{ c }}
+      </button>
+      {% endfor %}
+      {% endif %}
+    </div>
+
+    <div class="oop-timeline-list" id="oopTimelineList">
+      {% for item in tl_items %}
+      {% set is_done = (item.status == 'completed') %}
+      {% set is_live = (item.status == 'in_progress') %}
+      {% set is_to_play = (not is_done) %}
+      {% set can_act = (is_organiser or can_score) %}
+      <div class="oop-tl-item {% if is_live %}is-live{% elif is_to_play %}is-to-play{% endif %}"
+           data-p1="{{ item.p1|lower }}"
+           data-p2="{{ item.p2|lower }}"
+           data-cat="{{ item.category_name|lower }}"
+           data-session="{{ item.session }}"
+           data-court="{{ item.court|lower }}"
+           data-status="{{ 'completed' if is_done else 'to_play' }}">
+        <div class="oop-tl-row {% if can_act %}is-clickable{% endif %}"
+             {% if can_act %}onclick="toggleTimelineActions({{ item.match.id }}, event)"{% endif %}>
+          <!-- Time -->
+          <div class="oop-tl-time-cell">
+            <span class="oop-tl-time tabular-nums">{{ item.time }}</span>
+            {% if item.is_opener %}
+            <span class="oop-tl-time-sub is-opener">Starts {{ item.time }}</span>
+            {% elif item.is_not_before %}
+            <span class="oop-tl-time-sub is-nb">Not Before</span>
+            {% endif %}
+          </div>
+
+          <!-- Court -->
+          <div class="oop-tl-court">{{ item.court }}</div>
+
+          <!-- Category · Round -->
+          <div class="oop-tl-cat" title="{{ item.category_name }} · {{ item.round_name }}">
+            {% if item.category_id %}
+            <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=item.category_id, match_id=item.match.id) }}" onclick="event.stopPropagation();" style="color: inherit; text-decoration: none;">
+              {{ item.category_name }} &middot; {{ item.round_name }}
+            </a>
+            {% else %}
+            {{ item.category_name }} &middot; {{ item.round_name }}
+            {% endif %}
+          </div>
+
+          <!-- Matchup -->
+          <div class="oop-tl-matchup">
+            {% if item.is_team %}
+              <span>{{ item.p1 }}</span>
+            {% elif item.p1_players %}
+              {% for pl in item.p1_players %}{% if pl.player_id %}<a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" onclick="event.stopPropagation();">{{ pl.name }}</a>{% else %}{{ pl.name }}{% endif %}{% if not loop.last %} &amp; {% endif %}{% endfor %}
+            {% else %}
+              {{ item.p1 }}
+            {% endif %}
+            <span class="oop-tl-vs">v</span>
+            {% if item.is_team %}
+              <span>{{ item.p2 }}</span>
+            {% elif item.p2_players %}
+              {% for pl in item.p2_players %}{% if pl.player_id %}<a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" onclick="event.stopPropagation();">{{ pl.name }}</a>{% else %}{{ pl.name }}{% endif %}{% if not loop.last %} &amp; {% endif %}{% endfor %}
+            {% else %}
+              {{ item.p2 }}
+            {% endif %}
+          </div>
+
+          <!-- Status / Score -->
+          <div class="oop-tl-status tabular-nums">
+            {% if is_done %}
+              {% set score_display = item.match | display_match_score %}
+              {% if score_display %}
+                <span>{{ score_display | safe }}</span>
+              {% else %}
+                <span style="color: var(--accent-success);">Completed</span>
+              {% endif %}
+            {% elif is_live %}
+              <span class="oop-status-badge in-progress"><span class="live-indicator-dot" style="display:inline-block; margin-right:4px;"></span> Live</span>
+            {% elif item.is_locked %}
+              <span class="oop-locked-pill" title="{{ 'Players undecided — cannot start until previous round finishes' if item.players_decided is defined and not item.players_decided else 'Cannot start match until ' ~ previous_day_label ~ ' matches are completed' }}">
+                <svg class="icon icon-xs" style="margin-right: 4px; vertical-align: -1px;"><use href="#icon-lock"></use></svg>
+                {{ 'TBD Lock' if item.players_decided is defined and not item.players_decided else 'Awaiting ' ~ previous_day_label }}
+              </span>
+            {% else %}
+              <span>To play</span>
+            {% endif %}
+          </div>
+        </div>
+
+        {% if can_act %}
+        <div class="oop-tl-actions-drawer" id="tlActions-{{ item.match.id }}">
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            {% if item.status == 'in_progress' %}
+              {% if item.category_id %}
+              <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=item.category_id, match_id=item.match.id, open_score=1) }}" class="btn btn-success btn-sm" style="border-radius: 9999px; font-weight: 600;">
+                Score &amp; Complete ↗
+              </a>
+              {% endif %}
+              <button type="button" onclick="quickToggleStatus({{ item.match.id }}, 'pending', this)" class="btn btn-secondary btn-sm" style="border-radius: 9999px;">
+                Pause
+              </button>
+            {% elif item.status != 'completed' %}
+              {% if item.is_locked %}
+              <span class="oop-locked-pill" title="{{ 'Players undecided — cannot start until previous round finishes' if item.players_decided is defined and not item.players_decided else 'Cannot start match until ' ~ previous_day_label ~ ' matches are completed' }}">
+                <svg class="icon icon-xs" style="margin-right: 4px; vertical-align: -1px;"><use href="#icon-lock"></use></svg>
+                {{ 'TBD Lock' if item.players_decided is defined and not item.players_decided else 'Awaiting ' ~ previous_day_label }}
+              </span>
+              {% else %}
+              <button type="button" onclick="quickToggleStatus({{ item.match.id }}, 'in_progress', this)" class="btn btn-gold btn-sm" style="border-radius: 9999px; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+                <svg class="icon icon-xs"><use href="#icon-zap"></use></svg> Start Match
+              </button>
+              {% endif %}
+            {% endif %}
+
+            {% if item.category_id %}
+            <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=item.category_id, match_id=item.match.id) }}" class="btn btn-secondary btn-sm" style="border-radius: 9999px;">
+              View in Bracket ↗
+            </a>
+            {% endif %}
+          </div>
+
+          {% if is_organiser and item.status != 'completed' %}
+          <form method="POST" style="display: inline-flex; align-items: center; gap: 0.4rem; margin: 0;">
+            <input type="hidden" name="action" value="reassign_court">
+            <input type="hidden" name="match_id" value="{{ item.match.id }}">
+            <select name="new_court" class="form-input oop-dispatch-select" onchange="this.form.submit()">
+              <option value="" disabled selected>Move court ⤾</option>
+              {% for oc in all_courts %}
+              {% if oc != item.court %}
+              <option value="{{ oc }}">{{ oc }}</option>
+              {% endif %}
+              {% endfor %}
+            </select>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if can_act %}
+    <p style="margin: 0.65rem 0 0; font-size: 0.8rem; color: var(--text-muted);">
+      Organiser actions open when a row is clicked.
+    </p>
+    {% endif %}
+  </div>
+
+  <!-- =========================================================
+       LAYOUT 6: COURT LANES (ORGANISER TOGGLE)
+       ========================================================= -->
+  {% if is_organiser %}
+  <div id="oopCourtLanesView" style="display: none;">
+    {% set lb = lane_bounds if lane_bounds is defined else {'start_minutes': 360, 'total_minutes': 900, 'ticks': []} %}
+    <div class="oop-lanes-wrapper">
+      <div class="oop-lanes-inner">
+        <!-- Time Axis -->
+        <div class="oop-lanes-axis">
+          <div></div>
+          <div class="oop-lanes-ticks">
+            {% for tk in lb.ticks %}
+            {% set left_pct = ((tk.minutes - lb.start_minutes) / lb.total_minutes) * 100 %}
+            <span class="oop-lanes-tick" style="left: {{ '%.2f'|format(left_pct) }}%;">{{ tk.label }}</span>
+            {% endfor %}
+          </div>
+        </div>
+
+        <!-- Court Lanes -->
+        {% for court_name, c_sched in courts.items() %}
+        {% set track_count = court_lane_tracks.get(court_name, 1) if court_lane_tracks is defined else 1 %}
+        {% set lane_height = (track_count * 60) + 12 %}
+        <div class="oop-lane-row">
+          <div class="oop-lane-label">{{ court_name }}</div>
+          <div class="oop-lane-track-area"
+               style="height: {{ lane_height }}px;"
+               data-court="{{ court_name }}"
+               ondragover="onLaneDragOver(event)"
+               ondragleave="onLaneDragLeave(event)"
+               ondrop="onLaneDrop(event, '{{ court_name }}')">
+            {% for item in c_sched %}
+            {% set left_pct = ((item.start_minutes - lb.start_minutes) / lb.total_minutes) * 100 %}
+            {% set width_pct = (item.duration_minutes / lb.total_minutes) * 100 %}
+            {% set top_px = 6 + (item.lane_track * 60) %}
+            {% set is_done = (item.status == 'completed') %}
+            {% set is_live = (item.status == 'in_progress') %}
+            {% set score_display = (item.match | display_match_score) if is_done else '' %}
+            <div class="oop-lane-block {% if is_live %}is-live{% elif not is_done %}is-to-play{% endif %}"
+                 style="left: {{ '%.2f'|format(left_pct) }}%; width: max(88px, {{ '%.2f'|format(width_pct) }}%); top: {{ top_px }}px;"
+                 draggable="{{ 'false' if is_done else 'true' }}"
+                 data-match-id="{{ item.match.id }}"
+                 data-court="{{ item.court }}"
+                 data-time="{{ item.time }}"
+                 data-p1="{{ item.p1|lower }}"
+                 data-p2="{{ item.p2|lower }}"
+                 data-cat="{{ item.category_name|lower }}"
+                 data-session="{{ item.session }}"
+                 data-status="{{ 'completed' if is_done else 'to_play' }}"
+                 data-label="{{ item.time }} · {{ item.court }} · {{ item.category_name }} ({{ item.round_name }})"
+                 data-matchup="{{ item.p1 }} v {{ item.p2 }}"
+                 data-score="{{ score_display or ('Live' if is_live else 'To play') }}"
+                 data-bracket-url="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=item.category_id, match_id=item.match.id) if item.category_id else '' }}"
+                 ondragstart="onLaneDragStart(event)"
+                 onclick="selectLaneBlock(this)"
+                 title="{{ item.time }} · {{ item.category_name }} · {{ item.round_name }}&#10;{{ item.p1 }} v {{ item.p2 }}">
+              <div class="oop-lane-block-time">{{ item.time }}</div>
+              <div class="oop-lane-block-title">{{ item.category_name }} &middot; {{ item.round_name }}</div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.6rem; font-size: 0.8rem; color: var(--text-muted);">
+      <span>Gold = still to play. Drag a gold block onto another court or time slot to move it, or click a block for details.</span>
+      <span id="oopLaneMoveStatus" style="font-weight: 600;"></span>
+    </div>
+
+    <div class="oop-lane-detail-bar" id="oopLaneDetailBar" style="display: none;">
+      <div>
+        <div id="oopLaneDetailHeader" style="font-size: 0.82rem; color: var(--text-secondary); font-weight: 600;"></div>
+        <div id="oopLaneDetailMatchup" style="font-size: 0.98rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;"></div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.5rem;">
+        <span id="oopLaneDetailScore" class="oop-score-badge tabular-nums" style="font-weight: 700;"></span>
+        <a id="oopLaneDetailBracket" href="#" class="btn btn-secondary btn-sm" style="border-radius: 9999px; display: none;">View in Bracket ↗</a>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% else %}
   {% for court_name, matches in courts.items() %}
   <div class="court-block">
-    
-    {% if not is_export %}
-    <!-- Court Header -->
-    <div class="oop-court-header">
-      <div style="display: flex; align-items: center; gap: 0.75rem;">
-        <div class="oop-court-icon-badge" style="width: 38px; height: 38px; border-radius: 8px; background: rgba(201, 165, 92, 0.2); display: flex; align-items: center; justify-content: center; color: var(--gold-light);">
-          <svg class="icon icon-md"><use href="#icon-tennis"></use></svg>
-        </div>
-        <div>
-          <h2 style="margin: 0; color: #FDFBF6; font-family: var(--font-display); font-size: 1.4rem; font-weight: 600;">{{ court_name }}</h2>
-          <p style="margin: 0.2rem 0 0; color: rgba(253, 251, 246, 0.90); font-size: 0.825rem;">
-            {{ matches|length }} match{{ 'es' if matches|length != 1 else '' }} scheduled
-            &bull; Day Session ({{ matches.day_count }}) &bull; Evening Session ({{ matches.evening_count }})
-            {% if active_date %}&bull; {{ active_date.strftime('%d %b %Y') }}{% endif %}
-          </p>
-        </div>
-      </div>
-      <div class="oop-court-operating-pill">
-        Operating: {{ active_day_start or tournament.court_operating_start or '09:00' }} &ndash; {{ active_day_end or tournament.court_operating_end or '19:00' }}
-      </div>
-    </div>
-
-    <!-- 1. DAY SESSION BLOCK -->
-    <div class="oop-court-session-block" data-session="day" {% if session_filter == 'evening' %}style="display: none;"{% endif %}>
-      <div class="oop-session-divider day-session-divider">
-        <div class="oop-session-divider-title">
-          <svg class="icon icon-sm" style="color: #7A5F1E;"><use href="#icon-clock"></use></svg>
-          <div>
-            <span class="oop-session-title-text">Day Session</span>
-            <span class="oop-session-title-sub">Starting at {{ active_day_start or '09:00' }}</span>
-          </div>
-        </div>
-        <span class="oop-session-badge day">
-          {{ matches.day_count }} match{{ 'es' if matches.day_count != 1 else '' }}
-        </span>
-      </div>
-
-      {% if matches.day_matches %}
-      <!-- Desktop Table (Screen > 768px) -->
-      <div class="oop-table-responsive">
-        <table class="oop-matches-table">
-          <thead>
-            <tr>
-              <th style="width: 145px;">Time & Session</th>
-              <th style="width: 140px;">Category</th>
-              <th style="width: 125px;">Group / Round</th>
-              <th style="min-width: 260px;">Matchup (Teams)</th>
-              <th style="min-width: 210px; text-align: center;">Status & Live Controls</th>
-              {% if current_user and current_user.role in ['admin', 'superadmin'] %}
-              <th style="width: 125px; text-align: right;">Dispatch</th>
-              {% endif %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in matches.day_matches %}
-              {{ render_match_row(item, court_name) }}
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Mobile Touch Cards (Screen <= 768px) -->
-      <div class="oop-mobile-cards">
-        {% for item in matches.day_matches %}
-          {{ render_match_card(item, court_name) }}
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="oop-empty-session-notice">
-        No Day Session matches scheduled on {{ court_name }}.
-      </div>
-      {% endif %}
-    </div>
-
-    <!-- 2. EVENING SESSION BLOCK -->
-    <div class="oop-court-session-block" data-session="evening" {% if session_filter == 'day' %}style="display: none;"{% endif %}>
-      <div class="oop-session-divider evening-session-divider">
-        <div class="oop-session-divider-title">
-          <svg class="icon icon-sm" style="color: #0F3D2E;"><use href="#icon-clock"></use></svg>
-          <div>
-            <span class="oop-session-title-text">Evening Session</span>
-            <span class="oop-session-title-sub">Not Before {{ evening_session_start or '16:00' }}</span>
-          </div>
-        </div>
-        <span class="oop-session-badge evening">
-          {{ matches.evening_count }} match{{ 'es' if matches.evening_count != 1 else '' }}
-        </span>
-      </div>
-
-      {% if matches.evening_matches %}
-      <!-- Desktop Table (Screen > 768px) -->
-      <div class="oop-table-responsive">
-        <table class="oop-matches-table">
-          <thead>
-            <tr>
-              <th style="width: 145px;">Time & Session</th>
-              <th style="width: 140px;">Category</th>
-              <th style="width: 125px;">Group / Round</th>
-              <th style="min-width: 260px;">Matchup (Teams)</th>
-              <th style="min-width: 210px; text-align: center;">Status & Live Controls</th>
-              {% if current_user and current_user.role in ['admin', 'superadmin'] %}
-              <th style="width: 125px; text-align: right;">Dispatch</th>
-              {% endif %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for item in matches.evening_matches %}
-              {{ render_match_row(item, court_name) }}
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Mobile Touch Cards (Screen <= 768px) -->
-      <div class="oop-mobile-cards">
-        {% for item in matches.evening_matches %}
-          {{ render_match_card(item, court_name) }}
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="oop-empty-session-notice">
-        No Evening Session matches scheduled on {{ court_name }}.
-      </div>
-      {% endif %}
-    </div>
-
-    {% else %}
     {# PDF Export Mode #}
     <div class="court-block">
       <div class="court-title">{{ court_name }} &mdash; {{ matches|length }} Match{{ 'es' if matches|length != 1 else '' }} (Day Session: {{ matches.day_count }} &bull; Evening Session: {{ matches.evening_count }})</div>
@@ -1737,9 +2186,9 @@
       </table>
       {% endif %}
     </div>
-    {% endif %}
   </div>
   {% endfor %}
+  {% endif %}
 
 {% else %}
   {% if not is_export %}
@@ -1767,6 +2216,135 @@
 
 <script>
 let currentSessionFilter = '{{ session_filter or "all" }}';
+let currentTimelineStatus = 'all';
+let currentTimelineCourt = 'all';
+let currentOopViewMode = 'timeline';
+const activeDateIso = '{{ active_date.strftime("%Y-%m-%d") if active_date else "" }}';
+const laneStartMinutes = {{ lane_bounds.start_minutes if lane_bounds is defined else 360 }};
+const laneTotalMinutes = {{ lane_bounds.total_minutes if lane_bounds is defined else 900 }};
+let currentScheduleVersion = {{ tournament.schedule_version or 1 }};
+
+function setOopViewMode(mode) {
+    currentOopViewMode = (mode === 'lanes') ? 'lanes' : 'timeline';
+    const tlView = document.getElementById('oopTimelineView');
+    const lanesView = document.getElementById('oopCourtLanesView');
+    if (tlView) tlView.style.display = (currentOopViewMode === 'timeline') ? '' : 'none';
+    if (lanesView) lanesView.style.display = (currentOopViewMode === 'lanes') ? '' : 'none';
+    document.querySelectorAll('.oop-view-toggle-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.oopView === currentOopViewMode);
+    });
+    try {
+        localStorage.setItem('oop_view_mode', currentOopViewMode);
+    } catch (e) {}
+}
+
+function setTimelineStatusFilter(statusVal, btn) {
+    currentTimelineStatus = statusVal;
+    document.querySelectorAll('[data-tl-status]').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    applyScheduleFilters();
+}
+
+function setTimelineCourtFilter(courtVal, btn) {
+    currentTimelineCourt = courtVal;
+    document.querySelectorAll('[data-tl-court]').forEach(b => b.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    applyScheduleFilters();
+}
+
+function toggleTimelineActions(matchId, event) {
+    if (event && event.target && event.target.closest('a, button, select, form')) return;
+    const drawer = document.getElementById('tlActions-' + matchId);
+    if (drawer) {
+        drawer.classList.toggle('open');
+    }
+}
+
+function selectLaneBlock(el) {
+    const bar = document.getElementById('oopLaneDetailBar');
+    if (!bar) return;
+    document.getElementById('oopLaneDetailHeader').textContent = el.dataset.label || '';
+    document.getElementById('oopLaneDetailMatchup').textContent = el.dataset.matchup || '';
+    document.getElementById('oopLaneDetailScore').textContent = el.dataset.score || '';
+    const link = document.getElementById('oopLaneDetailBracket');
+    if (el.dataset.bracketUrl) {
+        link.href = el.dataset.bracketUrl;
+        link.style.display = '';
+    } else {
+        link.style.display = 'none';
+    }
+    bar.style.display = 'flex';
+}
+
+let draggedMatchId = null;
+function onLaneDragStart(event) {
+    const block = event.currentTarget;
+    draggedMatchId = block.dataset.matchId;
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', draggedMatchId);
+}
+
+function onLaneDragOver(event) {
+    if (!draggedMatchId) return;
+    event.preventDefault();
+    event.currentTarget.classList.add('drag-over');
+}
+
+function onLaneDragLeave(event) {
+    event.currentTarget.classList.remove('drag-over');
+}
+
+async function onLaneDrop(event, targetCourt) {
+    event.preventDefault();
+    const track = event.currentTarget;
+    track.classList.remove('drag-over');
+    if (!draggedMatchId || !activeDateIso) return;
+
+    const rect = track.getBoundingClientRect();
+    const relX = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const rawMinutes = laneStartMinutes + (relX * laneTotalMinutes);
+    const snappedMinutes = Math.round(rawMinutes / 5) * 5;
+    const hh = String(Math.floor(snappedMinutes / 60)).padStart(2, '0');
+    const mm = String(snappedMinutes % 60).padStart(2, '0');
+    const scheduledTimeStr = `${activeDateIso}T${hh}:${mm}`;
+
+    const statusEl = document.getElementById('oopLaneMoveStatus');
+    if (statusEl) {
+        statusEl.style.color = 'var(--text-secondary)';
+        statusEl.textContent = `Moving match to ${targetCourt} at ${hh}:${mm}...`;
+    }
+
+    try {
+        const res = await fetch(`/match/${draggedMatchId}/schedule`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                court_name: targetCourt,
+                scheduled_time: scheduledTimeStr,
+                expected_schedule_version: currentScheduleVersion
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            window.location.reload();
+        } else {
+            if (statusEl) {
+                statusEl.style.color = '#991B1B';
+                statusEl.textContent = data.message || 'Could not move match.';
+            } else {
+                alert(data.message || 'Could not move match.');
+            }
+        }
+    } catch (err) {
+        console.error(err);
+        if (statusEl) {
+            statusEl.style.color = '#991B1B';
+            statusEl.textContent = 'Network error moving match.';
+        }
+    } finally {
+        draggedMatchId = null;
+    }
+}
 
 function selectSession(session) {
     currentSessionFilter = session;
@@ -1783,16 +2361,6 @@ function selectSession(session) {
             btn.classList.add('active');
         } else {
             btn.classList.remove('active');
-        }
-    });
-
-    // Toggle session blocks under each court
-    document.querySelectorAll('.oop-court-session-block').forEach(block => {
-        const blockSession = block.dataset.session;
-        if (session === 'all' || blockSession === session) {
-            block.style.display = '';
-        } else {
-            block.style.display = 'none';
         }
     });
 
@@ -1879,6 +2447,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (currentSessionFilter && currentSessionFilter !== 'all') {
         selectSession(currentSessionFilter);
     }
+
+    // Restore organiser view preference if Court Lanes toggle is present
+    if (document.getElementById('oopCourtLanesView')) {
+        try {
+            const saved = localStorage.getItem('oop_view_mode');
+            if (saved === 'lanes') {
+                setOopViewMode('lanes');
+            }
+        } catch (e) {}
+    }
 });
 
 window.addEventListener('resize', () => {
@@ -1889,23 +2467,35 @@ window.addEventListener('resize', () => {
 function applyScheduleFilters() {
     const playerQuery = (document.getElementById('playerScheduleSearch')?.value || '').trim().toLowerCase();
     const catQuery = (document.getElementById('categoryScheduleFilter')?.value || '').trim().toLowerCase();
-    const elements = document.querySelectorAll('.oop-match-row, .oop-match-card');
-    
-    elements.forEach(el => {
+
+    document.querySelectorAll('.oop-tl-item').forEach(el => {
         const p1 = el.dataset.p1 || '';
         const p2 = el.dataset.p2 || '';
         const cat = el.dataset.cat || '';
         const session = el.dataset.session || '';
-        
+        const court = el.dataset.court || '';
+        const status = el.dataset.status || '';
+
         const matchesPlayer = !playerQuery || p1.includes(playerQuery) || p2.includes(playerQuery);
         const matchesCat = !catQuery || cat === catQuery || cat.includes(catQuery);
         const matchesSession = currentSessionFilter === 'all' || session === currentSessionFilter;
-        
-        if (matchesPlayer && matchesCat && matchesSession) {
-            el.style.display = '';
-        } else {
-            el.style.display = 'none';
-        }
+        const matchesStatus = currentTimelineStatus === 'all' || status === currentTimelineStatus;
+        const matchesCourt = currentTimelineCourt === 'all' || court === currentTimelineCourt;
+
+        el.style.display = (matchesPlayer && matchesCat && matchesSession && matchesStatus && matchesCourt) ? '' : 'none';
+    });
+
+    document.querySelectorAll('.oop-lane-block').forEach(el => {
+        const p1 = el.dataset.p1 || '';
+        const p2 = el.dataset.p2 || '';
+        const cat = el.dataset.cat || '';
+        const session = el.dataset.session || '';
+
+        const matchesPlayer = !playerQuery || p1.includes(playerQuery) || p2.includes(playerQuery);
+        const matchesCat = !catQuery || cat === catQuery || cat.includes(catQuery);
+        const matchesSession = currentSessionFilter === 'all' || session === currentSessionFilter;
+
+        el.style.opacity = (matchesPlayer && matchesCat && matchesSession) ? '1' : '0.22';
     });
 }
 

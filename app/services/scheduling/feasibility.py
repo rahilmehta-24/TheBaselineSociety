@@ -21,7 +21,6 @@ from app.services.scheduling.common import (
     get_participant_player_keys,
     get_tournament_daily_schedule,
 )
-from app.services.scheduling.engine import auto_schedule_tournament
 from app.services.scheduling.progression import _get_category_days
 
 logger = logging.getLogger(__name__)
@@ -81,7 +80,13 @@ def validate_schedule_feasibility(tournament_id: int) -> dict[str, Any]:
     unscheduled = [
         m
         for m in all_matches
-        if m.status not in DONE_STATUSES and not m.scheduled_time and not _is_bye_match(m)
+        if m.status not in DONE_STATUSES
+        and not m.scheduled_time
+        and not _is_bye_match(m)
+        and not (
+            m.match_type == "knockout"
+            and (m.participant1_id is None or m.participant2_id is None)
+        )
     ]
     if unscheduled:
         hard_failures.append(
@@ -160,22 +165,3 @@ def validate_schedule_feasibility(tournament_id: int) -> dict[str, Any]:
         "hard_failures": hard_failures,
         "opt_warnings": opt_warnings,
     }
-
-
-def simulate_duration_sweep(
-    tournament_id: int, durations: tuple[int, ...] = (30, 40, 50)
-) -> list[dict[str, Any]]:
-    """Run duration sweep validation without altering persisted schedule permanently."""
-    results = []
-    for dur in durations:
-        res = auto_schedule_tournament(tournament_id, planning_duration_override=dur, dry_run=True)
-        results.append(
-            {
-                "duration_minutes": dur,
-                "scheduled": res.get("scheduled", 0),
-                "overflow_count": len(res.get("overflow_matches", [])),
-                "feasible": res.get("feasible", False),
-                "hard_failures": res.get("hard_failures", []),
-            }
-        )
-    return results

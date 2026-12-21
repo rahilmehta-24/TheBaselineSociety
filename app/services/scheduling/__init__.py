@@ -26,7 +26,6 @@ from app.services.scheduling.engine import (
     shift_unplayable_to_next_day,
 )
 from app.services.scheduling.feasibility import (
-    simulate_duration_sweep,
     validate_schedule_feasibility,
 )
 from app.services.scheduling.order_of_play import (
@@ -43,7 +42,6 @@ from app.services.scheduling.progression import (
     are_match_players_decided,
     check_match_progression_allowed,
     detect_progression_violations,
-    enforce_order_of_play_day_progression,
 )
 
 __all__ = [
@@ -58,7 +56,6 @@ __all__ = [
     "get_earliest_day_index",
     "get_target_session",
     "detect_progression_violations",
-    "enforce_order_of_play_day_progression",
     "are_match_players_decided",
     "check_match_progression_allowed",
     "auto_schedule_tournament",
@@ -68,7 +65,6 @@ __all__ = [
     "publish_next_day_order_of_play",
     "shift_unplayable_to_next_day",
     "validate_schedule_feasibility",
-    "simulate_duration_sweep",
     "extract_participant_players",
     "get_order_of_play",
     "get_category_order_of_play",
