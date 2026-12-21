@@ -122,6 +122,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
             Match.category_id,
             Match.round,
             Match.match_type,
+            Match.bracket_type,
             Match.court_name,
             Match.overflow,
         )
@@ -184,12 +185,12 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
     )
     previous_day_number = max(1, current_day_number - 1)
 
-    max_rounds_by_cat: dict[int | None, int] = {}
+    max_rounds_by_scope: dict[tuple[int | None, str, str], int] = {}
     for r in summary_rows:
         if r.match_type not in ("group_stage", "round_robin"):
-            cid = r.category_id
-            if cid not in max_rounds_by_cat or r.round > max_rounds_by_cat[cid]:
-                max_rounds_by_cat[cid] = r.round
+            sk = (r.category_id, r.match_type, getattr(r, "bracket_type", None) or "main")
+            if sk not in max_rounds_by_scope or r.round > max_rounds_by_scope[sk]:
+                max_rounds_by_scope[sk] = r.round
 
     active_query = (
         Match.query.options(
@@ -275,7 +276,8 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
             return f"Group Stage (R{m.round})"
         if m.match_type == "round_robin":
             return f"Round {m.round}"
-        max_r = max_rounds_by_cat.get(m.category_id, 1)
+        sk = (m.category_id, m.match_type, getattr(m, "bracket_type", None) or "main")
+        max_r = max_rounds_by_scope.get(sk, 1)
         if m.round == max_r:
             return "Final"
         if m.round == max_r - 1 and max_r >= 2:

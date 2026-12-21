@@ -1502,12 +1502,6 @@
         <p class="oop-provisional-desc">{{ detected_violations[0] }}</p>
       </div>
     </div>
-    {% if current_user and current_user.role in ['admin', 'superadmin'] %}
-    <form method="POST" style="margin: 0;">
-      <input type="hidden" name="action" value="confirm_sanitize">
-      <button type="submit" class="btn btn-secondary btn-sm">Confirm &amp; Sanitize</button>
-    </form>
-    {% endif %}
   </div>
   {% endif %}
 

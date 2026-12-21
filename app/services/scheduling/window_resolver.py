@@ -103,28 +103,6 @@ def get_match_scheduling_window(
     else:
         c_days = list(t_days)
 
-    # Filter Tournament blackout dates
-    blackouts = _parse_json_safe(getattr(tournament, "blackout_periods_json", None), [])
-    blackout_dates: set[str] = set()
-    if isinstance(blackouts, list):
-        for b in blackouts:
-            if isinstance(b, str):
-                blackout_dates.add(b.strip())
-            elif isinstance(b, dict) and b.get("date") and not b.get("start"):
-                blackout_dates.add(str(b["date"]).strip())
-    if blackout_dates:
-        c_days = [d for d in c_days if d.strftime("%Y-%m-%d") not in blackout_dates]
-
-    # Filter Category active_days_json (list of YYYY-MM-DD strings or weekday ints 0..6)
-    if category and getattr(category, "active_days_json", None):
-        active_cfg = _parse_json_safe(category.active_days_json, None)
-        if isinstance(active_cfg, list) and active_cfg:
-            if all(isinstance(x, int) for x in active_cfg):
-                c_days = [d for d in c_days if d.weekday() in active_cfg]
-            else:
-                active_strs = {str(x).strip() for x in active_cfg}
-                c_days = [d for d in c_days if d.strftime("%Y-%m-%d") in active_strs]
-
     # Allowed & preferred courts
     allowed = list(courts)
     if category and category.court_names:

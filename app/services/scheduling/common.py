@@ -11,7 +11,9 @@ from zoneinfo import ZoneInfo
 from app.domain.models import (
     Match,
     Participant,
+    TeamMember,
     Tournament,
+    db,
 )
 
 logger = logging.getLogger(__name__)
@@ -76,33 +78,8 @@ def get_court_names_list(source_courts_text: str | None, num_courts: int) -> lis
 def get_court_windows(
     tournament: Tournament, courts: list[str], day_start: time, day_end: time
 ) -> dict[str, dict[str, time]]:
-    """
-    Resolve per-court open/close windows for a day from tournament.court_availability JSON,
-    clamped within [day_start, day_end].
-    """
-    raw_avail = getattr(tournament, "court_availability", None)
-    parsed: dict[str, Any] = {}
-    if raw_avail:
-        try:
-            parsed = json.loads(raw_avail) if isinstance(raw_avail, str) else (raw_avail or {})
-        except Exception:
-            parsed = {}
-
-    windows: dict[str, dict[str, time]] = {}
-    for c in courts:
-        cfg = parsed.get(c) if isinstance(parsed, dict) else None
-        if isinstance(cfg, dict):
-            c_open = (
-                parse_time_str(cfg.get("open") or cfg.get("start"), default=day_start) or day_start
-            )
-            c_close = parse_time_str(cfg.get("close") or cfg.get("end"), default=day_end) or day_end
-            windows[c] = {
-                "open": max(day_start, c_open),
-                "close": min(day_end, c_close),
-            }
-        else:
-            windows[c] = {"open": day_start, "close": day_end}
-    return windows
+    """Return uniform open/close windows [day_start, day_end] for each court."""
+    return {c: {"open": day_start, "close": day_end} for c in courts}
 
 
 def get_tournament_daily_schedule(
@@ -155,10 +132,14 @@ def _is_placeholder_name(name: str | None) -> bool:
     return name.strip().lower() in ("", "tbd", "bye")
 
 
-def get_participant_player_keys(p: Participant | None) -> set[str]:
+def get_participant_player_keys(
+    p: Participant | None,
+    team_members_map: dict[int, list[int]] | None = None,
+) -> set[str]:
     """
-    Return unique player keys for Singles/Doubles/Mixed Doubles participants.
-    Prefers player_id/player2_id; skips TBD/Bye/empty; splits '/', '&', and partner_name.
+    Return unique player keys for Singles/Doubles/Mixed Doubles/Team participants.
+    Prefers player_id/player2_id and TeamMember player_ids; skips TBD/Bye/empty;
+    splits '/', '&', and partner_name.
     """
     if not p:
         return set()
@@ -168,8 +149,25 @@ def get_participant_player_keys(p: Participant | None) -> set[str]:
     if getattr(p, "player2_id", None):
         keys.add(f"player_{p.player2_id}")
 
-    if p.player_id and (not getattr(p, "partner_name", None) or getattr(p, "player2_id", None)):
-        return keys
+    if team_members_map is not None:
+        for pid in team_members_map.get(p.id, []):
+            if pid:
+                keys.add(f"player_{pid}")
+    elif getattr(p, "participant_type", None) == "team" or (not p.player_id and p.id):
+        tm_pids = [
+            pid
+            for (pid,) in db.session.query(TeamMember.player_id)
+            .filter(TeamMember.participant_id == p.id, TeamMember.player_id.isnot(None))
+            .all()
+        ]
+        for pid in tm_pids:
+            keys.add(f"player_{pid}")
+        if tm_pids:
+            return keys
+
+    if keys and (p.player_id or getattr(p, "participant_type", None) == "team"):
+        if not getattr(p, "partner_name", None) or getattr(p, "player2_id", None):
+            return keys
 
     raw = (p.name or "").strip()
     if _is_placeholder_name(raw):
@@ -197,7 +195,10 @@ def get_participant_player_keys(p: Participant | None) -> set[str]:
     return keys
 
 
-def _get_rubber_player_keys(rubber: Match) -> set[str]:
+def _get_rubber_player_keys(
+    rubber: Match,
+    team_members_map: dict[int, list[int]] | None = None,
+) -> set[str]:
     """Extract individual player keys assigned to a child rubber."""
     keys: set[str] = set()
     for pid in (
@@ -210,8 +211,8 @@ def _get_rubber_player_keys(rubber: Match) -> set[str]:
             keys.add(f"player_{pid}")
     if keys:
         return keys
-    return get_participant_player_keys(rubber.participant1).union(
-        get_participant_player_keys(rubber.participant2)
+    return get_participant_player_keys(rubber.participant1, team_members_map=team_members_map).union(
+        get_participant_player_keys(rubber.participant2, team_members_map=team_members_map)
     )
 
 

@@ -293,7 +293,14 @@ def report_category_match_result(slug, category_id, match_id):
 
         match.winner_id = winner_id
         match.status = "completed"
-        match.completed_at = now_utc()
+        completed_dt = now_utc()
+        match.completed_at = completed_dt
+        match.actual_end_time = completed_dt.replace(tzinfo=None)
+        if getattr(match, "actual_start_time", None):
+            start_naive = match.actual_start_time.replace(tzinfo=None)
+            match.actual_duration_minutes = max(
+                int((match.actual_end_time - start_naive).total_seconds() // 60), 0
+            )
         db.session.commit()
 
         from app.services.leaderboard import update_live_player_stats
@@ -313,6 +320,32 @@ def report_category_match_result(slug, category_id, match_id):
         # Auto-completion removed. Admin must click Finish Tournament.
 
         db.session.commit()
+
+        # If OOP auto-scheduling is active and downstream TBD knockout matches now have both players, schedule them
+        try:
+            from app.services.scheduling.progression import should_auto_schedule_order_of_play
+
+            if should_auto_schedule_order_of_play(tournament):
+                has_unscheduled_decided = (
+                    Match.query.filter_by(
+                        tournament_id=tournament.id,
+                        match_type="knockout",
+                        parent_match_id=None,
+                    )
+                    .filter(
+                        Match.status == "pending",
+                        Match.scheduled_time.is_(None),
+                        Match.participant1_id.isnot(None),
+                        Match.participant2_id.isnot(None),
+                    )
+                    .first()
+                )
+                if has_unscheduled_decided:
+                    from app.services.utils.scheduler import auto_schedule_tournament
+
+                    auto_schedule_tournament(tournament.id, skip_tbd=True)
+        except Exception:
+            pass
 
         # Recalculate group/round-robin stats
         if category.format in [
@@ -874,7 +907,14 @@ def update_grid_scores(slug, category_id):
             match.winner_id = winner_id
             if match.status != "completed":
                 match.status = "completed"
-                match.completed_at = now_utc()
+                completed_dt = now_utc()
+                match.completed_at = completed_dt
+                match.actual_end_time = completed_dt.replace(tzinfo=None)
+                if getattr(match, "actual_start_time", None):
+                    start_naive = match.actual_start_time.replace(tzinfo=None)
+                    match.actual_duration_minutes = max(
+                        int((match.actual_end_time - start_naive).total_seconds() // 60), 0
+                    )
             updated_count += 1
         elif score1 is None and score2 is None:
             # If scores are cleared, revert match to pending
