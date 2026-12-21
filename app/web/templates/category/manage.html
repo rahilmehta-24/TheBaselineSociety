@@ -75,17 +75,18 @@
             </p>
 
             <!-- Sleek 1-line Category Stage Stepper -->
+            {% set stepper_entrant_count = entrants_list|length if is_team_entrants_mode else participants|length %}
             <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.65rem; font-size: 0.78rem;">
                 <span style="color: var(--accent-success); font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
                     <svg class="tp-icon tp-icon-sm"><use href="#icon-check"></use></svg>
                     <span>1. Rules</span>
                 </span>
                 <span style="color: var(--text-muted); opacity: 0.5;">→</span>
-                <span style="color: {% if participants|length >= 2 %}var(--accent-success){% elif category.status == 'setup' %}var(--accent-primary){% else %}var(--text-muted){% endif %}; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
-                    {% if participants|length >= 2 %}<svg class="tp-icon tp-icon-sm"><use href="#icon-check"></use></svg>{% else %}2.{% endif %} Players ({{ participants|length }})
+                <span style="color: {% if stepper_entrant_count >= 2 %}var(--accent-success){% elif category.status == 'setup' %}var(--accent-primary){% else %}var(--text-muted){% endif %}; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                    {% if stepper_entrant_count >= 2 %}<svg class="tp-icon tp-icon-sm"><use href="#icon-check"></use></svg>{% else %}2.{% endif %} Players ({{ stepper_entrant_count }})
                 </span>
                 <span style="color: var(--text-muted); opacity: 0.5;">→</span>
-                <span style="color: {% if category.status in ['in_progress', 'completed'] %}var(--accent-success){% elif category.status == 'setup' and participants|length >= 2 %}var(--accent-primary){% else %}var(--text-muted){% endif %}; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
+                <span style="color: {% if category.status in ['in_progress', 'completed'] %}var(--accent-success){% elif category.status == 'setup' and stepper_entrant_count >= 2 %}var(--accent-primary){% else %}var(--text-muted){% endif %}; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;">
                     {% if category.status in ['in_progress', 'completed'] %}<svg class="tp-icon tp-icon-sm"><use href="#icon-check"></use></svg>{% else %}3.{% endif %} Bracket
                 </span>
                 <span style="color: var(--text-muted); opacity: 0.5;">→</span>

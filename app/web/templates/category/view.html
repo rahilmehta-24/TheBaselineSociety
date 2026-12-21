@@ -1511,7 +1511,8 @@
                                              title="Click to view match details">
                                             {% if cell.score_display %}
                                                 <span style="font-weight: 700; color: {% if m.status == 'completed' and m.winner_id == row_p.id %}#065F46{% elif m.status == 'completed' %}var(--text-muted){% else %}var(--text-primary){% endif %};">
-                                                    {{ cell.val if (category.format == 'team_doubles_championship' and cell.val) else cell.score_display }}
+                                                    {% set is_team_matrix = (category.format == 'team_doubles_championship') or (category.format == 'group_stage' and category.max_players_per_team and category.max_players_per_team > 1) %}
+                                                    {{ cell.val if (is_team_matrix and cell.val) else cell.score_display }}
                                                 </span>
                                             {% else %}
                                                 <span style="color: var(--text-muted); font-size: 0.85rem;">—</span>
@@ -3613,7 +3614,7 @@ document.addEventListener('turbo:load', handleTargetMatchHighlight);
 
 <script>
 // ===== BRACKET INTERACTIVE SUITE (ZOOM, PAN, DENSITY, SECTIONS, SEARCH, TRAIL) =====
-let bracketZoom = 1.0;
+var bracketZoom = 1.0;
 let isPanning = false;
 let startX = 0, startY = 0;
 let scrollStartLeft = 0, scrollStartTop = 0;
