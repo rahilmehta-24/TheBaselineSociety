@@ -245,9 +245,9 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         db.session.commit()
 
         self.assertEqual(updated, 2)
-        self.assertEqual(db.session.get(Participant, part_singles.id).name, "Yashvi Shah")
+        self.assertEqual(db.session.get(Participant, part_singles.id).name, "YASHVI SHAH")
         self.assertEqual(
-            db.session.get(Participant, part_doubles.id).name, "Yashvi Shah / Navya Shah"
+            db.session.get(Participant, part_doubles.id).name, "YASHVI SHAH / NAVYA SHAH"
         )
 
 
