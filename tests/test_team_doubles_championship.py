@@ -654,3 +654,41 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
             p1 = db.session.get(Participant, sf.participant1_id)
             p2 = db.session.get(Participant, sf.participant2_id)
             self.assertNotEqual(p1.group_id, p2.group_id)
+
+    def test_15_tdc_finish_category_calculates_final_rankings(self):
+        t, cat = self._setup_category("tdc-t15", num_a=2, num_b=2, num_c=2)
+        teams = TeamDoublesChampionshipFormat.form_squads_from_buckets(cat, t, num_groups=1)
+        cat.status = "in_progress"
+        final_match = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=teams[0].id,
+            participant2_id=teams[1].id,
+            winner_id=teams[0].id,
+            score1="21",
+            score2="18",
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            match_stage="final",
+            status="completed",
+        )
+        db.session.add(final_match)
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/manage",
+            data={"action": "finish_category"},
+            follow_redirects=True,
+        )
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+        self.assertNotIn("calculate_final_rankings", html)
+        self.assertEqual(db.session.get(Category, cat.id).status, "completed")
+        self.assertEqual(db.session.get(Participant, teams[0].id).final_rank, 1)
+        self.assertEqual(db.session.get(Participant, teams[1].id).final_rank, 2)

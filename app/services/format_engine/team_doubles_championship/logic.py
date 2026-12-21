@@ -372,6 +372,10 @@ class TeamDoublesChampionshipFormat(TournamentFormat):
         return GroupStageFormat.generate(category, participants)
 
     @classmethod
+    def calculate_final_rankings(cls, category):
+        return GroupStageFormat.calculate_final_rankings(category)
+
+    @classmethod
     def advance_match(cls, match, category, winner_id=None):
         """Update parent tie points/status and advance knockout rounds when decided."""
         if match.parent_match_id:
