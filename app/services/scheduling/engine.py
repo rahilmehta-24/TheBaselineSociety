@@ -309,8 +309,17 @@ def auto_schedule_tournament(
             court_next_available[d][c] = datetime.combine(d, c_open)
             court_closing_dt[d][c] = datetime.combine(d, c_close)
 
-    player_next_available: dict[str, datetime] = {}
+    player_next_available: dict[tuple[date, str], datetime] = {}
     player_match_history: dict[str, list[dict[str, Any]]] = {}
+
+    def _set_player_ready(day: date, pk: str, ready_dt: datetime) -> None:
+        prev = player_next_available.get((day, pk))
+        if prev is None or ready_dt > prev:
+            player_next_available[(day, pk)] = ready_dt
+        if ready_dt.date() > day:
+            prev_next = player_next_available.get((ready_dt.date(), pk))
+            if prev_next is None or ready_dt > prev_next:
+                player_next_available[(ready_dt.date(), pk)] = ready_dt
     team_next_available: dict[int, datetime] = {}
     player_daily_count: dict[date, dict[str, int]] = {d: {} for d in tournament_days}
     player_cat_daily_count: dict[date, dict[int | None, dict[str, int]]] = {
@@ -374,16 +383,20 @@ def auto_schedule_tournament(
                     "format": (fm_cat.format if fm_cat else None),
                 }
             )
+            day_hist = [
+                pm
+                for pm in player_match_history[pk]
+                if (pm.get("actual_end_time") or pm.get("scheduled_end_time")).date() == fm_date
+            ]
             rec = calculate_player_recovery(
                 pk,
-                player_match_history[pk],
+                day_hist,
                 None,
                 recovery_policy,
                 getattr(fm_cat, "recovery_override_json", None) if fm_cat else None,
             )
             p_ready = rec["next_eligible_time"] or (fm_end + player_rest_buffer)
-            if pk not in player_next_available or p_ready > player_next_available[pk]:
-                player_next_available[pk] = p_ready
+            _set_player_ready(fm_date, pk, p_ready)
             if fm_date in player_daily_count:
                 player_daily_count[fm_date][pk] = player_daily_count[fm_date].get(pk, 0) + 1
                 cat_bucket = player_cat_daily_count[fm_date].setdefault(fm.category_id, {})
@@ -405,11 +418,7 @@ def auto_schedule_tournament(
                     rb_end + court_buffer,
                 )
             for pk in _get_rubber_player_keys(rb, team_members_map=team_members_map):
-                if (
-                    pk not in player_next_available
-                    or rb_end + player_rest_buffer > player_next_available[pk]
-                ):
-                    player_next_available[pk] = rb_end + player_rest_buffer
+                _set_player_ready(fm_date, pk, rb_end + player_rest_buffer)
 
         rk = (fm.category_id, fm.match_type, fm.bracket_type or "main", fm.round)
         round_ready_at[rk] = max(round_ready_at.get(rk, datetime.min), fm_end)
@@ -474,16 +483,20 @@ def auto_schedule_tournament(
                     "format": (m_cat.format if m_cat else None),
                 }
             )
+            day_hist = [
+                pm
+                for pm in player_match_history[pk]
+                if (pm.get("actual_end_time") or pm.get("scheduled_end_time")).date() == day
+            ]
             rec = calculate_player_recovery(
                 pk,
-                player_match_history[pk],
+                day_hist,
                 None,
                 recovery_policy,
                 getattr(m_cat, "recovery_override_json", None) if m_cat else None,
             )
             p_ready = rec["next_eligible_time"] or (end_dt + player_rest_buffer)
-            if pk not in player_next_available or p_ready > player_next_available[pk]:
-                player_next_available[pk] = p_ready
+            _set_player_ready(day, pk, p_ready)
             if day in player_daily_count:
                 player_daily_count[day][pk] = player_daily_count[day].get(pk, 0) + 1
                 cat_bucket = player_cat_daily_count[day].setdefault(m.category_id, {})
@@ -756,11 +769,9 @@ def auto_schedule_tournament(
                         ):
                             sim_start = max(sim_start, team_next_available[tid])
                     for pk in all_tie_keys:
-                        if (
-                            pk in player_next_available
-                            and player_next_available[pk].date() == current_day
-                        ):
-                            sim_start = max(sim_start, player_next_available[pk])
+                        p_ready_dt = player_next_available.get((current_day, pk))
+                        if p_ready_dt is not None:
+                            sim_start = max(sim_start, p_ready_dt)
                     sim_end = sim_start + match_duration
                     if sim_end <= day_end_dt and all(
                         sim_end <= court_closing_dt[current_day][c] for c in chosen_c
@@ -846,11 +857,9 @@ def auto_schedule_tournament(
                             if earliest_time.date() == current_day:
                                 s_dt = max(s_dt, earliest_time)
                             for pk in rks:
-                                if (
-                                    pk in player_next_available
-                                    and player_next_available[pk].date() == current_day
-                                ):
-                                    s_dt = max(s_dt, player_next_available[pk])
+                                p_ready_dt = player_next_available.get((current_day, pk))
+                                if p_ready_dt is not None:
+                                    s_dt = max(s_dt, p_ready_dt)
                             e_dt = s_dt + match_duration
                             if e_dt <= day_end_dt and e_dt <= court_closing_dt[current_day][rc]:
                                 rb.scheduled_time = s_dt
@@ -860,7 +869,7 @@ def auto_schedule_tournament(
                                 rb.is_not_before = s_dt > day_start_dt
                                 court_next_available[current_day][rc] = e_dt + court_buffer
                                 for pk in rks:
-                                    player_next_available[pk] = e_dt + player_rest_buffer
+                                    _set_player_ready(current_day, pk, e_dt + player_rest_buffer)
                                 match_updates.append(
                                     {
                                         "id": rb.id,
@@ -996,11 +1005,9 @@ def auto_schedule_tournament(
                     if m_stage == "final" and current_day in last_final_end_on_day:
                         s_dt = max(s_dt, last_final_end_on_day[current_day] + presentation_gap)
                     for pk in p_keys:
-                        if (
-                            pk in player_next_available
-                            and player_next_available[pk].date() == current_day
-                        ):
-                            s_dt = max(s_dt, player_next_available[pk])
+                        p_ready_dt = player_next_available.get((current_day, pk))
+                        if p_ready_dt is not None:
+                            s_dt = max(s_dt, p_ready_dt)
                     e_dt = s_dt + match_duration
                     if e_dt <= day_end_dt and e_dt <= court_closing_dt[current_day][court_name]:
                         is_nb = s_dt > day_start_dt
@@ -1053,8 +1060,9 @@ def auto_schedule_tournament(
             if earliest_time.date() == fb_day:
                 fb_start = max(fb_start, earliest_time)
             for pk in p_keys:
-                if pk in player_next_available and player_next_available[pk].date() == fb_day:
-                    fb_start = max(fb_start, player_next_available[pk])
+                p_ready_dt = player_next_available.get((fb_day, pk))
+                if p_ready_dt is not None:
+                    fb_start = max(fb_start, p_ready_dt)
             if not p_keys and getattr(match, "sub_matches", None):
                 pass
             fb_end = fb_start + match_duration
