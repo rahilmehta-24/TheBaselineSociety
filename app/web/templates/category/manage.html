@@ -273,14 +273,24 @@
                                 <th style="padding: 0.6rem 0.65rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; min-width: 145px;">Name</th>
                                 <th style="padding: 0.6rem 0.65rem; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; white-space: nowrap;">Mobile</th>
                                 <th style="padding: 0.6rem 0.65rem; text-align: center; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 68px;">Age</th>
-                                {% if category.status == 'setup' %}
-                                <th style="padding: 0.6rem 0.65rem; text-align: right; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 72px;">Action</th>
+                                {% if category.status in ['setup', 'in_progress'] %}
+                                <th style="padding: 0.6rem 0.65rem; text-align: right; color: var(--text-primary); font-weight: 700; text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.05em; width: 120px;">Action</th>
                                 {% endif %}
                             </tr>
                         </thead>
                         <tbody>
                             {% for entrant in display_entrants %}
                             {% set entrant_pid = entrant.participant_id if is_team_entrants_mode else entrant.id %}
+                            {% set entrant_player_id = entrant.player_id %}
+                            {% set entrant_is_doubles = entrant.is_doubles if is_team_entrants_mode else (entrant.player2_id or entrant.partner_name or category.requires_partner_registration) %}
+                            {% set entrant_p1_name = entrant.p1_name if is_team_entrants_mode else (entrant.name.split(' / ')[0] if (entrant_is_doubles and ' / ' in (entrant.name or '')) else entrant.name) %}
+                            {% set entrant_email = (entrant.email if is_team_entrants_mode else (entrant.email or (entrant.player.email if entrant.player else ''))) or '' %}
+                            {% set entrant_age = entrant.age if entrant.age is not none else '' %}
+                            {% set entrant_partner_name = (entrant.partner_name if is_team_entrants_mode else (entrant.partner_name or (entrant.player2.name if entrant.player2 else ''))) or '' %}
+                            {% set entrant_partner_mobile = (entrant.partner_mobile if is_team_entrants_mode else (entrant.partner_mobile or (entrant.player2.contact_number if entrant.player2 else ''))) or '' %}
+                            {% set entrant_partner_email = (entrant.partner_email if is_team_entrants_mode else (entrant.player2.email if entrant.player2 else '')) or '' %}
+                            {% set entrant_partner_age_val = entrant.partner_age if is_team_entrants_mode else (entrant.player2.age if entrant.player2 else none) %}
+                            {% set entrant_partner_age = entrant_partner_age_val if entrant_partner_age_val is not none else '' %}
                             <tr style="border-bottom: 1px solid var(--border-subtle);">
                                 <td style="padding: 0.6rem 0.65rem; font-weight: bold;">
                                     {% if is_team_entrants_mode and teams_formed %}
@@ -306,20 +316,44 @@
                                 <td style="padding: 0.6rem 0.65rem; font-weight: 500; color: var(--text-primary); white-space: nowrap;">{{ entrant.name }}</td>
                                 <td style="padding: 0.6rem 0.65rem; color: var(--text-secondary); font-size: 0.85rem; white-space: nowrap;">{{ entrant.display_mobile or '-' }}</td>
                                 <td style="padding: 0.6rem 0.65rem; text-align: center; color: var(--text-secondary); font-size: 0.85rem; white-space: nowrap;">{{ entrant.display_age or '-' }}</td>
-                                {% if category.status == 'setup' %}
+                                {% if category.status in ['setup', 'in_progress'] %}
                                 <td style="padding: 0.6rem 0.65rem; text-align: right; white-space: nowrap;">
-                                    {% if entrant_pid %}
-                                    <form method="POST" style="display: inline;" class="requires-audit" data-audit-action="Delete Participant">
-                                        <input type="hidden" name="action" value="delete_participant">
-                                        <input type="hidden" name="participant_id" value="{{ entrant_pid }}">
-                                        <button type="submit" style="background: none; border: none; color: var(--accent-danger); cursor: pointer; font-size: 0.8rem; padding: 0; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;" title="Remove entrant">
-                                            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trash-2"></use></svg>
-                                            <span>Remove</span>
+                                    <div style="display: inline-flex; align-items: center; gap: 0.65rem;">
+                                        {% if entrant_pid or entrant_player_id %}
+                                        <button type="button"
+                                                class="edit-entrant-btn"
+                                                data-participant-id="{{ entrant_pid or '' }}"
+                                                data-player-id="{{ entrant_player_id or '' }}"
+                                                data-name="{{ entrant_p1_name }}"
+                                                data-mobile="{{ entrant.display_mobile or '' }}"
+                                                data-email="{{ entrant_email }}"
+                                                data-age="{{ entrant_age }}"
+                                                data-is-doubles="{{ '1' if entrant_is_doubles else '0' }}"
+                                                data-partner-name="{{ entrant_partner_name }}"
+                                                data-partner-mobile="{{ entrant_partner_mobile }}"
+                                                data-partner-email="{{ entrant_partner_email }}"
+                                                data-partner-age="{{ entrant_partner_age }}"
+                                                style="background: none; border: none; color: var(--accent-primary); cursor: pointer; font-size: 0.8rem; padding: 0; font-weight: 600; display: inline-flex; align-items: center; gap: 0.2rem;"
+                                                title="Edit entrant details">
+                                            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-edit"></use></svg>
+                                            <span>Edit</span>
                                         </button>
-                                    </form>
-                                    {% else %}
-                                    <span style="color: var(--text-muted); font-size: 0.76rem;">Rostered</span>
-                                    {% endif %}
+                                        {% endif %}
+                                        {% if category.status == 'setup' %}
+                                            {% if entrant_pid %}
+                                            <form method="POST" style="display: inline;" class="requires-audit" data-audit-action="Delete Participant">
+                                                <input type="hidden" name="action" value="delete_participant">
+                                                <input type="hidden" name="participant_id" value="{{ entrant_pid }}">
+                                                <button type="submit" style="background: none; border: none; color: var(--accent-danger); cursor: pointer; font-size: 0.8rem; padding: 0; font-weight: 600; display: inline-flex; align-items: center; gap: 0.25rem;" title="Remove entrant">
+                                                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trash-2"></use></svg>
+                                                    <span>Remove</span>
+                                                </button>
+                                            </form>
+                                            {% else %}
+                                            <span style="color: var(--text-muted); font-size: 0.76rem;">Rostered</span>
+                                            {% endif %}
+                                        {% endif %}
+                                    </div>
                                 </td>
                                 {% endif %}
                             </tr>
@@ -887,6 +921,80 @@
     {% endif %}
 </div>
 
+<!-- EDIT ENTRANT MODAL -->
+<div id="editEntrantModal" role="dialog" aria-modal="true" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.52); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-secondary); border-radius: var(--radius-lg); width: 100%; max-width: 480px; padding: 1.5rem; box-shadow: var(--shadow-md); max-height: 90vh; overflow-y: auto;">
+        <h3 style="margin: 0 0 0.4rem; font-size: 1.2rem; color: var(--text-primary); font-weight: 700; display: flex; align-items: center; gap: 0.4rem;">
+            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-edit"></use></svg>
+            <span>Edit Entrant Details</span>
+        </h3>
+        <p style="margin: 0 0 1.15rem; font-size: 0.85rem; color: var(--text-secondary);">
+            Update player contact info, age, or name for this division.
+        </p>
+
+        <form id="editEntrantForm" method="POST" action="{{ url_for('category.manage_category', slug=tournament.url_slug, category_id=category.id) }}" data-turbo="false" style="display: flex; flex-direction: column; gap: 0.85rem;">
+            <input type="hidden" name="action" value="edit_participant">
+            <input type="hidden" id="editEntrantParticipantId" name="participant_id" value="">
+            <input type="hidden" id="editEntrantPlayerId" name="player_id" value="">
+
+            <div>
+                <label id="editEntrantNameLabel" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">Player Name *</label>
+                <input type="text" id="editEntrantName" name="participant_name" class="form-input" minlength="2" maxlength="100" required style="width: 100%;">
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">Age</label>
+                    <input type="number" id="editEntrantAge" name="participant_age" class="form-input" placeholder="e.g. 21" min="4" max="100" style="width: 100%;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">Mobile Number</label>
+                    <input type="tel" id="editEntrantMobile" name="participant_mobile" class="form-input" pattern="[0-9+ -]{10,15}" placeholder="+91 98765 43210" style="width: 100%;">
+                </div>
+            </div>
+
+            <div>
+                <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">Email (Optional)</label>
+                <input type="email" id="editEntrantEmail" name="participant_email" class="form-input" placeholder="player@email.com" style="width: 100%;">
+            </div>
+
+            <div id="editEntrantPartnerSection" style="display: none; margin-top: 0.35rem; padding-top: 0.85rem; border-top: 1px dashed var(--border-color); flex-direction: column; gap: 0.75rem;">
+                <h4 style="margin: 0; font-size: 0.92rem; color: var(--text-primary); font-weight: 700; display: flex; align-items: center; gap: 6px;">
+                    <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-users"></use></svg>
+                    <span>Partner Details</span>
+                </h4>
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">Partner Full Name</label>
+                    <input type="text" id="editEntrantPartnerName" name="partner_name" class="form-input" minlength="2" maxlength="100" placeholder="Partner full name" style="width: 100%;">
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">Partner Age</label>
+                        <input type="number" id="editEntrantPartnerAge" name="partner_age" class="form-input" placeholder="e.g. 22" min="4" max="100" style="width: 100%;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">Partner Mobile</label>
+                        <input type="tel" id="editEntrantPartnerMobile" name="partner_mobile" class="form-input" pattern="[0-9+ -]{10,15}" placeholder="Partner mobile" style="width: 100%;">
+                    </div>
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">Partner Email (Optional)</label>
+                    <input type="email" id="editEntrantPartnerEmail" name="partner_email" class="form-input" placeholder="partner@email.com" style="width: 100%;">
+                </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-end; gap: 0.6rem; margin-top: 0.5rem;">
+                <button type="button" onclick="closeEditEntrantModal()" class="btn btn-secondary" style="padding: 0.45rem 1rem; font-size: 0.85rem;">
+                    Cancel
+                </button>
+                <button type="submit" class="btn btn-primary" style="padding: 0.45rem 1.25rem; font-size: 0.85rem; font-weight: 600;">
+                    Save Changes
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <!-- RENAME CATEGORY MODAL -->
 <div id="renameCategoryModal" role="dialog" aria-modal="true" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.52); backdrop-filter: blur(4px); z-index: 9999; align-items: center; justify-content: center; padding: 1rem;">
     <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-secondary); border-radius: var(--radius-lg); width: 100%; max-width: 440px; padding: 1.5rem; box-shadow: var(--shadow-md);">
@@ -934,7 +1042,56 @@
         if (modal) modal.style.display = 'none';
     }
 
+    function openEditEntrantModal(btn) {
+        const modal = document.getElementById('editEntrantModal');
+        if (!modal || !btn) return;
+
+        document.getElementById('editEntrantParticipantId').value = btn.getAttribute('data-participant-id') || '';
+        document.getElementById('editEntrantPlayerId').value = btn.getAttribute('data-player-id') || '';
+        document.getElementById('editEntrantName').value = btn.getAttribute('data-name') || '';
+        document.getElementById('editEntrantMobile').value = btn.getAttribute('data-mobile') || '';
+        document.getElementById('editEntrantEmail').value = btn.getAttribute('data-email') || '';
+        document.getElementById('editEntrantAge').value = btn.getAttribute('data-age') || '';
+
+        const isDoubles = btn.getAttribute('data-is-doubles') === '1';
+        const partnerSection = document.getElementById('editEntrantPartnerSection');
+        const nameLabel = document.getElementById('editEntrantNameLabel');
+        const partnerNameInput = document.getElementById('editEntrantPartnerName');
+
+        if (isDoubles) {
+            nameLabel.textContent = 'Player 1 Full Name *';
+            partnerSection.style.display = 'flex';
+            partnerNameInput.required = {{ 'true' if category.requires_partner_registration else 'false' }};
+            partnerNameInput.value = btn.getAttribute('data-partner-name') || '';
+            document.getElementById('editEntrantPartnerMobile').value = btn.getAttribute('data-partner-mobile') || '';
+            document.getElementById('editEntrantPartnerEmail').value = btn.getAttribute('data-partner-email') || '';
+            document.getElementById('editEntrantPartnerAge').value = btn.getAttribute('data-partner-age') || '';
+        } else {
+            nameLabel.textContent = 'Player Name *';
+            partnerSection.style.display = 'none';
+            partnerNameInput.required = false;
+            partnerNameInput.value = '';
+            document.getElementById('editEntrantPartnerMobile').value = '';
+            document.getElementById('editEntrantPartnerEmail').value = '';
+            document.getElementById('editEntrantPartnerAge').value = '';
+        }
+
+        modal.style.display = 'flex';
+        setTimeout(() => document.getElementById('editEntrantName').focus(), 50);
+    }
+
+    function closeEditEntrantModal() {
+        const modal = document.getElementById('editEntrantModal');
+        if (modal) modal.style.display = 'none';
+    }
+
     document.addEventListener('click', function(e) {
+        const editBtn = e.target.closest('.edit-entrant-btn');
+        if (editBtn) {
+            e.preventDefault();
+            openEditEntrantModal(editBtn);
+            return;
+        }
         const btn = e.target.closest('.rename-category-btn');
         if (btn) {
             e.preventDefault();
@@ -946,11 +1103,16 @@
         if (modal && e.target === modal) {
             closeRenameModal();
         }
+        const editModal = document.getElementById('editEntrantModal');
+        if (editModal && e.target === editModal) {
+            closeEditEntrantModal();
+        }
     });
 
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') {
             closeRenameModal();
+            closeEditEntrantModal();
         }
     });
 

@@ -1456,6 +1456,182 @@ def manage_category(slug, category_id):
                     url_for("category.manage_category", slug=slug, category_id=category_id)
                 )
 
+            elif action == "edit_participant":
+                participant_id = request.form.get("participant_id", type=int)
+                player_id = request.form.get("player_id", type=int)
+                p1_name = request.form.get("participant_name", "").strip()
+                p1_age_str = request.form.get("participant_age", "").strip()
+                p1_mobile = request.form.get("participant_mobile", "").strip()
+                p1_email = request.form.get("participant_email", "").strip()
+
+                partner_name = request.form.get("partner_name", "").strip()
+                partner_age_str = request.form.get("partner_age", "").strip()
+                partner_mobile = request.form.get("partner_mobile", "").strip()
+                partner_email = request.form.get("partner_email", "").strip()
+
+                redirect_target = (
+                    url_for("category.manage_category", slug=slug, category_id=category_id)
+                    + "#participants"
+                )
+
+                ok, clean_name = validate_name(p1_name, field_name="Participant Name")
+                if not ok:
+                    flash(clean_name, "error")
+                    return redirect(redirect_target)
+                p1_name = clean_name
+
+                if p1_mobile:
+                    ok, clean_mob = validate_mobile(p1_mobile, required=False)
+                    if not ok:
+                        flash(clean_mob, "error")
+                        return redirect(redirect_target)
+                    p1_mobile = clean_mob
+
+                if p1_email:
+                    ok, clean_em = validate_email(p1_email, required=False)
+                    if not ok:
+                        flash(clean_em, "error")
+                        return redirect(redirect_target)
+                    p1_email = clean_em
+
+                p1_age = None
+                if p1_age_str:
+                    ok, clean_age = validate_age(p1_age_str, required=False)
+                    if not ok:
+                        flash(clean_age, "error")
+                        return redirect(redirect_target)
+                    p1_age = int(clean_age)
+
+                def _sync_player_details(player_obj, name, mobile, email, age_val):
+                    player_obj.name = name
+                    player_obj.contact_number = mobile or None
+                    player_obj.email = email or None
+                    if age_val is not None:
+                        dob_val = estimate_dob_from_age(age_val)
+                        player_obj.dob = dob_val
+                        player_obj.age_category = (
+                            determine_age_category(age=age_val, dob=dob_val)
+                            or category.age_category
+                            or "Open"
+                        )
+                    else:
+                        player_obj.dob = None
+
+                if participant_id:
+                    participant = db.session.get(Participant, participant_id)
+                    if not participant or participant.category_id != category.id:
+                        flash("Entrant not found in this category.", "error")
+                        return redirect(redirect_target)
+
+                    is_doubles_entry = bool(
+                        getattr(category, "requires_partner_registration", False)
+                        or participant.player2_id
+                        or participant.partner_name
+                    )
+
+                    if is_doubles_entry:
+                        needs_partner = bool(
+                            getattr(category, "requires_partner_registration", False)
+                        )
+                        if partner_name or needs_partner:
+                            ok, clean_pname = validate_partner_name(
+                                partner_name,
+                                primary_player_name=p1_name,
+                                category_name=category.name,
+                                required=needs_partner,
+                            )
+                            if not ok:
+                                flash(clean_pname, "error")
+                                return redirect(redirect_target)
+                            partner_name = clean_pname
+
+                        if partner_mobile:
+                            ok, clean_pmob = validate_mobile(
+                                partner_mobile, required=False, field_name="Partner Mobile"
+                            )
+                            if not ok:
+                                flash(clean_pmob, "error")
+                                return redirect(redirect_target)
+                            partner_mobile = clean_pmob
+
+                        if partner_email:
+                            ok, clean_pem = validate_email(
+                                partner_email, required=False, field_name="Partner Email"
+                            )
+                            if not ok:
+                                flash(clean_pem, "error")
+                                return redirect(redirect_target)
+                            partner_email = clean_pem
+
+                        partner_age = None
+                        if partner_age_str:
+                            ok, clean_page = validate_age(
+                                partner_age_str, required=False, field_name="Partner Age"
+                            )
+                            if not ok:
+                                flash(clean_page, "error")
+                                return redirect(redirect_target)
+                            partner_age = int(clean_page)
+
+                        participant.partner_name = partner_name or None
+                        participant.partner_mobile = partner_mobile or None
+                        participant.name = (
+                            f"{p1_name} / {partner_name}" if partner_name else p1_name
+                        )
+                        if participant.player2 and partner_name:
+                            _sync_player_details(
+                                participant.player2,
+                                partner_name,
+                                partner_mobile,
+                                partner_email,
+                                partner_age,
+                            )
+                    else:
+                        participant.name = p1_name
+
+                    participant.mobile = p1_mobile or None
+                    participant.email = p1_email or None
+                    participant.dob = estimate_dob_from_age(p1_age) if p1_age is not None else None
+
+                    if participant.player:
+                        _sync_player_details(
+                            participant.player, p1_name, p1_mobile, p1_email, p1_age
+                        )
+
+                    db.session.commit()
+                    flash(f"Updated entrant details: {participant.name}", "success")
+                elif player_id:
+                    player = db.session.get(Player, player_id)
+                    in_category = bool(
+                        player
+                        and (
+                            db.session.query(TeamMember.id)
+                            .join(Participant, TeamMember.participant_id == Participant.id)
+                            .filter(
+                                Participant.category_id == category.id,
+                                TeamMember.player_id == player.id,
+                            )
+                            .first()
+                            or PlayerCategoryTier.query.filter_by(
+                                category_id=category.id, player_id=player.id
+                            ).first()
+                            or Registration.query.filter_by(
+                                category_id=category.id, player_id=player.id
+                            ).first()
+                        )
+                    )
+                    if not in_category:
+                        flash("Entrant not found in this category.", "error")
+                        return redirect(redirect_target)
+
+                    _sync_player_details(player, p1_name, p1_mobile, p1_email, p1_age)
+                    db.session.commit()
+                    flash(f"Updated entrant details: {player.name}", "success")
+                else:
+                    flash("No entrant selected to update.", "error")
+
+                return redirect(redirect_target)
+
             elif action == "delete_participant":
                 participant_id = request.form.get("participant_id", type=int)
                 participant = db.session.get(Participant, participant_id)
@@ -1620,13 +1796,29 @@ def manage_category(slug, category_id):
                 entrants_list.append(
                     {
                         "name": p.name,
+                        "p1_name": p.player.name
+                        if (p.player and (p.player2_id or p.partner_name))
+                        else p.name,
                         "display_mobile": p.display_mobile,
                         "display_age": p.display_age,
+                        "email": p.email or (p.player.email if p.player else ""),
+                        "age": p.age,
                         "participant_id": p.id,
+                        "player_id": p.player_id,
                         "manual_seed": p.manual_seed,
                         "seed": p.seed,
                         "team_name": None,
                         "role": None,
+                        "is_doubles": bool(
+                            p.player2_id
+                            or p.partner_name
+                            or category.requires_partner_registration
+                        ),
+                        "partner_name": p.partner_name or (p.player2.name if p.player2 else ""),
+                        "partner_mobile": p.partner_mobile
+                        or (p.player2.contact_number if p.player2 else ""),
+                        "partner_email": p.player2.email if p.player2 else "",
+                        "partner_age": p.player2.age if p.player2 else None,
                     }
                 )
         for p in sorted((p for p in participants if p.team_members), key=lambda x: x.id):
@@ -1636,13 +1828,22 @@ def manage_category(slug, category_id):
                     entrants_list.append(
                         {
                             "name": m.player.name,
+                            "p1_name": m.player.name,
                             "display_mobile": m.player.mobile,
                             "display_age": m.player.age,
+                            "email": m.player.email or "",
+                            "age": m.player.age,
                             "participant_id": None,
+                            "player_id": m.player_id,
                             "manual_seed": None,
                             "seed": None,
                             "team_name": p.name,
                             "role": m.role,
+                            "is_doubles": False,
+                            "partner_name": "",
+                            "partner_mobile": "",
+                            "partner_email": "",
+                            "partner_age": None,
                         }
                     )
         for tr in (
@@ -1655,13 +1856,22 @@ def manage_category(slug, category_id):
                 entrants_list.append(
                     {
                         "name": tr.player.name,
+                        "p1_name": tr.player.name,
                         "display_mobile": tr.player.mobile,
                         "display_age": tr.player.age,
+                        "email": tr.player.email or "",
+                        "age": tr.player.age,
                         "participant_id": None,
+                        "player_id": tr.player_id,
                         "manual_seed": None,
                         "seed": None,
                         "team_name": None,
                         "role": None,
+                        "is_doubles": False,
+                        "partner_name": "",
+                        "partner_mobile": "",
+                        "partner_email": "",
+                        "partner_age": None,
                     }
                 )
         for reg in (
@@ -1674,13 +1884,22 @@ def manage_category(slug, category_id):
                 entrants_list.append(
                     {
                         "name": reg.player.name,
+                        "p1_name": reg.player.name,
                         "display_mobile": reg.player.mobile,
                         "display_age": reg.player.age,
+                        "email": reg.player.email or "",
+                        "age": reg.player.age,
                         "participant_id": None,
+                        "player_id": reg.player_id,
                         "manual_seed": None,
                         "seed": None,
                         "team_name": None,
                         "role": None,
+                        "is_doubles": False,
+                        "partner_name": "",
+                        "partner_mobile": "",
+                        "partner_email": "",
+                        "partner_age": None,
                     }
                 )
 
