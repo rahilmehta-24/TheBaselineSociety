@@ -378,6 +378,7 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
         self.assertIn("Entrants &amp; Seeds (6)", html)
+        self.assertIn("Players (6)", html)
         self.assertIn("A1", html)
         self.assertIn("C2", html)
         self.assertIn("Teams formed (2)", html)
@@ -477,6 +478,8 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertIn('id="publicGsTabBar"', html)
         self.assertIn("tdcSquadsPanel", html)
         self.assertIn(teams[0].display_name_with_captain, html)
+        self.assertIn("Group Stage in Progress (1 of 1 match remaining)", html)
+        self.assertNotIn("All Group Stage Matches Completed!", html)
 
         # 2. Inline tie progress accepts 14 - 15 points and updates parent fixture + leaderboard points
         prog_resp = client.post(

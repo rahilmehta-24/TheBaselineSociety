@@ -197,7 +197,7 @@
                 {% if is_started %}
                     <div style="padding: 0.4rem; text-align: center; font-size: 0.75rem; color: #065F46; font-weight: 600; background: rgba(5, 150, 105, 0.10); border-radius: var(--radius-sm); display: flex; align-items: center; justify-content: center; gap: 4px;"><svg class="tp-icon tp-icon-sm"><use href="#icon-lock"></use></svg> Fixtures Live</div>
                 {% else %}
-                    <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}#schedule" onclick="if (typeof switchStage === 'function') { event.preventDefault(); switchStage('schedule'); }" class="btn {% if s3_active %}btn-primary{% else %}btn-secondary{% endif %} btn-small" style="width: 100%; text-align: center; font-size: 0.78rem; padding: 0.4rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
+                    <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}#schedule" onclick="if (typeof switchStage === 'function' && document.getElementById('stage-schedule')) { event.preventDefault(); switchStage('schedule'); }" class="btn {% if s3_active %}btn-primary{% else %}btn-secondary{% endif %} btn-small" style="width: 100%; text-align: center; font-size: 0.78rem; padding: 0.4rem; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 4px;">
                         Set Times &amp; Launch
                     </a>
                 {% endif %}

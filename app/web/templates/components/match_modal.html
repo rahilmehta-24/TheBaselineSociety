@@ -393,16 +393,16 @@
 </div>
 
 <script>
-const defaultCategoryFormat = '{{ category.format if category else "" }}';
-const defaultCategoryScoringFormat = '{{ category.scoring_format if category and category.scoring_format else "games" }}';
-const defaultCategoryNumSets = {{ category.num_sets if category and category.num_sets else (tournament.num_sets or 3) }};
-const defaultCategoryGamesPerSet = {{ category.games_per_set if category and category.games_per_set else (tournament.games_per_set or 6) }};
-const defaultCategoryPointsToWin = {{ category.points_to_win if category and category.points_to_win else 11 }};
-const defaultCategoryTotalGames = {{ category.total_games if category and category.total_games else 7 }};
+var defaultCategoryFormat = '{{ category.format if category else "" }}';
+var defaultCategoryScoringFormat = '{{ category.scoring_format if category and category.scoring_format else "games" }}';
+var defaultCategoryNumSets = {{ category.num_sets if category and category.num_sets else (tournament.num_sets or 3) }};
+var defaultCategoryGamesPerSet = {{ category.games_per_set if category and category.games_per_set else (tournament.games_per_set or 6) }};
+var defaultCategoryPointsToWin = {{ category.points_to_win if category and category.points_to_win else 11 }};
+var defaultCategoryTotalGames = {{ category.total_games if category and category.total_games else 7 }};
 
-let currentManageMatchId = null;
-let currentManageMatchIsAdmin = false;
-let currentMatchScoringMode = defaultCategoryFormat === 'group_stage' ? 'rubber' : 'standard';
+var currentManageMatchId = null;
+var currentManageMatchIsAdmin = false;
+var currentMatchScoringMode = defaultCategoryFormat === 'group_stage' ? 'rubber' : 'standard';
 
 function getMatchTotalGames() {
     const el = document.getElementById('modalMatchGamesPerSet');

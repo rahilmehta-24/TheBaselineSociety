@@ -755,9 +755,22 @@ def view_category(slug, category_id):
         > 0
     )
 
+    group_parent_matches = [
+        m
+        for m in matches
+        if getattr(m, "parent_match_id", None) is None
+        and getattr(m, "match_type", None) in ("group_stage", "round_robin")
+    ]
+    total_group_matches = len(group_parent_matches)
+    pending_group_count = sum(
+        1 for m in group_parent_matches if getattr(m, "status", None) != "completed"
+    )
+
     return render_template(
         "category/view.html",
         has_started_matches=has_started_matches,
+        total_group_matches=total_group_matches,
+        pending_group_count=pending_group_count,
         is_export=is_export,
         is_admin_viewer=is_admin_viewer,
         tdc_stage_scoring=tdc_stage_scoring,
