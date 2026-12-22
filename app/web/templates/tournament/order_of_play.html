@@ -929,7 +929,7 @@
   }
   .oop-tl-header {
     display: grid;
-    grid-template-columns: 104px 84px 200px 115px minmax(0, 1fr) 95px;
+    grid-template-columns: 104px 84px 200px 115px minmax(0, 1fr) minmax(130px, auto);
     align-items: center;
     gap: 0.75rem;
     padding: 0.4rem 0.9rem;
@@ -944,7 +944,7 @@
   }
   .oop-tl-row {
     display: grid;
-    grid-template-columns: 104px 84px 200px 115px minmax(0, 1fr) 95px;
+    grid-template-columns: 104px 84px 200px 115px minmax(0, 1fr) minmax(130px, auto);
     align-items: center;
     gap: 0.75rem;
     padding: 0.6rem 0.9rem;
@@ -1018,6 +1018,9 @@
     margin: 0 0.25rem;
   }
   .oop-tl-status {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
     text-align: right;
     white-space: nowrap;
     font-weight: 600;
