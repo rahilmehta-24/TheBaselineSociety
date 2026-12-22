@@ -29,7 +29,6 @@ from app.domain.models import (
 from app.services.format_engine import TOURNAMENT_FORMATS, get_format
 from app.services.utils.audit import log_audit
 from app.services.utils.validation import (
-    parse_date_safe,
     validate_age,
     validate_email,
     validate_mobile,
@@ -247,20 +246,32 @@ def create_category(slug):
             qualifiers_per_group = None
             allow_lucky_losers = False
 
-        # Scheduling fields inherited globally from tournament or overridden by category
+        # Scheduling fields (blank by default unless explicitly configured)
         import json
-        from datetime import datetime, time, timedelta
+        from datetime import timedelta
 
-        start_date_str = request.form.get("start_date")
-        end_date_str = request.form.get("end_date")
-        start_date = parse_date_safe(start_date_str) or tournament.start_date
-        end_date = parse_date_safe(end_date_str) or tournament.end_date or start_date
+        from .helpers import parse_and_validate_category_schedule
 
-        if start_date and end_date and end_date < start_date:
-            end_date = start_date
+        sched_vals, sched_err = parse_and_validate_category_schedule(
+            tournament,
+            request.form.get("start_date"),
+            request.form.get("end_date"),
+            request.form.get("start_time"),
+            request.form.get("end_time"),
+            request.form.get("num_courts"),
+        )
+        if sched_err:
+            flash(sched_err, "error")
+            return render_template(
+                "category/create.html", tournament=tournament, formats=TOURNAMENT_FORMATS
+            )
 
-        start_time = request.form.get("start_time", "09:00").strip() or "09:00"
-        end_time = request.form.get("end_time", "19:00").strip() or "19:00"
+        start_date = sched_vals["start_date"]
+        end_date = sched_vals["end_date"]
+        start_time = sched_vals["start_time"]
+        end_time = sched_vals["end_time"]
+        start_date_time = sched_vals["start_date_time"]
+        num_courts = sched_vals["num_courts"]
 
         # Multi-day operating hours for each spanned date
         daily_dict = {}
@@ -268,21 +279,16 @@ def create_category(slug):
             cur = start_date
             while cur <= end_date:
                 d_str = cur.strftime("%Y-%m-%d")
-                d_start = request.form.get(f"daily_start_{d_str}") or start_time
-                d_end = request.form.get(f"daily_end_{d_str}") or end_time
-                daily_dict[d_str] = {"start": d_start.strip(), "end": d_end.strip()}
+                d_start = (request.form.get(f"daily_start_{d_str}") or start_time or "").strip()
+                d_end = (request.form.get(f"daily_end_{d_str}") or end_time or "").strip()
+                if d_start or d_end:
+                    daily_dict[d_str] = {
+                        "start": d_start or (tournament.court_operating_start or "09:00"),
+                        "end": d_end or (tournament.court_operating_end or "19:00"),
+                    }
                 cur += timedelta(days=1)
         daily_schedule = json.dumps(daily_dict) if daily_dict else None
 
-        start_date_time = None
-        if start_date:
-            try:
-                st_parts = [int(p) for p in start_time.split(":")]
-                start_date_time = datetime.combine(start_date, time(st_parts[0], st_parts[1]))
-            except Exception:
-                start_date_time = datetime.combine(start_date, time(9, 0))
-
-        num_courts = request.form.get("num_courts", type=int) or tournament.num_courts or 1
         court_names = request.form.get("court_names") or tournament.court_names or ""
         avg_match_duration = (
             request.form.get("avg_match_duration", type=int) or tournament.avg_match_duration or 60
@@ -1301,6 +1307,75 @@ def manage_category(slug, category_id):
                     url_for("category.manage_category", slug=slug, category_id=category_id)
                 )
 
+            elif action == "update_category_schedule":
+                import json
+                from datetime import timedelta
+
+                from .helpers import (
+                    clear_pending_category_schedule,
+                    parse_and_validate_category_schedule,
+                )
+
+                sched_vals, sched_err = parse_and_validate_category_schedule(
+                    tournament,
+                    request.form.get("start_date"),
+                    request.form.get("end_date"),
+                    request.form.get("start_time"),
+                    request.form.get("end_time"),
+                    request.form.get("num_courts"),
+                )
+                if sched_err:
+                    flash(sched_err, "error")
+                    return redirect(
+                        url_for("category.manage_category", slug=slug, category_id=category.id)
+                    )
+
+                category.start_date = sched_vals["start_date"]
+                category.end_date = sched_vals["end_date"]
+                category.start_time = sched_vals["start_time"]
+                category.end_time = sched_vals["end_time"]
+                category.start_date_time = sched_vals["start_date_time"]
+                category.num_courts = sched_vals["num_courts"]
+
+                if category.start_date and category.end_date:
+                    daily_dict = {}
+                    cur = category.start_date
+                    while cur <= category.end_date:
+                        d_str = cur.strftime("%Y-%m-%d")
+                        d_start = (request.form.get(f"daily_start_{d_str}") or category.start_time or "").strip()
+                        d_end = (request.form.get(f"daily_end_{d_str}") or category.end_time or "").strip()
+                        if d_start or d_end:
+                            daily_dict[d_str] = {
+                                "start": d_start or (tournament.court_operating_start or "09:00"),
+                                "end": d_end or (tournament.court_operating_end or "19:00"),
+                            }
+                        cur += timedelta(days=1)
+                    category.daily_schedule = json.dumps(daily_dict) if daily_dict else None
+                else:
+                    category.daily_schedule = None
+
+                if any(
+                    k in request.form
+                    for k in (
+                        "knockout_top_half_start",
+                        "knockout_top_half_end",
+                        "knockout_bottom_half_start",
+                        "knockout_bottom_half_end",
+                    )
+                ):
+                    category.stage_windows_json = _build_stage_windows_with_knockout_halves(
+                        category.stage_windows_json, request.form
+                    )
+
+                if not category.start_date or not category.start_time:
+                    clear_pending_category_schedule(category.id)
+
+                db.session.commit()
+                flash("Category Schedule & Courts updated!", "success")
+                return redirect(
+                    url_for("category.manage_category", slug=slug, category_id=category.id)
+                )
+
             elif action == "update_settings":
                 name = request.form.get("name")
                 max_participants = request.form.get("max_participants", type=int)
@@ -1336,46 +1411,64 @@ def manage_category(slug, category_id):
                         "require_partner_on_registration"
                     ) in ("1", "on", "true")
 
-                # Date and daily operating times for Category
-                if "start_date" in request.form:
-                    parsed_s = parse_date_safe(request.form.get("start_date", "").strip())
-                    if parsed_s:
-                        category.start_date = parsed_s
-                if "end_date" in request.form:
-                    parsed_e = parse_date_safe(request.form.get("end_date", "").strip())
-                    if parsed_e:
-                        category.end_date = parsed_e
-                if (
-                    category.start_date
-                    and category.end_date
-                    and category.end_date < category.start_date
-                ):
-                    category.end_date = category.start_date
+                # Date and daily operating times for Category (only if submitted in this form)
+                if any(k in request.form for k in ("start_date", "end_date", "start_time", "end_time")):
+                    from .helpers import (
+                        clear_pending_category_schedule,
+                        parse_and_validate_category_schedule,
+                    )
 
-                if "start_time" in request.form:
-                    category.start_time = request.form.get("start_time", "09:00").strip() or "09:00"
-                if "end_time" in request.form:
-                    category.end_time = request.form.get("end_time", "19:00").strip() or "19:00"
-
-                if category.start_date and category.end_date:
-                    import json
-                    from datetime import timedelta
-
-                    daily_dict = {}
-                    cur = category.start_date
-                    while cur <= category.end_date:
-                        d_str = cur.strftime("%Y-%m-%d")
-                        d_start = (
-                            request.form.get(f"daily_start_{d_str}")
-                            or category.start_time
-                            or "09:00"
+                    sched_vals, sched_err = parse_and_validate_category_schedule(
+                        tournament,
+                        request.form.get("start_date"),
+                        request.form.get("end_date"),
+                        request.form.get("start_time"),
+                        request.form.get("end_time"),
+                        request.form.get("num_courts"),
+                    )
+                    if sched_err:
+                        flash(sched_err, "error")
+                        return redirect(
+                            url_for("category.manage_category", slug=slug, category_id=category.id)
                         )
-                        d_end = (
-                            request.form.get(f"daily_end_{d_str}") or category.end_time or "19:00"
-                        )
-                        daily_dict[d_str] = {"start": d_start.strip(), "end": d_end.strip()}
-                        cur += timedelta(days=1)
-                    category.daily_schedule = json.dumps(daily_dict)
+                    category.start_date = sched_vals["start_date"]
+                    category.end_date = sched_vals["end_date"]
+                    category.start_time = sched_vals["start_time"]
+                    category.end_time = sched_vals["end_time"]
+                    category.start_date_time = sched_vals["start_date_time"]
+                    if request.form.get("num_courts"):
+                        category.num_courts = sched_vals["num_courts"]
+
+                    if category.start_date and category.end_date:
+                        import json
+                        from datetime import timedelta
+
+                        daily_dict = {}
+                        cur = category.start_date
+                        while cur <= category.end_date:
+                            d_str = cur.strftime("%Y-%m-%d")
+                            d_start = (
+                                request.form.get(f"daily_start_{d_str}")
+                                or category.start_time
+                                or ""
+                            ).strip()
+                            d_end = (
+                                request.form.get(f"daily_end_{d_str}")
+                                or category.end_time
+                                or ""
+                            ).strip()
+                            if d_start or d_end:
+                                daily_dict[d_str] = {
+                                    "start": d_start or (tournament.court_operating_start or "09:00"),
+                                    "end": d_end or (tournament.court_operating_end or "19:00"),
+                                }
+                            cur += timedelta(days=1)
+                        category.daily_schedule = json.dumps(daily_dict) if daily_dict else None
+                    else:
+                        category.daily_schedule = None
+
+                    if not category.start_date or not category.start_time:
+                        clear_pending_category_schedule(category.id)
 
                 if any(
                     k in request.form

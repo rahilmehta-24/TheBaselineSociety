@@ -88,16 +88,20 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
     """
     tournament = Tournament.query.filter_by(url_slug=tournament_slug).first_or_404()
 
+    categories = {c.id: c for c in Category.query.filter_by(tournament_id=tournament.id).all()}
+    configured_cat_ids = {
+        cid for cid, c in categories.items() if getattr(c, "start_date", None) and getattr(c, "start_time", None)
+    }
+
     unscheduled_count = (
         Match.query.filter_by(tournament_id=tournament.id, parent_match_id=None)
         .filter(
+            Match.category_id.in_(configured_cat_ids) if configured_cat_ids else db.false(),
             Match.status.notin_(DONE_STATUSES),
             db.or_(Match.scheduled_time.is_(None), Match.court_name.is_(None)),
         )
         .count()
     )
-
-    categories = {c.id: c for c in Category.query.filter_by(tournament_id=tournament.id).all()}
     groups = {
         g.id: g
         for g in Group.query.join(Category).filter(Category.tournament_id == tournament.id).all()
@@ -128,6 +132,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         )
         .filter(
             Match.tournament_id == tournament.id,
+            Match.category_id.in_(configured_cat_ids) if configured_cat_ids else db.false(),
             Match.parent_match_id.is_(None),
             Match.scheduled_time.isnot(None),
             Match.court_name.isnot(None),
@@ -203,6 +208,7 @@ def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> 
         )
         .filter_by(tournament_id=tournament.id)
         .filter(
+            Match.category_id.in_(configured_cat_ids) if configured_cat_ids else db.false(),
             Match.parent_match_id.is_(None),
             Match.scheduled_time.isnot(None),
             Match.court_name.isnot(None),

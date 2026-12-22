@@ -100,9 +100,7 @@ def auto_schedule_tournament(
         if tournament.court_buffer_minutes is not None
         else 6
     )
-    player_rest_buffer = timedelta(
-        minutes=tournament.min_rest_minutes if tournament.min_rest_minutes is not None else 15
-    )
+    player_rest_buffer = timedelta(0)
     league_ko_gap = timedelta(
         minutes=getattr(tournament, "league_ko_gap_minutes", None)
         if getattr(tournament, "league_ko_gap_minutes", None) is not None
@@ -126,7 +124,7 @@ def auto_schedule_tournament(
     evening_start_time = parse_time_str(
         getattr(tournament, "evening_session_start", "16:00"), default=time(16, 0)
     ) or time(16, 0)
-    default_max_daily = tournament.max_matches_per_player_day
+    default_max_daily = None
 
     # 3. Validate Category Hard Windows & Championship Final-Day Feasibility
     cat_map: dict[int, Category] = {c.id: c for c in categories}
@@ -184,6 +182,10 @@ def auto_schedule_tournament(
     )
 
     # Exclude DONE_STATUSES, in_progress, manual_lock, and completed/bye rows with NULL scheduled_time
+    configured_cat_ids = {
+        c.id for c in categories if getattr(c, "start_date", None) and getattr(c, "start_time", None)
+    }
+    skipped_unconfigured_cats: set[str] = set()
     unscheduled_details: list[dict[str, Any]] = []
     unscheduled_mappings: list[dict[str, Any]] = []
     matches_to_schedule = []
@@ -193,6 +195,11 @@ def auto_schedule_tournament(
             or getattr(m, "manual_lock", False)
             or _is_bye_match(m)
         ):
+            continue
+        if m.category_id and m.category_id not in configured_cat_ids:
+            cat_obj = cat_map.get(m.category_id)
+            if cat_obj:
+                skipped_unconfigured_cats.add(cat_obj.name)
             continue
         if (
             skip_tbd
@@ -205,6 +212,11 @@ def auto_schedule_tournament(
             unscheduled_mappings.append({"id": m.id, "unscheduled_reason": reason_tbd})
             continue
         matches_to_schedule.append(m)
+    if skipped_unconfigured_cats:
+        opt_warnings.append(
+            "Skipped categories without Start Date & Start Time: "
+            + ", ".join(sorted(skipped_unconfigured_cats))
+        )
     frozen_matches = [
         m
         for m in all_top_matches
@@ -631,8 +643,11 @@ def auto_schedule_tournament(
             match.bracket_type or "main",
             match.round - 1,
         )
+        is_single_day_cat = bool(
+            cat and cat.start_date and (cat.end_date or cat.start_date) == cat.start_date
+        )
         if match.round > 1 and prev_rk in round_ready_at:
-            gap = sf_final_rest if m_stage == "final" else player_rest_buffer
+            gap = timedelta(0) if is_single_day_cat else (sf_final_rest if m_stage == "final" else player_rest_buffer)
             earliest_time = max(earliest_time, round_ready_at[prev_rk] + gap)
 
         if m_stage == "final":
@@ -932,10 +947,8 @@ def auto_schedule_tournament(
                     )
             continue
 
-        # Standard Single / Doubles Placement
-        cat_max_daily = (
-            getattr(cat, "max_matches_per_player_day", None) if cat else None
-        ) or default_max_daily
+        # Standard Single / Doubles Placement (max_matches_per_player_day restriction removed)
+        cat_max_daily = None
         assigned = False
         target_session = (
             get_target_session(match.round, max_r, len(c_days))

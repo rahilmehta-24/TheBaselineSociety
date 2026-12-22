@@ -2731,3 +2731,63 @@ def delete_tournament(slug):
         flash(f"Failed to delete tournament: {str(e)}", "error")
 
     return redirect(url_for("main.index"))
+
+
+@tournament_bp.route("/tournaments/<slug>/category-timings", methods=["POST"])
+@login_required
+def save_category_timings(slug):
+    """Bulk update Start Date, End Date, Start Time, End Time, and Number of Courts per category."""
+    import json
+    from datetime import timedelta
+
+    from app.web.controllers.category.helpers import (
+        clear_pending_category_schedule,
+        parse_and_validate_category_schedule,
+    )
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+
+    updates = []
+    for cat in tournament.categories:
+        vals, err = parse_and_validate_category_schedule(
+            tournament,
+            request.form.get(f"start_date_{cat.id}"),
+            request.form.get(f"end_date_{cat.id}"),
+            request.form.get(f"start_time_{cat.id}"),
+            request.form.get(f"end_time_{cat.id}"),
+            request.form.get(f"num_courts_{cat.id}"),
+        )
+        if err:
+            flash(f"{cat.name}: {err}", "error")
+            return redirect(url_for("tournament.manage_tournament", slug=slug) + "#schedule")
+        updates.append((cat, vals))
+
+    for cat, vals in updates:
+        cat.start_date = vals["start_date"]
+        cat.end_date = vals["end_date"]
+        cat.start_time = vals["start_time"]
+        cat.end_time = vals["end_time"]
+        cat.start_date_time = vals["start_date_time"]
+        cat.num_courts = vals["num_courts"]
+
+        if cat.start_date and cat.end_date and (cat.start_time or cat.end_time):
+            daily_dict = {}
+            cur = cat.start_date
+            while cur <= cat.end_date:
+                d_str = cur.strftime("%Y-%m-%d")
+                daily_dict[d_str] = {
+                    "start": cat.start_time or (tournament.court_operating_start or "09:00"),
+                    "end": cat.end_time or (tournament.court_operating_end or "19:00"),
+                }
+                cur += timedelta(days=1)
+            cat.daily_schedule = json.dumps(daily_dict)
+        else:
+            cat.daily_schedule = None
+
+        if not cat.start_date or not cat.start_time:
+            clear_pending_category_schedule(cat.id)
+
+    db.session.commit()
+    flash("Category Schedule & Courts saved!", "success")
+    return redirect(url_for("tournament.manage_tournament", slug=slug) + "#schedule")

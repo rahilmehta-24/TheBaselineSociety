@@ -500,11 +500,7 @@ def schedule_match(match_id):
                 if tournament.court_buffer_minutes is not None
                 else 6
             )
-            rest_buf = timedelta(
-                minutes=tournament.min_rest_minutes
-                if tournament.min_rest_minutes is not None
-                else 15
-            )
+            rest_buf = timedelta(0)
             my_keys = get_participant_player_keys(match.participant1).union(
                 get_participant_player_keys(match.participant2)
             )

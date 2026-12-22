@@ -1,8 +1,10 @@
 """Shared category lifecycle, group sync, and knockout advancement helpers."""
 
+from datetime import datetime, time
 from flask import request
 
 from app.services.utils.time_utils import now_utc
+from app.services.utils.validation import parse_date_safe
 
 from app.domain.models import (
     Group,
@@ -577,3 +579,92 @@ def get_safe_return_url(fallback_url: str) -> str:
     if target.startswith("/") and not target.startswith("//"):
         return target
     return fallback_url
+
+
+def parse_and_validate_category_schedule(
+    tournament,
+    start_date_raw,
+    end_date_raw,
+    start_time_raw,
+    end_time_raw,
+    num_courts_raw=None,
+):
+    """Validate and normalize category schedule fields within tournament timeframe.
+
+    Returns (dict_or_none, error_message_or_none).
+    """
+    s_raw = (start_date_raw or "").strip()
+    e_raw = (end_date_raw or "").strip()
+    st_raw = (start_time_raw or "").strip()
+    et_raw = (end_time_raw or "").strip()
+
+    start_date = parse_date_safe(s_raw) if s_raw else None
+    end_date = parse_date_safe(e_raw) if e_raw else None
+
+    if s_raw and not start_date:
+        return None, "Invalid Start Date format."
+    if e_raw and not end_date:
+        return None, "Invalid End Date format."
+    if end_date and not start_date:
+        return None, "Start Date is required when End Date is set."
+    if start_date and not end_date:
+        end_date = start_date
+    if start_date and end_date and end_date < start_date:
+        return None, "End Date cannot be before Start Date."
+
+    if start_date and tournament.start_date and start_date < tournament.start_date:
+        return None, (
+            f"Category Start Date ({start_date}) cannot be before tournament start date "
+            f"({tournament.start_date})."
+        )
+    if end_date and tournament.end_date and end_date > tournament.end_date:
+        return None, (
+            f"Category End Date ({end_date}) cannot exceed tournament end date "
+            f"({tournament.end_date})."
+        )
+
+    start_time = st_raw or None
+    end_time = et_raw or None
+    if start_time and end_time and end_time <= start_time:
+        return None, "End Time must be after Start Time."
+
+    start_date_time = None
+    if start_date:
+        try:
+            st_parts = [int(p) for p in (start_time or "09:00").split(":")]
+            start_date_time = datetime.combine(start_date, time(st_parts[0], st_parts[1]))
+        except Exception:
+            start_date_time = datetime.combine(start_date, time(9, 0))
+
+    max_t_courts = max(1, int(getattr(tournament, "num_courts", None) or 50))
+    if num_courts_raw not in (None, ""):
+        try:
+            nc = int(num_courts_raw)
+        except (TypeError, ValueError):
+            return None, "Number of Courts must be a valid integer."
+        num_courts = max(1, min(nc, max_t_courts))
+    else:
+        num_courts = max(1, int(getattr(tournament, "num_courts", None) or 1))
+
+    return {
+        "start_date": start_date,
+        "end_date": end_date,
+        "start_time": start_time,
+        "end_time": end_time,
+        "start_date_time": start_date_time,
+        "num_courts": num_courts,
+    }, None
+
+
+def clear_pending_category_schedule(category_id: int) -> int:
+    """Clear scheduled_date/scheduled_time/court_name on pending matches when category timings are cleared."""
+    pending = Match.query.filter_by(category_id=category_id, status="pending").all()
+    cleared = 0
+    for m in pending:
+        if m.scheduled_date is not None or m.scheduled_time is not None or m.court_name is not None:
+            m.scheduled_date = None
+            m.scheduled_time = None
+            m.scheduled_end_time = None
+            m.court_name = None
+            cleared += 1
+    return cleared

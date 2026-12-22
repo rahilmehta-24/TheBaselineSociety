@@ -593,96 +593,26 @@
                     </div>
                     {% endif %}
 
-                    <!-- SECTION 3: SCHEDULE & COURT TIMINGS -->
-                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1.1rem 1.25rem; display: flex; flex-direction: column; gap: 0.85rem;">
-                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
-                            <span style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.45rem;">
+                    <!-- SECTION 3: SCHEDULE & COURTS SUMMARY BUTTON -->
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                        <div>
+                            <div style="font-size: 0.92rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.45rem;">
                                 <span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-primary); color: #FDFBF6; font-size: 0.75rem; font-weight: 800;">3</span>
-                                <span>Schedule &amp; Court Timings</span>
-                            </span>
-                            <span style="font-size: 0.75rem; color: var(--text-muted); background: var(--bg-card); padding: 0.15rem 0.55rem; border-radius: 9999px; border: 1px solid var(--border-color);">
-                                Order of Play Scheduling
-                            </span>
-                        </div>
-
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 0.75rem;">
-                            <div>
-                                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Start Date</label>
-                                <input type="date" id="manage_cat_start_date" name="start_date" class="form-input"
-                                       value="{{ category.start_date.strftime('%Y-%m-%d') if category.start_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '') }}"
-                                       onchange="onManageCatDateChange()" style="width: 100%;">
+                                <span>Schedule &amp; Courts</span>
                             </div>
-                            <div>
-                                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">End Date</label>
-                                <input type="date" id="manage_cat_end_date" name="end_date" class="form-input"
-                                       value="{{ category.end_date.strftime('%Y-%m-%d') if category.end_date else (tournament.end_date.strftime('%Y-%m-%d') if tournament.end_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '')) }}"
-                                       onchange="onManageCatDateChange()" style="width: 100%;">
-                            </div>
-                            <div>
-                                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily Start Time</label>
-                                <input type="time" id="manage_cat_start_time" name="start_time" class="form-input"
-                                       value="{{ category.start_time or tournament.court_operating_start or '09:00' }}"
-                                       onchange="applyManageCatDefaultTimes()" style="width: 100%;">
-                            </div>
-                            <div>
-                                <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily End Time</label>
-                                <input type="time" id="manage_cat_end_time" name="end_time" class="form-input"
-                                       value="{{ category.end_time or tournament.court_operating_end or '19:00' }}"
-                                       onchange="applyManageCatDefaultTimes()" style="width: 100%;">
+                            <div style="margin-top: 0.3rem; font-size: 0.8rem; color: var(--text-secondary);">
+                                {% if category.start_date and category.start_time %}
+                                    <strong>{{ category.start_date.strftime('%d %b %Y') }}</strong>{% if category.end_date and category.end_date != category.start_date %} – <strong>{{ category.end_date.strftime('%d %b %Y') }}</strong>{% endif %}
+                                    &bull; {{ category.start_time }}{% if category.end_time %} – {{ category.end_time }}{% endif %}
+                                    &bull; {{ category.num_courts or tournament.num_courts or 1 }} Court(s)
+                                {% else %}
+                                    <span style="color: var(--text-muted);">Not configured — hidden from Order of Play until Start Date &amp; Start Time are set.</span>
+                                {% endif %}
                             </div>
                         </div>
-
-                        <div id="manageSpannedDatesContainer" style="border-top: 1px solid var(--border-color); padding-top: 0.65rem;">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.4rem;">
-                                <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">Daily Operating Times per Date:</span>
-                                <button type="button" class="btn btn-secondary btn-small" onclick="applyManageCatDefaultTimes()" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-zap"></use></svg>
-                                    <span>Sync Defaults to All Days</span>
-                                </button>
-                            </div>
-                            <div id="manageSpannedDatesList" style="display: flex; flex-direction: column; gap: 0.4rem;">
-                                <!-- Injected by JavaScript -->
-                            </div>
-                        </div>
-
-                        {% if category.format in ['single_elimination', 'doubles_elimination', 'group_stage', 'team_doubles_championship'] or (category.format in ['round_robin', 'doubles_round_robin'] and category.qualifiers_per_group and category.qualifiers_per_group > 0) %}
-                        <details {% if knockout_half_windows and (knockout_half_windows.top_start or knockout_half_windows.bottom_start) %}open{% endif %} style="border-top: 1px dashed var(--border-color); padding-top: 0.65rem;">
-                            <summary style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary); cursor: pointer;">
-                                Round 1 Knockout Half Timings (Optional)
-                            </summary>
-                            <p style="font-size: 0.75rem; color: var(--text-muted); margin: 0.35rem 0 0.6rem 0;">
-                                Set separate Round 1 start/end windows for the Top Half and Bottom Half of the knockout draw.
-                            </p>
-                            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
-                                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
-                                    <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Top Half (Round 1)</div>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                        <div>
-                                            <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
-                                            <input type="time" name="knockout_top_half_start" value="{{ knockout_half_windows.top_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
-                                        </div>
-                                        <div>
-                                            <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
-                                            <input type="time" name="knockout_top_half_end" value="{{ knockout_half_windows.top_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
-                                        </div>
-                                    </div>
-                                </div>
-                                <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
-                                    <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Bottom Half (Round 1)</div>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
-                                        <div>
-                                            <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
-                                            <input type="time" name="knockout_bottom_half_start" value="{{ knockout_half_windows.bottom_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
-                                        </div>
-                                        <div>
-                                            <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
-                                            <input type="time" name="knockout_bottom_half_end" value="{{ knockout_half_windows.bottom_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </details>
-                        {% endif %}
+                        <button type="button" class="btn btn-secondary" onclick="openCatScheduleModal()" style="font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
+                            <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Setup Schedule &amp; Courts
+                        </button>
                     </div>
                 </div>
 
@@ -1182,7 +1112,145 @@
     </div>
 </div>
 
+<!-- Category Schedule & Courts Modal -->
+<div id="catScheduleModal" class="modal-backdrop" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 61, 46, 0.55); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(4px);">
+    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.4rem; width: 95%; max-width: 660px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.85rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.6rem;">
+            <div>
+                <h3 style="margin: 0; font-size: 1.1rem; font-weight: 700; color: var(--text-primary);">Setup Schedule &amp; Courts</h3>
+                {% if tournament.start_date and tournament.end_date %}
+                <p style="margin: 0.15rem 0 0; font-size: 0.78rem; color: var(--text-secondary);">
+                    Tournament Window: <strong>{{ tournament.start_date.strftime('%d %b %Y') }}</strong> – <strong>{{ tournament.end_date.strftime('%d %b %Y') }}</strong>
+                </p>
+                {% else %}
+                <p style="margin: 0.15rem 0 0; font-size: 0.78rem; color: #b45309;">
+                    Set tournament Start &amp; End dates in Tournament Manage first to lock the date range.
+                </p>
+                {% endif %}
+            </div>
+            <button type="button" onclick="closeCatScheduleModal()" style="background: none; border: none; font-size: 1.25rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+        </div>
+
+        <form method="POST" style="display: flex; flex-direction: column; gap: 0.9rem;">
+            <input type="hidden" name="action" value="update_category_schedule">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem;">
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Start Date</label>
+                    <input type="date" id="manage_cat_start_date" name="start_date" class="form-input"
+                           value="{{ category.start_date.strftime('%Y-%m-%d') if category.start_date else '' }}"
+                           {% if tournament.start_date %}min="{{ tournament.start_date.strftime('%Y-%m-%d') }}"{% endif %}
+                           {% if tournament.end_date %}max="{{ tournament.end_date.strftime('%Y-%m-%d') }}"{% endif %}
+                           onchange="onManageCatDateChange()" style="width: 100%;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">End Date</label>
+                    <input type="date" id="manage_cat_end_date" name="end_date" class="form-input"
+                           value="{{ category.end_date.strftime('%Y-%m-%d') if category.end_date else '' }}"
+                           {% if tournament.start_date %}min="{{ tournament.start_date.strftime('%Y-%m-%d') }}"{% endif %}
+                           {% if tournament.end_date %}max="{{ tournament.end_date.strftime('%Y-%m-%d') }}"{% endif %}
+                           onchange="onManageCatDateChange()" style="width: 100%;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily Start Time</label>
+                    <input type="time" id="manage_cat_start_time" name="start_time" class="form-input"
+                           value="{{ category.start_time or '' }}"
+                           onchange="applyManageCatDefaultTimes()" style="width: 100%;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Daily End Time</label>
+                    <input type="time" id="manage_cat_end_time" name="end_time" class="form-input"
+                           value="{{ category.end_time or '' }}"
+                           onchange="applyManageCatDefaultTimes()" style="width: 100%;">
+                </div>
+                <div>
+                    <label style="display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.25rem;">Number of Courts</label>
+                    <input type="number" id="manage_cat_num_courts" name="num_courts" class="form-input"
+                           min="1" max="{{ tournament.num_courts or 50 }}"
+                           value="{{ category.num_courts or tournament.num_courts or 1 }}" style="width: 100%;">
+                </div>
+            </div>
+
+            <div id="manageSpannedDatesContainer" style="border-top: 1px solid var(--border-color); padding-top: 0.65rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; gap: 0.4rem;">
+                    <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-secondary);">Daily Operating Times per Date:</span>
+                    <button type="button" class="btn btn-secondary btn-small" onclick="applyManageCatDefaultTimes()" style="font-size: 0.72rem; padding: 0.15rem 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem;">
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-zap"></use></svg>
+                        <span>Sync Defaults to All Days</span>
+                    </button>
+                </div>
+                <div id="manageSpannedDatesList" style="display: flex; flex-direction: column; gap: 0.4rem;">
+                    <!-- Injected by JavaScript -->
+                </div>
+            </div>
+
+            {% if category.format in ['single_elimination', 'doubles_elimination', 'group_stage', 'team_doubles_championship'] or (category.format in ['round_robin', 'doubles_round_robin'] and category.qualifiers_per_group and category.qualifiers_per_group > 0) %}
+            <details {% if knockout_half_windows and (knockout_half_windows.top_start or knockout_half_windows.bottom_start) %}open{% endif %} style="border-top: 1px dashed var(--border-color); padding-top: 0.65rem;">
+                <summary style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary); cursor: pointer;">
+                    Round 1 Knockout Half Timings (Optional)
+                </summary>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem; margin-top: 0.5rem;">
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
+                        <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Top Half (Round 1)</div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
+                                <input type="time" name="knockout_top_half_start" value="{{ knockout_half_windows.top_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
+                                <input type="time" name="knockout_top_half_end" value="{{ knockout_half_windows.top_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                            </div>
+                        </div>
+                    </div>
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem;">
+                        <div style="font-size: 0.78rem; font-weight: 700; color: var(--accent-primary); margin-bottom: 0.4rem;">Bottom Half (Round 1)</div>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                            <div>
+                                <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">Start Time</label>
+                                <input type="time" name="knockout_bottom_half_start" value="{{ knockout_half_windows.bottom_start if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.2rem;">End Time</label>
+                                <input type="time" name="knockout_bottom_half_end" value="{{ knockout_half_windows.bottom_end if knockout_half_windows else '' }}" class="form-input" style="width: 100%;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </details>
+            {% endif %}
+
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; border-top: 1px solid var(--border-color); padding-top: 0.75rem; flex-wrap: wrap;">
+                <button type="button" class="btn btn-secondary btn-small" onclick="clearCatScheduleModal()" style="font-size: 0.8rem;">
+                    Clear Dates &amp; Times
+                </button>
+                <div style="display: flex; gap: 0.5rem;">
+                    <button type="button" class="btn btn-secondary" onclick="closeCatScheduleModal()">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save Schedule &amp; Courts</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
 <script>
+    function openCatScheduleModal() {
+        const modal = document.getElementById('catScheduleModal');
+        if (modal) {
+            modal.style.display = 'flex';
+            onManageCatDateChange();
+        }
+    }
+    function closeCatScheduleModal() {
+        const modal = document.getElementById('catScheduleModal');
+        if (modal) modal.style.display = 'none';
+    }
+    function clearCatScheduleModal() {
+        ['manage_cat_start_date', 'manage_cat_end_date', 'manage_cat_start_time', 'manage_cat_end_time'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        onManageCatDateChange();
+    }
     function openRenameModal(categoryId, currentName) {
         const modal = document.getElementById('renameCategoryModal');
         const form = document.getElementById('renameCategoryForm');

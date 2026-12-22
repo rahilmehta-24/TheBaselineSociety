@@ -351,14 +351,6 @@
                                 <input type="text" name="court_names" placeholder="Court 1, Court 2, Centre Court" class="form-input" value="{{ tournament.court_names or '' }}" style="width: 100%; padding: 0.45rem;">
                             </div>
                             <div>
-                                <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block;">Min Rest (Mins)</label>
-                                <input type="number" name="min_rest_minutes" min="0" max="300" class="form-input" value="{{ tournament.min_rest_minutes if tournament.min_rest_minutes is not none else '' }}" placeholder="e.g. 0, 15, 30" style="width: 100%; padding: 0.45rem;">
-                            </div>
-                            <div>
-                                <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block;">Max Matches / Day</label>
-                                <input type="number" name="max_matches_per_player_day" min="1" max="20" class="form-input" value="{{ tournament.max_matches_per_player_day if tournament.max_matches_per_player_day is not none else '' }}" placeholder="Unlimited" style="width: 100%; padding: 0.45rem;">
-                            </div>
-                            <div>
                                 <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block;">Play / Scheduling Mode</label>
                                 {% set current_oop_mode = tournament.order_of_play_mode or 'manual' %}
                                 <select name="order_of_play_mode" class="form-select" style="width: 100%; padding: 0.45rem;">
@@ -375,6 +367,118 @@
                             </button>
                         </div>
                     </form>
+                </div>
+
+                <!-- Category Schedule & Courts Table -->
+                <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; margin-top: 1.25rem;">
+                    <div style="margin-bottom: 1rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                        <div>
+                            <h3 style="margin: 0; font-size: 1.1rem; color: var(--text-primary); font-weight: 700; display: flex; align-items: center; gap: 0.4rem;">
+                                <svg class="icon icon-sm" style="color: var(--court-green);"><use href="#icon-layers"></use></svg> Category Schedule &amp; Courts
+                            </h3>
+                            <p style="margin: 0.2rem 0 0; color: var(--text-secondary); font-size: 0.82rem;">
+                                Set Start Date, End Date, Start Time, End Time, and Number of Courts per category. Categories without a Start Date &amp; Start Time are hidden from Order of Play.
+                            </p>
+                        </div>
+                        {% if tournament.start_date and tournament.end_date %}
+                        <span style="font-size: 0.78rem; font-weight: 600; color: var(--accent-primary); background: rgba(15, 61, 46, 0.08); padding: 0.25rem 0.65rem; border-radius: 9999px;">
+                            Window: {{ tournament.start_date.strftime('%d %b %Y') }} – {{ tournament.end_date.strftime('%d %b %Y') }}
+                        </span>
+                        {% endif %}
+                    </div>
+
+                    {% if not tournament.start_date or not tournament.end_date %}
+                    <div style="padding: 0.75rem 1rem; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: var(--radius-md); color: #92400e; font-size: 0.82rem; margin-bottom: 1rem;">
+                        Please save the Tournament Start Date and End Date above first so category timings can be constrained within the tournament timeframe.
+                    </div>
+                    {% endif %}
+
+                    {% if tournament.categories %}
+                    <form method="POST" action="{{ url_for('tournament.save_category_timings', slug=tournament.url_slug) }}">
+                        <div style="overflow-x: auto;">
+                            <table style="width: 100%; border-collapse: collapse; font-size: 0.83rem;">
+                                <thead>
+                                    <tr style="border-bottom: 2px solid var(--border-color); text-align: left; color: var(--text-secondary); font-size: 0.76rem; text-transform: uppercase;">
+                                        <th style="padding: 0.55rem 0.5rem;">Category</th>
+                                        <th style="padding: 0.55rem 0.4rem;">Start Date</th>
+                                        <th style="padding: 0.55rem 0.4rem;">End Date</th>
+                                        <th style="padding: 0.55rem 0.4rem;">Start Time</th>
+                                        <th style="padding: 0.55rem 0.4rem;">End Time</th>
+                                        <th style="padding: 0.55rem 0.4rem; width: 90px;">Courts</th>
+                                        <th style="padding: 0.55rem 0.4rem; text-align: right;">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for cat in tournament.categories %}
+                                    {% set out_of_range = (cat.start_date and tournament.start_date and cat.start_date < tournament.start_date) or (cat.end_date and tournament.end_date and cat.end_date > tournament.end_date) %}
+                                    <tr style="border-bottom: 1px solid var(--border-subtle);" id="catTimingRow-{{ cat.id }}">
+                                        <td style="padding: 0.55rem 0.5rem; font-weight: 600; color: var(--text-primary); min-width: 180px;">
+                                            {{ cat.name }}
+                                            {% if out_of_range %}
+                                            <span style="display: inline-block; margin-left: 0.35rem; font-size: 0.68rem; font-weight: 700; color: #b91c1c; background: rgba(239, 68, 68, 0.12); padding: 1px 6px; border-radius: 4px;">Out of Range</span>
+                                            {% elif not cat.start_date or not cat.start_time %}
+                                            <span style="display: inline-block; margin-left: 0.35rem; font-size: 0.68rem; font-weight: 600; color: var(--text-muted); background: var(--bg-secondary); padding: 1px 6px; border-radius: 4px;">Hidden in OOP</span>
+                                            {% endif %}
+                                        </td>
+                                        <td style="padding: 0.45rem 0.4rem;">
+                                            <input type="date" name="start_date_{{ cat.id }}" id="bulk_sd_{{ cat.id }}" class="form-input"
+                                                   value="{{ cat.start_date.strftime('%Y-%m-%d') if cat.start_date else '' }}"
+                                                   {% if tournament.start_date %}min="{{ tournament.start_date.strftime('%Y-%m-%d') }}"{% endif %}
+                                                   {% if tournament.end_date %}max="{{ tournament.end_date.strftime('%Y-%m-%d') }}"{% endif %}
+                                                   style="padding: 0.3rem 0.4rem; font-size: 0.8rem;">
+                                        </td>
+                                        <td style="padding: 0.45rem 0.4rem;">
+                                            <input type="date" name="end_date_{{ cat.id }}" id="bulk_ed_{{ cat.id }}" class="form-input"
+                                                   value="{{ cat.end_date.strftime('%Y-%m-%d') if cat.end_date else '' }}"
+                                                   {% if tournament.start_date %}min="{{ tournament.start_date.strftime('%Y-%m-%d') }}"{% endif %}
+                                                   {% if tournament.end_date %}max="{{ tournament.end_date.strftime('%Y-%m-%d') }}"{% endif %}
+                                                   style="padding: 0.3rem 0.4rem; font-size: 0.8rem;">
+                                        </td>
+                                        <td style="padding: 0.45rem 0.4rem;">
+                                            <input type="time" name="start_time_{{ cat.id }}" id="bulk_st_{{ cat.id }}" class="form-input"
+                                                   value="{{ cat.start_time or '' }}"
+                                                   style="padding: 0.3rem 0.4rem; font-size: 0.8rem;">
+                                        </td>
+                                        <td style="padding: 0.45rem 0.4rem;">
+                                            <input type="time" name="end_time_{{ cat.id }}" id="bulk_et_{{ cat.id }}" class="form-input"
+                                                   value="{{ cat.end_time or '' }}"
+                                                   style="padding: 0.3rem 0.4rem; font-size: 0.8rem;">
+                                        </td>
+                                        <td style="padding: 0.45rem 0.4rem;">
+                                            <input type="number" name="num_courts_{{ cat.id }}" id="bulk_nc_{{ cat.id }}" class="form-input"
+                                                   min="1" max="{{ tournament.num_courts or 50 }}"
+                                                   value="{{ cat.num_courts or tournament.num_courts or 1 }}"
+                                                   style="padding: 0.3rem 0.4rem; font-size: 0.8rem; width: 75px;">
+                                        </td>
+                                        <td style="padding: 0.45rem 0.4rem; text-align: right;">
+                                            <button type="button" class="btn btn-secondary btn-small"
+                                                    onclick="clearBulkCatRow({{ cat.id }})"
+                                                    style="font-size: 0.72rem; padding: 0.2rem 0.5rem;">
+                                                Clear
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                        <div style="display: flex; justify-content: flex-end; margin-top: 1rem;">
+                            <button type="submit" class="btn btn-primary" style="padding: 0.5rem 1.25rem; font-weight: 600; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
+                                <svg class="icon icon-xs"><use href="#icon-check"></use></svg> Save Category Schedule &amp; Courts
+                            </button>
+                        </div>
+                    </form>
+                    <script>
+                        function clearBulkCatRow(catId) {
+                            ['bulk_sd_', 'bulk_ed_', 'bulk_st_', 'bulk_et_'].forEach(p => {
+                                const el = document.getElementById(p + catId);
+                                if (el) el.value = '';
+                            });
+                        }
+                    </script>
+                    {% else %}
+                    <p style="margin: 0; color: var(--text-muted); font-size: 0.85rem;">No categories created yet.</p>
+                    {% endif %}
                 </div>
             </div>
 

@@ -429,6 +429,8 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         t = Tournament(
             name="Schedule Sync Open",
             url_slug="sched-sync-open",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 3),
             num_courts=2,
             court_names="Court 1, Court 2",
             court_operating_start="08:00",
@@ -447,6 +449,10 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             has_group_stage=True,
             num_groups=1,
             status="in_progress",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 3),
+            start_time="08:00",
+            end_time="18:00",
         )
         db.session.add(cat)
         db.session.flush()
@@ -647,6 +653,10 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             semifinal_target=21,
             final_target=25,
             status="in_progress",
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 3),
+            start_time="08:00",
+            end_time="18:00",
         )
         db.session.add(cat)
         db.session.flush()

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import date, time
 from typing import Any
@@ -78,6 +79,27 @@ def resolve_knockout_half_key(match: Match, max_round: int | None = None) -> str
     return "knockout_bottom_half"
 
 
+def _normalize_court_base(name: str) -> str:
+    """Strip parenthetical suffixes like '(Centre Court)' and normalize whitespace/case."""
+    return re.sub(r"\s*\([^)]*\)\s*", " ", str(name or "")).strip().lower()
+
+
+def _match_tournament_court(cat_court: str, tournament_courts: list[str]) -> str | None:
+    """Match a category court name to its canonical tournament court name."""
+    if cat_court in tournament_courts:
+        return cat_court
+    cat_lower = cat_court.strip().lower()
+    for tc in tournament_courts:
+        if tc.strip().lower() == cat_lower:
+            return tc
+    cat_base = _normalize_court_base(cat_court)
+    if cat_base:
+        for tc in tournament_courts:
+            if _normalize_court_base(tc) == cat_base:
+                return tc
+    return None
+
+
 def get_match_scheduling_window(
     match: Match,
     category: Category | None,
@@ -106,8 +128,14 @@ def get_match_scheduling_window(
     # Allowed & preferred courts
     allowed = list(courts)
     if category and category.court_names:
-        cat_c = get_court_names_list(category.court_names, category.num_courts or len(courts))
-        valid_cat_c = [c for c in cat_c if c in courts]
+        # Parse all explicit court names on the category without truncating to category.num_courts,
+        # and map renamed courts (e.g. 'Court 4' -> 'Court 4(Centre Court)') to tournament courts.
+        cat_c = get_court_names_list(category.court_names, max(category.num_courts or 1, len(courts)))
+        valid_cat_c: list[str] = []
+        for c in cat_c:
+            matched = _match_tournament_court(c, courts)
+            if matched and matched not in valid_cat_c:
+                valid_cat_c.append(matched)
         if valid_cat_c:
             allowed = valid_cat_c
 

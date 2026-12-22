@@ -156,7 +156,7 @@ class ManageBracketVisibilityAndTimingsTestCase(unittest.TestCase):
         html = resp.get_data(as_text=True)
         self.assertIn("Division Identity &amp; Entry", html)
         self.assertIn("Competition &amp; Scoring Format", html)
-        self.assertIn("Schedule &amp; Court Timings", html)
+        self.assertIn("Setup Schedule &amp; Courts", html)
         self.assertIn("Group Stage &amp; Advancement Rules", html)
         self.assertNotIn("applyScoringPreset(", html)
         self.assertEqual(html.count('id="has_knockout_stage"'), 1)

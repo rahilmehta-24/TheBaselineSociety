@@ -184,45 +184,50 @@
                 </span>
             </div>
             <p style="margin: 0 0 1rem; color: var(--text-secondary); font-size: 0.83rem; line-height: 1.4;">
-                Specify the start and end dates for this category, along with the start and end times for all dates it spans.
+                Optional: leave blank to skip scheduling for now (categories without a Start Date &amp; Start Time are hidden from Order of Play until configured in Manage).
+                {% if tournament.start_date and tournament.end_date %}
+                Allowed range: <strong>{{ tournament.start_date.strftime('%d %b %Y') }}</strong> – <strong>{{ tournament.end_date.strftime('%d %b %Y') }}</strong>.
+                {% endif %}
             </p>
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 1rem; margin-bottom: 1rem;">
                 <div>
                     <label for="category_start_date" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
-                        Category Start Date *
+                        Category Start Date
                     </label>
-                    <input type="date" id="category_start_date" name="start_date" class="form-input" required
-                           value="{{ tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '' }}"
-                           min="{{ tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '' }}"
+                    <input type="date" id="category_start_date" name="start_date" class="form-input"
+                           value=""
+                           {% if tournament.start_date %}min="{{ tournament.start_date.strftime('%Y-%m-%d') }}"{% endif %}
+                           {% if tournament.end_date %}max="{{ tournament.end_date.strftime('%Y-%m-%d') }}"{% endif %}
                            onchange="onCategoryDateChange()">
                 </div>
 
                 <div>
                     <label for="category_end_date" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
-                        Category End Date *
+                        Category End Date
                     </label>
-                    <input type="date" id="category_end_date" name="end_date" class="form-input" required
-                           value="{{ tournament.end_date.strftime('%Y-%m-%d') if tournament.end_date else (tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '') }}"
-                           min="{{ tournament.start_date.strftime('%Y-%m-%d') if tournament.start_date else '' }}"
+                    <input type="date" id="category_end_date" name="end_date" class="form-input"
+                           value=""
+                           {% if tournament.start_date %}min="{{ tournament.start_date.strftime('%Y-%m-%d') }}"{% endif %}
+                           {% if tournament.end_date %}max="{{ tournament.end_date.strftime('%Y-%m-%d') }}"{% endif %}
                            onchange="onCategoryDateChange()">
                 </div>
 
                 <div>
                     <label for="category_start_time" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
-                        Default Daily Start Time *
+                        Daily Start Time
                     </label>
-                    <input type="time" id="category_start_time" name="start_time" class="form-input" required
-                           value="{{ tournament.court_operating_start or '09:00' }}"
+                    <input type="time" id="category_start_time" name="start_time" class="form-input"
+                           value=""
                            onchange="applyDefaultTimesToAllDates()">
                 </div>
 
                 <div>
                     <label for="category_end_time" style="display: block; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.3rem;">
-                        Default Daily End Time *
+                        Daily End Time
                     </label>
-                    <input type="time" id="category_end_time" name="end_time" class="form-input" required
-                           value="{{ tournament.court_operating_end or '19:00' }}"
+                    <input type="time" id="category_end_time" name="end_time" class="form-input"
+                           value=""
                            onchange="applyDefaultTimesToAllDates()">
                 </div>
             </div>

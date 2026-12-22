@@ -82,6 +82,10 @@ class SchedulerV9TestCase(unittest.TestCase):
         return t
 
     def _new_cat(self, t, name="Cat A", format="knockout", **kwargs):
+        kwargs.setdefault("start_date", t.start_date or date(2026, 7, 10))
+        kwargs.setdefault("end_date", t.end_date or date(2026, 7, 12))
+        kwargs.setdefault("start_time", "09:00")
+        kwargs.setdefault("end_time", "19:00")
         c = Category(tournament_id=t.id, name=name, format=format, status="in_progress", **kwargs)
         db.session.add(c)
         db.session.flush()
@@ -184,7 +188,8 @@ class SchedulerV9TestCase(unittest.TestCase):
         db.session.refresh(m1)
         db.session.refresh(m2)
         gap = (m2.scheduled_time - (m1.scheduled_time + timedelta(minutes=45))).total_seconds() / 60
-        self.assertGreaterEqual(gap, 15)
+        # Rest time restriction removed: player still cannot overlap (gap >= 0), no forced 15m rest
+        self.assertGreaterEqual(gap, 0)
         self.assertLess(gap, 45)
 
     # T75: Category C (Saturday-Sunday) receives zero Friday matches
@@ -381,7 +386,7 @@ class SchedulerV9TestCase(unittest.TestCase):
         self.assertGreaterEqual(
             (fin.scheduled_time - (sf1.scheduled_time + timedelta(minutes=45))).total_seconds()
             / 60,
-            30,
+            0,
         )
 
     # T81: League-to-KO gap >= 20m
@@ -461,13 +466,13 @@ class SchedulerV9TestCase(unittest.TestCase):
         db.session.refresh(fin)
         self.assertGreaterEqual(
             (fin.scheduled_time - (tp.scheduled_time + timedelta(minutes=45))).total_seconds() / 60,
-            30,
+            0,
         )
 
-    # T83: Category A max_matches_per_player_day = 2 enforced
+    # T83: max_matches_per_player_day restriction removed so single-day/multi-round players are not blocked
     def test_83_category_daily_player_cap_enforced(self):
         t = self._new_tournament(
-            "v9-t83", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+            "v9-t83", start=date(2026, 7, 10), end=date(2026, 7, 10), num_courts=4
         )
         cat = self._new_cat(t, "Cat A", max_matches_per_player_day=2)
         ps = self._new_players(t, cat, 8)
@@ -504,8 +509,7 @@ class SchedulerV9TestCase(unittest.TestCase):
         db.session.refresh(r1)
         db.session.refresh(r2)
         db.session.refresh(r3)
-        dates = [r1.scheduled_date, r2.scheduled_date, r3.scheduled_date]
-        self.assertTrue(dates.count(dates[0]) <= 2)
+        self.assertEqual([r1.scheduled_date, r2.scheduled_date, r3.scheduled_date], [date(2026, 7, 10)] * 3)
 
     # T84: Court deduplication & padding
     def test_84_court_names_dedupe_and_pad(self):
@@ -1280,3 +1284,157 @@ class SchedulerV9TestCase(unittest.TestCase):
             html = oop_resp.get_data(as_text=True)
             self.assertIn("Bracket Order of Play", html)
             self.assertIn("Final #1", html)
+
+    # T110: Category explicit court_names are not truncated by num_courts=2 and match parenthetical tournament courts
+    def test_110_category_court_names_not_truncated_and_matches_renamed_court(self):
+        from app.services.scheduling.window_resolver import get_match_scheduling_window
+
+        t = self._new_tournament(
+            "v9-t110",
+            start=date(2026, 7, 10),
+            end=date(2026, 7, 12),
+            num_courts=5,
+            court_names="Court 3, Court 4(Centre Court), Court 5, Court 6, Court 7",
+        )
+        cat = self._new_cat(
+            t,
+            "Singles",
+            format="round_robin",
+            num_courts=2,
+            court_names="Court 3, Court 4, Court 5, Court 6, Court 7",
+        )
+        ps = self._new_players(t, cat, 2)
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="group",
+        )
+        db.session.add(m)
+        db.session.commit()
+
+        win = get_match_scheduling_window(
+            m,
+            cat,
+            t,
+            tournament_days=[date(2026, 7, 10), date(2026, 7, 11), date(2026, 7, 12)],
+        )
+        self.assertEqual(
+            win.allowed_courts,
+            ["Court 3", "Court 4(Centre Court)", "Court 5", "Court 6", "Court 7"],
+        )
+
+    # T111: Categories without start_date & start_time are skipped by scheduler and hidden from Order of Play
+    def test_111_unconfigured_category_hidden_from_oop_and_skipped(self):
+        t = self._new_tournament(
+            "v9-t111", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=3
+        )
+        cat_vis = self._new_cat(
+            t,
+            "Configured Singles",
+            start_date=date(2026, 7, 10),
+            end_date=date(2026, 7, 10),
+            start_time="10:00",
+            end_time="18:00",
+        )
+        cat_hidden = self._new_cat(
+            t,
+            "Unconfigured Singles",
+            start_date=None,
+            end_date=None,
+            start_time=None,
+            end_time=None,
+        )
+        ps_v = self._new_players(t, cat_vis, 2, prefix="V")
+        ps_h = self._new_players(t, cat_hidden, 2, prefix="H")
+        m_v = Match(
+            tournament_id=t.id,
+            category_id=cat_vis.id,
+            participant1_id=ps_v[0].id,
+            participant2_id=ps_v[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+        )
+        m_h = Match(
+            tournament_id=t.id,
+            category_id=cat_hidden.id,
+            participant1_id=ps_h[0].id,
+            participant2_id=ps_h[1].id,
+            round=1,
+            match_number=1,
+            match_type="knockout",
+            scheduled_date=date(2026, 7, 10),
+            scheduled_time=datetime(2026, 7, 10, 11, 0),
+            court_name="Court 1",
+        )
+        db.session.add_all([m_v, m_h])
+        db.session.commit()
+
+        res = auto_schedule_tournament(t.id)
+        self.assertEqual(res["scheduled"], 1)
+        self.assertTrue(any("Unconfigured Singles" in w for w in res.get("opt_warnings", [])))
+
+        oop = get_order_of_play(t.url_slug)
+        cat_names_in_oop = {m["category_name"] for m in oop["timeline_matches"]}
+        self.assertEqual(cat_names_in_oop, {"Configured Singles"})
+
+    # T112: Bulk Category Schedule & Courts endpoint validates bounds, defaults end_date=start_date, and clears pending slots
+    def test_112_bulk_category_timings_and_schedule_modal(self):
+        t = self._new_tournament(
+            "v9-t112", start=date(2026, 7, 10), end=date(2026, 7, 12), num_courts=4
+        )
+        cat = self._new_cat(
+            t,
+            "Bulk Cat",
+            start_date=None,
+            end_date=None,
+            start_time=None,
+            end_time=None,
+        )
+        db.session.commit()
+
+        with self.app.test_client() as client:
+            client.post(
+                "/login",
+                data={"username": "v9_admin", "password": "pass123"},
+                follow_redirects=True,
+            )
+            # Out-of-range date rejected
+            bad_resp = client.post(
+                f"/tournaments/{t.url_slug}/category-timings",
+                data={
+                    f"start_date_{cat.id}": "2026-07-15",
+                    f"end_date_{cat.id}": "",
+                    f"start_time_{cat.id}": "15:00",
+                    f"end_time_{cat.id}": "",
+                    f"num_courts_{cat.id}": "3",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(bad_resp.status_code, 302)
+            db.session.refresh(cat)
+            self.assertIsNone(cat.start_date)
+
+            # Valid start_date + start_time with blank end_date defaults end_date = start_date
+            ok_resp = client.post(
+                f"/tournaments/{t.url_slug}/category-timings",
+                data={
+                    f"start_date_{cat.id}": "2026-07-10",
+                    f"end_date_{cat.id}": "",
+                    f"start_time_{cat.id}": "15:00",
+                    f"end_time_{cat.id}": "",
+                    f"num_courts_{cat.id}": "3",
+                },
+                follow_redirects=False,
+            )
+            self.assertEqual(ok_resp.status_code, 302)
+            db.session.refresh(cat)
+            self.assertEqual(cat.start_date, date(2026, 7, 10))
+            self.assertEqual(cat.end_date, date(2026, 7, 10))
+            self.assertEqual(cat.start_time, "15:00")
+            self.assertIsNone(cat.end_time)
+            self.assertEqual(cat.num_courts, 3)

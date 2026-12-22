@@ -240,8 +240,8 @@ class Category(db.Model):
     # Court scheduling fields
     start_date = db.Column(db.Date)  # Category start date
     end_date = db.Column(db.Date)  # Category end date
-    start_time = db.Column(db.String(5), default="09:00")  # Default daily start HH:MM
-    end_time = db.Column(db.String(5), default="19:00")  # Default daily end HH:MM
+    start_time = db.Column(db.String(5), nullable=True)  # Optional daily start HH:MM
+    end_time = db.Column(db.String(5), nullable=True)  # Optional daily end HH:MM
     daily_schedule = db.Column(db.Text)  # JSON mapping date -> {"start": "HH:MM", "end": "HH:MM"}
     num_courts = db.Column(db.Integer, default=1)
     court_names = db.Column(

@@ -69,11 +69,19 @@ class OrderOfPlayRedesignTestCase(unittest.TestCase):
             tournament_id=self.tournament.id,
             name="Team Cup",
             format="group_stage",
+            start_date=self.tournament.start_date,
+            end_date=self.tournament.end_date,
+            start_time="06:00",
+            end_time="20:00",
         )
         self.cat_singles = Category(
             tournament_id=self.tournament.id,
             name="U10 Girls",
             format="single_elimination",
+            start_date=self.tournament.start_date,
+            end_date=self.tournament.end_date,
+            start_time="06:00",
+            end_time="20:00",
         )
         db.session.add_all([self.cat_team, self.cat_singles])
         db.session.commit()

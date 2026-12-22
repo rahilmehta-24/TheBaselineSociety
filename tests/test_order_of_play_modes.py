@@ -203,6 +203,10 @@ class OrderOfPlayModesTestCase(unittest.TestCase):
             name="Singles OOP Off",
             format="single_elimination",
             status="setup",
+            start_date=t.start_date,
+            end_date=t.end_date,
+            start_time="08:00",
+            end_time="20:00",
         )
         db.session.add(cat)
         db.session.flush()
