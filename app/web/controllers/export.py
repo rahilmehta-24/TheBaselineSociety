@@ -72,7 +72,7 @@ def get_category_winners(category):
     if category.status != "completed":
         return winners
 
-    if category.format in ["round_robin", "group_stage"]:
+    if category.format in ["round_robin", "doubles_round_robin", "group_stage"]:
         if category.format == "group_stage":
             return []
         else:
@@ -83,6 +83,8 @@ def get_category_winners(category):
                 winners.append({"place": "2nd", "name": standings[1].display_name_with_players})
             if len(standings) > 2:
                 winners.append({"place": "3rd", "name": standings[2].display_name_with_players})
+            if len(standings) > 3:
+                winners.append({"place": "4th", "name": standings[3].display_name_with_players})
     else:
         matches = Match.query.filter_by(category_id=category.id).all()
         if not matches:

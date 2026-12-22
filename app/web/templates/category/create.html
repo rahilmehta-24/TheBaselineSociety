@@ -308,8 +308,8 @@
 
             <div class="form-group" id="num-groups-container">
                 <label for="num_groups">Starting Number of Groups</label>
-                <input type="number" id="num_groups" name="num_groups" class="form-input" min="2" max="16" value="2"
-                    placeholder="2" oninput="var n = parseInt(this.value, 10); var ll = document.getElementById('allow_lucky_losers'); if (ll && !isNaN(n) && n >= 2 && n % 2 === 1) { ll.checked = true; } updateCreateStructurePreview();">
+                <input type="number" id="num_groups" name="num_groups" class="form-input" min="1" max="16" value="2"
+                    placeholder="2" oninput="syncCreateGroupKnockoutOptions(this.value); updateCreateStructurePreview();">
                 <small style="color: var(--text-muted);">Teams per group are balanced automatically once players register (N ÷ G). In Auto mode, final split options appear at Draft / Draw.</small>
             </div>
 
@@ -326,20 +326,38 @@
                 <small>How many times each pair plays in group stage</small>
             </div>
 
-            <div class="form-group">
-                <label for="qualifiers_per_group">Qualifiers Per Group *</label>
-                <input type="number" id="qualifiers_per_group" name="qualifiers_per_group" class="form-input" min="1"
-                    value="2" placeholder="2" oninput="updateCreateStructurePreview()">
-                <small>How many teams advance directly from each group (Default: Top 2)</small>
+            <div id="create-knockout-options-wrap">
+                <div class="form-group">
+                    <label for="qualifiers_per_group">Qualifiers Per Group *</label>
+                    <input type="number" id="qualifiers_per_group" name="qualifiers_per_group" class="form-input" min="1"
+                        value="2" placeholder="2" oninput="updateCreateStructurePreview()">
+                    <small>How many teams advance directly from each group (Default: Top 2)</small>
+                </div>
+
+                <div class="form-group" style="margin-top: 1rem;">
+                    <label style="display: flex; align-items: center; gap: 8px;">
+                        <input type="checkbox" name="allow_lucky_losers" id="allow_lucky_losers" onchange="updateCreateStructurePreview()" style="width: 18px; height: 18px; accent-color: var(--primary);">
+                        <span>Enable Lucky Losers (Fill Next Power-of-2 Knockout Bracket)</span>
+                    </label>
+                    <small style="display: block; margin-left: 26px; color: var(--text-muted);">When direct qualifiers aren't a power of 2 (e.g., 3 groups × Top 2 = 6 qualifiers), fills remaining Quarter/Semi-Final spots (e.g., 2 Lucky Losers → 8-Team Bracket) selected by organizer chit draw / normalized group standings.</small>
+                </div>
             </div>
 
-            <div class="form-group" style="margin-top: 1rem;">
-                <label style="display: flex; align-items: center; gap: 8px;">
-                    <input type="checkbox" name="allow_lucky_losers" id="allow_lucky_losers" onchange="updateCreateStructurePreview()" style="width: 18px; height: 18px; accent-color: var(--primary);">
-                    <span>Enable Lucky Losers (Fill Next Power-of-2 Knockout Bracket)</span>
-                </label>
-                <small style="display: block; margin-left: 26px; color: var(--text-muted);">When direct qualifiers aren't a power of 2 (e.g., 3 groups × Top 2 = 6 qualifiers), fills remaining Quarter/Semi-Final spots (e.g., 2 Lucky Losers → 8-Team Bracket) selected by organizer chit draw / normalized group standings.</small>
-            </div>
+            <script>
+            function syncCreateGroupKnockoutOptions(val) {
+                var n = parseInt(val, 10);
+                var koWrap = document.getElementById('create-knockout-options-wrap');
+                var ll = document.getElementById('allow_lucky_losers');
+                var qual = document.getElementById('qualifiers_per_group');
+                var isSingleGroup = (!isNaN(n) && n === 1);
+                if (koWrap) koWrap.style.display = isSingleGroup ? 'none' : 'block';
+                if (qual) qual.required = !isSingleGroup;
+                if (ll && !isNaN(n)) {
+                    if (isSingleGroup) ll.checked = false;
+                    else if (n >= 3 && n % 2 === 1) ll.checked = true;
+                }
+            }
+            </script>
 
             <!-- Interactive What-If Structure Calculator Preview -->
             <div id="create-structure-preview-box" style="margin-top: 1rem; background: var(--bg-secondary); border: 1px dashed var(--border-strong); border-radius: var(--radius-md); padding: 1rem;">
@@ -645,7 +663,7 @@
                 if (previewBox) previewBox.style.display = 'none';
                 document.querySelector('#group-stage-fields h3').innerText = 'Round Robin Configuration';
                 const subFormat = document.querySelector('input[name="sub_format"]:checked');
-                document.querySelector('label[for="teams_per_group"]').innerText = (subFormat && subFormat.value === 'doubles') ? 'Teams Per Group *' : 'Players Per Group *';
+                document.querySelector('label[for="teams_per_group"]').innerText = (subFormat && subFormat.value === 'doubles') ? 'Teams Per Group *' : 'Number of Players *';
                 
                 // Show teams per group for Round Robin
                 if (teamsPerGroupContainer) teamsPerGroupContainer.style.display = 'block';

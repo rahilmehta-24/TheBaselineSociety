@@ -187,6 +187,125 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         self.assertEqual(m2_refreshed.score2, "5")
         self.assertIsNone(m2_refreshed.winner_id)
 
+    def test_single_group_round_robin_podium_and_leaderboard(self):
+        from app.domain.models import Player, PlayerTournamentRecord
+        from app.services.format_engine.round_robin.logic import RoundRobinFormat
+        from app.services.leaderboard import assign_leaderboard_points
+        from app.web.controllers.category.helpers import start_single_category
+
+        user = User(username="rr1g_host", email="rr1g@example.com", role="admin")
+        user.set_password("SecurePass123!")
+        db.session.add(user)
+        db.session.flush()
+
+        tourn = Tournament(name="Single Group RR Cup", url_slug="single-group-rr-cup", user_id=user.id)
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Singles RR 1 Group",
+            format="round_robin",
+            scoring_format="points",
+            points_to_win=11,
+            num_groups=1,
+            qualifiers_per_group=0,
+            status="setup",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        players = [Player(name=f"RR1G Player {i}", gender="Male") for i in range(1, 5)]
+        db.session.add_all(players)
+        db.session.flush()
+
+        parts = [
+            Participant(
+                tournament_id=tourn.id,
+                category_id=cat.id,
+                player_id=pl.id,
+                name=pl.name,
+            )
+            for pl in players
+        ]
+        db.session.add_all(parts)
+        db.session.commit()
+
+        client = self.app.test_client()
+        client.post(
+            "/login",
+            data={"username": "rr1g_host", "password": "SecurePass123!"},
+            follow_redirects=True,
+        )
+
+        # Manage page shows Number of Players *, min="1" on num_groups, and hides knockout options for num_groups=1
+        manage_resp = client.get(f"/tournaments/{tourn.url_slug}/categories/{cat.id}/manage")
+        self.assertEqual(manage_resp.status_code, 200)
+        manage_html = manage_resp.get_data(as_text=True)
+        self.assertIn("Number of Players *", manage_html)
+        self.assertIn('id="num_groups" name="num_groups" class="form-input" min="1"', manage_html)
+        self.assertIn('id="manage-has-knockout-wrap" class="form-group" style="margin: 0; display: none;', manage_html)
+        self.assertIn('id="manage-ko-scoring-wrap" style="display: none;', manage_html)
+
+        # Saving num_groups=1 forces qualifiers_per_group=0 and allow_lucky_losers=False even if submitted
+        client.post(
+            f"/tournaments/{tourn.url_slug}/categories/{cat.id}/manage",
+            data={
+                "action": "update_settings",
+                "name": cat.name,
+                "gender": "Boys",
+                "age_category": "U14",
+                "format": "round_robin",
+                "sub_format": "singles",
+                "scoring_format": "points",
+                "points_to_win": "11",
+                "num_groups": "1",
+                "teams_per_group": "4",
+                "has_knockout_stage": "on",
+                "allow_lucky_losers": "on",
+            },
+            follow_redirects=False,
+        )
+        db.session.refresh(cat)
+        self.assertEqual(cat.num_groups, 1)
+        self.assertEqual(cat.qualifiers_per_group, 0)
+        self.assertFalse(cat.allow_lucky_losers)
+
+        # Launch single-group Round Robin (6 matches in single pool)
+        start_single_category(cat, tourn)
+        rr_matches = Match.query.filter_by(category_id=cat.id).order_by(Match.id).all()
+        self.assertEqual(len(rr_matches), 6)
+
+        # Complete all matches so parts[0]=3W, parts[1]=2W, parts[2]=1W, parts[3]=0W
+        rank_order = {parts[0].id: 0, parts[1].id: 1, parts[2].id: 2, parts[3].id: 3}
+        for m in rr_matches:
+            if rank_order[m.participant1_id] < rank_order[m.participant2_id]:
+                m.winner_id = m.participant1_id
+                m.score1, m.score2 = "11", "4"
+            else:
+                m.winner_id = m.participant2_id
+                m.score1, m.score2 = "4", "11"
+            m.status = "completed"
+        cat.status = "completed"
+        db.session.commit()
+
+        RoundRobinFormat.calculate_final_rankings(cat)
+        for idx, p in enumerate(parts):
+            db.session.refresh(p)
+            self.assertEqual(p.final_rank, idx + 1)
+
+        assign_leaderboard_points(cat)
+        recs = {
+            r.player_id: r
+            for r in PlayerTournamentRecord.query.filter(
+                PlayerTournamentRecord.tournament_name.contains(cat.name)
+            ).all()
+        }
+        self.assertEqual(recs[players[0].id].round_reached, "Winner")
+        self.assertEqual(recs[players[1].id].round_reached, "Runner-Up")
+        self.assertEqual(recs[players[2].id].round_reached, "Semi-Final")
+        self.assertEqual(recs[players[3].id].round_reached, "Semi-Final")
+
 
 if __name__ == "__main__":
     unittest.main()
