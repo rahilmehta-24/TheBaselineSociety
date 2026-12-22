@@ -88,16 +88,56 @@ class RoundRobinGroupsAndSwapTestCase(unittest.TestCase):
             db.session.add(Participant(tournament_id=t.id, category_id=cat.id, name=f"Player {i}"))
         db.session.commit()
 
-        start_single_category(cat, t)
+        # Before launching fixtures: Manage page shows Round Robin Group Allocation & Player Swap
+        resp_manage_setup = self.client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/manage")
+        self.assertEqual(resp_manage_setup.status_code, 200)
+        self.assertIn(b"Round Robin Group Allocation", resp_manage_setup.data)
 
-        # Viewing the Live Bracket for grouped Round Robin must render 200 with Swap UI & fixture tables
-        resp_view = self.client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}")
-        self.assertEqual(resp_view.status_code, 200)
-        self.assertIn(b"Swap or Move Player Between Groups", resp_view.data)
-        self.assertIn(b"rr-fixtures-table", resp_view.data)
+        # Auto-distribute groups in setup, then swap & move players pre-launch
+        resp_alloc = self.client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/allocate-rr-groups",
+            data={"force": "1"},
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_alloc.status_code, 200)
 
         groups = Group.query.filter_by(category_id=cat.id).order_by(Group.id).all()
         self.assertEqual(len(groups), 2)
+        pa = Participant.query.filter_by(category_id=cat.id, group_id=groups[0].id).first()
+        pb = Participant.query.filter_by(category_id=cat.id, group_id=groups[1].id).first()
+        resp_swap = self.client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/swap-rr-players",
+            data={
+                "mode": "swap",
+                "next_target": "manage",
+                "player_a_id": pa.id,
+                "player_b_id": pb.id,
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(resp_swap.status_code, 200)
+        db.session.refresh(pa)
+        db.session.refresh(pb)
+        self.assertEqual(pa.group_id, groups[1].id)
+        self.assertEqual(pb.group_id, groups[0].id)
+
+        start_single_category(cat, t)
+
+        # Pre-launch swap must be preserved after launching fixtures
+        db.session.refresh(pa)
+        db.session.refresh(pb)
+        self.assertEqual(pa.group_id, groups[1].id)
+        self.assertEqual(pb.group_id, groups[0].id)
+
+        # Once fixtures are generated, Swap UI must disappear on both view.html and manage.html
+        resp_view = self.client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}")
+        self.assertEqual(resp_view.status_code, 200)
+        self.assertNotIn(b"Swap or Move Player Between Groups", resp_view.data)
+        self.assertIn(b"rr-fixtures-table", resp_view.data)
+
+        resp_manage_after = self.client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/manage")
+        self.assertEqual(resp_manage_after.status_code, 200)
+        self.assertNotIn(b"Round Robin Group Allocation", resp_manage_after.data)
         counts = sorted(
             Participant.query.filter_by(category_id=cat.id, group_id=g.id).count() for g in groups
         )
@@ -128,37 +168,11 @@ class RoundRobinGroupsAndSwapTestCase(unittest.TestCase):
         )
         self.assertEqual(counts_8, [4, 4])
 
-        # Swap one player from Group A with one player from Group B
-        pa = Participant.query.filter_by(category_id=cat.id, group_id=groups[0].id).first()
-        pb = Participant.query.filter_by(category_id=cat.id, group_id=groups[1].id).first()
-        resp_swap = self.client.post(
-            f"/tournaments/{t.url_slug}/categories/{cat.id}/swap-rr-players",
-            data={"mode": "swap", "player_a_id": pa.id, "player_b_id": pb.id},
-            follow_redirects=True,
-        )
-        self.assertEqual(resp_swap.status_code, 200)
-        db.session.refresh(pa)
-        db.session.refresh(pb)
-        self.assertEqual(pa.group_id, groups[1].id)
-        self.assertEqual(pb.group_id, groups[0].id)
-
-        # Each 4-player group must have 6 regenerated matches
-        self.assertEqual(
-            Match.query.filter_by(category_id=cat.id, group_id=groups[0].id).count(), 6
-        )
-        self.assertEqual(
-            Match.query.filter_by(category_id=cat.id, group_id=groups[1].id).count(), 6
-        )
-
-        # Once a match is completed, swap must be blocked
-        m0 = Match.query.filter_by(category_id=cat.id, group_id=groups[0].id).first()
-        m0.status = "completed"
-        db.session.commit()
-
+        # Once fixtures are generated, swap POST must be blocked
         resp_blocked = self.client.post(
             f"/tournaments/{t.url_slug}/categories/{cat.id}/swap-rr-players",
             data={"mode": "swap", "player_a_id": pb.id, "player_b_id": pa.id},
             follow_redirects=True,
         )
         self.assertEqual(resp_blocked.status_code, 200)
-        self.assertIn(b"Cannot swap or move players", resp_blocked.data)
+        self.assertIn(b"Cannot swap or move players once fixtures are generated.", resp_blocked.data)

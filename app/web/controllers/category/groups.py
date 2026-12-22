@@ -200,34 +200,110 @@ def swap_team_groups(slug, category_id):
 
 
 @category_bp.route(
-    "/tournaments/<slug>/categories/<int:category_id>/swap-rr-players", methods=["POST"]
+    "/tournaments/<slug>/categories/<int:category_id>/allocate-rr-groups", methods=["POST"]
 )
 @login_required
 @role_required("admin", "superadmin")
-def swap_rr_players(slug, category_id):
-    """Swap two players between Round Robin groups or move one player to another group."""
-    from app.services.format_engine.round_robin.logic import (
-        regenerate_round_robin_group_matches,
-    )
+def allocate_rr_groups(slug, category_id):
+    """Create Round Robin groups and auto-distribute players before fixtures are generated."""
+    from app.services.format_engine.group_stage.logic import GroupStageFormat
 
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)
     category = Category.query.get_or_404(category_id)
 
     def _back():
+        return redirect(
+            url_for("category.manage_category", slug=slug, category_id=category_id)
+            + "#rr_groups_card"
+        )
+
+    if (
+        category.status != "setup"
+        or Match.query.filter_by(category_id=category_id).count() > 0
+    ):
+        flash("Cannot re-allocate groups once fixtures are generated.", "error")
+        return _back()
+
+    participants = (
+        Participant.query.filter_by(category_id=category.id).order_by(Participant.id.asc()).all()
+    )
+    if not participants:
+        flash("Add participants before allocating groups.", "info")
+        return _back()
+
+    num_groups = max(2, int(category.num_groups or 2))
+    existing_groups = Group.query.filter_by(category_id=category.id).order_by(Group.id).all()
+    groups = []
+    for i in range(num_groups):
+        g_name = f"Group {chr(65 + i)}"
+        matched = next((g for g in existing_groups if g.name == g_name), None)
+        if matched:
+            groups.append(matched)
+        else:
+            new_g = Group(category_id=category.id, name=g_name)
+            db.session.add(new_g)
+            db.session.flush()
+            groups.append(new_g)
+
+    for eg in existing_groups:
+        if eg not in groups:
+            for p in participants:
+                if p.group_id == eg.id:
+                    p.group_id = None
+            db.session.delete(eg)
+    db.session.flush()
+
+    force = request.form.get("force") == "1"
+    valid_gids = {g.id for g in groups}
+    if force or any(p.group_id not in valid_gids for p in participants):
+        for p in participants:
+            p.group_id = None
+        GroupStageFormat._assign_groups_snake(
+            participants, groups, teams_per_group=category.teams_per_group
+        )
+
+    db.session.commit()
+    flash(f"Allocated {len(participants)} players across {len(groups)} groups.", "success")
+    return _back()
+
+
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/swap-rr-players", methods=["POST"]
+)
+@login_required
+@role_required("admin", "superadmin")
+def swap_rr_players(slug, category_id):
+    """Swap two players between Round Robin groups or move one player to another group (pre-launch only)."""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_ownership(tournament)
+    category = Category.query.get_or_404(category_id)
+    next_target = (request.form.get("next_target") or "view").strip().lower()
+
+    def _back():
+        if next_target == "manage":
+            return redirect(
+                url_for("category.manage_category", slug=slug, category_id=category_id)
+                + "#rr_groups_card"
+            )
         return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
     if (
         category.status == "completed"
         or Match.query.filter(
             Match.category_id == category_id,
-            Match.participant1_id.isnot(None),
-            Match.participant2_id.isnot(None),
             Match.status.in_(["in_progress", "completed"]),
         ).count()
         > 0
     ):
         flash("Cannot swap or move players once matches have started.", "error")
+        return _back()
+
+    if (
+        category.status != "setup"
+        or Match.query.filter_by(category_id=category_id).count() > 0
+    ):
+        flash("Cannot swap or move players once fixtures are generated.", "error")
         return _back()
 
     mode = (request.form.get("mode") or "swap").strip().lower()
@@ -242,15 +318,9 @@ def swap_rr_players(slug, category_id):
         if p.group_id == target_grp.id:
             flash(f"{p.name} is already in {target_grp.name}.", "info")
             return _back()
-        affected_gids = [gid for gid in (p.group_id, target_grp.id) if gid]
         p.group_id = target_grp.id
-        ok, err = regenerate_round_robin_group_matches(category, affected_gids)
-        if not ok:
-            db.session.rollback()
-            flash(err, "error")
-            return _back()
         db.session.commit()
-        flash(f"Moved {p.name} to {target_grp.name} and updated group fixtures.", "success")
+        flash(f"Moved {p.name} to {target_grp.name}.", "success")
         return _back()
 
     player_a_id = request.form.get("player_a_id", type=int)
@@ -265,16 +335,9 @@ def swap_rr_players(slug, category_id):
         flash("Both players are already in the same group.", "info")
         return _back()
 
-    affected_gids = [gid for gid in (pa.group_id, pb.group_id) if gid]
     pa.group_id, pb.group_id = pb.group_id, pa.group_id
-    ok, err = regenerate_round_robin_group_matches(category, affected_gids)
-    if not ok:
-        db.session.rollback()
-        flash(err, "error")
-        return _back()
-
     db.session.commit()
-    flash(f"Swapped {pa.name} and {pb.name} between groups and updated fixtures.", "success")
+    flash(f"Swapped {pa.name} and {pb.name} between groups.", "success")
     return _back()
 
 

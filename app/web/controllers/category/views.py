@@ -73,6 +73,22 @@ def _parse_knockout_half_windows(raw_json: str | None) -> dict[str, str]:
     }
 
 
+def _get_custom_draw_size(raw_json: str | None) -> int | None:
+    """Extract optional custom knockout draw size from stage_windows_json."""
+    try:
+        data = json.loads(raw_json) if raw_json else {}
+    except Exception:
+        return None
+    if not isinstance(data, dict):
+        return None
+    val = data.get("custom_draw_size")
+    try:
+        iv = int(val) if val is not None else None
+        return iv if iv in (8, 16, 32, 64, 128) else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _build_stage_windows_with_knockout_halves(existing_json: str | None, form) -> str | None:
     """Merge knockout_top_half and knockout_bottom_half form inputs into stage_windows_json."""
     try:
@@ -101,6 +117,17 @@ def _build_stage_windows_with_knockout_halves(existing_json: str | None, form) -
             data[key] = entry
         else:
             data.pop(key, None)
+
+    if "custom_draw_size" in form:
+        raw_ds = (form.get("custom_draw_size") or "").strip()
+        try:
+            ds_val = int(raw_ds) if raw_ds else None
+        except (TypeError, ValueError):
+            ds_val = None
+        if ds_val in (8, 16, 32, 64, 128):
+            data["custom_draw_size"] = ds_val
+        else:
+            data.pop("custom_draw_size", None)
 
     return json.dumps(data) if data else None
 
@@ -773,6 +800,7 @@ def view_category(slug, category_id):
     return render_template(
         "category/view.html",
         has_started_matches=has_started_matches,
+        has_generated_matches=bool(matches),
         total_group_matches=total_group_matches,
         pending_group_count=pending_group_count,
         is_export=is_export,
@@ -1222,12 +1250,27 @@ def manage_category(slug, category_id):
                 )
 
             elif action == "start_category":
+                requested_draw_size = (
+                    (
+                        request.form.get("draw_size", type=int)
+                        or _get_custom_draw_size(getattr(category, "stage_windows_json", None))
+                    )
+                    if category.format in ("single_elimination", "doubles_elimination")
+                    else None
+                )
+                try:
+                    start_single_category(category, tournament, draw_size=requested_draw_size)
+                except Exception as exc:
+                    db.session.rollback()
+                    flash(str(exc), "error")
+                    return redirect(
+                        url_for("category.manage_category", slug=slug, category_id=category_id)
+                    )
+
                 if tournament.status not in ["in_progress", "completed"]:
                     tournament.status = "in_progress"
                     tournament.started_at = now_utc()
                     db.session.commit()
-
-                start_single_category(category, tournament)
                 flash(
                     "Category started! Bracket generated and matches automatically scheduled in Order of Play.",
                     "success",
@@ -1337,6 +1380,7 @@ def manage_category(slug, category_id):
                         "knockout_top_half_end",
                         "knockout_bottom_half_start",
                         "knockout_bottom_half_end",
+                        "custom_draw_size",
                     )
                 ):
                     category.stage_windows_json = _build_stage_windows_with_knockout_halves(
@@ -1913,6 +1957,16 @@ def manage_category(slug, category_id):
                     }
                 )
 
+    has_generated_matches = Match.query.filter_by(category_id=category.id).count() > 0
+    rr_valid_gids = {g.id for g in manage_groups}
+    rr_participants_by_group = {g.id: [] for g in manage_groups}
+    rr_unassigned_participants = []
+    for p in participants:
+        if p.group_id in rr_valid_gids:
+            rr_participants_by_group[p.group_id].append(p)
+        else:
+            rr_unassigned_participants.append(p)
+
     return render_template(
         "category/manage.html",
         tournament=tournament,
@@ -1925,11 +1979,15 @@ def manage_category(slug, category_id):
         groups=manage_groups,
         teams=manage_teams,
         teams_by_group=manage_teams_by_group,
+        rr_participants_by_group=rr_participants_by_group,
+        rr_unassigned_participants=rr_unassigned_participants,
+        has_generated_matches=has_generated_matches,
         singles_count=s_cnt,
         doubles_count=d_cnt,
         knockout_half_windows=_parse_knockout_half_windows(
             getattr(category, "stage_windows_json", None)
         ),
+        custom_draw_size=_get_custom_draw_size(getattr(category, "stage_windows_json", None)),
         formats=TOURNAMENT_FORMATS,
     )
 

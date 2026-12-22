@@ -511,6 +511,17 @@
                             </label>
                         </div>
 
+                        <div id="manage-custom-draw-size-wrap" class="form-group" style="margin: 0; display: {% if category.format in ['single_elimination', 'doubles_elimination'] %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.35rem;">
+                            <label for="customDrawSizeSelect" class="form-label" style="font-size: 0.82rem; margin: 0; color: var(--text-secondary); font-weight: 600;">Knockout Draw Size</label>
+                            <select id="customDrawSizeSelect" name="custom_draw_size" class="form-input" style="width: 100%;">
+                                <option value="" {% if not custom_draw_size %}selected{% endif %}>Auto ({{ participants|length }} entrants)</option>
+                                {% for sz in [8, 16, 32, 64, 128] %}
+                                <option value="{{ sz }}" {% if custom_draw_size == sz %}selected{% endif %} {% if participants|length > sz %}disabled{% endif %}>{{ sz }}-Draw{% if participants|length > sz %} (Too small){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                            <small style="color: var(--text-muted); font-size: 0.76rem;">Optional: force a larger draw (e.g., 16-Draw for 8 players; top seeds get Bye, unseeded get D. slots).</small>
+                        </div>
+
                         <div class="form-group" id="scoring-format-container" style="margin: 0; display: {% if category.format == 'group_stage' %}none{% else %}flex{% endif %}; flex-direction: column; gap: 0.35rem;">
                             <label class="form-label" style="font-size: 0.82rem; margin: 0; color: var(--text-secondary); font-weight: 600;">Scoring Format *</label>
                             <select id="scoring_format" name="scoring_format" class="form-input" required style="width: 100%;" onchange="toggleScoringFields()">
@@ -891,6 +902,137 @@
                         {% endif %}
                     </div>
                 </form>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if category.format in ['round_robin', 'doubles_round_robin'] and (category.num_groups or 1) >= 2 and category.status == 'setup' and not has_generated_matches %}
+            <!-- ROUND ROBIN GROUP ALLOCATION & PLAYER SWAP (PRE-LAUNCH ONLY) -->
+            <div id="rr_groups_card" style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--border-color);">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.9rem;">
+                    <div>
+                        <h4 style="margin: 0; font-size: 1rem; font-weight: 800; color: var(--text-primary); display: flex; align-items: center; gap: 0.45rem;">
+                            <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-users"></use></svg>
+                            <span>Round Robin Group Allocation &amp; Player Swap</span>
+                        </h4>
+                        <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: var(--text-secondary);">
+                            Assign players to specific groups or swap players between groups before launching fixtures. (Disappears once fixtures are generated.)
+                        </p>
+                    </div>
+                    <form method="POST" action="{{ url_for('category.allocate_rr_groups', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="force" value="1">
+                        <button type="submit" class="btn btn-secondary btn-small" style="font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem;">
+                            <svg class="tp-icon tp-icon-sm"><use href="#icon-zap"></use></svg>
+                            <span>Auto-Distribute Groups (Snake Seed)</span>
+                        </button>
+                    </form>
+                </div>
+
+                {% if groups and groups|length >= 2 %}
+                <!-- Two-Player Swap Bar -->
+                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem 1rem; margin-bottom: 1rem;">
+                    <form method="POST" action="{{ url_for('category.swap_rr_players', slug=tournament.url_slug, category_id=category.id) }}" style="display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center; margin: 0;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="mode" value="swap">
+                        <input type="hidden" name="next_target" value="manage">
+                        <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-secondary);">Swap Two Players:</span>
+                        <select name="player_a_id" class="form-select" required style="flex: 1; min-width: 150px; font-size: 0.82rem; padding: 0.38rem 0.5rem;">
+                            <option value="">Player A...</option>
+                            {% for g in groups %}
+                                {% for p in rr_participants_by_group.get(g.id, []) %}
+                                <option value="{{ p.id }}">{{ p.name }} ({{ g.name }})</option>
+                                {% endfor %}
+                            {% endfor %}
+                        </select>
+                        <span style="font-size: 0.85rem; color: var(--text-muted); font-weight: 800;">&harr;</span>
+                        <select name="player_b_id" class="form-select" required style="flex: 1; min-width: 150px; font-size: 0.82rem; padding: 0.38rem 0.5rem;">
+                            <option value="">Player B...</option>
+                            {% for g in groups %}
+                                {% for p in rr_participants_by_group.get(g.id, []) %}
+                                <option value="{{ p.id }}">{{ p.name }} ({{ g.name }})</option>
+                                {% endfor %}
+                            {% endfor %}
+                        </select>
+                        <button type="submit" class="btn btn-primary btn-small" style="font-weight: 700;">Swap Players</button>
+                    </form>
+                </div>
+
+                <!-- Group Cards Grid -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0.9rem;">
+                    {% for g in groups %}
+                    {% set g_players = rr_participants_by_group.get(g.id, []) %}
+                    <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.9rem;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.45rem; margin-bottom: 0.65rem;">
+                            <span style="font-weight: 800; font-size: 0.95rem; color: var(--accent-primary);">{{ g.name }}</span>
+                            <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-secondary);">{{ g_players|length }} Player{{ 's' if g_players|length != 1 else '' }}</span>
+                        </div>
+                        {% if g_players %}
+                        <div style="display: flex; flex-direction: column; gap: 0.4rem;">
+                            {% for p in g_players %}
+                            <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 0.45rem 0.6rem; display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+                                <div style="min-width: 0;">
+                                    <div style="font-weight: 700; font-size: 0.82rem; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                                        {{ p.name }}{% if p.partner_name %} / {{ p.partner_name }}{% endif %}
+                                    </div>
+                                    {% if p.manual_seed or p.seed %}
+                                    <div style="font-size: 0.7rem; color: var(--text-muted);">Seed #{{ p.manual_seed or p.seed }}</div>
+                                    {% endif %}
+                                </div>
+                                <form method="POST" action="{{ url_for('category.swap_rr_players', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0; flex-shrink: 0;">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="mode" value="move">
+                                    <input type="hidden" name="next_target" value="manage">
+                                    <input type="hidden" name="player_id" value="{{ p.id }}">
+                                    <select name="target_group_id" onchange="this.form.submit()" class="form-select" style="font-size: 0.74rem; padding: 0.22rem 0.45rem; min-height: 28px;" title="Move {{ p.name }} to another group">
+                                        <option value="" disabled selected>Move &rarr;</option>
+                                        {% for og in groups %}
+                                        {% if og.id != g.id %}
+                                        <option value="{{ og.id }}">{{ og.name }}</option>
+                                        {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                </form>
+                            </div>
+                            {% endfor %}
+                        </div>
+                        {% else %}
+                        <div style="font-size: 0.8rem; color: var(--text-muted); font-style: italic;">No players assigned to {{ g.name }} yet.</div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                {% if rr_unassigned_participants %}
+                <div style="margin-top: 0.9rem; background: rgba(201, 165, 92, 0.1); border: 1px dashed #C9A55C; border-radius: var(--radius-md); padding: 0.85rem 1rem;">
+                    <div style="font-weight: 700; font-size: 0.84rem; color: #7A5F1E; margin-bottom: 0.5rem;">
+                        Unassigned Players ({{ rr_unassigned_participants|length }})
+                    </div>
+                    {% if groups and groups|length >= 2 %}
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                        {% for p in rr_unassigned_participants %}
+                        <form method="POST" action="{{ url_for('category.swap_rr_players', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0; display: inline-flex; align-items: center; gap: 0.4rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.35rem 0.6rem;">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="mode" value="move">
+                            <input type="hidden" name="next_target" value="manage">
+                            <input type="hidden" name="player_id" value="{{ p.id }}">
+                            <span style="font-size: 0.8rem; font-weight: 600;">{{ p.name }}</span>
+                            <select name="target_group_id" onchange="this.form.submit()" class="form-select" style="font-size: 0.74rem; padding: 0.2rem 0.4rem; min-height: 26px;">
+                                <option value="" disabled selected>Assign Group...</option>
+                                {% for og in groups %}
+                                <option value="{{ og.id }}">{{ og.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </form>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div style="font-size: 0.8rem; color: var(--text-secondary);">
+                        Click <strong>Auto-Distribute Groups (Snake Seed)</strong> above to initialize {{ category.num_groups or 2 }} groups and allocate players.
+                    </div>
+                    {% endif %}
+                </div>
                 {% endif %}
             </div>
             {% endif %}
@@ -1312,6 +1454,10 @@
         const teamsPerGroup = document.getElementById('teams_per_group');
         const qualifiersInput = document.getElementById('qualifiers_per_group');
         
+        const customDrawWrap = document.getElementById('manage-custom-draw-size-wrap');
+        if (customDrawWrap) {
+            customDrawWrap.style.display = (format === 'single_elimination') ? 'flex' : 'none';
+        }
         if (knockoutSubformatFields) {
             knockoutSubformatFields.style.display = (format === 'single_elimination' || format === 'round_robin') ? 'block' : 'none';
         }
