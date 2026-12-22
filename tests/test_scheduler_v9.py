@@ -1280,3 +1280,45 @@ class SchedulerV9TestCase(unittest.TestCase):
             html = oop_resp.get_data(as_text=True)
             self.assertIn("Bracket Order of Play", html)
             self.assertIn("Final #1", html)
+
+    # T110: Category explicit court_names are not truncated by num_courts=2 and match parenthetical tournament courts
+    def test_110_category_court_names_not_truncated_and_matches_renamed_court(self):
+        from app.services.scheduling.window_resolver import get_match_scheduling_window
+
+        t = self._new_tournament(
+            "v9-t110",
+            start=date(2026, 7, 10),
+            end=date(2026, 7, 12),
+            num_courts=5,
+            court_names="Court 3, Court 4(Centre Court), Court 5, Court 6, Court 7",
+        )
+        cat = self._new_cat(
+            t,
+            "Singles",
+            format="round_robin",
+            num_courts=2,
+            court_names="Court 3, Court 4, Court 5, Court 6, Court 7",
+        )
+        ps = self._new_players(t, cat, 2)
+        m = Match(
+            tournament_id=t.id,
+            category_id=cat.id,
+            participant1_id=ps[0].id,
+            participant2_id=ps[1].id,
+            round=1,
+            match_number=1,
+            match_type="group",
+        )
+        db.session.add(m)
+        db.session.commit()
+
+        win = get_match_scheduling_window(
+            m,
+            cat,
+            t,
+            tournament_days=[date(2026, 7, 10), date(2026, 7, 11), date(2026, 7, 12)],
+        )
+        self.assertEqual(
+            win.allowed_courts,
+            ["Court 3", "Court 4(Centre Court)", "Court 5", "Court 6", "Court 7"],
+        )
