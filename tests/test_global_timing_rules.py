@@ -165,6 +165,10 @@ class GlobalTimingRulesTestCase(unittest.TestCase):
             name="Open Singles",
             format="single_elimination",
             status="in_progress",
+            start_date=t.start_date,
+            end_date=t.end_date,
+            start_time="06:00",
+            end_time="22:00",
         )
         db.session.add(cat)
         db.session.flush()
