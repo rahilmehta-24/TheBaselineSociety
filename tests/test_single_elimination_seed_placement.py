@@ -595,3 +595,68 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
         self.assertEqual(len(remaining_byes), 1)
         s1_id = remaining_byes[0].participant1_id or remaining_byes[0].participant2_id
         self.assertEqual(db.session.get(Participant, s1_id).manual_seed, 1)
+
+    def test_13_manage_custom_draw_size_for_knockout_only(self):
+        t, cat, _ = self._make_players(8, seed_count=2, prefix="CDRAW")
+        cat.registration_status = "CLOSED"
+        cat_rr = Category(
+            tournament_id=t.id,
+            name="RR No Draw Select",
+            format="round_robin",
+            status="setup",
+            registration_status="CLOSED",
+        )
+        db.session.add(cat_rr)
+        db.session.flush()
+        for i in range(1, 5):
+            db.session.add(
+                Participant(tournament_id=t.id, category_id=cat_rr.id, name=f"RRP{i}")
+            )
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = self.admin.id
+            sess["_fresh"] = True
+
+        # Knockout manage page shows manage-custom-draw-size-wrap (flex); Round Robin hides it (none)
+        ko_manage = client.get(f"/tournaments/{t.url_slug}/categories/{cat.id}/manage")
+        self.assertEqual(ko_manage.status_code, 200)
+        ko_html = ko_manage.get_data(as_text=True)
+        self.assertIn('id="customDrawSizeSelect"', ko_html)
+        self.assertIn('id="manage-custom-draw-size-wrap" class="form-group" style="margin: 0; display: flex;', ko_html)
+
+        rr_manage = client.get(f"/tournaments/{t.url_slug}/categories/{cat_rr.id}/manage")
+        self.assertEqual(rr_manage.status_code, 200)
+        self.assertIn('id="manage-custom-draw-size-wrap" class="form-group" style="margin: 0; display: none;', rr_manage.get_data(as_text=True))
+
+        # Save custom_draw_size=16 in Division Rules & Format Configuration, then launch Live Bracket
+        save_resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/manage",
+            data={
+                "action": "update_settings",
+                "name": cat.name,
+                "gender": "Mens",
+                "age_category": "Open",
+                "format": "single_elimination",
+                "sub_format": "singles",
+                "scoring_format": "games",
+                "num_sets": "1",
+                "games_per_set": "6",
+                "custom_draw_size": "16",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(save_resp.status_code, 302)
+
+        # Launching 8-player knockout uses saved custom_draw_size=16 (15 matches, 8 R1 byes)
+        launch_resp = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/manage",
+            data={"action": "start_category"},
+            follow_redirects=False,
+        )
+        self.assertEqual(launch_resp.status_code, 302)
+        all_matches = Match.query.filter_by(category_id=cat.id).all()
+        self.assertEqual(len(all_matches), 15)
+        r1_byes = [m for m in all_matches if m.round == 1 and m.is_bye]
+        self.assertEqual(len(r1_byes), 8)

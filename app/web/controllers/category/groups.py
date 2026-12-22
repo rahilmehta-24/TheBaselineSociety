@@ -289,6 +289,17 @@ def swap_rr_players(slug, category_id):
         return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
 
     if (
+        category.status == "completed"
+        or Match.query.filter(
+            Match.category_id == category_id,
+            Match.status.in_(["in_progress", "completed"]),
+        ).count()
+        > 0
+    ):
+        flash("Cannot swap or move players once matches have started.", "error")
+        return _back()
+
+    if (
         category.status != "setup"
         or Match.query.filter_by(category_id=category_id).count() > 0
     ):

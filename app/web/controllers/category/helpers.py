@@ -54,7 +54,7 @@ def check_category_auto_completion(category):
     return True
 
 
-def start_single_category(category, tournament):
+def start_single_category(category, tournament, draw_size: int | None = None):
     """Helper to start a single category and generate brackets."""
     from app.domain.models import Participant, Match, db
 
@@ -107,7 +107,7 @@ def start_single_category(category, tournament):
                         f"Cannot generate draw: {len(unpaired)} unpaired singular player(s) remain in '{category.name}'. Pair all players first."
                     )
 
-            plan = generate_draw_plan(participants_list)
+            plan = generate_draw_plan(participants_list, draw_size=draw_size)
             matches_data = plan["matches"]
             for match_data in matches_data:
                 if "category_id" not in match_data:

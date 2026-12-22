@@ -511,6 +511,17 @@
                             </label>
                         </div>
 
+                        <div id="manage-custom-draw-size-wrap" class="form-group" style="margin: 0; display: {% if category.format in ['single_elimination', 'doubles_elimination'] %}flex{% else %}none{% endif %}; flex-direction: column; gap: 0.35rem;">
+                            <label for="customDrawSizeSelect" class="form-label" style="font-size: 0.82rem; margin: 0; color: var(--text-secondary); font-weight: 600;">Knockout Draw Size</label>
+                            <select id="customDrawSizeSelect" name="custom_draw_size" class="form-input" style="width: 100%;">
+                                <option value="" {% if not custom_draw_size %}selected{% endif %}>Auto ({{ participants|length }} entrants)</option>
+                                {% for sz in [8, 16, 32, 64, 128] %}
+                                <option value="{{ sz }}" {% if custom_draw_size == sz %}selected{% endif %} {% if participants|length > sz %}disabled{% endif %}>{{ sz }}-Draw{% if participants|length > sz %} (Too small){% endif %}</option>
+                                {% endfor %}
+                            </select>
+                            <small style="color: var(--text-muted); font-size: 0.76rem;">Optional: force a larger draw (e.g., 16-Draw for 8 players; top seeds get Bye, unseeded get D. slots).</small>
+                        </div>
+
                         <div class="form-group" id="scoring-format-container" style="margin: 0; display: {% if category.format == 'group_stage' %}none{% else %}flex{% endif %}; flex-direction: column; gap: 0.35rem;">
                             <label class="form-label" style="font-size: 0.82rem; margin: 0; color: var(--text-secondary); font-weight: 600;">Scoring Format *</label>
                             <select id="scoring_format" name="scoring_format" class="form-input" required style="width: 100%;" onchange="toggleScoringFields()">
@@ -1443,6 +1454,10 @@
         const teamsPerGroup = document.getElementById('teams_per_group');
         const qualifiersInput = document.getElementById('qualifiers_per_group');
         
+        const customDrawWrap = document.getElementById('manage-custom-draw-size-wrap');
+        if (customDrawWrap) {
+            customDrawWrap.style.display = (format === 'single_elimination') ? 'flex' : 'none';
+        }
         if (knockoutSubformatFields) {
             knockoutSubformatFields.style.display = (format === 'single_elimination' || format === 'round_robin') ? 'block' : 'none';
         }
