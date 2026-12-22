@@ -773,6 +773,7 @@ def view_category(slug, category_id):
     return render_template(
         "category/view.html",
         has_started_matches=has_started_matches,
+        has_generated_matches=bool(matches),
         total_group_matches=total_group_matches,
         pending_group_count=pending_group_count,
         is_export=is_export,
@@ -1913,6 +1914,16 @@ def manage_category(slug, category_id):
                     }
                 )
 
+    has_generated_matches = Match.query.filter_by(category_id=category.id).count() > 0
+    rr_valid_gids = {g.id for g in manage_groups}
+    rr_participants_by_group = {g.id: [] for g in manage_groups}
+    rr_unassigned_participants = []
+    for p in participants:
+        if p.group_id in rr_valid_gids:
+            rr_participants_by_group[p.group_id].append(p)
+        else:
+            rr_unassigned_participants.append(p)
+
     return render_template(
         "category/manage.html",
         tournament=tournament,
@@ -1925,6 +1936,9 @@ def manage_category(slug, category_id):
         groups=manage_groups,
         teams=manage_teams,
         teams_by_group=manage_teams_by_group,
+        rr_participants_by_group=rr_participants_by_group,
+        rr_unassigned_participants=rr_unassigned_participants,
+        has_generated_matches=has_generated_matches,
         singles_count=s_cnt,
         doubles_count=d_cnt,
         knockout_half_windows=_parse_knockout_half_windows(
