@@ -298,3 +298,18 @@ def export_leaderboard():
         f"attachment; filename=Leaderboard_Export_{start_date_str}_to_{end_date_str}.xlsx"
     )
     return response
+
+
+@leaderboard_bp.route("/recalculate", methods=["POST"])
+@login_required
+@role_required("admin", "superadmin")
+def recalculate_points():
+    from app.services.leaderboard import recalculate_all_leaderboard_points
+
+    stats = recalculate_all_leaderboard_points()
+    flash(
+        f"Recalculated {stats['categories_recalculated']} completed categories "
+        f"and updated {stats['players_updated']} player totals.",
+        "success",
+    )
+    return redirect(url_for("leaderboard.view_leaderboard"))

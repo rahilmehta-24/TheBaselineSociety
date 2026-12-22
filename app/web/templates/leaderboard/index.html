@@ -15,16 +15,22 @@
             </h1>
             <p class="subtitle">Rankings across all categories and genders</p>
         </div>
-        <div style="display: flex; align-items: center;">
+        <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
+            {% if current_user and current_user.role in ['admin', 'superadmin'] %}
+            <form method="POST" action="{{ url_for('leaderboard.recalculate_points') }}" style="margin: 0;" onsubmit="return confirm('Recalculate leaderboard points for all completed categories using draw-size and format scaling? Manual point entries will be preserved.');">
+                <button type="submit" class="btn btn-secondary" style="padding: 0.5rem 0.9rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
+                    <svg class="tp-icon tp-icon-sm"><use href="#icon-refresh"></use></svg>
+                    <span>Recalculate Points</span>
+                </button>
+            </form>
+            {% endif %}
             {% if current_user and current_user.role == 'superadmin' %}
-            <form method="POST" action="{{ url_for('leaderboard.reset_leaderboard') }}" style="margin-right: 1rem; margin-bottom: 0;" onsubmit="return confirm('WARNING: This will delete ALL players and their tournament points completely! Are you absolutely sure?');">
+            <form method="POST" action="{{ url_for('leaderboard.reset_leaderboard') }}" style="margin: 0;" onsubmit="return confirm('WARNING: This will delete ALL players and their tournament points completely! Are you absolutely sure?');">
                 <button type="submit" class="btn btn-outline-danger" style="border: 1px solid var(--accent-danger); background: transparent; color: var(--accent-danger); padding: 0.5rem 1rem; font-size: 0.85rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
                     <svg class="tp-icon tp-icon-sm"><use href="#icon-alert"></use></svg>
                     <span>Reset Leaderboard</span>
                 </button>
             </form>
-            {% endif %}
-            {% if current_user and current_user.role == 'superadmin' %}
             <button onclick="document.getElementById('addPlayerModal').style.display='flex'" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 5px;">
                 <svg class="tp-icon tp-icon-sm"><use href="#icon-plus"></use></svg>
                 <span>Add New Player</span>
@@ -46,11 +52,18 @@
             </span>
         </summary>
         <div style="padding: 0 1.5rem 1.25rem; border-top: 1px solid var(--border-color);">
-            <table style="width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.9rem;">
+            <p style="margin: 0.75rem 0 0.5rem; font-size: 0.84rem; color: var(--text-secondary); line-height: 1.45;">
+                Points scale by <strong>effective draw size</strong> so smaller draws don't inflate totals. Group Stage / Round Robin categories award <strong>Group Stage</strong> base points plus a non-bye win bonus (up to 3 wins), and only players who reach Knockouts earn Knockout round points. Team Doubles &amp; Group Stage squads award 100% to active rubber players and 50% to unused bench members.
+            </p>
+            <div style="overflow-x: auto;">
+            <table style="width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.88rem;">
                 <thead>
                     <tr style="border-bottom: 2px solid var(--border-color);">
-                        <th style="padding: 0.65rem 0.5rem; text-align: left;">Round Reached</th>
-                        <th style="padding: 0.65rem 0.5rem; text-align: right;">Points Awarded</th>
+                        <th style="padding: 0.65rem 0.5rem; text-align: left;">Stage Reached</th>
+                        <th style="padding: 0.65rem 0.5rem; text-align: right;">&le;8 Draw (0.40x)</th>
+                        <th style="padding: 0.65rem 0.5rem; text-align: right;">9&ndash;16 Draw (0.65x)</th>
+                        <th style="padding: 0.65rem 0.5rem; text-align: right;">17&ndash;32 Draw (0.85x)</th>
+                        <th style="padding: 0.65rem 0.5rem; text-align: right;">33+ Draw (1.00x)</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -61,6 +74,9 @@
                                 <span>Winner</span>
                             </span>
                         </td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">260</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">423</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">553</td>
                         <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">650</td>
                     </tr>
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
@@ -70,7 +86,17 @@
                                 <span>Runner-Up</span>
                             </span>
                         </td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">160</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">260</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">340</td>
                         <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">400</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 0.6rem 0.5rem;">3rd Place (Playoff)</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">110</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">179</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">234</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">275</td>
                     </tr>
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
                         <td style="padding: 0.6rem 0.5rem;">
@@ -79,30 +105,42 @@
                                 <span>Semi-Final</span>
                             </span>
                         </td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">100</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">163</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">213</td>
                         <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">250</td>
                     </tr>
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
                         <td style="padding: 0.6rem 0.5rem;">Quarter-Final</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">64</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">104</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">136</td>
                         <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">160</td>
                     </tr>
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 0.6rem 0.5rem;">Round 4 (Top 16)</td>
-                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">100</td>
+                        <td style="padding: 0.6rem 0.5rem;">Round of 16 / 32 / 64</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; color: var(--text-muted);">&mdash;</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">65</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">85 / 51</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">100 / 60 / 30</td>
                     </tr>
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 0.6rem 0.5rem;">Round 3 (Top 32)</td>
-                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">60</td>
-                    </tr>
-                    <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 0.6rem 0.5rem;">Round 2 (Top 64)</td>
-                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">30</td>
+                        <td style="padding: 0.6rem 0.5rem;">Group Stage / Round 1 Base</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">16</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">26</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">34</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">40</td>
                     </tr>
                     <tr>
-                        <td style="padding: 0.6rem 0.5rem;">Round 1 / Participation</td>
-                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-secondary-text);">10</td>
+                        <td style="padding: 0.6rem 0.5rem;">Group / RR Win Bonus (max 3)</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-success);">+6 / win</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-success);">+10 / win</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-success);">+13 / win</td>
+                        <td class="tabular-nums" style="padding: 0.6rem 0.5rem; text-align: right; font-weight: bold; color: var(--accent-success);">+15 / win</td>
                     </tr>
                 </tbody>
             </table>
+            </div>
         </div>
     </details>
 
@@ -199,7 +237,7 @@
                         </div>
                     </td>
                     <td style="padding: 1rem; color: var(--text-secondary);">{{ player.academy or (player_academies or {}).get(player.id) or '—' }}</td>
-                    <td style="padding: 1rem; color: var(--text-secondary);">{{ player.age_category }} {{ player.gender }}</td>
+                    <td style="padding: 1rem; color: var(--text-secondary);">{{ player.age_category }} {{ player.gender|division_gender(player.age_category) }}</td>
                     <td class="tabular-nums" style="padding: 1rem; font-weight: bold; color: var(--accent-secondary-text);">{{ player.total_points }}</td>
                     <td class="tabular-nums" style="padding: 1rem; color: var(--text-secondary);">{{ player.matches_won }}W - {{ player.matches_lost }}L</td>
                     {% if current_user and current_user.role == 'superadmin' %}

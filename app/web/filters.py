@@ -117,3 +117,9 @@ def register_template_filters(app) -> None:
         from app.services.utils.validation import render_rich_description_html
 
         return markupsafe.Markup(render_rich_description_html(s))
+
+    @app.template_filter("division_gender")
+    def division_gender_filter(gender, age_category=None):
+        from app.domain.constants import format_division_gender
+
+        return format_division_gender(gender, age_category)

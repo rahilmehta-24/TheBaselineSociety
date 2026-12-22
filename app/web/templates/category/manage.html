@@ -434,9 +434,9 @@
                             </div>
                             <div class="form-group" style="margin: 0;">
                                 <label for="manage_cat_gender" class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Division Gender</label>
-                                <select id="manage_cat_gender" name="gender" class="form-input" style="width: 100%;" onchange="const ac = document.getElementById('manage_cat_age_wrap'); if(ac) ac.style.display = this.value === 'Mix' ? 'none' : 'block';">
-                                    <option value="Boys" {{ 'selected' if category.gender == 'Boys' else '' }}>Boys</option>
-                                    <option value="Girls" {{ 'selected' if category.gender == 'Girls' else '' }}>Girls</option>
+                                <select id="manage_cat_gender" name="gender" class="form-input" style="width: 100%;" onchange="const ac = document.getElementById('manage_cat_age_wrap'); const ageSel = document.getElementById('manage_cat_age'); if(ac) ac.style.display = this.value === 'Mix' ? 'none' : 'block'; if(ageSel) { if(this.value === 'Mens' || this.value === 'Womens') ageSel.value = 'Open'; else if((this.value === 'Boys' || this.value === 'Girls') && ageSel.value === 'Open') ageSel.value = 'U18'; }">
+                                    <option value="Boys" {{ 'selected' if category.gender == 'Boys' else '' }}>Boy's</option>
+                                    <option value="Girls" {{ 'selected' if category.gender == 'Girls' else '' }}>Girl's</option>
                                     <option value="Mens" {{ 'selected' if category.gender == 'Mens' else '' }}>Men's</option>
                                     <option value="Womens" {{ 'selected' if category.gender == 'Womens' else '' }}>Women's</option>
                                     <option value="Mix" {{ 'selected' if category.gender == 'Mix' else '' }}>Mixed / Open</option>
@@ -444,7 +444,7 @@
                             </div>
                             <div class="form-group" id="manage_cat_age_wrap" style="margin: 0; display: {{ 'none' if category.gender == 'Mix' else 'block' }};">
                                 <label for="manage_cat_age" class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Age Category</label>
-                                <select id="manage_cat_age" name="age_category" class="form-input" style="width: 100%;">
+                                <select id="manage_cat_age" name="age_category" class="form-input" style="width: 100%;" onchange="const gSel = document.getElementById('manage_cat_gender'); if(gSel && gSel.value !== 'Mix') { if(this.value === 'Open') { if(gSel.value === 'Boys') gSel.value = 'Mens'; else if(gSel.value === 'Girls') gSel.value = 'Womens'; } else if(['U8','U10','U12','U14','U16','U18'].includes(this.value)) { if(gSel.value === 'Mens') gSel.value = 'Boys'; else if(gSel.value === 'Womens') gSel.value = 'Girls'; } }">
                                     {% for ac in ['U8', 'U10', 'U12', 'U14', 'U16', 'U18', 'Open', 'Unspecified'] %}
                                     <option value="{{ ac }}" {{ 'selected' if category.age_category == ac else '' }}>{{ ac }}</option>
                                     {% endfor %}
