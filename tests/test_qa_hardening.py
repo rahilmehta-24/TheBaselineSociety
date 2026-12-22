@@ -172,6 +172,10 @@ class QAHardeningTestCase(unittest.TestCase):
             scoring_format="games",
             num_sets=1,
             games_per_set=6,
+            start_date=t.start_date,
+            end_date=t.end_date,
+            start_time="09:00",
+            end_time="19:00",
         )
         db.session.add(cat)
         db.session.commit()

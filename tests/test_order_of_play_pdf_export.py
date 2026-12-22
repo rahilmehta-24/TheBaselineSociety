@@ -93,6 +93,10 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
                 status="in_progress",
                 num_sets=3,
                 games_per_set=6,
+                start_date=self.tournament.start_date,
+                end_date=self.tournament.end_date,
+                start_time="09:00",
+                end_time="20:00",
             )
             db.session.add(self.category)
             db.session.commit()
@@ -274,6 +278,10 @@ class OrderOfPlayPdfExportTestCase(unittest.TestCase):
                 format="group_stage",
                 has_group_stage=True,
                 status="in_progress",
+                start_date=date(2026, 6, 1),
+                end_date=date(2026, 6, 2),
+                start_time="09:00",
+                end_time="20:00",
             )
             db.session.add(cat)
             db.session.flush()

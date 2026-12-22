@@ -65,6 +65,10 @@ class SchedulingLogicalVerificationTestCase(unittest.TestCase):
                 format="group_stage",
                 has_group_stage=True,
                 team_scheduling_mode="simultaneous_preferred",
+                start_date=t.start_date,
+                end_date=t.end_date,
+                start_time="09:00",
+                end_time="20:00",
             )
             db.session.add(c)
             db.session.flush()
@@ -158,6 +162,8 @@ class SchedulingLogicalVerificationTestCase(unittest.TestCase):
                 format="single_elimination",
                 start_date=date(2026, 8, 1),
                 end_date=date(2026, 8, 1),
+                start_time="09:00",
+                end_time="17:00",
                 avg_match_duration=60,
             )
             db.session.add(c)
@@ -372,11 +378,23 @@ class SchedulingLogicalVerificationTestCase(unittest.TestCase):
             db.session.add(t)
             db.session.flush()
 
-            cat_s = Category(tournament_id=t.id, name="Singles", format="single_elimination")
+            cat_s = Category(
+                tournament_id=t.id,
+                name="Singles",
+                format="single_elimination",
+                start_date=t.start_date,
+                end_date=t.end_date,
+                start_time="09:00",
+                end_time="20:00",
+            )
             cat_team = Category(
                 tournament_id=t.id,
                 name="Team Doubles",
                 format="team_doubles_championship",
+                start_date=t.start_date,
+                end_date=t.end_date,
+                start_time="09:00",
+                end_time="20:00",
             )
             db.session.add_all([cat_s, cat_team])
             db.session.flush()
@@ -489,7 +507,15 @@ class SchedulingLogicalVerificationTestCase(unittest.TestCase):
             )
             db.session.add(t)
             db.session.flush()
-            cat = Category(tournament_id=t.id, name="Singles", format="single_elimination")
+            cat = Category(
+                tournament_id=t.id,
+                name="Singles",
+                format="single_elimination",
+                start_date=t.start_date,
+                end_date=t.end_date,
+                start_time="10:00",
+                end_time="18:00",
+            )
             db.session.add(cat)
             db.session.flush()
             p1 = Participant(tournament_id=t.id, category_id=cat.id, name="P1")

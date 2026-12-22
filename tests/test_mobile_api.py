@@ -136,6 +136,10 @@ class MobileApiTestCase(unittest.TestCase):
                 entry_fee=500.0,
                 status="in_progress",
                 draw_published=False,
+                start_date=self.tournament.start_date,
+                end_date=self.tournament.end_date,
+                start_time="09:00",
+                end_time="19:00",
             )
             db.session.add(self.category)
             db.session.commit()

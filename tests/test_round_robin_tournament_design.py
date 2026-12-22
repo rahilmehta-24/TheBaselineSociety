@@ -447,6 +447,10 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             has_group_stage=True,
             num_groups=1,
             status="in_progress",
+            start_date=t.start_date,
+            end_date=t.end_date,
+            start_time="09:00",
+            end_time="20:00",
         )
         db.session.add(cat)
         db.session.flush()
@@ -647,6 +651,10 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             semifinal_target=21,
             final_target=25,
             status="in_progress",
+            start_date=t.start_date,
+            end_date=t.end_date,
+            start_time="09:00",
+            end_time="20:00",
         )
         db.session.add(cat)
         db.session.flush()

@@ -673,6 +673,10 @@ class TeamLeagueTestCase(unittest.TestCase):
             num_groups=2,
             total_games=7,
             status="in_progress",
+            start_date=date(2026, 12, 1),
+            end_date=date(2026, 12, 2),
+            start_time="08:00",
+            end_time="20:00",
         )
         db.session.add(category)
         db.session.flush()
@@ -1060,6 +1064,10 @@ class TeamLeagueTestCase(unittest.TestCase):
             format="group_stage",
             has_group_stage=True,
             total_games=7,
+            start_date=tourn.start_date,
+            end_date=tourn.end_date,
+            start_time="09:00",
+            end_time="20:00",
         )
         db.session.add(category)
         db.session.flush()
