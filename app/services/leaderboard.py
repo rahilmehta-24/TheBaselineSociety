@@ -1,54 +1,205 @@
-from app.domain.models import db, Player, PlayerTournamentRecord, Match, Participant, Academy, AcademyMember
+from app.domain.models import (
+    Academy,
+    AcademyMember,
+    Category,
+    Match,
+    Participant,
+    Player,
+    PlayerTournamentRecord,
+    db,
+)
 
 
-def assign_leaderboard_points(category):
-    # Find all participants with a player_id
-    participants = (
-        Participant.query.filter_by(category_id=category.id)
-        .filter(Participant.player_id.isnot(None))
-        .all()
+def _draw_size_multiplier(draw_size: int) -> float:
+    """Scale points by effective draw size so small draws do not inflate rankings."""
+    if draw_size <= 8:
+        return 0.40
+    if draw_size <= 16:
+        return 0.65
+    if draw_size <= 32:
+        return 0.85
+    return 1.00
+
+
+def _is_placeholder_participant(participant: Participant) -> bool:
+    if not participant:
+        return True
+    if getattr(participant, "is_bye", False):
+        return True
+    name_l = (participant.name or "").strip().lower()
+    if name_l in ("tbd", "bye", "") or name_l.startswith("dummy") or name_l.startswith("tbd"):
+        return True
+    if participant.player and getattr(participant.player, "is_dummy", False):
+        return True
+    return False
+
+
+def _knockout_stage_from_rank(rank: int | None, has_third_place: bool) -> tuple[str, int]:
+    if rank == 1:
+        return "Winner", 650
+    if rank == 2:
+        return "Runner-Up", 400
+    if rank == 3:
+        return ("3rd Place", 275) if has_third_place else ("Semi-Final", 250)
+    if rank == 4:
+        return "Semi-Final", 250
+    if rank and rank <= 8:
+        return "Quarter-Final", 160
+    if rank and rank <= 16:
+        return "Round of 16", 100
+    if rank and rank <= 32:
+        return "Round of 32", 60
+    if rank and rank <= 64:
+        return "Round of 64", 30
+    return "Round 1", 40
+
+
+def _knockout_stage_from_round_diff(diff: int) -> tuple[str, int]:
+    if diff <= 0:
+        return "Runner-Up", 400
+    if diff == 1:
+        return "Semi-Final", 250
+    if diff == 2:
+        return "Quarter-Final", 160
+    if diff == 3:
+        return "Round of 16", 100
+    if diff == 4:
+        return "Round of 32", 60
+    if diff == 5:
+        return "Round of 64", 30
+    return "Round 1", 40
+
+
+def assign_leaderboard_points(category, commit: bool = True):
+    """
+    Assign draw-size-scaled, format-aware leaderboard points for a completed category.
+    Supports Singles, Doubles, Team Doubles Championship, and Group Stage / Round Robin,
+    and updates existing auto-assigned records idempotently without touching manual points.
+    """
+    all_participants = Participant.query.filter_by(category_id=category.id).all()
+    active_participants = [p for p in all_participants if not _is_placeholder_participant(p)]
+    draw_size = max(1, len(active_participants))
+    draw_mult = _draw_size_multiplier(draw_size)
+
+    top_matches = Match.query.filter_by(category_id=category.id, parent_match_id=None).all()
+    group_matches = [m for m in top_matches if m.match_type in ("group_stage", "round_robin")]
+    ko_matches = [m for m in top_matches if m.match_type not in ("group_stage", "round_robin")]
+
+    real_wins_by_pid: dict[int, int] = {}
+    group_wins_by_pid: dict[int, int] = {}
+    for m in top_matches:
+        if m.status != "completed" or getattr(m, "is_bye", False) or not m.winner_id:
+            continue
+        real_wins_by_pid[m.winner_id] = real_wins_by_pid.get(m.winner_id, 0) + 1
+        if m.match_type in ("group_stage", "round_robin"):
+            group_wins_by_pid[m.winner_id] = group_wins_by_pid.get(m.winner_id, 0) + 1
+
+    has_third_place = any(
+        m.status == "completed"
+        and (m.match_type == "third_place" or getattr(m, "bracket_type", None) == "third_place")
+        for m in ko_matches
+    )
+    ko_participant_ids = {
+        pid
+        for m in ko_matches
+        for pid in (m.participant1_id, m.participant2_id)
+        if pid is not None
+    }
+    main_ko_rounds = [
+        m.round or 1
+        for m in ko_matches
+        if m.match_type != "third_place" and getattr(m, "bracket_type", None) != "third_place"
+    ]
+    max_ko_round = max(main_ko_rounds) if main_ko_rounds else 1
+
+    highest_ko_round_by_pid: dict[int, int] = {}
+    for m in ko_matches:
+        if m.match_type == "third_place" or getattr(m, "bracket_type", None) == "third_place":
+            continue
+        r_num = m.round or 1
+        for pid in (m.participant1_id, m.participant2_id):
+            if pid and r_num > highest_ko_round_by_pid.get(pid, 0):
+                highest_ko_round_by_pid[pid] = r_num
+
+    # Active players who played in at least one completed team rubber
+    completed_rubbers = (
+        Match.query.filter(
+            Match.category_id == category.id,
+            Match.parent_match_id.isnot(None),
+            Match.status == "completed",
+        ).all()
+    )
+    active_rubber_player_ids: set[int] = set()
+    for rb in completed_rubbers:
+        for attr in ("p1_player1_id", "p1_player2_id", "p2_player1_id", "p2_player2_id"):
+            val = getattr(rb, attr, None)
+            if val:
+                active_rubber_player_ids.add(val)
+
+    is_multi_stage = category.format in (
+        "round_robin",
+        "group_stage",
+        "team_doubles_championship",
     )
 
-    for participant in participants:
-        player_ids = [participant.player_id]
-        if participant.player2_id:
-            player_ids.append(participant.player2_id)
+    for participant in active_participants:
+        rank = participant.final_rank
+        g_wins = min(group_wins_by_pid.get(participant.id, 0), 3)
+        win_bonus = int(g_wins * 15 * draw_mult + 0.5) if (group_matches and g_wins > 0) else 0
 
-        for p_id in player_ids:
+        if is_multi_stage and ko_matches:
+            if participant.id not in ko_participant_ids:
+                round_reached = f"Group Stage ({g_wins}W)" if g_wins > 0 else "Group Stage"
+                base_pts = 40
+            elif rank:
+                round_reached, base_pts = _knockout_stage_from_rank(rank, has_third_place)
+            else:
+                highest_r = highest_ko_round_by_pid.get(participant.id, 1)
+                round_reached, base_pts = _knockout_stage_from_round_diff(
+                    max_ko_round - highest_r
+                )
+        elif category.format == "round_robin":
+            if rank == 1:
+                round_reached, base_pts = "Winner", 650
+            elif rank == 2:
+                round_reached, base_pts = "Runner-Up", 400
+            elif rank == 3:
+                round_reached, base_pts = "3rd Place", 275
+            else:
+                round_reached = f"Group Stage ({g_wins}W)" if g_wins > 0 else "Group Stage"
+                base_pts = 40
+        else:
+            if rank == 1:
+                round_reached, base_pts = "Winner", 650
+            elif real_wins_by_pid.get(participant.id, 0) == 0:
+                round_reached, base_pts = "Round 1", 40
+            else:
+                round_reached, base_pts = _knockout_stage_from_rank(rank, has_third_place)
+
+        full_points = int(base_pts * draw_mult + 0.5) + win_bonus
+
+        # Resolve player shares: team_members first, else singles/doubles
+        team_members = list(getattr(participant, "team_members", []) or [])
+        player_shares: list[tuple[int, float]] = []
+        if team_members:
+            tm_player_ids = [tm.player_id for tm in team_members if tm.player_id]
+            active_in_team = [pid for pid in tm_player_ids if pid in active_rubber_player_ids]
+            for pid in tm_player_ids:
+                share = 1.0 if (not active_in_team or pid in active_in_team) else 0.5
+                player_shares.append((pid, share))
+        else:
+            if participant.player_id:
+                player_shares.append((participant.player_id, 1.0))
+            if participant.player2_id and participant.player2_id != participant.player_id:
+                player_shares.append((participant.player2_id, 1.0))
+
+        for p_id, share in player_shares:
             player = db.session.get(Player, p_id)
-            if not player:
+            if not player or getattr(player, "is_dummy", False):
                 continue
 
-            rank = participant.final_rank
-            points = 0
-            round_reached = "Participant"
-
-            if rank == 1:
-                points = 650
-                round_reached = "Winner"
-            elif rank == 2:
-                points = 400
-                round_reached = "Runner-Up"
-            elif rank in [3, 4]:
-                points = 250
-                round_reached = "Semi-Final"
-            elif rank and rank <= 8:
-                points = 160
-                round_reached = "Quarter-Final"
-            elif rank and rank <= 16:
-                points = 100
-                round_reached = "Round 4"
-            elif rank and rank <= 32:
-                points = 60
-                round_reached = "Round 3"
-            elif rank and rank <= 64:
-                points = 30
-                round_reached = "Round 2"
-            else:
-                points = 10
-                round_reached = "Round 1"
-
-            tournament_display_name = category.tournament.name + " - " + category.name
+            earned_pts = round(full_points * share)
+            tournament_display_name = f"{category.tournament.name} - {category.name}"
 
             if category.format == "doubles_elimination" and participant.player2_id:
                 partner_id = (
@@ -60,21 +211,69 @@ def assign_leaderboard_points(category):
                 if partner:
                     tournament_display_name += f" (Partner: {partner.name})"
 
-            record = PlayerTournamentRecord(
+            existing = PlayerTournamentRecord.query.filter_by(
                 player_id=player.id,
                 tournament_name=tournament_display_name,
-                level="Regular",
-                round_reached=round_reached,
-                points_earned=points,
                 is_manual=False,
-            )
+            ).first()
 
-            player.total_points += points
-            # Live stats now handle matches_won/lost/played dynamically
+            if existing:
+                old_pts = existing.points_earned or 0
+                existing.round_reached = round_reached
+                existing.points_earned = earned_pts
+                player.total_points = max(0, (player.total_points or 0) + (earned_pts - old_pts))
+            else:
+                record = PlayerTournamentRecord(
+                    player_id=player.id,
+                    tournament_name=tournament_display_name,
+                    level="Regular",
+                    round_reached=round_reached,
+                    points_earned=earned_pts,
+                    is_manual=False,
+                )
+                player.total_points = (player.total_points or 0) + earned_pts
+                db.session.add(record)
 
-            db.session.add(record)
+    if commit:
+        db.session.commit()
+
+
+def recalculate_all_leaderboard_points() -> dict[str, int]:
+    """
+    Re-evaluate all completed categories with the draw-scaled, format-aware points engine
+    and reconcile every player's total_points from their PlayerTournamentRecord rows
+    (preserving all manual adjustments where is_manual=True).
+    """
+    completed_categories = (
+        Category.query.filter_by(status="completed").order_by(Category.id.asc()).all()
+    )
+    for cat in completed_categories:
+        if cat.tournament:
+            assign_leaderboard_points(cat, commit=False)
+
+    db.session.flush()
+
+    totals_by_player = dict(
+        db.session.query(
+            PlayerTournamentRecord.player_id,
+            db.func.coalesce(db.func.sum(PlayerTournamentRecord.points_earned), 0),
+        )
+        .group_by(PlayerTournamentRecord.player_id)
+        .all()
+    )
+
+    updated_players = 0
+    for player in Player.query.all():
+        new_total = round(totals_by_player.get(player.id, 0) or 0)
+        if (player.total_points or 0) != new_total:
+            player.total_points = new_total
+            updated_players += 1
 
     db.session.commit()
+    return {
+        "categories_recalculated": len(completed_categories),
+        "players_updated": updated_players,
+    }
 
 
 def update_live_player_stats(match):
