@@ -673,8 +673,8 @@ class TeamLeagueTestCase(unittest.TestCase):
             num_groups=2,
             total_games=7,
             status="in_progress",
-            start_date=date(2026, 12, 1),
-            end_date=date(2026, 12, 2),
+            start_date=date(2026, 11, 1),
+            end_date=date(2026, 11, 2),
             start_time="08:00",
             end_time="20:00",
         )
