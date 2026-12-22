@@ -161,6 +161,10 @@ def create_category(slug):
                 )
                 else "Unspecified"
             )
+        from app.domain.constants import normalize_category_age_and_gender
+
+        if gender != "Unspecified" and age_category != "Unspecified":
+            age_category, gender = normalize_category_age_and_gender(age_category, gender)
 
         # Format-isolated scoring settings
         scoring_cfg = _extract_category_scoring_config(format_type, request.form)
@@ -1274,6 +1278,12 @@ def manage_category(slug, category_id):
                         category.age_category = "Unspecified"
                     elif raw_age_cat:
                         category.age_category = raw_age_cat
+                if category.gender != "Mix" and category.age_category != "Unspecified":
+                    from app.domain.constants import normalize_category_age_and_gender
+
+                    category.age_category, category.gender = normalize_category_age_and_gender(
+                        category.age_category, category.gender
+                    )
                 if "require_partner_present" in request.form:
                     category.require_partner_on_registration = request.form.get(
                         "require_partner_on_registration"

@@ -25,14 +25,22 @@ AGE_CATEGORIES: Tuple[str, ...] = (
     "Under 14",
     "Under 16",
     "Under 18",
-    "Under 21",
     "Open",
-    "Veterans 35+",
-    "Veterans 40+",
-    "Veterans 45+",
-    "Veterans 50+",
-    "Veterans 55+",
-    "Veterans 60+",
+)
+
+UNDER_18_AGE_LABELS: Tuple[str, ...] = (
+    "U8",
+    "U10",
+    "U12",
+    "U14",
+    "U16",
+    "U18",
+    "Under 8",
+    "Under 10",
+    "Under 12",
+    "Under 14",
+    "Under 16",
+    "Under 18",
 )
 
 VALID_GENDERS: Tuple[str, ...] = (
@@ -188,22 +196,8 @@ def calculate_canonical_age_category(
         return "Under 16"
     elif age <= 18:
         return "Under 18"
-    elif age <= 21:
-        return "Under 21"
-    elif age < 35:
-        return "Open"
-    elif age < 40:
-        return "Veterans 35+"
-    elif age < 45:
-        return "Veterans 40+"
-    elif age < 50:
-        return "Veterans 45+"
-    elif age < 55:
-        return "Veterans 50+"
-    elif age < 60:
-        return "Veterans 55+"
     else:
-        return "Veterans 60+"
+        return "Open"
 
 
 def get_eligible_age_categories(
@@ -212,7 +206,7 @@ def get_eligible_age_categories(
     """
     Returns all canonical age categories a player is eligible to compete in.
     Juniors can play in their natural bracket and play up into older brackets & Open.
-    Veterans can play in their bracket and down into younger Veteran brackets & Open.
+    Any player over 18 competes in Open.
     """
     if not dob:
         return ("Open",)
@@ -231,7 +225,6 @@ def get_eligible_age_categories(
         ("Under 14", 14),
         ("Under 16", 16),
         ("Under 18", 18),
-        ("Under 21", 21),
     ]
     for cat_name, limit in junior_limits:
         if age < limit:
@@ -240,20 +233,83 @@ def get_eligible_age_categories(
     # Open category is always open to anyone of eligible playing age
     eligible.append("Open")
 
-    # Veterans categories: eligible if age >= min_age
-    veteran_limits = [
-        ("Veterans 35+", 35),
-        ("Veterans 40+", 40),
-        ("Veterans 45+", 45),
-        ("Veterans 50+", 50),
-        ("Veterans 55+", 55),
-        ("Veterans 60+", 60),
-    ]
-    for cat_name, min_age in veteran_limits:
-        if age >= min_age:
-            eligible.append(cat_name)
-
     return tuple(eligible)
+
+
+def is_under_18_age_category(age_category: Optional[str]) -> bool:
+    """Return True if age_category is one of the below-18 brackets (U8-U18 / Under 8-Under 18)."""
+    if not age_category:
+        return False
+    return age_category.strip() in UNDER_18_AGE_LABELS
+
+
+def normalize_age_category(age_category: Optional[str]) -> str:
+    """Consolidate any >18 age category (Under 21, Veterans 35+..60+) into 'Open'."""
+    val = (age_category or "").strip()
+    if not val:
+        return "Open"
+    low = val.lower()
+    if low in ("under 21", "u21", "open") or low.startswith("veteran"):
+        return "Open"
+    return val
+
+
+def normalize_category_age_and_gender(
+    age_category: Optional[str], gender: Optional[str]
+) -> Tuple[str, str]:
+    """
+    Enforce domain rule:
+    - Below 18 (U8..U18 / Under 8..Under 18) keeps Boy's ('Boys') / Girl's ('Girls')
+    - Above 18 ('Open') uses Men's ('Mens') / Women's ('Womens')
+    - 'Mix' / 'Open' / 'Unspecified' are preserved as appropriate.
+    """
+    norm_age = normalize_age_category(age_category)
+    g_raw = (gender or "").strip()
+    g_low = g_raw.lower()
+
+    if g_low == "mix":
+        return norm_age, "Mix"
+
+    if is_under_18_age_category(norm_age):
+        if g_low in ("mens", "men's", "male", "boys", "boy's"):
+            return norm_age, "Boys"
+        if g_low in ("womens", "women's", "female", "girls", "girl's"):
+            return norm_age, "Girls"
+        return norm_age, g_raw or "Unspecified"
+
+    # Open (or > 18)
+    if norm_age == "Open":
+        if g_low in ("boys", "boy's", "mens", "men's", "male"):
+            return norm_age, "Mens"
+        if g_low in ("girls", "girl's", "womens", "women's", "female"):
+            return norm_age, "Womens"
+
+    return norm_age, g_raw or "Unspecified"
+
+
+def format_division_gender(gender: Optional[str], age_category: Optional[str] = None) -> str:
+    """Format division/player gender as Boy's/Girl's for <18 and Men's/Women's for Open (>18)."""
+    g = (gender or "").strip()
+    if not g:
+        return ""
+    g_low = g.lower()
+    if g_low == "mix":
+        return "Mix"
+    if g_low == "other":
+        return "Other"
+
+    if is_under_18_age_category(age_category):
+        if g_low in ("male", "boys", "boy's", "mens", "men's"):
+            return "Boy's"
+        if g_low in ("female", "girls", "girl's", "womens", "women's"):
+            return "Girl's"
+    else:
+        if g_low in ("male", "mens", "men's", "boys", "boy's"):
+            return "Men's"
+        if g_low in ("female", "womens", "women's", "girls", "girl's"):
+            return "Women's"
+
+    return g
 
 
 def calculate_profile_completion_percentage(

@@ -64,17 +64,17 @@
                 <label for="gender">Gender *</label>
                 <select id="gender" name="gender" class="form-input" required onchange="toggleAgeCategory(this, 'age_category', true)">
                     <option value="">Select Gender</option>
-                    <option value="Boys">Boys</option>
-                    <option value="Girls">Girls</option>
-                    <option value="Mens">Mens</option>
-                    <option value="Womens">Womens</option>
+                    <option value="Boys">Boy's</option>
+                    <option value="Girls">Girl's</option>
+                    <option value="Mens">Men's</option>
+                    <option value="Womens">Women's</option>
                     <option value="Mix">Mix</option>
                 </select>
-                <small>Used for leaderboard filtering</small>
+                <small>Men's/Women's for Open; Boy's/Girl's for Under 18</small>
             </div>
             <div>
                 <label for="age_category">Age Category *</label>
-                <select id="age_category" name="age_category" class="form-input" required>
+                <select id="age_category" name="age_category" class="form-input" required onchange="syncGenderWithAge('gender', this)">
                     <option value="">Select Age</option>
                     <option value="U8">U8</option>
                     <option value="U10">U10</option>
@@ -82,7 +82,7 @@
                     <option value="U14">U14</option>
                     <option value="U16">U16</option>
                     <option value="U18">U18</option>
-                    <option value="Open">Open</option>
+                    <option value="Open">Open (18+)</option>
                 </select>
                 <small>Used for leaderboard filtering</small>
             </div>
@@ -746,9 +746,42 @@
             if (gender === 'Mens' || gender === 'Womens') {
                 categorySelect.value = 'Open';
             } else if ((gender === 'Boys' || gender === 'Girls') && isUserChange) {
-                categorySelect.value = '';
+                if (!categorySelect.value || categorySelect.value === 'Open') {
+                    categorySelect.value = '';
+                }
             }
+            syncGenderOptionsAvailability(genderSelect, categorySelect);
         }
+    }
+
+    function syncGenderOptionsAvailability(genderSelect, ageSelect) {
+        if (!genderSelect || !ageSelect) return;
+        const ageVal = ageSelect.value;
+        const isOpen = (ageVal === 'Open');
+        const isUnder18 = ['U8', 'U10', 'U12', 'U14', 'U16', 'U18'].includes(ageVal);
+        Array.from(genderSelect.options).forEach(opt => {
+            if (opt.value === 'Boys' || opt.value === 'Girls') {
+                opt.hidden = isOpen;
+                opt.disabled = isOpen;
+            } else if (opt.value === 'Mens' || opt.value === 'Womens') {
+                opt.hidden = isUnder18;
+                opt.disabled = isUnder18;
+            }
+        });
+    }
+
+    function syncGenderWithAge(genderId, ageSelect) {
+        const genderSelect = document.getElementById(genderId);
+        if (!genderSelect || !ageSelect) return;
+        const ageVal = ageSelect.value;
+        if (ageVal === 'Open') {
+            if (genderSelect.value === 'Boys') genderSelect.value = 'Mens';
+            else if (genderSelect.value === 'Girls') genderSelect.value = 'Womens';
+        } else if (['U8', 'U10', 'U12', 'U14', 'U16', 'U18'].includes(ageVal)) {
+            if (genderSelect.value === 'Mens') genderSelect.value = 'Boys';
+            else if (genderSelect.value === 'Womens') genderSelect.value = 'Girls';
+        }
+        syncGenderOptionsAvailability(genderSelect, ageSelect);
     }
 
     // Dynamic Spanned Dates Breakdown (Item 5)

@@ -67,23 +67,22 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
         )
 
     def test_01_canonical_categories_standardization(self):
-        """Verify exact 10 competition categories and 14 age categories."""
+        """Verify exact 10 competition categories and 7 age categories (Under 8..18 + Open)."""
         self.assertEqual(len(COMPETITION_CATEGORIES), 10)
         self.assertIn("Men's Singles", COMPETITION_CATEGORIES)
         self.assertIn("Women's Singles", COMPETITION_CATEGORIES)
         self.assertIn("Mixed Doubles", COMPETITION_CATEGORIES)
         self.assertIn("Team Event", COMPETITION_CATEGORIES)
 
-        self.assertEqual(len(AGE_CATEGORIES), 14)
+        self.assertEqual(len(AGE_CATEGORIES), 7)
         self.assertEqual(AGE_CATEGORIES[0], "Under 8")
         self.assertEqual(AGE_CATEGORIES[5], "Under 18")
-        self.assertEqual(AGE_CATEGORIES[6], "Under 21")
-        self.assertEqual(AGE_CATEGORIES[7], "Open")
-        self.assertEqual(AGE_CATEGORIES[8], "Veterans 35+")
-        self.assertEqual(AGE_CATEGORIES[13], "Veterans 60+")
+        self.assertEqual(AGE_CATEGORIES[6], "Open")
 
     def test_02_dec_31_calendar_year_cutoff_age_calculation(self):
-        """Verify player age category is derived as tournament_year - birth_year."""
+        """Verify player age category is derived as tournament_year - birth_year and >18 maps to Open."""
+        from app.domain.constants import format_division_gender, normalize_category_age_and_gender
+
         # 14 years old in 2026
         dob_u14 = date(2012, 11, 20)
         self.assertEqual(
@@ -94,21 +93,22 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
         dob_u8 = date(2018, 5, 10)
         self.assertEqual(calculate_canonical_age_category(dob_u8, tournament_year=2026), "Under 8")
 
-        # 26 years old in 2026 -> Open
-        dob_open = date(2000, 1, 15)
-        self.assertEqual(calculate_canonical_age_category(dob_open, tournament_year=2026), "Open")
+        # 20, 26, 42, 62 years old in 2026 -> all Open
+        for birth_year in (2006, 2000, 1984, 1964):
+            self.assertEqual(
+                calculate_canonical_age_category(date(birth_year, 5, 15), tournament_year=2026),
+                "Open",
+            )
 
-        # 42 years old in 2026 -> Veterans 40+
-        dob_v40 = date(1984, 8, 30)
-        self.assertEqual(
-            calculate_canonical_age_category(dob_v40, tournament_year=2026), "Veterans 40+"
-        )
-
-        # 62 years old in 2026 -> Veterans 60+
-        dob_v60 = date(1964, 2, 1)
-        self.assertEqual(
-            calculate_canonical_age_category(dob_v60, tournament_year=2026), "Veterans 60+"
-        )
+        # Gender normalization & formatting
+        self.assertEqual(normalize_category_age_and_gender("Under 21", "Boys"), ("Open", "Mens"))
+        self.assertEqual(normalize_category_age_and_gender("Veterans 40+", "Girls"), ("Open", "Womens"))
+        self.assertEqual(normalize_category_age_and_gender("U14", "Mens"), ("U14", "Boys"))
+        self.assertEqual(normalize_category_age_and_gender("U12", "Womens"), ("U12", "Girls"))
+        self.assertEqual(format_division_gender("Male", "Open"), "Men's")
+        self.assertEqual(format_division_gender("Female", "Open"), "Women's")
+        self.assertEqual(format_division_gender("Male", "Under 14"), "Boy's")
+        self.assertEqual(format_division_gender("Female", "U12"), "Girl's")
 
     def test_03_registration_intent_user_decouples_player_profile(self):
         """Standard user registration creates user record without fabricating athletic profile."""

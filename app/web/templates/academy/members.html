@@ -261,19 +261,12 @@ function formatTenDigitPhone(input) {
     input.value = digits.slice(0, 10);
 }
 function computeCanonicalCategory(age) {
-    if (age < 8) return 'Under 8';
-    if (age < 10) return 'Under 10';
-    if (age < 12) return 'Under 12';
-    if (age < 14) return 'Under 14';
-    if (age < 16) return 'Under 16';
-    if (age < 18) return 'Under 18';
-    if (age < 21) return 'Under 21';
-    if (age >= 60) return 'Veterans 60+';
-    if (age >= 55) return 'Veterans 55+';
-    if (age >= 50) return 'Veterans 50+';
-    if (age >= 45) return 'Veterans 45+';
-    if (age >= 40) return 'Veterans 40+';
-    if (age >= 35) return 'Veterans 35+';
+    if (age <= 8) return 'Under 8';
+    if (age <= 10) return 'Under 10';
+    if (age <= 12) return 'Under 12';
+    if (age <= 14) return 'Under 14';
+    if (age <= 16) return 'Under 16';
+    if (age <= 18) return 'Under 18';
     return 'Open';
 }
 

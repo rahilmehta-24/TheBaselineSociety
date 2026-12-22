@@ -237,7 +237,7 @@
                         </div>
                     </td>
                     <td style="padding: 1rem; color: var(--text-secondary);">{{ player.academy or (player_academies or {}).get(player.id) or '—' }}</td>
-                    <td style="padding: 1rem; color: var(--text-secondary);">{{ player.age_category }} {{ player.gender }}</td>
+                    <td style="padding: 1rem; color: var(--text-secondary);">{{ player.age_category }} {{ player.gender|division_gender(player.age_category) }}</td>
                     <td class="tabular-nums" style="padding: 1rem; font-weight: bold; color: var(--accent-secondary-text);">{{ player.total_points }}</td>
                     <td class="tabular-nums" style="padding: 1rem; color: var(--text-secondary);">{{ player.matches_won }}W - {{ player.matches_lost }}L</td>
                     {% if current_user and current_user.role == 'superadmin' %}
