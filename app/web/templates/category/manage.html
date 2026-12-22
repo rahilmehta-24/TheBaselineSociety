@@ -704,10 +704,11 @@
                     {% include "components/group_structure_recommender.html" %}
                     {% endif %}
 
+                    {% set is_single_rr_group = (category.num_groups == 1) %}
                     {% if category.format in ['round_robin', 'doubles_round_robin'] %}
-                    <div class="form-group" style="margin: 0; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem;">
+                    <div id="manage-has-knockout-wrap" class="form-group" style="margin: 0; display: {{ 'none' if is_single_rr_group else 'block' }}; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 0.65rem 0.85rem;">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" name="has_knockout_stage" id="has_knockout_stage" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.qualifiers_per_group and category.qualifiers_per_group > 0 %}checked{% endif %}>
+                            <input type="checkbox" name="has_knockout_stage" id="has_knockout_stage" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if not is_single_rr_group and category.qualifiers_per_group and category.qualifiers_per_group > 0 %}checked{% endif %}>
                             <span style="font-size: 0.85rem; color: var(--text-primary); font-weight: 600;">Include Knockout Stage after Round Robin</span>
                         </label>
                     </div>
@@ -728,32 +729,32 @@
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0.75rem;">
                         <div class="form-group" style="margin: 0;">
                             <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Number of Groups *</label>
-                            <input type="number" id="num_groups" name="num_groups" class="form-input" min="2" max="16" value="{{ category.num_groups or 2 }}" placeholder="e.g. 2, 3, 4" oninput="syncLuckyLosersForGroupCount(this.value)" style="width: 100%;">
+                            <input type="number" id="num_groups" name="num_groups" class="form-input" min="1" max="16" value="{{ category.num_groups or 2 }}" placeholder="e.g. 1, 2, 3, 4" oninput="syncLuckyLosersForGroupCount(this.value)" style="width: 100%;">
                         </div>
                         <div class="form-group" id="manage-teams-per-group-container" style="margin: 0; display: {% if category.format == 'group_stage' %}none{% else %}block{% endif %};">
-                            <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Teams Per Group *</label>
+                            <label id="manage-teams-per-group-label" class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">{{ 'Number of Players *' if category.format == 'round_robin' else 'Teams Per Group *' }}</label>
                             <input type="number" id="teams_per_group" name="teams_per_group" class="form-input" min="2" value="{{ category.teams_per_group or '' }}" placeholder="e.g. 4" style="width: 100%;">
                         </div>
                         <div class="form-group" style="margin: 0;">
                             <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Matches Per Team Pair</label>
                             <input type="number" id="matches_per_team_pair" name="matches_per_team_pair" class="form-input" min="1" value="{{ category.matches_per_team_pair or 1 }}" placeholder="1" style="width: 100%;">
                         </div>
-                        <div class="form-group" style="margin: 0;">
+                        <div id="manage-qualifiers-wrap" class="form-group" style="margin: 0; display: {{ 'none' if is_single_rr_group else 'block' }};">
                             <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Qualifiers Per Group *</label>
-                            <input type="number" id="qualifiers_per_group" name="qualifiers_per_group" class="form-input" min="1" value="{{ category.qualifiers_per_group or 2 }}" placeholder="e.g. 2" style="width: 100%;">
+                            <input type="number" id="qualifiers_per_group" name="qualifiers_per_group" class="form-input" min="0" value="{{ 0 if is_single_rr_group else (category.qualifiers_per_group or 2) }}" placeholder="e.g. 2" style="width: 100%;">
                         </div>
                     </div>
 
-                    <div class="form-group" style="margin: 0;">
+                    <div id="manage-lucky-losers-wrap" class="form-group" style="margin: 0; display: {{ 'none' if is_single_rr_group else 'block' }};">
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                            <input type="checkbox" name="allow_lucky_losers" id="allow_lucky_losers" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if category.allow_lucky_losers or (category.num_groups and category.num_groups % 2 == 1) %}checked{% endif %}>
+                            <input type="checkbox" name="allow_lucky_losers" id="allow_lucky_losers" style="width: 16px; height: 16px; accent-color: var(--primary);" {% if not is_single_rr_group and (category.allow_lucky_losers or (category.num_groups and category.num_groups >= 3 and category.num_groups % 2 == 1)) %}checked{% endif %}>
                             <span style="font-size: 0.84rem; color: var(--text-secondary); font-weight: 600;">Enable Lucky Losers (Fill Next Power-of-2 Knockout Bracket)</span>
                         </label>
                         <small style="display: block; margin-left: 24px; color: var(--text-muted); font-size: 0.76rem;">Auto-enabled when the number of groups is odd. Fills vacant knockout spots up to 4 / 8 / 16 via manual chit draw or normalized group standings.</small>
                     </div>
 
                     <!-- Dual-Stage Knockout Scoring & Targets -->
-                    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; margin-top: 0.5rem;">
+                    <div id="manage-ko-scoring-wrap" style="display: {{ 'none' if is_single_rr_group else 'block' }}; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 1rem; margin-top: 0.5rem;">
                         <span style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 6px; margin-bottom: 0.5rem;">
                             <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-trophy"></use></svg>
                             <span>Knockout Stage Scoring &amp; Stage Targets</span>
@@ -839,9 +840,24 @@
             <script>
             function syncLuckyLosersForGroupCount(val) {
                 var n = parseInt(val, 10);
+                var isSingle = (!isNaN(n) && n === 1);
+                ['manage-has-knockout-wrap', 'manage-qualifiers-wrap', 'manage-lucky-losers-wrap', 'manage-ko-scoring-wrap'].forEach(function(id) {
+                    var el = document.getElementById(id);
+                    if (el) el.style.display = isSingle ? 'none' : 'block';
+                });
+                var hasKo = document.getElementById('has_knockout_stage');
+                var qual = document.getElementById('qualifiers_per_group');
                 var ll = document.getElementById('allow_lucky_losers');
-                if (ll && !isNaN(n) && n >= 2 && n % 2 === 1) {
-                    ll.checked = true;
+                if (isSingle) {
+                    if (hasKo) hasKo.checked = false;
+                    if (ll) ll.checked = false;
+                    if (qual) {
+                        qual.value = '0';
+                        qual.required = false;
+                    }
+                } else {
+                    if (qual && (!qual.value || qual.value === '0')) qual.value = '2';
+                    if (ll && !isNaN(n) && n >= 3 && n % 2 === 1) ll.checked = true;
                 }
             }
             </script>
@@ -1468,6 +1484,12 @@
             partnerPolicyWrap.style.display = (format === 'single_elimination' && subVal === 'doubles') ? 'block' : 'none';
         }
 
+        const teamsPerGroupLbl = document.getElementById('manage-teams-per-group-label');
+        if (teamsPerGroupLbl) {
+            const subChecked = document.querySelector('input[name="sub_format"]:checked');
+            const subVal = subChecked ? subChecked.value : 'singles';
+            teamsPerGroupLbl.innerText = (format === 'round_robin' && subVal !== 'doubles') ? 'Number of Players *' : 'Teams Per Group *';
+        }
         if (format === 'group_stage') {
             if (scoringFormatContainer) scoringFormatContainer.style.display = 'none';
             if (scoringFormat) scoringFormat.disabled = true;

@@ -158,13 +158,13 @@ def assign_leaderboard_points(category, commit: bool = True):
                 round_reached, base_pts = _knockout_stage_from_round_diff(
                     max_ko_round - highest_r
                 )
-        elif category.format == "round_robin":
+        elif category.format in ("round_robin", "doubles_round_robin"):
             if rank == 1:
                 round_reached, base_pts = "Winner", 650
             elif rank == 2:
                 round_reached, base_pts = "Runner-Up", 400
-            elif rank == 3:
-                round_reached, base_pts = "3rd Place", 275
+            elif rank in (3, 4):
+                round_reached, base_pts = "Semi-Final", 250
             else:
                 round_reached = f"Group Stage ({g_wins}W)" if g_wins > 0 else "Group Stage"
                 base_pts = 40
