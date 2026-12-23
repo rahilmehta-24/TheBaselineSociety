@@ -33,8 +33,6 @@ from app.domain.models import (
     TournamentStaff,
     User,
     db,
-    determine_age_category,
-    estimate_dob_from_age,
 )
 from app.services.analytics_service import get_tournament_analytics_dashboard
 from app.services.format_engine import TOURNAMENT_FORMATS, get_format
@@ -44,7 +42,6 @@ from app.services.utils.validation import (
     parse_date_safe,
     parse_datetime_safe,
     sanitize_rich_html,
-    validate_age,
     validate_email,
     validate_mobile,
     validate_name,

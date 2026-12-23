@@ -19,15 +19,9 @@ from app.domain.models import (
     TeamMember,
     Tournament,
     db,
-    determine_age_category,
-    estimate_dob_from_age,
 )
 from app.services.format_engine import TOURNAMENT_FORMATS
 from app.services.utils.audit import log_audit
-from app.services.utils.validation import (
-    validate_mobile,
-    validate_name,
-)
 
 
 from app.web.controllers.category import category_bp

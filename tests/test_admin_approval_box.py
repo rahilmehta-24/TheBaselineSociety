@@ -323,9 +323,10 @@ class AdminApprovalBoxTestCase(unittest.TestCase):
             data={
                 "action": "add_participant",
                 "participant_name": "Somdev Devvarman",
-                "participant_age": "28",
+                "participant_dob": "1997-02-16",
                 "participant_mobile": "9876501234",
                 "participant_gender": "Male",
+                "participant_academy_choice": "independent",
                 "category_id": self.category.id,
                 "payment_method": "online",
             },

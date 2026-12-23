@@ -147,7 +147,14 @@ class RoundRobinGroupsAndSwapTestCase(unittest.TestCase):
         # 7th player enters -> 4-3
         resp7 = self.client.post(
             f"/tournaments/{t.url_slug}/categories/{cat.id}/manage",
-            data={"action": "add_participant", "participant_name": "Player 7"},
+            data={
+                "action": "add_participant",
+                "participant_name": "Player 7",
+                "participant_mobile": "9876543207",
+                "participant_dob": "2001-05-10",
+                "participant_gender": "Male",
+                "participant_academy_choice": "independent",
+            },
             follow_redirects=False,
         )
         self.assertEqual(resp7.status_code, 302)
@@ -159,7 +166,14 @@ class RoundRobinGroupsAndSwapTestCase(unittest.TestCase):
         # 8th player enters -> must fill the smaller (3) group first -> 4-4
         resp8 = self.client.post(
             f"/tournaments/{t.url_slug}/categories/{cat.id}/manage",
-            data={"action": "add_participant", "participant_name": "Player 8"},
+            data={
+                "action": "add_participant",
+                "participant_name": "Player 8",
+                "participant_mobile": "9876543208",
+                "participant_dob": "2001-05-10",
+                "participant_gender": "Male",
+                "participant_academy_choice": "independent",
+            },
             follow_redirects=False,
         )
         self.assertEqual(resp8.status_code, 302)

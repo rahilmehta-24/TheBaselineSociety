@@ -796,8 +796,10 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
             data={
                 "action": "add_participant",
                 "participant_name": "john doe",
-                "participant_age": "24",
+                "participant_dob": "2001-05-10",
                 "participant_mobile": "9876543210",
+                "participant_gender": "Male",
+                "participant_academy_choice": "independent",
             },
             follow_redirects=True,
         )

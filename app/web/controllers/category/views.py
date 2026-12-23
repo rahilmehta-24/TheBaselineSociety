@@ -913,7 +913,6 @@ def manage_category(slug, category_id):
         try:
             if action == "add_participant":
                 participant_name = request.form.get("participant_name", "").strip()
-                participant_age_str = request.form.get("participant_age", "").strip()
                 participant_mobile = request.form.get("participant_mobile", "").strip()
                 participant_email = request.form.get("participant_email", "").strip()
                 manual_seed = request.form.get("manual_seed", type=int)
