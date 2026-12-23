@@ -132,8 +132,13 @@ def team_draft_view(slug, category_id):
         else:
             unassigned_teams.append(team)
 
+    from app.domain.models import Academy
+
+    academies = Academy.query.filter_by(status="ACTIVE").order_by(Academy.name.asc()).all()
+
     return render_template(
         "category/team_draft.html",
+        academies=academies,
         tournament=tournament,
         category=category,
         groups=existing_groups,

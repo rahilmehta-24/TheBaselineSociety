@@ -62,6 +62,8 @@ COLUMN_ALIASES = {
         "birthdate",
         "birth_date",
     ],
+    "gender": ["gender", "sex"],
+    "academy": ["academy", "academy name", "club", "academy / club", "academy_name"],
     "category": ["tournament category", "category", "category name", "event", "category_name"],
     "registration_type": ["registration type", "type", "event type", "registration_type"],
     "doubles_partner": [
@@ -140,6 +142,8 @@ def generate_csv_template(tournament: Optional[Tournament] = None) -> str:
         "Email",
         "Mobile Number",
         "Date of Birth",
+        "Gender",
+        "Academy",
         "Tournament Category",
         "Registration Type",
         "Doubles Partner Identifier",
@@ -177,6 +181,8 @@ def generate_csv_template(tournament: Optional[Tournament] = None) -> str:
                     email,
                     mobile,
                     sample_dob,
+                    "Male",
+                    "Independent",
                     sanitize_for_csv_injection(category.name),
                     reg_type,
                     partner_val,
@@ -275,7 +281,7 @@ def validate_and_parse_csv(
         raise ValueError("CSV file contains no headers.")
 
     mapping = _resolve_column_mapping(headers)
-    required_cols = ["first_name", "last_name", "category"]
+    required_cols = ["first_name", "last_name", "category", "phone", "dob", "gender", "academy"]
     missing = [col for col in required_cols if col not in mapping]
     if missing:
         readable_missing = [c.replace("_", " ").title() for c in missing]
@@ -308,6 +314,8 @@ def validate_and_parse_csv(
         raw_phone = (row.get(mapping.get("phone", "")) or "").strip()
         phone = normalize_phone(raw_phone) or ""
         dob_raw = (row.get(mapping.get("dob", "")) or "").strip()
+        gender_raw = (collapse_spaces(row.get(mapping.get("gender", ""))) or "").strip().title()
+        academy_raw = (collapse_spaces(row.get(mapping.get("academy", ""))) or "").strip()
         cat_name = collapse_spaces(row.get(mapping.get("category", ""))) or ""
         reg_type = collapse_spaces(row.get(mapping.get("registration_type", ""))) or "Singles"
         partner = collapse_spaces(row.get(mapping.get("doubles_partner", ""))) or ""
@@ -326,6 +334,8 @@ def validate_and_parse_csv(
             "email": email,
             "phone": phone,
             "dob": dob_raw,
+            "gender": gender_raw,
+            "academy": academy_raw,
             "category_name": cat_name,
             "registration_type": reg_type,
             "doubles_partner": partner,
@@ -378,23 +388,35 @@ def validate_and_parse_csv(
             email = clean_email or ""
             row_data["email"] = email
 
-        if raw_phone:
-            ok_phone, clean_phone = validate_mobile(raw_phone, required=False)
-            if not ok_phone:
-                row_data["error"] = clean_phone
-                invalid_rows.append(row_data)
-                continue
-            phone = clean_phone or ""
-            row_data["phone"] = phone
+        ok_phone, clean_phone = validate_mobile(raw_phone, required=True)
+        if not ok_phone:
+            row_data["error"] = clean_phone
+            invalid_rows.append(row_data)
+            continue
+        phone = clean_phone or ""
+        row_data["phone"] = phone
 
-        if dob_raw:
-            try:
-                parsed_dob = _parse_dob(dob_raw)
-                row_data["dob"] = parsed_dob.isoformat() if parsed_dob else ""
-            except ValueError as dob_err:
-                row_data["error"] = str(dob_err)
-                invalid_rows.append(row_data)
-                continue
+        if not dob_raw:
+            row_data["error"] = "Date of Birth is required."
+            invalid_rows.append(row_data)
+            continue
+        try:
+            parsed_dob = _parse_dob(dob_raw)
+            row_data["dob"] = parsed_dob.isoformat() if parsed_dob else ""
+        except ValueError as dob_err:
+            row_data["error"] = str(dob_err)
+            invalid_rows.append(row_data)
+            continue
+
+        if gender_raw not in ("Male", "Female", "Other"):
+            row_data["error"] = "Gender is required (Male, Female, or Other)."
+            invalid_rows.append(row_data)
+            continue
+
+        if not academy_raw or len(academy_raw) < 2:
+            row_data["error"] = "Academy / Club is required (use 'Independent' if none)."
+            invalid_rows.append(row_data)
+            continue
 
         # 3. Category existence & status check
         category = categories_by_name.get(cat_name.lower())
@@ -596,6 +618,20 @@ def execute_import_batch(
                 phone = row.get("phone") or ""
                 dob_str = row.get("dob") or ""
                 parsed_dob = date.fromisoformat(dob_str) if dob_str else None
+                row_gender = row.get("gender") or (
+                    "Female"
+                    if ("women" in category.name.lower() or "girl" in category.name.lower())
+                    else "Male"
+                )
+                row_academy = row.get("academy") or "Independent"
+                from app.services.utils.validation import derive_age_from_dob
+                from app.domain.models import determine_age_category
+
+                derived_age_cat = (
+                    determine_age_category(age=derive_age_from_dob(parsed_dob), dob=parsed_dob)
+                    if parsed_dob
+                    else "Open"
+                )
                 cat_accepts_partner = bool(
                     getattr(category, "is_doubles", False)
                     or getattr(category, "requires_partner_registration", False)
@@ -626,17 +662,24 @@ def execute_import_batch(
                         email=email or None,
                         contact_number=phone or None,
                         dob=parsed_dob,
+                        gender=row_gender,
+                        academy=row_academy,
+                        age_category=derived_age_cat,
                         skill_level=level,
                         bio=notes or None,
-                        gender="Male"
-                        if "women" not in category.name.lower()
-                        and "girl" not in category.name.lower()
-                        else "Female",
                     )
                     db.session.add(player)
                     db.session.flush()
-                elif parsed_dob and not player.dob:
-                    player.dob = parsed_dob
+                else:
+                    if parsed_dob:
+                        player.dob = parsed_dob
+                        player.age_category = derived_age_cat
+                    if phone:
+                        player.contact_number = phone
+                    if row_gender:
+                        player.gender = row_gender
+                    if row_academy:
+                        player.academy = row_academy
 
                 # Build participant name
                 participant_display_name = full_name

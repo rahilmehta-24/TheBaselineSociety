@@ -542,26 +542,34 @@ def quick_late_entry_player(slug, category_id):
         flash("Cannot add players once matches are in progress.", "error")
         return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
 
+    from app.services.utils.validation import validate_standardized_player_fields
+
     raw_name = request.form.get("player_name", "").strip()
-    ok, clean_name = validate_name(raw_name, min_len=2, max_len=100, field_name="Player Name")
-    if not ok:
-        flash(clean_name, "error")
+    mobile = request.form.get("player_mobile", "").strip()
+    dob_str = request.form.get("player_dob", "").strip()
+    gender = request.form.get("player_gender", "").strip()
+    academy_choice = request.form.get("player_academy_choice", "").strip()
+    other_academy_name = request.form.get("player_other_academy_name", "").strip()
+
+    ok_std, std_res = validate_standardized_player_fields(
+        name=raw_name,
+        mobile=mobile,
+        dob_str=dob_str,
+        gender=gender,
+        academy_choice=academy_choice,
+        other_academy_name=other_academy_name,
+        field_prefix="Player",
+    )
+    if not ok_std:
+        flash(std_res, "error")
         return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
 
-    mobile = request.form.get("player_mobile", "").strip()
-    if mobile:
-        ok_m, clean_m = validate_mobile(mobile, field_name="Mobile")
-        if not ok_m:
-            flash(clean_m, "error")
-            return redirect(url_for("category.team_draft_view", slug=slug, category_id=category_id))
-        mobile = clean_m
-
-    gender = request.form.get("player_gender") or (
-        category.gender if category.gender in ("Male", "Female", "Boys", "Girls") else "Male"
-    )
-    age_val = request.form.get("player_age", type=int) or 25
-    dob = estimate_dob_from_age(age_val)
-    age_cat = determine_age_category(age=age_val, dob=dob)
+    clean_name = std_res["name"]
+    mobile = std_res["mobile"]
+    dob = std_res["dob"]
+    age_cat = std_res["age_category"]
+    gender = std_res["gender"]
+    academy_name = std_res["academy"]
     replace_dummy_id = request.form.get("replace_dummy_id", type=int)
 
     try:
@@ -569,11 +577,11 @@ def quick_late_entry_player(slug, category_id):
             dummy_player = Player.query.get_or_404(replace_dummy_id)
             old_name = dummy_player.name
             dummy_player.name = clean_name
-            if mobile:
-                dummy_player.contact_number = mobile
+            dummy_player.contact_number = mobile
             dummy_player.gender = gender
             dummy_player.dob = dob
             dummy_player.age_category = age_cat
+            dummy_player.academy = academy_name
             db.session.commit()
             flash(
                 f'Replaced placeholder "{old_name}" with late-entry player {clean_name}!', "success"
@@ -583,10 +591,11 @@ def quick_late_entry_player(slug, category_id):
         current_u = get_current_user()
         player_obj = Player(
             name=clean_name,
-            contact_number=mobile or None,
+            contact_number=mobile,
             gender=gender,
             dob=dob,
             age_category=age_cat,
+            academy=academy_name,
         )
         db.session.add(player_obj)
         db.session.flush()

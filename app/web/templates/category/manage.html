@@ -165,26 +165,11 @@
                 </div>
                 {% endif %}
 
+                {% from "components/player_entry_fields.html" import render_player_entry_fields, render_player_entry_scripts %}
                 <form method="POST" style="display: flex; flex-direction: column; gap: 0.85rem;">
                     <input type="hidden" name="action" value="add_participant">
-                    
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">
-                            {% if category.format in ['doubles_elimination', 'doubles_round_robin'] %}Player 1 Full Name *{% else %}Player Name *{% endif %}
-                        </label>
-                        <input type="text" name="participant_name" class="form-input" minlength="2" maxlength="100" placeholder="e.g. John Doe" required style="width: 100%;">
-                    </div>
 
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
-                        <div class="form-group" style="margin: 0;">
-                            <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Age</label>
-                            <input type="number" name="participant_age" class="form-input" placeholder="e.g. 21" min="4" max="100" style="width: 100%;">
-                        </div>
-                        <div class="form-group" style="margin: 0;">
-                            <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Mobile Number</label>
-                            <input type="tel" name="participant_mobile" class="form-input" pattern="[0-9+ -]{10,15}" placeholder="+91 98765 43210" style="width: 100%;">
-                        </div>
-                    </div>
+                    {{ render_player_entry_fields("participant", academies or [], default_gender=(category.gender or "Male"), id_suffix="_cat", is_required=True) }}
 
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
                         <div class="form-group" style="margin: 0;">
@@ -203,19 +188,10 @@
                             <svg class="tp-icon tp-icon-sm" style="color: var(--accent-primary);"><use href="#icon-users"></use></svg>
                             <span>Partner Details</span>
                         </h4>
-                        <div class="form-group" style="margin-bottom: 0.75rem;">
-                            <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Full Name *</label>
-                            <input type="text" name="partner_name" class="form-input" minlength="2" maxlength="100" placeholder="Partner full name" required style="width: 100%;">
-                        </div>
-                        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 0.75rem;">
-                            <div class="form-group" style="margin: 0;">
-                                <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Age *</label>
-                                <input type="number" name="partner_age" class="form-input" placeholder="e.g. 22" min="4" max="100" required style="width: 100%;">
-                            </div>
-                            <div class="form-group" style="margin: 0;">
-                                <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Mobile *</label>
-                                <input type="tel" name="partner_mobile" class="form-input" pattern="[0-9+ -]{10,15}" placeholder="Partner mobile" required style="width: 100%;">
-                            </div>
+                        {{ render_player_entry_fields("partner", academies or [], default_gender=(category.gender or "Male"), id_suffix="_cat", is_required=True, label_prefix="Partner ") }}
+                        <div class="form-group" style="margin: 0.65rem 0 0;">
+                            <label class="form-label" style="font-size: 0.82rem; margin-bottom: 0.25rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Email (Optional)</label>
+                            <input type="email" name="partner_email" class="form-input" placeholder="partner@email.com" style="width: 100%;">
                         </div>
                     </div>
                     {% endif %}
@@ -224,6 +200,7 @@
                         {% if category.status == 'setup' %}Add to Category{% else %}Add Late Player to Roster{% endif %}
                     </button>
                 </form>
+                {{ render_player_entry_scripts() }}
             </div>
 
             <!-- Registered Players List -->

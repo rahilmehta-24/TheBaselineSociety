@@ -229,9 +229,10 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
                 "category_id": [cat1.id, cat2.id],
                 "payment_method": "free",
                 f"partner_name_{cat2.id}": "Carlos Alcaraz",
-                f"partner_age_{cat2.id}": "21",
+                f"partner_dob_{cat2.id}": "2003-05-05",
                 f"partner_mobile_{cat2.id}": "9876543299",
                 f"partner_gender_{cat2.id}": "Male",
+                f"partner_academy_choice_{cat2.id}": "independent",
             },
             follow_redirects=True,
         )
@@ -274,8 +275,10 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
                 "category_id": [cat2.id],
                 "payment_method": "free",
                 f"partner_name_{cat2.id}": "Carlos Alcaraz",
-                f"partner_age_{cat2.id}": "21",
+                f"partner_dob_{cat2.id}": "2003-05-05",
                 f"partner_mobile_{cat2.id}": "9876543299",
+                f"partner_gender_{cat2.id}": "Male",
+                f"partner_academy_choice_{cat2.id}": "independent",
             },
             follow_redirects=True,
         )
@@ -408,9 +411,9 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         self._login("organizer1")
 
         csv_content = (
-            "First Name,Last Name,Email,Phone Number,Tournament Category,Registration Type\n"
-            "Novak,Djokovic,novak@example.com,9876543210,Men's Singles,Singles\n"
-            "Novak,Djokovic,novak@example.com,9876543210,Men's Singles,Singles\n"
+            "First Name,Last Name,Email,Phone Number,Date of Birth,Gender,Academy,Tournament Category,Registration Type\n"
+            "Novak,Djokovic,novak@example.com,9876543210,1987-05-22,Male,Independent,Men's Singles,Singles\n"
+            "Novak,Djokovic,novak@example.com,9876543210,1987-05-22,Male,Independent,Men's Singles,Singles\n"
         ).encode("utf-8")
 
         resp = self.client.post(
@@ -441,8 +444,8 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
 
         self._login("organizer1")
         csv_content = (
-            "First Name,Last Name,Email,Phone Number,Tournament Category,Registration Type\n"
-            "Novak,Djokovic,novak@example.com,9876543210,Men's Singles,Singles\n"
+            "First Name,Last Name,Email,Phone Number,Date of Birth,Gender,Academy,Tournament Category,Registration Type\n"
+            "Novak,Djokovic,novak@example.com,9876543210,1987-05-22,Male,Independent,Men's Singles,Singles\n"
         ).encode("utf-8")
 
         resp = self.client.post(
@@ -463,10 +466,10 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         self._login("organizer1")
 
         csv_content = (
-            "First Name,Last Name,Email,Phone Number,Tournament Category,Registration Type\n"
-            "Carlos,Alcaraz,carlos@example.com,9876543222,Men's Singles,Singles\n"
-            ",MissingFirst,bad@example.com,9876543223,Men's Singles,Singles\n"
-            "Jannik,Sinner,bad-email,9876543224,Men's Singles,Singles\n"
+            "First Name,Last Name,Email,Phone Number,Date of Birth,Gender,Academy,Tournament Category,Registration Type\n"
+            "Carlos,Alcaraz,carlos@example.com,9876543222,2003-05-05,Male,Independent,Men's Singles,Singles\n"
+            ",MissingFirst,bad@example.com,9876543223,2000-01-01,Male,Independent,Men's Singles,Singles\n"
+            "Jannik,Sinner,bad-email,9876543224,2001-08-16,Male,Independent,Men's Singles,Singles\n"
         ).encode("utf-8")
 
         resp = self.client.post(
@@ -507,10 +510,10 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
 
         # Missing partner on doubles
         csv_content = (
-            "First Name,Last Name,Email,Phone Number,Tournament Category,Registration Type,Doubles Partner\n"
-            "Bob,Bryan,bob@example.com,9876543230,Men's Doubles,Doubles,\n"
-            "Mike,Bryan,mike@example.com,9876543231,Men's Doubles,Doubles,Mike Bryan\n"
-            "Alexander,Zverev,sascha@example.com,9876543232,Men's Doubles,Doubles,Marcelo Melo\n"
+            "First Name,Last Name,Email,Phone Number,Date of Birth,Gender,Academy,Tournament Category,Registration Type,Doubles Partner\n"
+            "Bob,Bryan,bob@example.com,9876543230,1978-04-29,Male,Independent,Men's Doubles,Doubles,\n"
+            "Mike,Bryan,mike@example.com,9876543231,1978-04-29,Male,Independent,Men's Doubles,Doubles,Mike Bryan\n"
+            "Alexander,Zverev,sascha@example.com,9876543232,1997-04-20,Male,Independent,Men's Doubles,Doubles,Marcelo Melo\n"
         ).encode("utf-8")
 
         resp = self.client.post(
@@ -534,8 +537,8 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
         self._login("organizer1")
 
         csv_content = (
-            "First Name,Last Name,Email,Phone Number,Tournament Category,Registration Type\n"
-            "Daniil,Medvedev,daniil@example.com,9876543240,Men's Singles,Singles\n"
+            "First Name,Last Name,Email,Phone Number,Date of Birth,Gender,Academy,Tournament Category,Registration Type\n"
+            "Daniil,Medvedev,daniil@example.com,9876543240,1996-02-11,Male,Independent,Men's Singles,Singles\n"
         ).encode("utf-8")
 
         resp = self.client.post(
@@ -834,9 +837,10 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             "guest_gender": "Male",
             "guest_email": "captain@example.com",
             f"partner_name_{cat_doubles.id}": "Doubles Partner",
-            f"partner_age_{cat_doubles.id}": "26",
+            f"partner_dob_{cat_doubles.id}": "1999-05-10",
             f"partner_mobile_{cat_doubles.id}": "9876543212",
             f"partner_gender_{cat_doubles.id}": "Male",
+            f"partner_academy_choice_{cat_doubles.id}": "independent",
             "payment_method": "online",
             "transaction_id": "UTR1234567890",
             "tz_offset": "0",
@@ -1094,11 +1098,11 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
 
         tourn, cat_singles, _ = self._create_sample_tournament()
         csv_content = (
-            "First Name,Last Name,Email,Mobile Number,Date of Birth,Tournament Category,Registration Type\n"
-            f"Aarav,Mehta,aarav@example.com,9876540001,1998-04-15,{cat_singles.name},Singles\n"
-            f"Vivaan,Shah,vivaan@example.com,9876540002,20/05/1996,{cat_singles.name},Singles\n"
-            f"Bad,Dob,bad@example.com,9876540003,not-a-date,{cat_singles.name},Singles\n"
-            f"Future,Dob,future@example.com,9876540004,2099-01-01,{cat_singles.name},Singles\n"
+            "First Name,Last Name,Email,Mobile Number,Date of Birth,Gender,Academy,Tournament Category,Registration Type\n"
+            f"Aarav,Mehta,aarav@example.com,9876540001,1998-04-15,Male,Independent,{cat_singles.name},Singles\n"
+            f"Vivaan,Shah,vivaan@example.com,9876540002,20/05/1996,Male,Independent,{cat_singles.name},Singles\n"
+            f"Bad,Dob,bad@example.com,9876540003,not-a-date,Male,Independent,{cat_singles.name},Singles\n"
+            f"Future,Dob,future@example.com,9876540004,2099-01-01,Male,Independent,{cat_singles.name},Singles\n"
         )
         result = validate_and_parse_csv(
             tourn,
@@ -1177,7 +1181,9 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
                 "action": "add_participant",
                 "participant_name": "Karan Patel",
                 "participant_mobile": "9876599999",
+                "participant_dob": "1999-03-10",
                 "participant_gender": "Male",
+                "participant_academy_choice": "independent",
                 "category_id": str(cat_singles.id),
             },
             follow_redirects=True,
@@ -1189,3 +1195,54 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             Participant.query.filter_by(tournament_id=tourn.id, category_id=cat_singles.id).count(),
             1,
         )
+
+    def test_31_standardized_mandatory_fields_enforced(self):
+        from datetime import date
+        from app.services.bulk_import_service import validate_and_parse_csv
+
+        tourn, cat_singles, _ = self._create_sample_tournament(format_status="FINALIZED")
+        self._login(self.organizer.username)
+
+        # 1. Category manage add_participant rejects missing DOB / Academy
+        bad_cat_resp = self.client.post(
+            f"/t/{tourn.url_slug}/categories/{cat_singles.id}/manage",
+            data={
+                "action": "add_participant",
+                "participant_name": "Rohan Verma",
+                "participant_mobile": "9876501111",
+                "participant_gender": "Male",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(bad_cat_resp.status_code, 200)
+        self.assertIsNone(
+            Participant.query.filter_by(category_id=cat_singles.id, mobile="9876501111").first()
+        )
+
+        # 2. Category manage add_participant succeeds with all 5 mandatory fields and derives age_category
+        ok_cat_resp = self.client.post(
+            f"/t/{tourn.url_slug}/categories/{cat_singles.id}/manage",
+            data={
+                "action": "add_participant",
+                "participant_name": "Rohan Verma",
+                "participant_mobile": "9876501111",
+                "participant_dob": "2012-06-15",
+                "participant_gender": "Male",
+                "participant_academy_choice": "other",
+                "participant_other_academy_name": "Baseline Academy",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(ok_cat_resp.status_code, 200)
+        part = Participant.query.filter_by(category_id=cat_singles.id, mobile="9876501111").first()
+        self.assertIsNotNone(part)
+        self.assertEqual(part.dob, date(2012, 6, 15))
+        self.assertEqual(part.player.academy, "Baseline Academy")
+
+        # 3. Bulk CSV import rejects missing Gender / Academy columns
+        bad_csv = (
+            "First Name,Last Name,Email,Mobile Number,Date of Birth,Tournament Category\n"
+            f"Test,Player,test@example.com,9876502222,2000-01-01,{cat_singles.name}\n"
+        )
+        with self.assertRaises(ValueError):
+            validate_and_parse_csv(tourn, bad_csv.encode("utf-8"), "missing_cols.csv", self.organizer.id)

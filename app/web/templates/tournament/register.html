@@ -636,6 +636,7 @@
                         {{ acad.name }}{% if acad.city %} ({{ acad.city }}){% endif %}
                     </option>
                     {% endfor %}
+                    <option value="independent">Independent / No Academy</option>
                     <option value="other">Other (Enter Academy / Club Name)</option>
                 </select>
 
@@ -983,16 +984,19 @@
                     partnerDiv.style = "margin-bottom: 1.5rem; background: var(--bg-card); padding: 1.25rem; border-radius: var(--radius-lg); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); width: 100%; box-sizing: border-box; overflow: hidden;";
 
                     const nameInputName = 'partner_name_' + catId;
-                    const ageInputName = 'partner_age_' + catId;
+                    const dobInputName = 'partner_dob_' + catId;
                     const mobileInputName = 'partner_mobile_' + catId;
                     const emailInputName = 'partner_email_' + catId;
                     const genderInputName = 'partner_gender_' + catId;
+                    const acadSelectName = 'partner_academy_choice_' + catId;
+                    const otherAcadInputName = 'partner_other_academy_name_' + catId;
 
                     const nameVal = existingData[nameInputName] || '';
-                    const ageVal = existingData[ageInputName] || '';
+                    const dobVal = existingData[dobInputName] || '';
                     const mobileVal = existingData[mobileInputName] || '';
                     const emailVal = existingData[emailInputName] || '';
                     const genderVal = existingData[genderInputName] || 'Male';
+                    const acadOptionsHtml = `{% for acad in registered_academies %}<option value="{{ acad.id }}">{{ acad.name|e }}</option>{% endfor %}<option value="independent">Independent / No Academy</option><option value="other">Other (Enter Academy Name)</option>`;
 
                     partnerDiv.innerHTML = `
                     <h4 style="margin: 0 0 0.25rem; color: var(--text-primary); font-size: 1.05rem; font-weight: 700; display: flex; align-items: center; gap: 6px;">
@@ -1012,8 +1016,8 @@
 
                         <div class="form-row">
                             <div class="form-group" style="margin: 0;">
-                                <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Age *</label>
-                                <input type="number" name="${ageInputName}" class="form-input" required min="4" max="100" value="${ageVal}" placeholder="e.g. 21" style="width: 100%;">
+                                <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Date of Birth *</label>
+                                <input type="date" name="${dobInputName}" class="form-input" required min="1920-01-01" value="${dobVal}" style="width: 100%;">
                             </div>
                             <div class="form-group" style="margin: 0;">
                                 <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Mobile Number *</label>
@@ -1031,8 +1035,24 @@
                                 <select name="${genderInputName}" class="form-input" required style="width: 100%;">
                                     <option value="Male" ${genderVal === 'Male' ? 'selected' : ''}>Male</option>
                                     <option value="Female" ${genderVal === 'Female' ? 'selected' : ''}>Female</option>
+                                    <option value="Other" ${genderVal === 'Other' ? 'selected' : ''}>Other</option>
                                 </select>
                             </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group" style="margin: 0;">
+                                <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Academy / Club *</label>
+                                <select name="${acadSelectName}" class="form-input" required style="width: 100%;" onchange="var ow=this.closest('.form-row').querySelector('.partner-other-acad'); var oi=ow.querySelector('input'); if(this.value==='other'){ow.style.display='block';oi.required=true;}else{ow.style.display='none';oi.required=false;oi.value='';}">
+                                    <option value="">-- Select Academy --</option>
+                                    ${acadOptionsHtml}
+                                </select>
+                            </div>
+                            <div class="form-group partner-other-acad" style="margin: 0; display: none;">
+                                <label class="form-label" style="font-size: 0.85rem; margin-bottom: 0.3rem; display: block; color: var(--text-secondary); font-weight: 600;">Partner Other Academy Name *</label>
+                                <input type="text" name="${otherAcadInputName}" class="form-input" maxlength="100" placeholder="Enter partner's academy name" style="width: 100%;">
+                            </div>
+                        </div>
                         </div>
                     </div>
                 `;
