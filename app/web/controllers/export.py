@@ -2,6 +2,7 @@ import csv
 import hashlib
 import io
 import logging
+import os
 from typing import Optional
 from flask import (
     Blueprint,
@@ -175,7 +176,17 @@ def export_category_pdf(slug, category_id):
         .first()
     )
     safe_cat_name = slugify(category.name or "", separator="_")
-    cache_key = f"draw_pdf_{tournament.url_slug}_{category.id}_{safe_cat_name}_{category.format}_{m_stats[0]}_{m_stats[1]}_{m_stats[2]}_{m_stats[3]}"
+    from app.domain.models import Group
+    grp_times = "_".join(
+        f"{g.id}:{g.start_time or ''}"
+        for g in Group.query.filter_by(category_id=category.id).order_by(Group.id).all()
+    )
+    tpl_path = os.path.join(current_app.root_path, "web", "templates", "export", "draw_pdf.html")
+    tpl_mtime = int(os.path.getmtime(tpl_path)) if os.path.exists(tpl_path) else 0
+    cache_key = (
+        f"draw_pdf_v3_{tpl_mtime}_{tournament.url_slug}_{category.id}_{safe_cat_name}_{category.format}"
+        f"_{m_stats[0]}_{m_stats[1]}_{m_stats[2]}_{m_stats[3]}_{category.start_date}_{category.start_time}_{grp_times}"
+    )
 
     cached_pdf = (
         None if current_app.config.get("TESTING") else DrawPdfService.get_cached_pdf(cache_key)

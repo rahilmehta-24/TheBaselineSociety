@@ -124,7 +124,7 @@ class PdfAccessAndCollapsibleInfoTestCase(unittest.TestCase):
             f"/tournaments/{self.tournament.url_slug}/categories/{self.category.id}"
         )
         self.assertEqual(resp_cat_pub.status_code, 200)
-        self.assertNotIn(b"Export Draw PDF", resp_cat_pub.data)
+        self.assertNotIn(b"Download Bracket", resp_cat_pub.data)
 
         resp_oop_pub = self.client.get(f"/tournaments/{self.tournament.url_slug}/order-of-play")
         self.assertEqual(resp_oop_pub.status_code, 200)
@@ -149,7 +149,7 @@ class PdfAccessAndCollapsibleInfoTestCase(unittest.TestCase):
         resp_cat_pl = self.client.get(
             f"/tournaments/{self.tournament.url_slug}/categories/{self.category.id}"
         )
-        self.assertNotIn(b"Export Draw PDF", resp_cat_pl.data)
+        self.assertNotIn(b"Download Bracket", resp_cat_pl.data)
         self.assertEqual(
             self.client.get(
                 f"/tournaments/{self.tournament.url_slug}/categories/{self.category.id}/export_draw_pdf"
@@ -168,7 +168,7 @@ class PdfAccessAndCollapsibleInfoTestCase(unittest.TestCase):
         resp_cat = self.client.get(
             f"/tournaments/{self.tournament.url_slug}/categories/{self.category.id}"
         )
-        self.assertIn(b"Export Draw PDF", resp_cat.data)
+        self.assertIn(b"Download Bracket", resp_cat.data)
 
         resp_oop = self.client.get(f"/tournaments/{self.tournament.url_slug}/order-of-play")
         self.assertIn(b"Export PDF", resp_oop.data)

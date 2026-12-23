@@ -49,7 +49,13 @@ def update_group_timings(slug, category_id):
     category = Category.query.get_or_404(category_id)
     next_target = request.form.get("next_target", "draft")
 
-    if category.status != "setup":
+    if category.status != "setup" and (
+        request.form.get("launch_after_save") == "1"
+        or (
+            next_target != "view"
+            and category.format not in ("round_robin", "doubles_round_robin")
+        )
+    ):
         flash("Cannot modify group session timings once category matches have started.", "error")
         if next_target == "manage":
             return redirect(
@@ -63,15 +69,19 @@ def update_group_timings(slug, category_id):
     try:
         groups = Group.query.filter_by(category_id=category_id).all()
         for g in groups:
-            start_t = request.form.get(f"start_time_{g.id}", "").strip()
-            courts_str = request.form.get(f"assigned_courts_{g.id}", "").strip()
-            session_str = request.form.get(f"session_label_{g.id}", "").strip()
-            g.start_time = start_t or None
-            g.assigned_courts = courts_str or None
+            if f"start_time_{g.id}" in request.form:
+                start_t = request.form.get(f"start_time_{g.id}", "").strip()
+                g.start_time = start_t or None
+            if f"assigned_courts_{g.id}" in request.form:
+                courts_str = request.form.get(f"assigned_courts_{g.id}", "").strip()
+                g.assigned_courts = courts_str or None
             if f"session_label_{g.id}" in request.form:
+                session_str = request.form.get(f"session_label_{g.id}", "").strip()
                 g.session_label = session_str or None
 
         db.session.commit()
+        from app.services.pdf.pdf_generator import DrawPdfService
+        DrawPdfService.clear_cache()
 
         if request.form.get("launch_after_save") == "1":
             teams = Participant.query.filter_by(category_id=category.id).all()
@@ -130,6 +140,8 @@ def update_group_timings(slug, category_id):
         db.session.rollback()
         flash(f"Failed to update group timings: {str(e)}", "error")
 
+    if next_target == "view":
+        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
     if next_target == "manage":
         return redirect(
             url_for("category.manage_category", slug=slug, category_id=category_id) + "#timings_tab"

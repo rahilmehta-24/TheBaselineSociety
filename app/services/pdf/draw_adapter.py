@@ -328,13 +328,75 @@ class DrawExportAdapter:
         category: Category,
         pool_matches: List[Match],
         player_cache: Optional[Dict[str, Any]] = None,
+        tournament: Optional[Tournament] = None,
     ) -> List[Dict[str, Any]]:
         """Build read-only PDF pages for Group Stage pools or Round Robin leagues."""
         groups = Group.query.filter_by(category_id=category.id).order_by(Group.id).all()
         all_participants = Participant.query.filter_by(category_id=category.id).all()
         is_team_league = bool(category.max_players_per_team and category.max_players_per_team > 1)
+        is_round_robin = category.format in ("round_robin", "doubles_round_robin")
 
-        # Bucket matches and standings by group (or single pool for round_robin)
+        if is_round_robin:
+            s_date = category.start_date or (tournament.start_date if tournament else None)
+            date_str = s_date.strftime("%d %b %Y") if s_date else ""
+            matrix_blocks: List[Dict[str, Any]] = []
+            if groups:
+                for g in groups:
+                    g_matches = [m for m in pool_matches if m.group_id == g.id]
+                    g_parts = [p for p in all_participants if p.group_id == g.id]
+                    raw_name = (g.name or "GROUP").strip()
+                    if raw_name.lower().startswith("group "):
+                        group_label = f"GROUP - {raw_name[6:].strip().upper()}"
+                    else:
+                        group_label = raw_name.upper()
+                    matrix_blocks.append(
+                        cls._format_round_robin_matrix_block(
+                            group_label=group_label,
+                            date_str=date_str,
+                            time_str=getattr(g, "start_time", None) or category.start_time or "",
+                            participants=g_parts,
+                            matches=g_matches,
+                            player_cache=player_cache,
+                        )
+                    )
+            else:
+                matrix_blocks.append(
+                    cls._format_round_robin_matrix_block(
+                        group_label=(category.name or "POOL").upper(),
+                        date_str=date_str,
+                        time_str=category.start_time or "",
+                        participants=all_participants,
+                        matches=pool_matches,
+                        player_cache=player_cache,
+                    )
+                )
+
+            chunk_size = 2 if groups else 1
+            pages: List[Dict[str, Any]] = []
+            chunks = [
+                matrix_blocks[i : i + chunk_size]
+                for i in range(0, len(matrix_blocks), chunk_size)
+            ]
+            for idx, chunk in enumerate(chunks):
+                pages.append(
+                    {
+                        "layout": "round_robin_matrix",
+                        "page_num": idx + 1,
+                        "total_pages": len(chunks),
+                        "section_badge": "Round Robin Draw",
+                        "section_title": (
+                            f"Groups {idx * chunk_size + 1}–{idx * chunk_size + len(chunk)} of {len(matrix_blocks)}"
+                            if groups
+                            else "Official Round Robin Matrix"
+                        ),
+                        "section_subtitle": "Cross-Table Match Sheet & Standings",
+                        "matrix_blocks": chunk,
+                        "is_final_page": idx == len(chunks) - 1,
+                    }
+                )
+            return pages
+
+        # Bucket matches and standings by group (or single pool for group_stage)
         group_blocks: List[Dict[str, Any]] = []
         if groups:
             for g in groups:
@@ -391,6 +453,114 @@ class DrawExportAdapter:
                 }
             )
         return pages
+
+    @classmethod
+    def _format_round_robin_matrix_block(
+        cls,
+        group_label: str,
+        date_str: str,
+        time_str: str,
+        participants: List[Participant],
+        matches: List[Match],
+        player_cache: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """Serialize one Round Robin group into a cross-table matrix structure."""
+        ordered_parts = sorted(
+            participants,
+            key=lambda p: (p.seed if p.seed is not None else 9999, p.id),
+        )
+
+        match_lookup: Dict[tuple, Match] = {}
+        wins: Dict[int, int] = {p.id: 0 for p in ordered_parts}
+        losses: Dict[int, int] = {p.id: 0 for p in ordered_parts}
+        for m in matches:
+            if m.participant1_id and m.participant2_id:
+                match_lookup[(m.participant1_id, m.participant2_id)] = m
+                match_lookup[(m.participant2_id, m.participant1_id)] = m
+                if m.status == "completed" and m.winner_id:
+                    if m.winner_id == m.participant1_id:
+                        wins[m.participant1_id] = wins.get(m.participant1_id, 0) + 1
+                        losses[m.participant2_id] = losses.get(m.participant2_id, 0) + 1
+                    elif m.winner_id == m.participant2_id:
+                        wins[m.participant2_id] = wins.get(m.participant2_id, 0) + 1
+                        losses[m.participant1_id] = losses.get(m.participant1_id, 0) + 1
+
+        # Fallback to persisted group_wins / group_losses if match records lack winner_id
+        for p in ordered_parts:
+            if wins[p.id] == 0 and losses[p.id] == 0 and ((p.group_wins or 0) or (p.group_losses or 0)):
+                wins[p.id] = p.group_wins or 0
+                losses[p.id] = p.group_losses or 0
+
+        # Rank participants with at least 1 played match
+        ranked_parts = sorted(
+            ordered_parts,
+            key=lambda p: (
+                -wins.get(p.id, 0),
+                losses.get(p.id, 0),
+                -((p.group_points or 0) - (getattr(p, "group_points_conceded", 0) or 0)),
+                -(p.group_points or 0),
+                p.seed if p.seed is not None else 9999,
+                p.id,
+            ),
+        )
+        pos_by_id: Dict[int, int] = {p.id: idx for idx, p in enumerate(ranked_parts, start=1)}
+
+        rows: List[Dict[str, Any]] = []
+        for p_row in ordered_parts:
+            p_name = cls.format_participant_name(p_row, player_cache=player_cache).upper()
+            row_cells: List[Dict[str, Any]] = []
+            for p_col in ordered_parts:
+                if p_row.id == p_col.id:
+                    row_cells.append({"is_diagonal": True, "score": "", "is_winner": False})
+                    continue
+                m = match_lookup.get((p_row.id, p_col.id))
+                if m and m.status == "completed":
+                    raw_score = m.score1 if m.participant1_id == p_row.id else m.score2
+                    score_str = (
+                        str(raw_score).strip()
+                        if raw_score and str(raw_score).strip().lower() != "bye"
+                        else ""
+                    )
+                    if not score_str:
+                        p1_d = cls.format_participant_slot(
+                            m.participant1, m, True, player_cache=player_cache
+                        )
+                        p2_d = cls.format_participant_slot(
+                            m.participant2, m, False, player_cache=player_cache
+                        )
+                        score_str = cls.format_match_score(m, p1_d, p2_d)
+                    row_cells.append(
+                        {
+                            "is_diagonal": False,
+                            "score": score_str,
+                            "is_winner": bool(m.winner_id and m.winner_id == p_row.id),
+                        }
+                    )
+                else:
+                    row_cells.append({"is_diagonal": False, "score": "", "is_winner": False})
+
+            w_val = wins.get(p_row.id, 0)
+            l_val = losses.get(p_row.id, 0)
+            played = (w_val + l_val) > 0
+            rows.append(
+                {
+                    "name": p_name,
+                    "cells": row_cells,
+                    "w": str(w_val) if played else "",
+                    "l": str(l_val) if played else "",
+                    "pos": str(pos_by_id[p_row.id]) if played else "",
+                }
+            )
+
+        num_players = len(ordered_parts)
+        return {
+            "group_label": group_label,
+            "date_str": date_str,
+            "time_str": time_str,
+            "num_players": num_players,
+            "total_cols": num_players + 4,
+            "rows": rows,
+        }
 
     @classmethod
     def _format_single_group_block(
@@ -674,7 +844,11 @@ class DrawExportAdapter:
 
         pages: List[Dict[str, Any]] = []
         if pool_matches:
-            pages.extend(cls._build_pool_pages(category, pool_matches, player_cache=player_cache))
+            pages.extend(
+                cls._build_pool_pages(
+                    category, pool_matches, player_cache=player_cache, tournament=tournament
+                )
+            )
 
         # Group Stage PDF shows teams per group (3 groups per page) without fixture/KO clutter
         include_knockout_pages = bool(knockout_matches) and category.format != "group_stage"

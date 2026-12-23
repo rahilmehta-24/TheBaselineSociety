@@ -153,23 +153,71 @@
 <div class="container" id="category-export-content">
     {% if not is_export %}
     <!-- Breadcrumb & Backway Bar -->
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color);">
-        <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem;">
-            <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug) }}" style="color: var(--text-secondary); text-decoration: none; font-weight: 500; transition: color 0.15s;" onmouseover="this.style.color='var(--accent-primary)'" onmouseout="this.style.color='var(--text-secondary)'">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: nowrap; gap: 0.75rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-color);">
+        <div style="display: flex; align-items: center; gap: 0.45rem; font-size: 0.92rem; min-width: 0; flex: 1; flex-wrap: nowrap;">
+            <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug) }}" style="color: var(--text-secondary); text-decoration: none; font-weight: 500; transition: color 0.15s; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%;" onmouseover="this.style.color='var(--accent-primary)'" onmouseout="this.style.color='var(--text-secondary)'" title="{{ tournament.name }}">
                 ← {{ tournament.name }}
             </a>
-            <span style="color: var(--text-muted);">/</span>
+            <span style="color: var(--text-muted); flex-shrink: 0;">/</span>
+            {% if tournament.categories|length > 1 %}
+            <div class="breadcrumb-cat-dropdown" id="categoryBreadcrumbDropdown" style="position: relative; display: inline-block; min-width: 0; max-width: 52%;">
+                <button type="button"
+                        id="btnCategoryBreadcrumbMenu"
+                        onclick="var m = document.getElementById('categoryBreadcrumbMenu'); m.style.display = (m.style.display === 'block' ? 'none' : 'block');"
+                        style="background: rgba(15, 61, 46, 0.08); border: 1px solid rgba(15, 61, 46, 0.22); border-radius: 9999px; color: var(--accent-primary); font-weight: 650; font-size: 0.88rem; padding: 0.28rem 0.75rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem; max-width: 100%;"
+                        title="{{ category.name }} Bracket">
+                    <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ category.name }} Bracket</span>
+                    <span style="font-size: 0.72rem; opacity: 0.75; flex-shrink: 0;">▾</span>
+                </button>
+                <div id="categoryBreadcrumbMenu"
+                     style="display: none; position: absolute; top: calc(100% + 6px); left: 0; min-width: 280px; max-width: 360px; max-height: 340px; overflow-y: auto; background: var(--bg-card, #ffffff); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12); z-index: 60; padding: 0.35rem;">
+                    {% for cat in tournament.categories %}
+                    <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=cat.id) }}"
+                       style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.84rem; font-weight: {% if cat.id == category.id %}700{% else %}500{% endif %}; color: {% if cat.id == category.id %}var(--accent-primary){% else %}var(--text-primary){% endif %}; background: {% if cat.id == category.id %}rgba(15, 61, 46, 0.09){% else %}transparent{% endif %};"
+                       onmouseover="if('{{ cat.id }}' !== '{{ category.id }}') this.style.background='var(--bg-secondary)';"
+                       onmouseout="if('{{ cat.id }}' !== '{{ category.id }}') this.style.background='transparent';">
+                        <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ cat.name }}</span>
+                        {% if cat.status == 'in_progress' %}
+                        <span style="color: var(--accent-tertiary-text, #B5593A); font-size: 0.72rem; font-weight: 700; white-space: nowrap;">● Live</span>
+                        {% elif cat.status == 'completed' %}
+                        <span style="color: #065F46; font-size: 0.72rem; font-weight: 700; white-space: nowrap;">✓ Done</span>
+                        {% endif %}
+                    </a>
+                    {% endfor %}
+                    <div style="border-top: 1px solid var(--border-color); margin: 0.3rem 0;"></div>
+                    <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}"
+                       data-turbo="false"
+                       style="display: flex; align-items: center; gap: 0.45rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.84rem; font-weight: 600; color: var(--text-secondary);"
+                       onmouseover="this.style.background='var(--bg-secondary)';"
+                       onmouseout="this.style.background='transparent';">
+                        <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg>
+                        <span>Order of Play</span>
+                    </a>
+                </div>
+            </div>
+            <script>
+                document.addEventListener('click', function(e) {
+                    var wrap = document.getElementById('categoryBreadcrumbDropdown');
+                    var menu = document.getElementById('categoryBreadcrumbMenu');
+                    if (wrap && menu && !wrap.contains(e.target)) {
+                        menu.style.display = 'none';
+                    }
+                });
+                document.addEventListener('keydown', function(e) {
+                    if (e.key === 'Escape') {
+                        var menu = document.getElementById('categoryBreadcrumbMenu');
+                        if (menu) menu.style.display = 'none';
+                    }
+                });
+            </script>
+            {% else %}
             <span style="color: var(--accent-primary); font-weight: 600;">{{ category.name }} Bracket</span>
+            {% endif %}
         </div>
-        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+        <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: nowrap; flex-shrink: 0; white-space: nowrap;">
             <button onclick="copyShareLink('{{ url_for('category.view_category', slug=tournament.url_slug, category_id=category.id, _external=True) }}', this)" class="btn btn-secondary" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;">
                 <svg class="icon icon-xs"><use href="#icon-share-2"></use></svg> Share Link
             </button>
-            {% if can_user_export_pdfs(current_user, tournament) %}
-            <a href="{{ url_for('export.export_category_pdf', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary" id="btnExportDrawPdf" data-turbo="false" style="padding: 0.35rem 0.75rem; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 0.35rem;" title="Download official draw PDF">
-                <svg class="icon icon-xs"><use href="#icon-printer"></use></svg> Export Draw PDF
-            </a>
-            {% endif %}
             {% if is_tournament_manager(tournament) %}
             <form method="POST" action="{{ url_for('category.toggle_publish_draw', slug=tournament.url_slug, category_id=category.id) }}" style="display: inline; margin: 0;">
                 {% if category.draw_published %}
@@ -185,23 +233,6 @@
             {% endif %}
         </div>
     </div>
-
-    <!-- Symmetrical Sibling Category Tabs -->
-    {% if tournament.categories|length > 1 and not is_export %}
-    <div class="category-nav-tabs" style="margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color);">
-        <a href="{{ url_for('tournament.view_tournament', slug=tournament.url_slug) }}" class="btn btn-sm btn-secondary" style="border-radius: 9999px; white-space: nowrap; padding: 0.35rem 0.85rem; font-size: 0.82rem; font-weight: 500;">
-            &larr; Tournament Overview
-        </a>
-        {% for cat in tournament.categories %}
-        <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=cat.id) }}" class="btn btn-sm {% if cat.id == category.id %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 9999px; white-space: nowrap; padding: 0.35rem 0.85rem; font-size: 0.82rem; font-weight: {% if cat.id == category.id %}600{% else %}500{% endif %};">
-            {{ cat.name }} {% if cat.status == 'in_progress' %}<span style="color: {% if cat.id == category.id %}#FCD9CE{% else %}var(--accent-tertiary-text){% endif %}; font-size: 0.75rem; font-weight: 700;">● Live</span>{% elif cat.status == 'completed' %}<span style="color: {% if cat.id == category.id %}#D1FAE5{% else %}#065F46{% endif %}; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center;"><svg class="icon icon-xs"><use href="#icon-check"></use></svg></span>{% endif %}
-        </a>
-        {% endfor %}
-        <a href="{{ url_for('tournament.order_of_play', slug=tournament.url_slug) }}" class="btn btn-sm btn-secondary" style="border-radius: 9999px; white-space: nowrap; padding: 0.35rem 0.85rem; font-size: 0.82rem; font-weight: 500; display: inline-flex; align-items: center; gap: 0.35rem;" id="btnOrderOfPlayCategoryTab" data-turbo="false">
-            <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Order of Play
-        </a>
-    </div>
-    {% endif %}
     {% endif %}
 
     {% if not category.draw_published and not is_export %}
@@ -249,6 +280,11 @@
             </div>
         </div>
         <div class="page-actions header-actions" {% if is_export %}style="display: none;"{% endif %}>
+            {% if can_user_export_pdfs(current_user, tournament) %}
+            <a href="{{ url_for('export.export_category_pdf', slug=tournament.url_slug, category_id=category.id) }}" class="btn btn-secondary" id="btnDownloadBracket" data-turbo="false" style="white-space: nowrap; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; padding: 0.45rem 0.85rem;" title="Download category bracket / draw PDF">
+                <svg class="icon icon-xs"><use href="#icon-download"></use></svg> Download Bracket
+            </a>
+            {% endif %}
             {% if current_user and current_user.role in ['admin', 'superadmin'] %}
             {% if category.format == 'group_stage' or (category.max_players_per_team and category.max_players_per_team > 1) %}
             <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" class="btn" style="white-space: nowrap; background: rgba(201, 165, 92, 0.18); color: #7A5F1E; border: 1px solid rgba(122, 95, 30, 0.38); font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; padding: 0.45rem 0.85rem;">
@@ -1251,6 +1287,27 @@
         </div>
         {% endif %}
 
+        {% if is_admin_viewer and groups_data|length >= 2 and not is_export %}
+        <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem 1.1rem; margin-bottom: 1.1rem;">
+            <form method="POST" action="{{ url_for('category.update_group_timings', slug=tournament.url_slug, category_id=category.id) }}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 0.85rem; margin: 0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="next_target" value="view">
+                <span style="font-size: 0.82rem; font-weight: 700; color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.35rem;">
+                    <svg class="icon icon-xs"><use href="#icon-clock"></use></svg> Group Start Times:
+                </span>
+                {% for g_info in groups_data %}
+                <label style="display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; font-weight: 600; color: var(--text-secondary); margin: 0;">
+                    <span>{{ g_info.group.name }}</span>
+                    <input type="time" name="start_time_{{ g_info.group.id }}" value="{{ g_info.group.start_time or category.start_time or '' }}" class="form-input" style="width: auto; padding: 0.25rem 0.5rem; font-size: 0.82rem;">
+                </label>
+                {% endfor %}
+                <button type="submit" class="btn btn-sm btn-secondary" style="margin-left: auto; font-weight: 600; padding: 0.3rem 0.75rem; font-size: 0.8rem;">
+                    Save Times
+                </button>
+            </form>
+        </div>
+        {% endif %}
+
         {% if is_admin_viewer and category.status == 'setup' and not has_generated_matches and groups_data|length >= 2 and category.format in ['round_robin', 'doubles_round_robin', 'group_stage'] and not (category.max_players_per_team and category.max_players_per_team > 1) and not is_export %}
         <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 1rem 1.25rem; margin-bottom: 1.25rem;">
             <div style="font-size: 0.9rem; font-weight: 700; color: var(--text-primary); margin-bottom: 0.65rem;">
@@ -1344,9 +1401,7 @@
                         <th style="text-align: center;">W</th>
                         <th style="text-align: center;">L</th>
                         {% if category.scoring_format == 'points' %}
-                        <th style="text-align: center;">Points For (PF)</th>
-                        <th style="text-align: center;">Points Against (PA)</th>
-                        <th style="text-align: center;">Diff</th>
+                        <th style="text-align: center;">Total Points</th>
                         {% else %}
                         <th style="text-align: center;">Games Won (GW)</th>
                         <th style="text-align: center;">Games Lost (GL)</th>
@@ -1416,17 +1471,19 @@
                         <td class="tabular-nums" style="text-align: center; font-weight: 700; color: #065F46;">{{ participant.group_wins }}</td>
                         <td class="tabular-nums" style="text-align: center; color: var(--text-muted);">{{ participant.group_losses }}</td>
                         <td class="tabular-nums" style="text-align: center; font-weight: 700;">{{ participant.group_points }}</td>
+                        {% if category.scoring_format != 'points' %}
                         <td class="tabular-nums" style="text-align: center;">{{ participant.group_points_conceded or participant._games_conceded or 0 }}</td>
                         <td class="tabular-nums" style="text-align: center; font-weight: 600; color: {% if (participant.group_point_diff if participant.group_point_diff is not none else (participant.group_points - (participant._games_conceded or 0))) > 0 %}#065F46{% elif (participant.group_point_diff if participant.group_point_diff is not none else (participant.group_points - (participant._games_conceded or 0))) < 0 %}#B91C1C{% else %}var(--text-muted){% endif %};">
                             {% set p_diff = participant.group_point_diff if participant.group_point_diff is not none else (participant.group_points - (participant._games_conceded or 0)) %}
                             {% if p_diff > 0 %}+{{ p_diff }}{% else %}{{ p_diff }}{% endif %}
                         </td>
                         {% endif %}
+                        {% endif %}
                     </tr>
                     {% endfor %}
                     {% else %}
                     <tr>
-                        <td colspan="{% if category.max_players_per_team and category.max_players_per_team > 1 %}9{% else %}7{% endif %}" style="text-align: center; color: var(--text-muted); padding: 1.5rem 0.5rem; font-size: 0.9rem;">
+                        <td colspan="{% if category.max_players_per_team and category.max_players_per_team > 1 %}9{% elif category.scoring_format == 'points' %}6{% else %}8{% endif %}" style="text-align: center; color: var(--text-muted); padding: 1.5rem 0.5rem; font-size: 0.9rem;">
                             No teams assigned to this group yet.
                         </td>
                     </tr>
@@ -1889,7 +1946,7 @@
                                             </button>
                                             {% elif match.status == 'in_progress' %}
                                             <div style="display: inline-flex; gap: 4px; align-items: center;">
-                                                <button type="button" onclick="openReportModal({{ match.id or 0 }})" class="btn btn-small btn-primary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">Score</button>
+                                                <button type="button" onclick="event.stopPropagation(); openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" class="btn btn-small btn-primary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">Score</button>
                                                 <form method="POST" action="{{ url_for('category.team_doubles_championship_action', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0; display: inline;">
                                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                                     <input type="hidden" name="action" value="suspend_match">
@@ -1905,10 +1962,10 @@
                                                 <button type="submit" class="btn btn-small btn-primary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">Resume</button>
                                             </form>
                                             {% else %}
-                                            <button type="button" onclick="openReportModal({{ match.id or 0 }})" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">Edit</button>
+                                            <button type="button" onclick="event.stopPropagation(); openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">Edit</button>
                                             {% endif %}
                                         {% else %}
-                                        <button type="button" onclick="openReportModal({{ match.id or 0 }})" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
+                                        <button type="button" onclick="event.stopPropagation(); openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
                                             {{ 'Edit' if match.status == 'completed' else 'Report' }}
                                         </button>
                                         {% endif %}
@@ -2230,9 +2287,7 @@
                             <th style="text-align: center;">Won</th>
                             <th style="text-align: center;">Lost</th>
                             {% if category.scoring_format == 'points' %}
-                            <th style="text-align: center;">Points For (PF)</th>
-                            <th style="text-align: center;">Points Against (PA)</th>
-                            <th style="text-align: center;">Diff</th>
+                            <th style="text-align: center;">Total Points</th>
                             {% else %}
                             <th style="text-align: center;">Sets</th>
                             <th style="text-align: center;">Games Won (GW)</th>
@@ -2267,11 +2322,6 @@
                             <td style="text-align: center; color: var(--text-muted);" class="tabular-nums">{{ s.losses }}</td>
                             {% if category.scoring_format == 'points' %}
                             <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ s.points_won if s.points_won is defined else s.points }}</td>
-                            <td style="text-align: center;" class="tabular-nums">{{ s.points_lost if s.points_lost is defined else (s.participant.group_points_conceded or 0) }}</td>
-                            <td style="text-align: center; font-weight: 600; color: {% if (s.point_diff if s.point_diff is defined else s.points) > 0 %}#065F46{% elif (s.point_diff if s.point_diff is defined else s.points) < 0 %}#B91C1C{% else %}var(--text-muted){% endif %};" class="tabular-nums">
-                                {% set p_diff = s.point_diff if s.point_diff is defined else (s.participant.group_point_diff or 0) %}
-                                {% if p_diff > 0 %}+{{ p_diff }}{% else %}{{ p_diff }}{% endif %}
-                            </td>
                             {% else %}
                             <td style="text-align: center;" class="tabular-nums">{{ s.sets_won }}–{{ s.sets_lost }}</td>
                             <td style="text-align: center; font-weight: 700;" class="tabular-nums">{{ s.games_won }}</td>
@@ -2483,7 +2533,7 @@
                         {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                         <td style="text-align: center;">
                             {% if match.participant1 and match.participant2 %}
-                            <button type="button" onclick="event.stopPropagation(); openReportModal({{ match.id or 0 }})" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
+                            <button type="button" onclick="event.stopPropagation(); openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or category.games_per_set or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
                                 {{ 'Edit' if match.status == 'completed' else 'Report Result' }}
                             </button>
                             {% else %}—{% endif %}
