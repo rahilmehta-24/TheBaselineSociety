@@ -292,9 +292,10 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
             "payment_method": "online",
             "transaction_id": "UTR9876543210",
             f"partner_name_{self.doubles_cat.id}": "TBD",
-            f"partner_age_{self.doubles_cat.id}": "24",
+            f"partner_dob_{self.doubles_cat.id}": "2001-05-10",
             f"partner_mobile_{self.doubles_cat.id}": "9123456780",
             f"partner_gender_{self.doubles_cat.id}": "Male",
+            f"partner_academy_choice_{self.doubles_cat.id}": "independent",
         }
         res = self.client.post("/t/mumbai-open/register", data=payload, follow_redirects=True)
         assert res.status_code == 200
@@ -314,9 +315,10 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
             "payment_method": "online",
             "transaction_id": "UTR9876543210",
             f"partner_name_{self.doubles_cat.id}": "Rohit Sharma (TBD)",
-            f"partner_age_{self.doubles_cat.id}": "25",
+            f"partner_dob_{self.doubles_cat.id}": "2000-05-10",
             f"partner_mobile_{self.doubles_cat.id}": "9123456780",
             f"partner_gender_{self.doubles_cat.id}": "Male",
+            f"partner_academy_choice_{self.doubles_cat.id}": "independent",
         }
         res = self.client.post("/t/mumbai-open/register", data=payload, follow_redirects=True)
         assert res.status_code == 200
@@ -548,9 +550,10 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
                 "guest_gender": "Male",
                 "payment_method": "cash",
                 f"partner_name_{self.doubles_cat.id}": "Hridhyah Vaidya",
-                f"partner_age_{self.doubles_cat.id}": "10",
+                f"partner_dob_{self.doubles_cat.id}": "2015-05-10",
                 f"partner_mobile_{self.doubles_cat.id}": "9904808886",
                 f"partner_gender_{self.doubles_cat.id}": "Male",
+                f"partner_academy_choice_{self.doubles_cat.id}": "independent",
             },
             follow_redirects=True,
         )
@@ -588,9 +591,10 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
                 "guest_gender": "Male",
                 "payment_method": "cash",
                 f"partner_name_{self.doubles_cat.id}": "Tapan Patel",
-                f"partner_age_{self.doubles_cat.id}": "28",
+                f"partner_dob_{self.doubles_cat.id}": "1998-05-10",
                 f"partner_mobile_{self.doubles_cat.id}": "9601833746",
                 f"partner_gender_{self.doubles_cat.id}": "Male",
+                f"partner_academy_choice_{self.doubles_cat.id}": "independent",
             },
             follow_redirects=True,
         )
@@ -673,9 +677,10 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
                 "action": "add_participant",
                 "category_id": singles_cat.id,
                 "participant_name": "Rahil Mehta",
-                "participant_age": "26",
+                "participant_dob": "1999-05-10",
                 "participant_mobile": "9876543210",
                 "participant_gender": "Male",
+                "participant_academy_choice": "independent",
                 "partner_name": "Tapan Patel",
                 "partner_mobile": "9601833746",
             },
@@ -865,9 +870,10 @@ class PartnerValidationIntegrationTestCase(unittest.TestCase):
             "action": "add_participant",
             "category_id": surprise_cat.id,
             "participant_name": "Tapan Patel",
-            "participant_age": "28",
+            "participant_dob": "1998-05-10",
             "participant_mobile": "9601833746",
             "participant_gender": "Male",
+            "participant_academy_choice": "independent",
         }
         res1 = self.client.post("/tournaments/mumbai-open/manage", data=payload, follow_redirects=True)
         assert res1.status_code == 200

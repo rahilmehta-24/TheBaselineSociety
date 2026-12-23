@@ -2736,32 +2736,21 @@ function closeAddLatePlayerModal() {
 }
 function toggleLateEntryDoubles(selectEl) {
     const doublesBox = document.getElementById('lateEntryDoublesFields');
-    const partnerName = document.getElementById('latePartnerName');
-    const partnerAge = document.getElementById('latePartnerAge');
-    const partnerMobile = document.getElementById('latePartnerMobile');
     if (!doublesBox) return;
 
     const opt = selectEl.options[selectEl.selectedIndex];
     const isDoubles = opt && opt.getAttribute('data-is-doubles') === 'true';
+    const reqIds = ['partner_name_tm', 'partner_mobile_tm', 'partner_dob_tm', 'partner_gender_tm', 'partner_academy_choice_tm'];
     if (isDoubles) {
         doublesBox.style.display = 'block';
-        if (partnerName) partnerName.required = true;
-        if (partnerAge) partnerAge.required = true;
-        if (partnerMobile) partnerMobile.required = true;
+        reqIds.forEach(id => { const el = document.getElementById(id); if (el) el.required = true; });
     } else {
         doublesBox.style.display = 'none';
-        if (partnerName) {
-            partnerName.required = false;
-            partnerName.value = '';
-        }
-        if (partnerAge) {
-            partnerAge.required = false;
-            partnerAge.value = '';
-        }
-        if (partnerMobile) {
-            partnerMobile.required = false;
-            partnerMobile.value = '';
-        }
+        reqIds.forEach(id => { const el = document.getElementById(id); if (el) { el.required = false; if (el.tagName === 'INPUT') el.value = ''; } });
+        const otherWrap = document.getElementById('partner_other_academy_wrap_tm');
+        const otherInp = document.getElementById('partner_other_academy_name_tm');
+        if (otherWrap) otherWrap.style.display = 'none';
+        if (otherInp) { otherInp.required = false; otherInp.value = ''; }
     }
 }
 
@@ -2964,6 +2953,7 @@ document.addEventListener('keydown', function(e) {
             <button type="button" onclick="closeAddLatePlayerModal()" style="background: transparent; border: none; color: var(--text-muted); font-size: 1.4rem; cursor: pointer; line-height: 1;">&times;</button>
         </div>
 
+        {% from "components/player_entry_fields.html" import render_player_entry_fields, render_player_entry_scripts %}
         <form method="POST" style="display: flex; flex-direction: column; gap: 1rem;">
             <input type="hidden" name="action" value="add_participant">
 
@@ -2981,21 +2971,7 @@ document.addEventListener('keydown', function(e) {
             </div>
             {% endif %}
 
-            <div class="form-group" style="margin: 0;">
-                <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-secondary);">Player Full Name *</label>
-                <input type="text" name="participant_name" class="form-input" required minlength="2" maxlength="100" placeholder="e.g. Rahul Sharma" style="width: 100%;">
-            </div>
-
-            <div class="form-row">
-                <div class="form-group" style="margin: 0;">
-                    <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-secondary);">Age *</label>
-                    <input type="number" name="participant_age" class="form-input" required min="4" max="100" placeholder="e.g. 21" style="width: 100%;">
-                </div>
-                <div class="form-group" style="margin: 0;">
-                    <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-secondary);">Mobile Number *</label>
-                    <input type="tel" name="participant_mobile" class="form-input" required pattern="[0-9+ -]{10,15}" placeholder="+91 98765 43210" style="width: 100%;">
-                </div>
-            </div>
+            {{ render_player_entry_fields("participant", academies or [], default_gender="Male", id_suffix="_tm", is_required=True) }}
 
             <div class="form-row">
                 <div class="form-group" style="margin: 0;">
@@ -3003,17 +2979,9 @@ document.addEventListener('keydown', function(e) {
                     <input type="email" name="participant_email" class="form-input" placeholder="player@example.com" style="width: 100%;">
                 </div>
                 <div class="form-group" style="margin: 0;">
-                    <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-secondary);">Gender *</label>
-                    <select name="participant_gender" class="form-input" required style="width: 100%;">
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                    </select>
+                    <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-secondary);">Initial Seed (Optional)</label>
+                    <input type="number" name="manual_seed" class="form-input" placeholder="e.g. 1" min="1" style="width: 100%;">
                 </div>
-            </div>
-
-            <div class="form-group" style="margin: 0;">
-                <label class="form-label" style="font-size: 0.85rem; font-weight: 600; margin-bottom: 0.35rem; display: block; color: var(--text-secondary);">Initial Seed (Optional)</label>
-                <input type="number" name="manual_seed" class="form-input" placeholder="e.g. 1" min="1" style="width: 100%;">
             </div>
 
             <div class="form-group" style="margin: 0;">
@@ -3031,25 +2999,10 @@ document.addEventListener('keydown', function(e) {
                 <h4 style="margin: 0 0 0.5rem; font-size: 0.95rem; color: var(--accent-primary); font-weight: 700; display: flex; align-items: center; gap: 0.4rem;">
                     <svg class="icon icon-xs" style="color: var(--court-green);"><use href="#icon-users"></use></svg> Doubles Partner Details
                 </h4>
-                <div style="display: flex; flex-direction: column; gap: 0.75rem;">
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-secondary);">Partner Full Name *</label>
-                        <input type="text" name="partner_name" id="latePartnerName" class="form-input" minlength="2" maxlength="100" placeholder="Partner full name" style="width: 100%;">
-                    </div>
-                    <div class="form-row">
-                        <div class="form-group" style="margin: 0;">
-                            <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-secondary);">Partner Age *</label>
-                            <input type="number" name="partner_age" id="latePartnerAge" class="form-input" min="4" max="100" placeholder="e.g. 22" style="width: 100%;">
-                        </div>
-                        <div class="form-group" style="margin: 0;">
-                            <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-secondary);">Partner Mobile *</label>
-                            <input type="tel" name="partner_mobile" id="latePartnerMobile" class="form-input" pattern="[0-9+ -]{10,15}" placeholder="Partner mobile" style="width: 100%;">
-                        </div>
-                    </div>
-                    <div class="form-group" style="margin: 0;">
-                        <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-secondary);">Partner Email (Optional)</label>
-                        <input type="email" name="partner_email" class="form-input" placeholder="partner@example.com" style="width: 100%;">
-                    </div>
+                {{ render_player_entry_fields("partner", academies or [], default_gender="Male", id_suffix="_tm", is_required=False, label_prefix="Partner ") }}
+                <div class="form-group" style="margin: 0.65rem 0 0;">
+                    <label class="form-label" style="font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem; display: block; color: var(--text-secondary);">Partner Email (Optional)</label>
+                    <input type="email" name="partner_email" class="form-input" placeholder="partner@example.com" style="width: 100%;">
                 </div>
             </div>
 
@@ -3060,6 +3013,7 @@ document.addEventListener('keydown', function(e) {
                 </button>
             </div>
         </form>
+        {{ render_player_entry_scripts() }}
     </div>
 </div>
 

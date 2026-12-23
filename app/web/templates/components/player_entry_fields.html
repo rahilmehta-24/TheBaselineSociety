@@ -1,0 +1,127 @@
+{% macro render_player_entry_fields(prefix, academies, default_gender="Male", id_suffix="", is_required=True, label_prefix="") %}
+{% set req_attr = "required" if is_required else "" %}
+{% set star_html = '<span style="color: #dc2626;">*</span>' %}
+<div class="std-player-fields" data-prefix="{{ prefix }}{{ id_suffix }}" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 0.75rem; align-items: end;">
+    <div>
+        <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">
+            {{ label_prefix }}Name {{ star_html|safe }}
+        </label>
+        <input type="text"
+               name="{{ prefix }}_name"
+               id="{{ prefix }}_name{{ id_suffix }}"
+               class="form-input"
+               placeholder="Full name"
+               {{ req_attr }}>
+    </div>
+
+    <div>
+        <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">
+            {{ label_prefix }}Contact Number {{ star_html|safe }}
+        </label>
+        <input type="tel"
+               name="{{ prefix }}_mobile"
+               id="{{ prefix }}_mobile{{ id_suffix }}"
+               class="form-input"
+               placeholder="10-digit mobile"
+               {{ req_attr }}>
+    </div>
+
+    <div>
+        <label class="form-label" style="display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">
+            <span>{{ label_prefix }}Date of Birth {{ star_html|safe }}</span>
+            <span id="{{ prefix }}_age_preview{{ id_suffix }}" style="font-size: 0.74rem; font-weight: 700; color: var(--accent-primary); background: rgba(15, 61, 46, 0.08); padding: 1px 6px; border-radius: 9999px;">Age: —</span>
+        </label>
+        <input type="date"
+               name="{{ prefix }}_dob"
+               id="{{ prefix }}_dob{{ id_suffix }}"
+               class="form-input"
+               onchange="updateDerivedAgePreview('{{ prefix }}_dob{{ id_suffix }}', '{{ prefix }}_age_preview{{ id_suffix }}')"
+               oninput="updateDerivedAgePreview('{{ prefix }}_dob{{ id_suffix }}', '{{ prefix }}_age_preview{{ id_suffix }}')"
+               {{ req_attr }}>
+    </div>
+
+    <div>
+        <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">
+            {{ label_prefix }}Gender {{ star_html|safe }}
+        </label>
+        <select name="{{ prefix }}_gender" id="{{ prefix }}_gender{{ id_suffix }}" class="form-select" {{ req_attr }}>
+            <option value="">Select gender...</option>
+            <option value="Male" {% if default_gender in ['Male', 'Boys', 'Mens'] %}selected{% endif %}>Male</option>
+            <option value="Female" {% if default_gender in ['Female', 'Girls', 'Womens'] %}selected{% endif %}>Female</option>
+            <option value="Other" {% if default_gender == 'Other' %}selected{% endif %}>Other</option>
+        </select>
+    </div>
+
+    <div>
+        <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">
+            {{ label_prefix }}Academy / Club {{ star_html|safe }}
+        </label>
+        <select name="{{ prefix }}_academy_choice"
+                id="{{ prefix }}_academy_choice{{ id_suffix }}"
+                class="form-select"
+                onchange="toggleStdOtherAcademy('{{ prefix }}_academy_choice{{ id_suffix }}', '{{ prefix }}_other_academy_wrap{{ id_suffix }}', '{{ prefix }}_other_academy_name{{ id_suffix }}')"
+                {{ req_attr }}>
+            <option value="">Select academy...</option>
+            {% for acad in academies %}
+            <option value="{{ acad.id }}">{{ acad.name }}</option>
+            {% endfor %}
+            <option value="independent">Independent / No Academy</option>
+            <option value="other">Other (Enter Academy Name)</option>
+        </select>
+    </div>
+
+    <div id="{{ prefix }}_other_academy_wrap{{ id_suffix }}" style="display: none;">
+        <label class="form-label" style="display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 0.25rem;">
+            {{ label_prefix }}Other Academy Name {{ star_html|safe }}
+        </label>
+        <input type="text"
+               name="{{ prefix }}_other_academy_name"
+               id="{{ prefix }}_other_academy_name{{ id_suffix }}"
+               class="form-input"
+               placeholder="Enter academy / club name">
+    </div>
+</div>
+{% endmacro %}
+
+{% macro render_player_entry_scripts() %}
+<script>
+if (typeof window.updateDerivedAgePreview !== 'function') {
+    window.updateDerivedAgePreview = function(dobInputId, badgeId) {
+        const dobEl = document.getElementById(dobInputId);
+        const badgeEl = document.getElementById(badgeId);
+        if (!dobEl || !badgeEl) return;
+        if (!dobEl.value) {
+            badgeEl.textContent = 'Age: —';
+            return;
+        }
+        const parts = dobEl.value.split('-');
+        if (parts.length !== 3) {
+            badgeEl.textContent = 'Age: —';
+            return;
+        }
+        const dob = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+        const today = new Date();
+        let age = today.getFullYear() - dob.getFullYear();
+        const mDiff = today.getMonth() - dob.getMonth();
+        if (mDiff < 0 || (mDiff === 0 && today.getDate() < dob.getDate())) {
+            age--;
+        }
+        badgeEl.textContent = (age >= 0 && age <= 120) ? ('Age: ' + age + ' yrs') : 'Age: —';
+    };
+}
+if (typeof window.toggleStdOtherAcademy !== 'function') {
+    window.toggleStdOtherAcademy = function(selectId, wrapId, inputId) {
+        const sel = document.getElementById(selectId);
+        const wrap = document.getElementById(wrapId);
+        const inp = document.getElementById(inputId);
+        if (!sel || !wrap) return;
+        const isOther = sel.value === 'other';
+        wrap.style.display = isOther ? 'block' : 'none';
+        if (inp) {
+            inp.required = isOther;
+            if (!isOther) inp.value = '';
+        }
+    };
+}
+</script>
+{% endmacro %}

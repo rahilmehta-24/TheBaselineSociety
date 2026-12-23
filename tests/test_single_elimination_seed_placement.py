@@ -585,7 +585,14 @@ class SingleEliminationSeedPlacementTestCase(unittest.TestCase):
 
         resp = client.post(
             f"/tournaments/{t2.url_slug}/categories/{cat2.id}/manage",
-            data={"action": "add_participant", "participant_name": "Late Controller Player"},
+            data={
+                "action": "add_participant",
+                "participant_name": "Late Controller Player",
+                "participant_mobile": "9876543290",
+                "participant_dob": "2001-05-10",
+                "participant_gender": "Male",
+                "participant_academy_choice": "independent",
+            },
             follow_redirects=True,
         )
         self.assertEqual(resp.status_code, 200)

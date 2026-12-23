@@ -262,23 +262,18 @@ def register_for_tournament(slug):
             participant_name = participant_name or player.name
 
         partners_data = {}
+        from app.services.utils.validation import resolve_academy_selection, derive_age_from_dob
         for cat in selected_categories:
             is_cat_doubles = bool(getattr(cat, "is_doubles", False))
             needs_partner = bool(getattr(cat, "requires_partner_registration", is_cat_doubles))
             if is_cat_doubles and needs_partner:
                 p_name = request.form.get(f"partner_name_{cat.id}", "").strip()
-                p_age_str = request.form.get(f"partner_age_{cat.id}", "").strip()
+                p_dob_str = request.form.get(f"partner_dob_{cat.id}", "").strip()
                 p_mobile = request.form.get(f"partner_mobile_{cat.id}", "").strip()
                 p_email = request.form.get(f"partner_email_{cat.id}", "").strip()
                 p_gender = request.form.get(f"partner_gender_{cat.id}", "").strip()
-
-                if not p_gender:
-                    if cat.gender in ["Mens", "Boys", "Male"]:
-                        p_gender = "Male"
-                    elif cat.gender in ["Womens", "Girls", "Female"]:
-                        p_gender = "Female"
-                    else:
-                        p_gender = "Male"
+                p_acad_choice = request.form.get(f"partner_academy_choice_{cat.id}", "").strip()
+                p_other_acad = request.form.get(f"partner_other_academy_name_{cat.id}", "").strip()
 
                 ok, clean_p_name = validate_partner_name(
                     p_name,
@@ -290,18 +285,30 @@ def register_for_tournament(slug):
                     flash(clean_p_name, "error")
                     return redirect(url_for("tournament.register_for_tournament", slug=slug))
 
-                ok, clean_p_age = validate_age(
-                    p_age_str, min_age=4, max_age=100, field_name=f"Partner Age for {cat.name}"
+                ok, clean_p_dob = validate_dob(
+                    p_dob_str, min_age=4, max_age=100, field_name=f"Partner Date of Birth for {cat.name}"
                 )
                 if not ok:
-                    flash(clean_p_age, "error")
+                    flash(clean_p_dob, "error")
                     return redirect(url_for("tournament.register_for_tournament", slug=slug))
+                clean_p_age = derive_age_from_dob(clean_p_dob)
 
                 ok, clean_p_mobile = validate_mobile(
                     p_mobile, required=True, field_name=f"Partner Mobile for {cat.name}"
                 )
                 if not ok:
                     flash(clean_p_mobile, "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+                if p_gender not in ("Male", "Female", "Other"):
+                    flash(f"Partner Gender is required for {cat.name}.", "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+                ok_pacad, clean_p_acad = resolve_academy_selection(
+                    p_acad_choice, other_academy_name=p_other_acad, field_prefix=f"Partner ({cat.name})"
+                )
+                if not ok_pacad:
+                    flash(clean_p_acad, "error")
                     return redirect(url_for("tournament.register_for_tournament", slug=slug))
 
                 if p_email:
@@ -315,10 +322,12 @@ def register_for_tournament(slug):
 
                 partners_data[cat.id] = {
                     "name": clean_p_name,
+                    "dob": clean_p_dob,
                     "age": clean_p_age,
                     "mobile": clean_p_mobile,
                     "email": p_email or None,
                     "gender": p_gender,
+                    "academy": clean_p_acad,
                 }
 
         participant_name = (
@@ -563,7 +572,7 @@ def register_for_tournament(slug):
             p_mobile = p_info["mobile"]
             p_email = p_info.get("email")
             p_gender = p_info.get("gender") or "Male"
-            p_dob = estimate_dob_from_age(p_age)
+            p_dob = p_info.get("dob") or estimate_dob_from_age(p_age)
             p_cat = determine_age_category(age=p_age, dob=p_dob)
 
             # Match partner by (contact_number, lower(name)) so siblings sharing a phone stay distinct
@@ -602,6 +611,7 @@ def register_for_tournament(slug):
                     gender=p_gender,
                     dob=p_dob,
                     age_category=p_cat,
+                    academy=p_info.get("academy"),
                 )
                 db.session.add(p_player)
                 db.session.flush()

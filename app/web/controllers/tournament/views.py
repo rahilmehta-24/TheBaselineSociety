@@ -33,8 +33,6 @@ from app.domain.models import (
     TournamentStaff,
     User,
     db,
-    determine_age_category,
-    estimate_dob_from_age,
 )
 from app.services.analytics_service import get_tournament_analytics_dashboard
 from app.services.format_engine import TOURNAMENT_FORMATS, get_format
@@ -44,7 +42,6 @@ from app.services.utils.validation import (
     parse_date_safe,
     parse_datetime_safe,
     sanitize_rich_html,
-    validate_age,
     validate_email,
     validate_mobile,
     validate_name,
@@ -1381,33 +1378,47 @@ def manage_tournament(slug):
 
             elif action == "add_participant":
                 participant_name = request.form.get("participant_name", "").strip()
-                participant_age_str = request.form.get("participant_age", "").strip()
+                participant_dob_str = request.form.get("participant_dob", "").strip()
                 participant_mobile = request.form.get("participant_mobile", "").strip()
                 participant_email = request.form.get("participant_email", "").strip()
-                participant_gender = request.form.get("participant_gender", "Male").strip()
+                participant_gender = request.form.get("participant_gender", "").strip()
+                participant_acad_choice = request.form.get("participant_academy_choice", "").strip()
+                participant_other_acad = request.form.get("participant_other_academy_name", "").strip()
                 category_id = request.form.get("category_id", type=int)
                 manual_seed = request.form.get("manual_seed", type=int)
 
                 partner_name = request.form.get("partner_name", "").strip()
-                partner_age_str = request.form.get("partner_age", "").strip()
+                partner_dob_str = request.form.get("partner_dob", "").strip()
                 partner_mobile = request.form.get("partner_mobile", "").strip()
                 partner_email = request.form.get("partner_email", "").strip()
                 partner_gender = request.form.get("partner_gender", "").strip()
-
-                if not participant_name:
-                    flash("Participant name is required.", "error")
-                    return redirect(url_for("tournament.manage_tournament", slug=slug))
+                partner_acad_choice = request.form.get("partner_academy_choice", "").strip()
+                partner_other_acad = request.form.get("partner_other_academy_name", "").strip()
 
                 if manual_seed is not None and manual_seed < 1:
                     flash("Seed must be a positive integer (1 or greater).", "error")
                     return redirect(url_for("tournament.manage_tournament", slug=slug))
 
-                if participant_mobile:
-                    ok, clean_mob = validate_mobile(participant_mobile, required=False)
-                    if not ok:
-                        flash(clean_mob, "error")
-                        return redirect(url_for("tournament.manage_tournament", slug=slug))
-                    participant_mobile = clean_mob
+                from app.services.utils.validation import validate_standardized_player_fields
+
+                ok_p1, p1_std = validate_standardized_player_fields(
+                    name=participant_name,
+                    mobile=participant_mobile,
+                    dob_str=participant_dob_str,
+                    gender=participant_gender,
+                    academy_choice=participant_acad_choice,
+                    other_academy_name=participant_other_acad,
+                    field_prefix="Player",
+                )
+                if not ok_p1:
+                    flash(p1_std, "error")
+                    return redirect(url_for("tournament.manage_tournament", slug=slug))
+                participant_name = p1_std["name"]
+                participant_mobile = p1_std["mobile"]
+                p1_dob = p1_std["dob"]
+                p1_cat = p1_std["age_category"]
+                participant_gender = p1_std["gender"]
+                p1_academy = p1_std["academy"]
 
                 if participant_email:
                     ok, clean_em = validate_email(participant_email, required=False)
@@ -1416,85 +1427,54 @@ def manage_tournament(slug):
                         return redirect(url_for("tournament.manage_tournament", slug=slug))
                     participant_email = clean_em
 
-                if participant_age_str:
-                    ok, clean_age = validate_age(participant_age_str, required=False)
-                    if not ok:
-                        flash(clean_age, "error")
-                        return redirect(url_for("tournament.manage_tournament", slug=slug))
-
                 target_cat = db.session.get(Category, category_id) if category_id else None
                 needs_partner = bool(
                     target_cat and getattr(target_cat, "requires_partner_registration", False)
                 )
 
-                if target_cat and not needs_partner:
-                    partner_name = ""
-                    partner_age_str = ""
-                    partner_mobile = ""
-                    partner_email = ""
-                    partner_gender = ""
-
+                p2_std = None
                 if needs_partner:
-                    ok, clean_pname = validate_partner_name(
+                    ok_p2_name, clean_pname = validate_partner_name(
                         partner_name,
                         primary_player_name=participant_name,
                         category_name=target_cat.name if target_cat else None,
                         required=True,
                     )
-                    if not ok:
+                    if not ok_p2_name:
                         flash(clean_pname, "error")
                         return redirect(url_for("tournament.manage_tournament", slug=slug))
-                    partner_name = clean_pname
-                elif partner_name:
-                    ok, clean_pname = validate_partner_name(
-                        partner_name,
-                        primary_player_name=participant_name,
-                        required=False,
+                    ok_p2, p2_std = validate_standardized_player_fields(
+                        name=clean_pname,
+                        mobile=partner_mobile,
+                        dob_str=partner_dob_str,
+                        gender=partner_gender,
+                        academy_choice=partner_acad_choice,
+                        other_academy_name=partner_other_acad,
+                        field_prefix="Partner",
+                    )
+                    if not ok_p2:
+                        flash(p2_std, "error")
+                        return redirect(url_for("tournament.manage_tournament", slug=slug))
+                    partner_name = p2_std["name"]
+                    partner_mobile = p2_std["mobile"]
+                    partner_gender = p2_std["gender"]
+                else:
+                    partner_name = ""
+                    partner_mobile = ""
+                    partner_email = ""
+                    partner_gender = ""
+
+                if partner_email:
+                    ok, clean_pem = validate_email(
+                        partner_email, required=False, field_name="Partner Email"
                     )
                     if not ok:
-                        flash(clean_pname, "error")
+                        flash(clean_pem, "error")
                         return redirect(url_for("tournament.manage_tournament", slug=slug))
-                    partner_name = clean_pname
-
-                if partner_name or needs_partner:
-                    if partner_mobile:
-                        ok, clean_pmob = validate_mobile(
-                            partner_mobile, required=False, field_name="Partner Mobile"
-                        )
-                        if not ok:
-                            flash(clean_pmob, "error")
-                            return redirect(url_for("tournament.manage_tournament", slug=slug))
-                        partner_mobile = clean_pmob
-
-                    if partner_email:
-                        ok, clean_pem = validate_email(
-                            partner_email, required=False, field_name="Partner Email"
-                        )
-                        if not ok:
-                            flash(clean_pem, "error")
-                            return redirect(url_for("tournament.manage_tournament", slug=slug))
-                        partner_email = clean_pem
-
-                    if partner_age_str:
-                        ok, clean_page = validate_age(
-                            partner_age_str, required=False, field_name="Partner Age"
-                        )
-                        if not ok:
-                            flash(clean_page, "error")
-                            return redirect(url_for("tournament.manage_tournament", slug=slug))
+                    partner_email = clean_pem
 
                 target_category = db.session.get(Category, category_id) if category_id else None
-                if target_category and not participant_gender:
-                    participant_gender = target_category.gender
-
-                # Handle comma-separated names
-                names = [n.strip() for n in participant_name.split(",") if n.strip()]
-                for n in names:
-                    ok, clean_n = validate_name(n, field_name="Participant Name")
-                    if not ok:
-                        flash(clean_n, "error")
-                        return redirect(url_for("tournament.manage_tournament", slug=slug))
-
+                names = [participant_name]
                 added_names = []
                 placed_notes = []
                 no_bye_warning = False
@@ -1502,95 +1482,83 @@ def manage_tournament(slug):
                 for name in names:
                     p1_name = name
                     p2_name = partner_name
-                    p1_age_str = participant_age_str
-                    p2_age_str = partner_age_str
                     p1_mobile = participant_mobile
                     p2_mobile = partner_mobile
 
-                    # If slash in name: e.g. "P1 / P2"
-                    if "/" in name and not p2_name:
-                        parts = [p.strip() for p in name.split("/", 1)]
-                        p1_name = parts[0]
-                        p2_name = parts[1]
-
-                    # Auto-create or fetch Player 1 (require matching Name when matching by phone)
-                    p1_player = None
-                    if p1_mobile:
-                        p1_player = Player.query.filter(
-                            Player.contact_number == p1_mobile,
-                            db.func.lower(Player.name) == p1_name.strip().lower(),
-                        ).first()
+                    p1_player = Player.query.filter(
+                        Player.contact_number == p1_mobile,
+                        db.func.lower(Player.name) == p1_name.strip().lower(),
+                    ).first()
                     if not p1_player:
                         p1_player = Player.query.filter(
                             db.func.lower(Player.name) == p1_name.strip().lower(),
                             db.or_(
                                 Player.contact_number.is_(None),
-                                Player.contact_number == (p1_mobile or None),
+                                Player.contact_number == p1_mobile,
                             ),
                         ).first()
-
-                    p1_age = None
-                    if p1_age_str:
-                        try:
-                            p1_age = int(p1_age_str)
-                        except ValueError:
-                            pass
-                    p1_dob = estimate_dob_from_age(p1_age)
-                    p1_cat = determine_age_category(age=p1_age, dob=p1_dob)
 
                     if not p1_player:
                         p1_player = Player(
                             name=p1_name,
-                            contact_number=p1_mobile or None,
-                            email=participant_email if len(names) == 1 else None,
-                            gender=participant_gender or "Male",
+                            contact_number=p1_mobile,
+                            email=participant_email or None,
+                            gender=participant_gender,
                             dob=p1_dob,
                             age_category=p1_cat,
+                            academy=p1_academy,
                         )
                         db.session.add(p1_player)
                         db.session.flush()
                     else:
-                        if p1_mobile and not p1_player.contact_number:
-                            p1_player.contact_number = p1_mobile
-                        if participant_email and len(names) == 1 and not p1_player.email:
+                        p1_player.contact_number = p1_mobile
+                        p1_player.dob = p1_dob
+                        p1_player.gender = participant_gender
+                        p1_player.age_category = p1_cat
+                        p1_player.academy = p1_academy
+                        if participant_email and not p1_player.email:
                             p1_player.email = participant_email
 
                     p2_player = None
-                    if p2_name:
-                        p2_age = None
-                        if p2_age_str:
-                            try:
-                                p2_age = int(p2_age_str)
-                            except ValueError:
-                                pass
-                        p2_dob = estimate_dob_from_age(p2_age)
-                        p2_cat = determine_age_category(age=p2_age, dob=p2_dob)
+                    if p2_name and p2_std:
+                        p2_dob = p2_std["dob"]
+                        p2_cat = p2_std["age_category"]
+                        p2_gender = p2_std["gender"]
+                        p2_academy = p2_std["academy"]
 
-                        if p2_mobile:
-                            p2_player = Player.query.filter(
-                                Player.contact_number == p2_mobile,
-                                db.func.lower(Player.name) == p2_name.strip().lower(),
-                            ).first()
+                        p2_player = Player.query.filter(
+                            Player.contact_number == p2_mobile,
+                            db.func.lower(Player.name) == p2_name.strip().lower(),
+                        ).first()
                         if not p2_player:
                             p2_player = Player.query.filter(
                                 db.func.lower(Player.name) == p2_name.strip().lower(),
                                 db.or_(
                                     Player.contact_number.is_(None),
-                                    Player.contact_number == (p2_mobile or None),
+                                    Player.contact_number == p2_mobile,
                                 ),
                             ).first()
 
                         if not p2_player:
                             p2_player = Player(
                                 name=p2_name,
-                                contact_number=p2_mobile or None,
+                                contact_number=p2_mobile,
                                 email=partner_email or None,
-                                gender=partner_gender or participant_gender or "Male",
+                                gender=p2_gender,
                                 dob=p2_dob,
                                 age_category=p2_cat,
+                                academy=p2_academy,
                             )
                             db.session.add(p2_player)
                             db.session.flush()
+                        else:
+                            p2_player.contact_number = p2_mobile
+                            p2_player.dob = p2_dob
+                            p2_player.gender = p2_gender
+                            p2_player.age_category = p2_cat
+                            p2_player.academy = p2_academy
+                            if partner_email and not p2_player.email:
+                                p2_player.email = partner_email
 
                     dup_player_ids = [p1_player.id] + ([p2_player.id] if p2_player else [])
                     dup_participant = Participant.query.filter(
@@ -2622,8 +2590,13 @@ def manage_tournament(slug):
 
     analytics_data = get_tournament_analytics_dashboard(tournament)
 
+    from app.domain.models import Academy
+
+    academies = Academy.query.filter_by(status="ACTIVE").order_by(Academy.name.asc()).all()
+
     return render_template(
         "tournament/manage.html",
+        academies=academies,
         pending_registrations=pending_registrations,
         grouped_pending_registrations=grouped_pending,
         tournament=tournament,

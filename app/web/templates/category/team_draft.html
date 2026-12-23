@@ -172,30 +172,17 @@
         {% endif %}
 
         <!-- Quick Late Entry / Replace Dummy Form -->
+        {% from "components/player_entry_fields.html" import render_player_entry_fields, render_player_entry_scripts %}
         <form method="POST" action="{{ url_for('category.quick_late_entry_player', slug=tournament.url_slug, category_id=category.id) }}" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem 1rem;">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div style="font-weight: 700; font-size: 0.84rem; color: var(--text-primary); margin-bottom: 0.55rem; display: flex; align-items: center; gap: 0.35rem;">
                 <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-plus"></use></svg>
                 <span>Add Late Entrant {% if dummy_players %}(or Replace a Dummy Slot){% endif %}</span>
             </div>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0.6rem; align-items: end;">
-                <div>
-                    <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 0.2rem;">Player Name *</label>
-                    <input type="text" name="player_name" required placeholder="Full Name" class="form-input" style="width: 100%; padding: 0.4rem 0.6rem; font-size: 0.84rem;">
-                </div>
-                <div>
-                    <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 0.2rem;">Mobile (Optional)</label>
-                    <input type="text" name="player_mobile" placeholder="10-digit number" class="form-input" style="width: 100%; padding: 0.4rem 0.6rem; font-size: 0.84rem;">
-                </div>
-                <div>
-                    <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 0.2rem;">Gender</label>
-                    <select name="player_gender" class="form-input" style="width: 100%; padding: 0.4rem 0.6rem; font-size: 0.84rem;">
-                        <option value="Male" {% if category.gender in ['Male', 'Boys'] %}selected{% endif %}>Male</option>
-                        <option value="Female" {% if category.gender in ['Female', 'Girls'] %}selected{% endif %}>Female</option>
-                    </select>
-                </div>
+            {{ render_player_entry_fields("player", academies or [], default_gender=(category.gender or "Male"), id_suffix="_td", is_required=True) }}
+            <div style="display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; margin-top: 0.75rem;">
                 {% if dummy_players %}
-                <div>
+                <div style="min-width: 190px;">
                     <label style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-bottom: 0.2rem;">Action / Target</label>
                     <select name="replace_dummy_id" class="form-input" style="width: 100%; padding: 0.4rem 0.6rem; font-size: 0.84rem;">
                         <option value="">Add as New Player</option>
@@ -206,13 +193,14 @@
                 </div>
                 {% endif %}
                 <div>
-                    <button type="submit" class="btn btn-primary" style="width: 100%; padding: 0.45rem 0.85rem; font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;">
+                    <button type="submit" class="btn btn-primary" style="padding: 0.45rem 0.95rem; font-size: 0.84rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem;">
                         <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-save"></use></svg>
                         <span>Save Entrant</span>
                     </button>
                 </div>
             </div>
         </form>
+        {{ render_player_entry_scripts() }}
     </div>
     {% endif %}
 

@@ -371,8 +371,9 @@ class DatabaseStandardizationTestCase(unittest.TestCase):
                     "participant_name": name,
                     "participant_mobile": "9978992404",
                     "participant_email": "mansivirvadiya0404@gmail.com",
-                    "participant_age": "11",
+                    "participant_dob": "2015-05-10",
                     "participant_gender": "Male",
+                    "participant_academy_choice": "independent",
                     "payment_method": "online",
                 },
                 follow_redirects=False,
@@ -423,9 +424,9 @@ class DatabaseStandardizationTestCase(unittest.TestCase):
         db.session.commit()
 
         csv_text = (
-            "First Name,Last Name,Email,Mobile,Category,Payment Method,Payment Status\n"
-            "Rohan,Mehta,rohan.csv@example.com,9876543210,Men Singles,cash,pending\n"
-            "Bad,Pay,bad.csv@example.com,9876543211,Men Singles,crypto,paid\n"
+            "First Name,Last Name,Email,Mobile,Date of Birth,Gender,Academy,Category,Payment Method,Payment Status\n"
+            "Rohan,Mehta,rohan.csv@example.com,9876543210,2000-01-15,Male,Independent,Men Singles,cash,pending\n"
+            "Bad,Pay,bad.csv@example.com,9876543211,2000-01-15,Male,Independent,Men Singles,crypto,paid\n"
         )
         res = validate_and_parse_csv(tourn, csv_text.encode("utf-8"), "pay.csv", admin.id)
         self.assertEqual(res["valid_count"], 1)

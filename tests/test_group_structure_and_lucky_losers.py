@@ -273,7 +273,9 @@ class GroupStructureAndLuckyLosersTestCase(unittest.TestCase):
             data={
                 "player_name": "Rohan Late Entry",
                 "player_mobile": "9876543210",
+                "player_dob": "2001-05-10",
                 "player_gender": "Male",
+                "player_academy_choice": "independent",
             },
             follow_redirects=True,
         )

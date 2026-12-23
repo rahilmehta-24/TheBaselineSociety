@@ -158,6 +158,10 @@ class DrawDSlotsTestCase(unittest.TestCase):
             data={
                 "action": "add_participant",
                 "participant_name": "Late Entrant",
+                "participant_mobile": "9876543210",
+                "participant_dob": "2000-05-10",
+                "participant_gender": "Male",
+                "participant_academy_choice": "independent",
             },
             follow_redirects=True,
         )

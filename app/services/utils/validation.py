@@ -428,9 +428,15 @@ def validate_dob(
         return False, f"{field_name} is required."
 
     if isinstance(dob_val, str):
-        try:
-            parsed_date = datetime.strptime(dob_val.strip(), "%Y-%m-%d").date()
-        except ValueError:
+        raw_dob = dob_val.strip()
+        parsed_date = None
+        for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y"):
+            try:
+                parsed_date = datetime.strptime(raw_dob, fmt).date()
+                break
+            except ValueError:
+                continue
+        if parsed_date is None:
             return False, f"Invalid {field_name} format. Use YYYY-MM-DD."
     elif isinstance(dob_val, datetime):
         parsed_date = dob_val.date()
@@ -454,6 +460,101 @@ def validate_dob(
         return False, f"Player age cannot exceed {max_age} years."
 
     return True, parsed_date
+
+
+def derive_age_from_dob(dob_val: date, ref_date: Optional[date] = None) -> int:
+    """Derive exact integer age in years from a date of birth."""
+    today = ref_date or date.today()
+    return (
+        today.year
+        - dob_val.year
+        - ((today.month, today.day) < (dob_val.month, dob_val.day))
+    )
+
+
+def resolve_academy_selection(
+    academy_choice: Optional[str],
+    other_academy_name: Optional[str] = "",
+    field_prefix: str = "",
+) -> Tuple[bool, str]:
+    """Validate and resolve standardized Academy dropdown selection."""
+    prefix = f"{field_prefix} " if field_prefix else ""
+    choice = (academy_choice or "").strip()
+    if not choice:
+        return False, f"{prefix}Academy / Club selection is required."
+
+    low = choice.lower()
+    if low in ("independent", "none", "unattached", "no academy"):
+        return True, "Independent"
+
+    if low == "other":
+        other_clean = (other_academy_name or "").strip()
+        if len(other_clean) < 2:
+            return False, f"Please enter {prefix.lower()}Academy / Club name (at least 2 characters)."
+        return True, other_clean[:100]
+
+    if choice.isdigit():
+        from app.domain.models import Academy, db
+
+        acad = db.session.get(Academy, int(choice))
+        if not acad:
+            return False, f"Selected {prefix.lower()}Academy was not found."
+        return True, acad.name
+
+    # Direct academy name fallback (e.g. from CSV import)
+    if len(choice) >= 2:
+        return True, choice[:100]
+    return False, f"{prefix}Academy / Club selection is required."
+
+
+def validate_standardized_player_fields(
+    name: Optional[str],
+    mobile: Optional[str],
+    dob_str: Any,
+    gender: Optional[str],
+    academy_choice: Optional[str],
+    other_academy_name: Optional[str] = "",
+    field_prefix: str = "",
+) -> Tuple[bool, Union[dict, str]]:
+    """Validate the 5 standardized mandatory player fields: Name, Contact Number, DOB, Gender, Academy."""
+    prefix = f"{field_prefix} " if field_prefix else ""
+
+    ok_name, clean_name = validate_name(name, field_name=f"{prefix}Name")
+    if not ok_name:
+        return False, clean_name
+
+    ok_mob, clean_mob = validate_mobile(mobile, required=True, field_name=f"{prefix}Contact Number")
+    if not ok_mob:
+        return False, clean_mob
+
+    ok_dob, parsed_dob = validate_dob(dob_str, field_name=f"{prefix}Date of Birth")
+    if not ok_dob:
+        return False, parsed_dob
+
+    clean_gender = (gender or "").strip()
+    if clean_gender not in ("Male", "Female", "Other"):
+        return False, f"{prefix}Gender is required (Male, Female, or Other)."
+
+    ok_acad, clean_acad = resolve_academy_selection(
+        academy_choice, other_academy_name=other_academy_name, field_prefix=field_prefix
+    )
+    if not ok_acad:
+        return False, clean_acad
+
+    from app.domain.models import determine_age_category
+
+    age_int = derive_age_from_dob(parsed_dob)
+    age_cat = determine_age_category(age=age_int, dob=parsed_dob)
+
+    return True, {
+        "name": clean_name,
+        "mobile": clean_mob,
+        "dob": parsed_dob,
+        "age": age_int,
+        "age_category": age_cat,
+        "gender": clean_gender,
+        "academy": clean_acad,
+    }
 
 
 def validate_upi_id(upi_id: Optional[str], required: bool = False) -> Tuple[bool, Union[str, None]]:
