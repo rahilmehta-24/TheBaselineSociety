@@ -683,7 +683,7 @@
 
             // Global Interactive PDF Export Handler: visual feedback, debounce, and cookie sync
             document.addEventListener('click', function(e) {
-                const btn = e.target.closest('#btnExportOopPdf, #btnExportDrawPdf, #btnExportTournament, a[href*="export_pdf"], a[href*="export_draw_pdf"], a[href*="export_participants_pdf"]');
+                const btn = e.target.closest('#btnExportOopPdf, #btnExportDrawPdf, #btnDownloadBracket, #btnExportTournament, a[href*="export_pdf"], a[href*="export_draw_pdf"], a[href*="export_participants_pdf"]');
                 if (!btn) return;
 
                 const exportUrl = btn.href;

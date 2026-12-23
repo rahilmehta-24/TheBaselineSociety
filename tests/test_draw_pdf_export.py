@@ -732,3 +732,152 @@ class DrawPdfExportTestCase(unittest.TestCase):
         self.assertEqual(len(rr_reader.pages), 1)
         rr_text = rr_reader.pages[0].extract_text() or ""
         self.assertIn("RR PLAYER 1", rr_text)
+
+    def test_22_round_robin_matrix_and_download_bracket_button(self):
+        """Round Robin PDF renders cross-table matrix + knockouts, and Download Bracket appears in all categories."""
+        from app.domain.models import Group
+
+        self._login("organizer1")
+
+        with self.app.app_context():
+            tourn = Tournament.query.filter_by(url_slug=self.tournament_slug).first()
+
+            cat_se = Category(
+                tournament_id=tourn.id,
+                name="SE Bracket",
+                format="single_elimination",
+                status="in_progress",
+                draw_published=True,
+            )
+            cat_rr = Category(
+                tournament_id=tourn.id,
+                name="U12 Boys Round Robin",
+                format="round_robin",
+                scoring_format="points",
+                points_to_win=11,
+                num_groups=2,
+                qualifiers_per_group=2,
+                status="in_progress",
+                draw_published=True,
+            )
+            db.session.add_all([cat_se, cat_rr])
+            db.session.flush()
+
+            grp_a = Group(category_id=cat_rr.id, name="Group A", start_time="09:30")
+            grp_b = Group(category_id=cat_rr.id, name="Group B", start_time="11:00")
+            db.session.add_all([grp_a, grp_b])
+            db.session.flush()
+
+            p1 = Participant(
+                tournament_id=tourn.id, category_id=cat_rr.id, group_id=grp_a.id, name="Kabir Mishra", seed=1
+            )
+            p2 = Participant(
+                tournament_id=tourn.id, category_id=cat_rr.id, group_id=grp_a.id, name="Rudra Soni", seed=2
+            )
+            p3 = Participant(
+                tournament_id=tourn.id, category_id=cat_rr.id, group_id=grp_b.id, name="Jaxay Naik", seed=3
+            )
+            p4 = Participant(
+                tournament_id=tourn.id, category_id=cat_rr.id, group_id=grp_b.id, name="Vihaan V", seed=4
+            )
+            db.session.add_all([p1, p2, p3, p4])
+            db.session.flush()
+
+            rr_m1 = Match(
+                tournament_id=tourn.id,
+                category_id=cat_rr.id,
+                group_id=grp_a.id,
+                round=1,
+                match_number=1,
+                match_type="round_robin",
+                participant1_id=p1.id,
+                participant2_id=p2.id,
+                score1="11-7",
+                score2="7-11",
+                winner_id=p1.id,
+                status="completed",
+            )
+            rr_m2 = Match(
+                tournament_id=tourn.id,
+                category_id=cat_rr.id,
+                group_id=grp_b.id,
+                round=1,
+                match_number=2,
+                match_type="round_robin",
+                participant1_id=p3.id,
+                participant2_id=p4.id,
+                status="scheduled",
+            )
+            ko_m1 = Match(
+                tournament_id=tourn.id,
+                category_id=cat_rr.id,
+                round=1,
+                match_number=1,
+                match_type="knockout",
+                participant1_id=p1.id,
+                participant2_id=p3.id,
+                status="scheduled",
+            )
+            db.session.add_all([rr_m1, rr_m2, ko_m1])
+            db.session.commit()
+            se_id, rr_id = cat_se.id, cat_rr.id
+
+        # 1. Download Bracket button appears on both Single Elimination and Round Robin category pages
+        for cid in (se_id, rr_id):
+            page_resp = self.client.get(f"/t/{self.tournament_slug}/categories/{cid}")
+            self.assertEqual(page_resp.status_code, 200)
+            self.assertIn(b"Download Bracket", page_resp.data)
+            self.assertIn(b'id="btnDownloadBracket"', page_resp.data)
+            if cid == rr_id:
+                self.assertIn(b"Total Points", page_resp.data)
+                self.assertNotIn(b"Points For (PF)", page_resp.data)
+                self.assertNotIn(b"Points Against (PA)", page_resp.data)
+                self.assertNotIn(b"openReportModal(", page_resp.data)
+                self.assertIn(b"openMatchModal(", page_resp.data)
+
+        # 2. Round Robin PDF has matrix page (Group A + Group B) + Knockout bracket page
+        pdf_resp = self.client.get(f"/t/{self.tournament_slug}/categories/{rr_id}/export_draw_pdf")
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp.headers.get("Content-Type"), "application/pdf")
+        reader = PdfReader(BytesIO(pdf_resp.data))
+        self.assertEqual(len(reader.pages), 2)
+
+        page1_text = reader.pages[0].extract_text() or ""
+        self.assertNotIn("&nbsp;", page1_text)
+        self.assertIn("Player Names", page1_text)
+        self.assertIn("Date:", page1_text)
+        self.assertIn("Time:", page1_text)
+        self.assertIn("GROUP - A", page1_text)
+        self.assertIn("GROUP - B", page1_text)
+        self.assertIn("KABIR MISHRA", page1_text)
+        self.assertIn("RUDRA SONI", page1_text)
+        self.assertIn("11-7", page1_text)
+        self.assertIn("7-11", page1_text)
+        self.assertIn("Pos.", page1_text)
+
+        page2_text = reader.pages[1].extract_text() or ""
+        self.assertIn("Final", page2_text)
+        self.assertIn("KABIR MISHRA", page2_text)
+
+        # 3. Multiple groups: organizer can update per-group start times from category view
+        with self.app.app_context():
+            grps = Group.query.filter_by(category_id=rr_id).order_by(Group.id).all()
+            ga_id, gb_id = grps[0].id, grps[1].id
+
+        timings_resp = self.client.post(
+            f"/tournaments/{self.tournament_slug}/categories/{rr_id}/groups/timings",
+            data={
+                "next_target": "view",
+                f"start_time_{ga_id}": "15:15",
+                f"start_time_{gb_id}": "17:45",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(timings_resp.status_code, 200)
+
+        pdf_resp2 = self.client.get(f"/t/{self.tournament_slug}/categories/{rr_id}/export_draw_pdf")
+        self.assertEqual(pdf_resp2.status_code, 200)
+        reader2 = PdfReader(BytesIO(pdf_resp2.data))
+        p1_updated = reader2.pages[0].extract_text() or ""
+        self.assertIn("15:15", p1_updated)
+        self.assertIn("17:45", p1_updated)

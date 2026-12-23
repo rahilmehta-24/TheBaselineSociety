@@ -362,12 +362,12 @@
                 <table class="badge-official-table" align="right">
                     <tr>
                         <td class="badge-official-cell">
-                            {% if page.layout == 'groups_teams_only' %}OFFICIAL GROUP DRAW{% elif page.layout == 'groups' %}OFFICIAL POOL DRAW{% else %}OFFICIAL BRACKET DRAW{% endif %}
+                            {% if page.layout == 'round_robin_matrix' %}OFFICIAL ROUND ROBIN DRAW{% elif page.layout == 'groups_teams_only' %}OFFICIAL GROUP DRAW{% elif page.layout == 'groups' %}OFFICIAL POOL DRAW{% else %}OFFICIAL BRACKET DRAW{% endif %}
                         </td>
                     </tr>
                 </table>
                 <div style="font-size: 6.5pt; color: #55695E; margin-top: 4px; text-align: right;">
-                    {% if page.layout == 'groups_teams_only' %}The Baseline Society &bull; Official Teams per Group{% else %}The Baseline Society &bull; Immutable Match Records{% endif %}
+                    {% if page.layout == 'round_robin_matrix' %}The Baseline Society &bull; Round Robin Cross-Table{% elif page.layout == 'groups_teams_only' %}The Baseline Society &bull; Official Teams per Group{% else %}The Baseline Society &bull; Immutable Match Records{% endif %}
                 </div>
             </td>
         </tr>
@@ -386,7 +386,72 @@
         </tr>
     </table>
 
-    {% if page.layout == 'groups_teams_only' %}
+    {% if page.layout == 'round_robin_matrix' %}
+    <!-- Round Robin Cross-Table Matrix (Up to 2 Groups per Page) -->
+    {% for mblock in page.matrix_blocks %}
+    <div style="margin-bottom: 14px;">
+        <!-- Top Date / Time / Group Header Bar -->
+        <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+            <tr>
+                <td style="width: 50%; background-color: #FFFF00; padding: 4px 8px; font-size: 10pt; font-weight: bold; border: 1px solid #CBD5E1; text-align: left;">
+                    <span style="color: #B000B5; text-decoration: underline;">Date:</span>
+                    {% if mblock.date_str %}<span style="color: #000000; font-weight: normal;"> {{ mblock.date_str }}</span>{% endif %}
+                </td>
+                <td style="width: 30%; background-color: #FFFF00; padding: 4px 8px; font-size: 10pt; font-weight: bold; border: 1px solid #CBD5E1; text-align: left;">
+                    <span style="color: #B000B5; text-decoration: underline;">Time:</span>
+                    {% if mblock.time_str %}<span style="color: #000000; font-weight: normal;"> {{ mblock.time_str }}</span>{% endif %}
+                </td>
+                <td style="width: 20%; background-color: #FFFFFF; padding: 4px 8px; font-size: 10.5pt; font-weight: bold; color: #000000; border: 1px solid #CBD5E1; text-align: right;">
+                    {{ mblock.group_label }}
+                </td>
+            </tr>
+        </table>
+
+        <!-- Cross-Table Matrix -->
+        {% set opp_col_w = ((57.0 / mblock.num_players)|round(2)) if mblock.num_players else 57.0 %}
+        <table style="width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.5px solid #000000;">
+            <thead>
+                <tr style="background-color: #B8CCE4;">
+                    <th style="width: 22%; border: 2px solid #000000; padding: 7px 6px; font-size: 10pt; font-weight: bold; color: #B000B5; text-align: center; vertical-align: middle;">
+                        Player Names
+                    </th>
+                    {% for r in mblock.rows %}
+                    <th style="width: {{ opp_col_w }}%; border: 1px solid #000000; padding: 6px 4px; background-color: #B8CCE4; color: #0B2B20; font-size: 7.5pt; font-weight: bold; text-align: center; vertical-align: middle;">{{ r.name }}</th>
+                    {% endfor %}
+                    <th style="width: 7%; border: 1px solid #000000; padding: 7px 4px; font-size: 10pt; font-weight: bold; color: #B000B5; text-align: center; vertical-align: middle;">W</th>
+                    <th style="width: 7%; border: 1px solid #000000; padding: 7px 4px; font-size: 10pt; font-weight: bold; color: #B000B5; text-align: center; vertical-align: middle;">L</th>
+                    <th style="width: 7%; border: 1px solid #000000; padding: 7px 4px; font-size: 10pt; font-weight: bold; color: #B000B5; text-align: center; vertical-align: middle;">Pos.</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in mblock.rows %}
+                <tr>
+                    <td style="border: 1px solid #000000; background-color: #FAF9F5; color: #0B2B20; font-weight: bold; font-size: 8.5pt; text-align: center; padding: 8px 6px; vertical-align: middle;">
+                        {{ r.name }}
+                    </td>
+                    {% for c in r.cells %}
+                    {% if c.is_diagonal %}
+                    <td style="border: 1px solid #000000; background-color: #000000; padding: 8px 4px;">&nbsp;</td>
+                    {% else %}
+                    <td style="border: 1px solid #000000; background-color: #FFFFFF; color: #0B2B20; font-size: 8pt; text-align: center; padding: 8px 4px; vertical-align: middle; {% if c.is_winner %}font-weight: bold;{% endif %}">{% if c.score %}{{ c.score }}{% else %}&nbsp;{% endif %}</td>
+                    {% endif %}
+                    {% endfor %}
+                    <td style="border: 1px solid #000000; background-color: #FFFFFF; color: #0B2B20; font-size: 8.5pt; font-weight: bold; text-align: center; padding: 8px 4px; vertical-align: middle;">{% if r.w %}{{ r.w }}{% else %}&nbsp;{% endif %}</td>
+                    <td style="border: 1px solid #000000; background-color: #FFFFFF; color: #0B2B20; font-size: 8.5pt; font-weight: bold; text-align: center; padding: 8px 4px; vertical-align: middle;">{% if r.l %}{{ r.l }}{% else %}&nbsp;{% endif %}</td>
+                    <td style="border: 1px solid #000000; background-color: #FFFFFF; color: #0B2B20; font-size: 8.5pt; font-weight: bold; text-align: center; padding: 8px 4px; vertical-align: middle;">{% if r.pos %}{{ r.pos }}{% else %}&nbsp;{% endif %}</td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="{{ mblock.total_cols }}" style="border: 1px solid #000000; padding: 10px; text-align: center; color: #64748b;">
+                        No participants assigned.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endfor %}
+    {% elif page.layout == 'groups_teams_only' %}
     <!-- Group Stage Teams-Per-Group Spreadsheet Grid (Max 3 Groups per Page) -->
     {% for gblock in page.group_blocks %}
     <table style="width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.5px solid #0F3D2E; margin-bottom: 10px; background-color: #FFFFFF;">
