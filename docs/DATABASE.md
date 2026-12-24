@@ -5,13 +5,13 @@
 **Database Engines:** PostgreSQL 15+ (Production / Staging via Supabase) & SQLite 3 (Development / Testing)  
 **ORM:** SQLAlchemy 2.0.51 / Flask-SQLAlchemy 3.1.1  
 **Migration Tooling:** Alembic 1.20.0 / Flask-Migrate 4.1.0  
-**Last Updated:** November 2026  
+**Last Updated:** December 2026  
 
 ---
 
 ## 1. Relational Entity Overview
 
-The Baseline Society manages 18 relational entities (tables) structured around the tournament execution lifecycle, global player registry, and academy club portals.
+The Baseline Society manages 26 relational entities (tables) structured around the tournament execution lifecycle, global player registry, academy club portals, notifications, and financial tracking.
 
 ```mermaid
 erDiagram
@@ -97,8 +97,9 @@ Root container for events, multi-day calendar windows, and venue court capacitie
 | `daily_operating_hours` | `TEXT` | Nullable | NULL | JSON map of date -> `{"start": "HH:MM", "end": "HH:MM"}`. |
 | `avg_match_duration` | `INTEGER` | Nullable | `60` | Estimated match length in minutes for scheduling. |
 | `court_buffer_minutes` | `INTEGER` | Nullable | `10` | Rest turnaround between matches on the same court. |
-| `min_rest_minutes` | `INTEGER` | Nullable | `30` | Mandatory player rest buffer between consecutive matches. |
-| `max_matches_per_player_day` | `INTEGER` | Nullable | `3` | Safety cap preventing player overexertion per calendar day. |
+| `min_rest_minutes` | `INTEGER` | Nullable | `30` | Legacy rest buffer column (currently unused by scheduler; rest buffer is 0). |
+| `max_matches_per_player_day` | `INTEGER` | Nullable | `3` | Legacy daily cap column (currently unused by scheduler). |
+| `order_of_play_mode` | `VARCHAR(20)` | NOT NULL | `'manual'` | Order of Play mode: `'manual'` (default, OOP off), `'dynamic'`, or `'order_of_play'` (`e5f6a7b8c9d0`). |
 
 > **Note on legacy `court_pin`:** older documents describe a 4-digit `tournaments.court_pin`. That column does **not** exist in this schema. Court PINs are rows in `tournament_staff` (6-digit, expiring, court-bound; see §2.18). Any code still reading a tournament-level PIN must be migrated.
 
@@ -144,8 +145,8 @@ Sub-events within a tournament (e.g., Men's Singles, Under-14, Team League).
 | `tiebreak_points` | `INTEGER` | Nullable | `7` | Tiebreak point target (`7` or `10`). |
 | `start_date` | `DATE` | Nullable | NULL | Category opening date. |
 | `end_date` | `DATE` | Nullable | NULL | Category concluding date. |
-| `start_time` | `VARCHAR(5)` | Nullable | `'09:00'` | Daily start time (`HH:MM`). |
-| `end_time` | `VARCHAR(5)` | Nullable | `'19:00'` | Daily wrap-up time (`HH:MM`). |
+| `start_time` | `VARCHAR(5)` | Nullable | NULL | Optional daily start time (`HH:MM`). |
+| `end_time` | `VARCHAR(5)` | Nullable | NULL | Optional daily wrap-up time (`HH:MM`). |
 | `daily_schedule` | `TEXT` | Nullable | NULL | JSON mapping date -> `{"start": "HH:MM", "end": "HH:MM"}`. |
 | `num_courts` | `INTEGER` | Nullable | `1` | Dedicated courts for category. |
 | `court_names` | `TEXT` | Nullable | NULL | JSON or comma-separated list of assigned courts. |
@@ -472,6 +473,21 @@ Tournament staff appointments, referee delegations, and temporary 6-digit court 
 *Role values:* the canonical roles are `manager`, `official`, and `scorer` (owner is `tournaments.user_id`). Legacy values `tournament_admin`, `desk`, and `umpire` found in older code map to `manager`, `manager`, and `scorer` and must be rewritten by a data migration.
 
 *PIN handling:* the PIN is a credential. It should be stored as a keyed hash and shown once (see §4). Plaintext storage in `court_pin` is acceptable only until that migration ships.
+
+---
+
+### 2.19 Additional Platform Tables (§5 & Recent Migrations)
+In addition to the 18 core tables above, the schema includes 8 domain tables:
+- `academy_applications` (`app/domain/models/academy.py`): Academy verification requests (`PENDING`, `APPROVED`, `REJECTED`).
+- `match_score_revisions` (`app/domain/models/match.py`): Immutable audit trail for edits to completed match scores.
+- `in_app_notifications` (`app/domain/models/staff.py`): User notification inbox records.
+- `user_notification_preferences` (`app/domain/models/staff.py`): Opt-in/opt-out flags per notification channel/event.
+- `device_registrations` (`app/domain/models/staff.py`): Mobile push token registrations.
+- `participant_import_batches` (`app/domain/models/finance.py`): Bulk CSV/Excel participant import tracking (`e3f4a5b6c7d8`).
+- `tournament_expenses` (`app/domain/models/finance.py`): Tournament expense ledger entries.
+- `tournament_sponsors` (`app/domain/models/finance.py`): Tournament sponsor metadata and contact details.
+
+> **Database Standardization & Normalization (`@validates`):** All core models (`User`, `Player`, `Registration`, `Academy`, `AcademyApplication`, `Tournament`, `Category`, `Participant`, `Match`, `TournamentExpense`, `TournamentSponsor`) enforce SQLAlchemy `@validates` hooks using `app/services/utils/validation.py` — including uppercase normalization of player names (`a9c1e2f3b4d5`), space collapsing, email/phone normalization, and court name normalization.
 
 ---
 

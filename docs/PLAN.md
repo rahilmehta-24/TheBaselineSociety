@@ -2,8 +2,8 @@
 
 **Document Status:** Approved  
 **Source of Truth:** Inherits from [`README.md`](README.md), [`PRD.md`](PRD.md), and [`ARCHITECTURE.md`](ARCHITECTURE.md)  
-**Current Milestone:** Baseline Society Core Platform (Phases 0–11) 100% Completed & Verified (164/164 tests passing)  
-**Last Updated:** November 2026  
+**Current Milestone:** Baseline Society Core Platform (Phases 0–11 & Production Hardening) Verified (443 tests collected across 57 modules)  
+**Last Updated:** December 2026  
 
 ---
 
@@ -49,7 +49,7 @@ Phase 1 established the stable operational foundation of The Baseline Society, r
 2. **Order of Play & Court Logistics Engine:**
    * Multi-day tournament calendars with daily operating hours (`08:00` to `20:00`) and individual court rosters.
    * **Progression Locks:** Downstream matches are locked until upstream feeder matches conclude.
-   * **Player Conflict Prevention:** Prevents players registered in multiple categories from being double-booked, enforcing a mandatory 30-minute rest buffer between matches.
+   * **Player Conflict Prevention:** Prevents players registered in multiple categories from being double-booked across courts on the same date, enforcing per-category start/end dates and times.
 3. **Smart Guest Registration & Player Registry:**
    * Guest athletes can register without creating user accounts; system auto-provisions global `Player` profiles.
    * Lifetime statistics tracking: Matches played, won, lost, win rates, and podium finishes.
@@ -127,7 +127,7 @@ Phase 2 focuses on modernizing tournament venues with real-time score feeds and 
   10. Security regression tests and CI scans (`bandit`, `pip-audit`).
 * **Exit criteria:** all High findings closed, regression tests in CI, documentation and code in agreement.
 
-#### WP 2.6: Leaderboard Qualification & Active Competitor Filtering
+#### WP 2.6: Leaderboard Qualification & Active Competitor Filtering (✅ COMPLETED)
 * **Objective:** Ensure only genuine, active competitors appear on public and mobile leaderboards; eliminate 0-point inactive player clutter.
 * **Scope:**
   * **Leaderboard Qualification Rule:** A player is included on the leaderboard ONLY IF:

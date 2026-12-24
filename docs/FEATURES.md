@@ -13,33 +13,35 @@
 | :--- | :---: | :--- | :--- |
 | **Single Elimination Knockout** | ✅ Production | `app/services/format_engine/single_elimination/` | `Tournament`, `Category`, `Match`, `Participant` |
 | **Doubles Elimination** | ✅ Production | `app/services/format_engine/doubles_elimination/` | `Tournament`, `Category`, `Match`, `Participant`, `Player` |
-| **Round Robin League** | ✅ Production | `app/services/format_engine/round_robin/` | `Category`, `Match`, `Participant` |
+| **Round Robin & Doubles Round Robin** | ✅ Production | `app/services/format_engine/round_robin/` | `Category`, `Match`, `Participant` |
+| **Single Group Knockout & Custom KO Draw Size** | ✅ Production | `app/services/format_engine/round_robin/`, `single_elimination/` | `Category`, `Group`, `Match`, `Participant` |
 | **Group Stage Team League** | ✅ Production | `app/services/format_engine/group_stage/` | `Category`, `Group`, `Match`, `PlayerCategoryTier`, `TeamMember` |
 | **Team Doubles Championship (3-Player Squad)** | ✅ Production | `app/services/format_engine/team_doubles_championship/` | `Category`, `Group`, `Match`, `Participant`, `PlayerCategoryTier`, `TeamMember` |
-| **Combine Multiple Categories** | ✅ Production | `app/web/controllers/category.py` | `Category`, `Participant`, `Registration`, `PlayerCategoryTier` |
-| **Category-wise Order of Play** | ✅ Production | `app/services/utils/scheduler.py`, `app/web/controllers/category.py` | `Category`, `Match` |
-| **Team Draft (Modes A & B + Live $K=S+2D$)** | ✅ Production | `app/web/controllers/category.py` | `PlayerCategoryTier`, `TeamMember`, `Participant` |
+| **Combine Multiple Categories** | ✅ Production | `app/web/controllers/category/` | `Category`, `Participant`, `Registration`, `PlayerCategoryTier` |
+| **Order of Play Modes & Timeline View** | ✅ Production | `app/services/scheduling/`, `app/web/controllers/tournament/` | `Tournament`, `Category`, `Match` |
+| **Team Draft (Modes A & B + Live $K=S+2D$)** | ✅ Production | `app/web/controllers/category/` | `PlayerCategoryTier`, `TeamMember`, `Participant` |
 | **Multi-Rubber Tie Scoring ($T=7$ / Inline Progress)** | ✅ Production | `app/services/format_engine/group_stage/`, `tennis_logic.py` | `Match` (sub-fixtures & rubbers) |
-| **Constraint Court Scheduler** | ✅ Production | `app/services/utils/scheduler.py` | `Tournament`, `Category`, `Match` |
-| **Match Progression Locking** | ✅ Production | `app/services/utils/scheduler.py` | `Match` |
-| **Smart Guest Registration** | ✅ Production | `app/web/controllers/tournament.py` | `Registration`, `Player`, `Participant` |
+| **Constraint Court Scheduler** | ✅ Production | `app/services/scheduling/engine.py` | `Tournament`, `Category`, `Match` |
+| **Match Progression Locking** | ✅ Production | `app/services/scheduling/progression.py` | `Match` |
+| **Smart Guest & Third-Party Registration** | ✅ Production | `app/web/controllers/tournament/registration.py` | `Registration`, `Player`, `Participant` |
+| **Profile Unification & Guest Claiming** | ✅ Production | `app/services/profile_unification_service.py` | `User`, `Player`, `Registration`, `Participant` |
 | **Global Player Registry** | ✅ Production | `app/web/controllers/player.py` | `Player`, `PlayerTournamentRecord` |
 | **Academy Portals & Verification** | ✅ Production | `app/services/academy_service.py`, `app/web/controllers/academy.py` | `Academy`, `AcademyMember`, `AcademyApplication` |
 | **Single Active Academy Membership** | ✅ Production | `app/services/academy_service.py` | `AcademyMember` (`membership_status`, `left_at`) |
-| **Two-Stage Onboarding & Gated Entry** | ✅ Production | `app/services/user_service.py`, `app/web/controllers/auth.py` | `User` (`registration_intent`, `completion_percentage`) |
-| **Custom Tournament Logos & Scopes** | ✅ Production | `app/services/utils/uploads.py`, `app/web/controllers/tournament.py` | `Tournament` (`logo_url`, `tournament_scope`), `Academy` |
-| **Historical Affiliation Snapshot** | ✅ Production | `app/web/controllers/tournament.py`, `app/api/registrations.py` | `Registration` (`academy_id_snapshot`) |
-| **Audited Match Score Revisions** | ✅ Production | `app/web/controllers/tournament.py`, `app/api/matches.py` | `MatchScoreRevision`, `Match` |
+| **Two-Stage Onboarding & Gated Entry** | ✅ Production | `app/services/user_service.py`, `app/web/controllers/auth/` | `User` (`registration_intent`, `completion_percentage`) |
+| **Custom Tournament Logos & Scopes** | ✅ Production | `app/services/utils/uploads.py`, `app/web/controllers/tournament/` | `Tournament` (`logo_url`, `tournament_scope`), `Academy` |
+| **Historical Affiliation Snapshot** | ✅ Production | `app/web/controllers/tournament/`, `app/api/registrations.py` | `Registration` (`academy_id_snapshot`) |
+| **Audited Match Score Revisions** | ✅ Production | `app/web/controllers/tournament/`, `app/api/matches.py` | `MatchScoreRevision`, `Match` |
 | **In-App Notifications Pipeline** | ✅ Production | `app/services/notification_service.py` | `InAppNotification`, `UserNotificationPreferences` |
-| **Qualified Leaderboard Engine** | ✅ Production | `app/services/leaderboard.py`, `app/web/controllers/leaderboard.py` | `Player`, `Participant`, `Match` |
-| **Zero Dummy Data Enforcement** | ✅ Production | `app/web/controllers/category.py` | `Player`, `Category`, `Registration` |
-| **Vector PDF Export Suite** | ✅ Production | `app/services/pdf/` | `DrawExportAdapter`, `DrawPdfService` |
-| **Role-Based Access Control (RBAC)** | ✅ Production | `app/web/controllers/auth.py` | `User`, `TournamentStaff`, `Match` |
-| **Tournament Staff & Court PIN Mode** | ✅ Production | `app/web/controllers/tournament.py`, `auth.py` | `TournamentStaff`, `Tournament` |
-| **Draw Publication State Machine** | ✅ Production | `app/web/controllers/category.py`, `export.py` | `Category` |
-| **Anti-Conflict Scoring Guard** | ✅ Production | `app/web/controllers/auth.py`, `api/matches.py` | `Match`, `Player`, `User` |
-| **Optimistic Concurrency Control** | ✅ Production (atomic compare-and-update required) | `app/web/controllers/category.py`, `tournament.py` | `Match` (`lock_version`) |
-| **Security Hardening (fail-closed RBAC, Court PIN v2, rate limits)** | 🔒 Required; see `SECURITY_REVIEW.md` | `app/web/controllers/auth.py`, `app/__init__.py` | `TournamentStaff`, `AuditLog`, `Match` |
+| **Draw-Size-Scaled Qualified Leaderboard** | ✅ Production | `app/services/leaderboard.py`, `app/web/controllers/leaderboard.py` | `Player`, `Participant`, `Match` |
+| **Zero Dummy Data Enforcement** | ✅ Production | `app/web/controllers/category/` | `Player`, `Category`, `Registration` |
+| **Vector PDF Export Suite (Draws, Combined, Desk, Tier, Results)** | ✅ Production | `app/services/pdf/`, `app/web/controllers/export.py` | `DrawExportAdapter`, `DrawPdfService` |
+| **Role-Based Access Control (RBAC)** | ✅ Production | `app/services/rbac_service.py`, `app/web/controllers/auth/` | `User`, `TournamentStaff`, `Match` |
+| **Tournament Staff & Court PIN Mode** | ✅ Production | `app/web/controllers/tournament/`, `auth/` | `TournamentStaff`, `Tournament` |
+| **Draw Publication State Machine** | ✅ Production | `app/web/controllers/category/`, `export.py` | `Category` |
+| **Anti-Conflict Scoring Guard** | ✅ Production | `app/web/controllers/auth/`, `api/matches.py` | `Match`, `Player`, `User` |
+| **Optimistic Concurrency Control** | ✅ Production (atomic compare-and-update required) | `app/web/controllers/category/`, `tournament/` | `Match` (`lock_version`) |
+| **Security Hardening (fail-closed RBAC, Court PIN v2, rate limits)** | 🔒 Required; see `SECURITY_REVIEW.md` | `app/web/controllers/auth/`, `app/__init__.py` | `TournamentStaff`, `AuditLog`, `Match` |
 | **Live Score Polling Feed** | ✅ Production | `app/api/live.py` | `Match`, `Tournament` |
 | **Mobile Web App & Touch Engine** | ✅ Production | `app/web/static/css/style.css`, `base.html` | All Views / Presentation |
 | **WebSocket Score Push** | ⚡ Phase 2 Active | `app/services/live_stream/` | `Match` |
@@ -126,15 +128,17 @@ In pool play, teams are ranked by:
 
 ### 2.5 Court Scheduling & Order of Play Engine
 
-The scheduling engine solves resource constraints across multiple tournament days:
+The scheduling engine (`app/services/scheduling/engine.py`) solves resource constraints across multiple tournament days:
 
-1. **Prerequisite Match Locking:**
+1. **Order of Play Modes (`order_of_play_mode`):**
+   Tournaments default to `'manual'` (OOP off), with optional `'dynamic'` and `'order_of_play'` modes featuring a timeline view, court lane tracking, and a dedicated round column.
+2. **Category Configuration Requirement:**
+   Categories without explicit `start_date` and `start_time` are skipped during auto-scheduling with a warning. Knockout Round 1 supports separate scheduling windows for top and bottom halves.
+3. **Prerequisite Match Locking:**
    Downstream matches evaluate `check_match_progression_allowed(match)`. If either feeder match is `pending` or `in_progress`, the downstream match cannot be scheduled or played.
-2. **Player Rest Buffers (`min_rest_minutes`):**
-   When an athlete finishes a match, the scheduler enforces a minimum rest window (default: 30 minutes) before that player can take the court for another event (e.g. Singles vs Doubles).
-3. **Safety Daily Caps (`max_matches_per_player_day`):**
-   Prevents any player from being scheduled for more than 3 matches in a single calendar day.
-4. **"Not Before" Timing:**
+4. **Player Conflict & Date Availability:**
+   Tracks player availability by date so athletes competing in multiple categories are never double-booked on two courts simultaneously. (Rest buffers and daily per-player match caps were removed in favor of explicit category scheduling windows.)
+5. **"Not Before" Timing:**
    Matches can be marked as `is_not_before=True` with a designated start time, allowing matches to start after the assigned time if previous court matches overrun, but never before.
 
 ---

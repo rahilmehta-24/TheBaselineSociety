@@ -4,7 +4,7 @@
 **Source of Truth:** Inherits from [`AUTH.md`](AUTH.md), [`API.md`](API.md), [`DATABASE.md`](DATABASE.md), and [`AGENTS.md`](AGENTS.md)  
 **Protocol Version:** MCP 2024-11-05 Specification  
 **Architecture:** Model Context Protocol (MCP) Server for The Baseline Society Developer Tooling & Automation  
-**Last Updated:** November 2026  
+**Last Updated:** December 2026  
 
 ---
 
@@ -44,7 +44,7 @@ To integrate The Baseline Society MCP tools into your local agent environment, a
 {
   "mcpServers": {
     "tourneypro": {
-      "command": "/ABSOLUTE/PATH/TO/TourneyPro/venv/bin/python",
+      "command": "/ABSOLUTE/PATH/TO/TheBaselineSociety/venv/bin/python",
       "args": [
         "-m",
         "scripts.mcp_server"
