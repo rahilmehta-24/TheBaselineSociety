@@ -672,7 +672,11 @@ def export_results_pdf(slug):
     for cat in completed_cats:
         champ = next((p for p in cat.participants if p.final_rank == 1), None)
         runner_up = next((p for p in cat.participants if p.final_rank == 2), None)
-        sf_list = [p.name for p in cat.participants if p.final_rank in (3, 4)][:2]
+        sf_list = [
+            p.display_name_with_players
+            for p in cat.participants
+            if p.final_rank in (3, 4)
+        ][:2]
         fmt_obj = TOURNAMENT_FORMATS.get(cat.format)
         fmt_label = (
             fmt_obj.get("name")
@@ -683,9 +687,9 @@ def export_results_pdf(slug):
             {
                 "name": cat.name,
                 "format_label": fmt_label,
-                "champion": champ.name if champ else None,
+                "champion": champ.display_name_with_players if champ else None,
                 "champion_seed": (champ.manual_seed or champ.seed) if champ else None,
-                "runner_up": runner_up.name if runner_up else None,
+                "runner_up": runner_up.display_name_with_players if runner_up else None,
                 "semi_finalists": sf_list,
             }
         )
