@@ -163,7 +163,9 @@
             <tr>
                 <td class="tier-label tier-semifinalist">Semi-Finalists</td>
                 <td class="tier-semifinalist">
-                    <span class="player-name">{{ div.semi_finalists | join(', ') }}</span>
+                    {% for sf in div.semi_finalists %}
+                    <div style="padding: 1px 0;"><span class="player-name">{{ sf }}</span></div>
+                    {% endfor %}
                 </td>
             </tr>
             {% endif %}
