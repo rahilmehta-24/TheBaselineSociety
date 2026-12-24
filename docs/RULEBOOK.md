@@ -13,14 +13,14 @@ The architecture follows a strict hierarchy:
 
 ## 2. Tournament Formats
 
-For in-depth mathematical specifications, bracket trees, seeding algorithms, and progression rules, refer to the dedicated format guides in the [`docs/formats/`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/README.md) directory, or inspect the visual UI layout in **[FORMAT_DISPLAYS.md](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/FORMAT_DISPLAYS.md)**:
-- [Single Elimination Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/SINGLE_ELIMINATION.md)
-- [Doubles Elimination Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/DOUBLES_ELIMINATION.md)
-- [Double Elimination Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/DOUBLE_ELIMINATION.md)
-- [Round Robin Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/ROUND_ROBIN.md)
-- [Doubles Round Robin Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/DOUBLES_ROUND_ROBIN.md)
-- [Group Stage + Knockout Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/GROUP_STAGE.md)
-- [Team Doubles Championship (3-Player Squad) Logic](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/docs/formats/Team%20Doubles%20Championship.md)
+For in-depth mathematical specifications, bracket trees, seeding algorithms, and progression rules, refer to the dedicated format guides in the [`docs/formats/`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/formats/README.md) directory, or inspect the visual UI layout in **[FORMAT_DISPLAYS.md](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/FORMAT_DISPLAYS.md)**:
+- [Single Elimination Logic](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/formats/SINGLE_ELIMINATION.md)
+- [Doubles Elimination Logic](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/formats/DOUBLES_ELIMINATION.md)
+- [Double Elimination Logic](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/formats/DOUBLE_ELIMINATION.md)
+- [Round Robin Logic](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/formats/ROUND_ROBIN.md)
+- [Doubles Round Robin Logic](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/formats/DOUBLES_ROUND_ROBIN.md)
+- [Group Stage + Knockout Logic](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/formats/GROUP_STAGE.md)
+- [Team Doubles Championship (3-Player Squad) Logic](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/formats/Team%20Doubles%20Championship.md)
 
 ### 2.1 Single Elimination (Knockout)
 A standard knockout bracket where a player is eliminated after a single match loss.

@@ -5,7 +5,7 @@
 **API Version:** `v1` (hardened revision)  
 **Base URL:** `/api/v1`  
 **Authentication Scheme:** HTTP Bearer Authentication (JSON Web Tokens - JWT)  
-**Last Updated:** November 2026  
+**Last Updated:** December 2026  
 
 ---
 
@@ -554,7 +554,7 @@ Defined in [`app/domain/schemas.py`](app/domain/schemas.py). Schemas are split b
 
 ### 4.7 Group Stage & Team League Web/JSON Endpoints
 
-Session-authenticated organizer/captain routes exposed by `app/web/controllers/category.py` (all protected by Flask-WTF CSRF, tournament ownership checks, and `status == 'setup'` lock guards for pre-competition setup mutations):
+Session-authenticated organizer/captain routes exposed by `app/web/controllers/category/` (all protected by Flask-WTF CSRF, tournament ownership checks, and `status == 'setup'` lock guards for pre-competition setup mutations):
 
 | Action | Route | Access | Purpose |
 | :--- | :--- | :--- | :--- |
@@ -568,6 +568,14 @@ Session-authenticated organizer/captain routes exposed by `app/web/controllers/c
 | **Add Genuine Late Entrant** | `POST /tournaments/<slug>/categories/<category_id>/quick-late-entry` | `owner`, `admin`, `superadmin` | Registers an authentic late-entry player (`add_dummy_players` is disabled under Zero Dummy Data policy). |
 | **Submit Captain Lineup Slip** | `POST /tournaments/<slug>/categories/<category_id>/ties/<fixture_id>/allot-lineup` | `captain` / `owner` / `superadmin` | Assigns rostered players to each `R1..Rm` rubber slot with zero-repeat validation and 15-min cutoff lock for captains. |
 | **Save Tie Score Progress (Inline)** | `POST /tournaments/<slug>/categories/<category_id>/ties/<fixture_id>/save-score-progress` | `owner`, `admin`, `superadmin` | Accepts JSON (`rubbers: [{rubber_id, score1, score2, tb1, tb2}]`) or form inputs; validates partial/complete scores, enforces 7-pt TB at `(T-1)//2` ties, updates live player stats, auto-clinches tie & KO advancement when target games reached, and recalculates group standings. |
+
+---
+
+### 4.8 Additional Platform & Mobile API Endpoints (`/api/v1/`)
+* **Auth & Account Lifecycle (`app/api/auth.py`):** `POST /auth/court-login`, `GET|POST /security/app-verify`, `POST /organizer/activate`, `POST /users/delete_account`, `POST /admin/users`.
+* **Push & In-App Notifications (`app/api/auth.py`):** `POST /devices/register`, `GET /notifications`, `POST /notifications/<id>/read`, `GET|PUT /users/notification-preferences`.
+* **Academies (`app/api/academies.py`):** `GET /academies`, `GET /academies/<id>`, `POST /academies/apply`, `GET /academies/my-application`, `GET /admin/academies/applications`, `POST /admin/academies/applications/<id>/review`, `POST /academies/<id>/join`, `POST /academies/<id>/transfer`, `POST /academies/<id>/leave`.
+* **Registrations & Format Config (`app/api/registrations.py`, `app/api/tournaments.py`):** `POST /tournaments/<slug>/register`, `POST /registrations/<id>/review`, `GET /users/my-registrations`, `GET /tournaments/<slug>/registrations`, `POST /tournaments/<slug>/categories/<id>/format`.
 
 ---
 

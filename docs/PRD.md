@@ -4,7 +4,7 @@
 **Product Version:** 2.0 (Phase 1 & Phase 2 Core RBAC Complete)  
 **Target Domain:** Sports (Lawn Tennis, Pickleball, Badminton, Padel, Table Tennis) & Esports Competitions  
 **Owner:** Product & Engineering Team  
-**Last Updated:** November 2026  
+**Last Updated:** December 2026  
 
 ---
 
@@ -15,8 +15,8 @@
 The platform orchestrates the complete tournament lifecycle:
 1. Multi-category event creation with customizable rules and entry fees.
 2. Participant registration, seed allotment, and unauthenticated guest onboarding.
-3. Automated mathematical bracket generation (Single Elimination, Doubles Elimination, Round Robin Leagues, Group Stage Team Leagues with dynamic $K = S + 2D$ rubbers, and Team Doubles Championship 3-Player Squads).
-4. Intelligent multi-court scheduling with rest interval enforcement and match progression locking.
+3. Automated mathematical bracket generation (Single Elimination with custom draw size & `D.` slots, Doubles Elimination, Round Robin & Doubles Round Robin Leagues with single-group knockout options, Group Stage Team Leagues with dynamic $K = S + 2D$ rubbers, and Team Doubles Championship 3-Player Squads).
+4. Intelligent multi-court scheduling with Order of Play modes (`manual`, `dynamic`, `order_of_play`), timeline view, per-category scheduling windows, and match progression locking.
 5. Live digital scorekeeping, tiebreak management, and cumulative ranking calculation.
 6. Public spectator portals, interactive bracket viewers, and high-fidelity vector PDF exports.
 7. Enterprise role-based access control, delegated tournament staff, on-court PIN scorekeeping, and draft draw publication workflows.

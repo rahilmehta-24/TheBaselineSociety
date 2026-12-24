@@ -1,6 +1,6 @@
-# TourneyPro Format Display & UI Guide
+# The Baseline Society Format Display & UI Guide
 
-This document visualizes and describes how each of the **7 tournament formats** is presented in the TourneyPro web interface (`/tournaments/<slug>/categories/<category_id>`).
+This document visualizes and describes how each of the **7 tournament formats** is presented in The Baseline Society web interface (`/tournaments/<slug>/categories/<category_id>`), featuring a breadcrumb category selector dropdown and unified subnav controls.
 
 ---
 
@@ -8,11 +8,11 @@ This document visualizes and describes how each of the **7 tournament formats** 
 
 | Format Key | Primary View Layout | Secondary / Supporting Views | Interactive Features |
 |---|---|---|---|
-| **`single_elimination`** | **Binary Tree Bracket** (R16 $\rightarrow$ QF $\rightarrow$ SF $\rightarrow$ Final) | Printable Draw PDF, Schedule View | Hover path highlighting, Match Report modal, Seed badges |
+| **`single_elimination`** | **Binary Tree Bracket** (R16 $\rightarrow$ QF $\rightarrow$ SF $\rightarrow$ Final) | Printable Draw PDF, Combined Draws PDF, Schedule View | Hover path highlighting, Match Report modal, Seed badges, `D.` unseeded Bye slots, Custom KO draw size |
 | **`doubles_elimination`** | **Binary Tree Bracket** (Pairs) | Order of Play, PDF Draw Sheet | Dual-player badges, Partner profile links |
 | **`double_elimination`** | **Dual Split Bracket** (Winners + Losers + Grand Finals) | Losers drop-in indicators (⇄ mirrored rounds), Reset Match, Rankings bands | Winners/Losers bracket toggle, Grand Finals Reset |
-| **`round_robin`** | **League Table + Cross Matrix Grid** | Fixture Cards list, Standings table, Tiebreak notes | Inline score editing grid, Report modal |
-| **`doubles_round_robin`** | **Pairs League Table + Cross Matrix** | Fixture Cards list, Standings table | Team pair stats, Dual-player sync |
+| **`round_robin`** | **League Table + Cross Matrix Grid** | Fixture Cards list, Standings table, Round-Robin Matrix PDF, Single-Group KO | Inline score editing grid, Report modal, Group allocation & player swap |
+| **`doubles_round_robin`** | **Pairs League Table + Cross Matrix** | Fixture Cards list, Standings table, Round-Robin Matrix PDF, Single-Group KO | Team pair stats, Dual-player sync, Group allocation & player swap |
 | **`group_stage`** | **Unified 3-Tab Group & Knockout Workspace** | `1. Squads & Tiers`, `2. Lineups & Score Progress`, `3. Knockouts & Finals` | Dynamic $S + D$ rubbers, Captain lineup allotment, inline `Save Score Progress ✓`, LL badges |
 | **`team_doubles_championship`** | **Step-by-Step 5-Stage Squad Workspace** | `1. Entries`, `2. Buckets (A/B/C)`, `3. Teams & Swap`, `4. Lineups (Chit / OUT)`, `5. Matches & Scoring` | Admin-only Buckets, auto Dummy slot, Chit/OUT modal, stage-wise `21/+2/Cap 25` scoring, Suspend/Resume |
 

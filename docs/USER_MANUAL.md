@@ -1,7 +1,7 @@
-# 🏆 TourneyPro User Manual
+# 🏆 The Baseline Society User Manual
 ### Simple Step-by-Step Guide for Tournament Directors, Umpires, Captains & Players
 
-Welcome to **TourneyPro**! This user guide walks you through every action you can perform on the website. No technical setup is required—just open your browser on your computer, tablet, or mobile phone.
+Welcome to **The Baseline Society**! This user guide walks you through every action you can perform on the website. No technical setup is required—just open your browser on your computer, tablet, or mobile phone.
 
 ---
 
@@ -11,7 +11,7 @@ Welcome to **TourneyPro**! This user guide walks you through every action you ca
    - [2.1 Appointing Tournament Staff & Umpires](#21-appointing-tournament-staff--umpires)
    - [2.2 Creating a 6-Digit PIN for Court Umpires](#22-creating-a-6-digit-pin-for-court-umpires)
    - [2.3 Publishing the Draw (Draft vs. Public)](#23-publishing-the-draw-draft-vs-public)
-   - [2.4 Printing the Check-in Desk Roster PDF](#24-printing-the-check-in-desk-roster-pdf)
+   - [2.4 Printing the Check-in Desk Roster, Tier Roster, Combined Draws & Results PDFs](#24-printing-the-check-in-desk-roster-pdf)
    - [2.5 Downloading Matches and Standings Sheets](#25-downloading-matches-and-standings-sheets)
    - [2.6 Flexible Tournament Registration (Decoupled Formats)](#26-flexible-tournament-registration-decoupled-formats)
    - [2.7 Bulk CSV Participant Import](#27-bulk-csv-participant-import)

@@ -1,15 +1,15 @@
-# TourneyPro — Technology Stack, Coding Environment & Branch Audit
+# The Baseline Society — Technology Stack, Coding Environment & Branch Audit
 
-**Document Version:** 1.1
-**Generated:** November 2026
-**Repository:** `TourneyPro`
+**Document Version:** 1.2
+**Last Updated:** December 2026
+**Repository:** `TheBaselineSociety`
 **Active Python Runtime:** Python 3.12.8
 
 ---
 
 ## 1. Executive Summary
 
-**TourneyPro** is a comprehensive, production-ready tournament management web platform tailored for sports (lawn tennis, pickleball, badminton, padel) and gaming competitions. It provides end-to-end tournament lifecycle operations: multi-category management, single/doubles knockout brackets, round-robin leagues, group-stage team leagues with 3-rubber scoring, live scorekeeping, player registries, court scheduling algorithms, and role-based access control.
+**The Baseline Society** is a comprehensive, production-ready tournament management web platform tailored for sports (lawn tennis, pickleball, badminton, padel, table tennis, squash) and gaming competitions. It provides end-to-end tournament lifecycle operations: multi-category management, single/doubles knockout brackets, round-robin & doubles round-robin leagues, group-stage team leagues with dynamic $K = S + 2D$ rubber scoring, Team Doubles Championship (3-player squads), live scorekeeping, player registries, court scheduling algorithms, and role-based access control.
 
 This document details the current **technology stack**, the **local and CI/CD coding environment**, and provides an exact audit of the code differences between the **`main`** and **`uat`** branches.
 
@@ -21,31 +21,31 @@ This document details the current **technology stack**, the **local and CI/CD co
 
 * **Runtime:** Python 3.12 (specifically Python 3.12.8).
 * **Core Framework:** [Flask](https://flask.palletsprojects.com/) (v3.1.3) built with [Werkzeug](https://werkzeug.palletsprojects.com/) (v3.1.8).
-* **Pattern:** Application Factory Pattern (`create_app` in [`app/__init__.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/__init__.py)) with modular Flask Blueprints:
-  * `main_bp` ([`app/web/controllers/main.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/controllers/main.py)): Homepage and public entry points.
-  * `tournament_bp` ([`app/web/controllers/tournament.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/controllers/tournament.py)): Tournament creation, settings, court scheduling, staff delegation (`/staff`), court PIN scoring, and order of play.
-  * `category_bp` ([`app/web/controllers/category.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/controllers/category.py)): Event formats, bracket generation, draw publication state (`/toggle-publish`), team drafts, rubber scoring, and match coordination.
-  * `player_bp` ([`app/web/controllers/player.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/controllers/player.py)): Global player registry, player profiles, and career statistics.
-  * `leaderboard_bp` ([`app/web/controllers/leaderboard.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/controllers/leaderboard.py)): Real-time tournament and overall standings.
-  * `academy_bp` ([`app/web/controllers/academy.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/controllers/academy.py)): Club and academy management workflows.
-  * `auth_bp` ([`app/web/controllers/auth.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/controllers/auth.py)): User authentication, session management, RBAC enforcement (`check_tournament_access`), audit logs, and superadmin bootstrapping.
-  * `export_bp` ([`app/web/controllers/export.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/controllers/export.py)): PDF bracket and Excel roster exports.
-  * `api_bp` ([`app/api/__init__.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/api/__init__.py)): RESTful JSON API (`/api/v1/`) with JWT authentication.
+* **Pattern:** Application Factory Pattern (`create_app` in [`app/__init__.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/__init__.py)) with modular Flask Blueprints:
+  * `main_bp` ([`app/web/controllers/main.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/controllers/main.py)): Homepage and public entry points.
+  * `tournament_bp` ([`app/web/controllers/tournament/`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/controllers/tournament/views.py)): Tournament creation, settings, court scheduling, registration, bulk import, staff delegation (`/staff`), court PIN scoring, and order of play.
+  * `category_bp` ([`app/web/controllers/category/`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/controllers/category/views.py)): Event formats, bracket generation, draw publication state (`/toggle-publish`), team drafts, group management, rubber scoring, and match coordination.
+  * `player_bp` ([`app/web/controllers/player.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/controllers/player.py)): Global player registry, player profiles, and career statistics.
+  * `leaderboard_bp` ([`app/web/controllers/leaderboard.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/controllers/leaderboard.py)): Real-time tournament and overall standings.
+  * `academy_bp` ([`app/web/controllers/academy.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/controllers/academy.py)): Club and academy management workflows.
+  * `auth_bp` ([`app/web/controllers/auth/`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/controllers/auth/routes.py)): User authentication, session management, RBAC enforcement (`rbac_service.py`), audit logs, and superadmin bootstrapping.
+  * `export_bp` ([`app/web/controllers/export.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/controllers/export.py)): PDF bracket, combined draws, desk/tier rosters, results, and CSV/Excel exports.
+  * `api_bp` ([`app/api/__init__.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/api/__init__.py)): RESTful JSON API (`/api/v1/`) with JWT authentication.
 
 ### 2.2 Database, ORM & Storage
 
 * **ORM:** [SQLAlchemy](https://www.sqlalchemy.org/) (v2.0.51) integrated via [Flask-SQLAlchemy](https://flask-sqlalchemy.palletsprojects.com/) (v3.1.1).
 * **Dual Database Strategy:**
   1. **SQLite (Development / Testing / Local UAT):**
-     * Local database file at [`instance/tournaments.db`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/instance/tournaments.db).
+     * Local database file at [`instance/tournaments.db`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/instance/tournaments.db).
      * Configured with Alembic batch mode (`render_as_batch=True`) to support full SQLite schema alterations and migrations.
   2. **PostgreSQL / Supabase (Staging / Production Cloud):**
      * Connected via [psycopg](https://www.psycopg.org/) & `psycopg-binary` (v3.3.4).
-     * Connection pooling configured with `pool_pre_ping=True` and `prepare_threshold: None` in [`config.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/config.py) to ensure compatibility with Supabase transaction connection poolers (PgBouncer).
+     * Connection pooling configured with `pool_pre_ping=True` and `prepare_threshold: None` in [`config.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/config.py) to ensure compatibility with Supabase transaction connection poolers (PgBouncer).
 * **Database Migration & Synchronization Engine:**
-  * **Flask-Migrate** (v4.1.0) & **Alembic** (v1.20.0): Track schema revisions in [`migrations/versions/`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/migrations/versions/).
-  * **Automated Schema Verifier & Sync Engine** ([`scripts/sync_db_schema.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/scripts/sync_db_schema.py)): Inspects target database tables and columns directly against SQLAlchemy models, automatically applying non-destructive additions (`CREATE TABLE`, `ALTER TABLE ... ADD COLUMN`) during automated deployments.
-  * Synchronized relational tables: 18 tables including `tournament_staff` (`id`, `tournament_id`, `user_id`, `role`, `created_at`), `categories.draw_published`, and `matches.lock_version`.
+  * **Flask-Migrate** (v4.1.0) & **Alembic** (v1.20.0): Track schema revisions in [`migrations/versions/`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/migrations/versions/).
+  * **Automated Schema Verifier & Sync Engine** ([`scripts/sync_db_schema.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/scripts/sync_db_schema.py)): Inspects target database tables and columns directly against SQLAlchemy models, automatically applying non-destructive additions (`CREATE TABLE`, `ALTER TABLE ... ADD COLUMN`) during automated deployments.
+  * Synchronized relational tables: 26 SQLAlchemy models including `tournament_staff`, `academy_applications`, `device_registrations`, `in_app_notifications`, `user_notification_preferences`, `match_score_revisions`, `participant_import_batches`, `tournament_expenses`, `tournament_sponsors`, `categories.draw_published`, and `matches.lock_version`.
 
 ### 2.3 Authentication, Authorization & Security
 
@@ -59,12 +59,12 @@ This document details the current **technology stack**, the **local and CI/CD co
   * **Optimistic Concurrency Control:** Enforced via `lock_version` increments on `Match` mutations, blocking concurrent overwrite collisions with HTTP 409 Conflict.
   * **Draw Publication State Machine:** Managed via `categories.draw_published`, keeping bracket drafts hidden from public eyes until verified and published.
   * **BOLA/IDOR Defense:** Centralized in `check_tournament_access()`.
-* **Superadmin Bootstrapping:** [`bootstrap_superadmin()`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/controllers/auth.py) executes automatically on boot to create or synchronize administrative credentials from environment variables.
+* **Superadmin Bootstrapping:** [`bootstrap_superadmin()`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/controllers/auth/admin.py) executes automatically on boot to create or synchronize administrative credentials from environment variables.
 
 ### 2.4 Serialization & Validation
 
-* **Schemas:** [Flask-Marshmallow](https://flask-marshmallow.readthedocs.io/) (v1.5.0), [Marshmallow-SQLAlchemy](https://marshmallow-sqlalchemy.readthedocs.io/) (v1.5.0), and [Marshmallow](https://marshmallow.readthedocs.io/) (v4.3.0) define schemas for Users, Tournaments, Categories, Matches, and Participants ([`app/domain/schemas.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/domain/schemas.py)).
-* **Validation Layer:** Custom validation utilities in [`app/services/utils/validation.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/services/utils/validation.py).
+* **Schemas:** [Flask-Marshmallow](https://flask-marshmallow.readthedocs.io/) (v1.5.0), [Marshmallow-SQLAlchemy](https://marshmallow-sqlalchemy.readthedocs.io/) (v1.5.0), and [Marshmallow](https://marshmallow.readthedocs.io/) (v4.3.0) define schemas for Users, Tournaments, Categories, Matches, and Participants ([`app/domain/schemas.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/domain/schemas.py)).
+* **Validation Layer:** Custom validation and normalization utilities in [`app/services/utils/validation.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/services/utils/validation.py) paired with SQLAlchemy `@validates` hooks across domain models (including uppercase player name normalization).
 
 ### 2.5 Frontend Architecture & UI
 
@@ -75,7 +75,7 @@ This document details the current **technology stack**, the **local and CI/CD co
   * `display_match_score`: Intelligent display for numeric games, rubbers, or multi-set tennis scores.
   * `participant_players`: Dynamic player extraction for doubles pairs and teams.
 * **Styling & Design System:**
-  * Vanilla CSS3 ([`app/web/static/css/style.css`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/static/css/style.css)).
+  * Vanilla CSS3 ([`app/web/static/css/style.css`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/static/css/style.css)).
   * Curated design tokens, CSS variables, Dark Mode toggle, Glassmorphism, and responsive CSS grid/flexbox layouts.
 * **Mobile-Responsive Web App & Touch Experience:**
   * **Safe-Area Compensation:** `viewport-fit=cover` and dynamic viewport units (`dvh`) with `env(safe-area-inset-bottom)` for iPhone Dynamic Island and home indicators.
@@ -95,7 +95,7 @@ This document details the current **technology stack**, the **local and CI/CD co
 ### 2.7 Deployment & Hosting
 
 * **WSGI Server:** [gunicorn](https://gunicorn.org/) (v26.0.0).
-* **Serverless Deployment:** [Vercel](https://vercel.com/) configured via [`vercel.json`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/vercel.json) using the `@vercel/python` builder routing all paths to [`run.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/run.py).
+* **Serverless Deployment:** [Vercel](https://vercel.com/) configured via [`vercel.json`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/vercel.json) using the `@vercel/python` builder routing all paths to [`run.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/run.py).
 
 ---
 
@@ -105,8 +105,8 @@ This document details the current **technology stack**, the **local and CI/CD co
 
 * **Operating System:** macOS (Darwin).
 * **Shell:** Zsh.
-* **Project Directory:** `/Users/rahilmehta24/VS_Code/Projects/TourneyPro`
-* **Virtual Environment:** Located in [`venv/`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/venv) (Python 3.12.8, Pip 24.3.1).
+* **Project Directory:** `/Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety`
+* **Virtual Environment:** Located in [`venv/`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/venv) (Python 3.12.8, Pip 24.3.1).
 * **Activation:**
   ```bash
   source venv/bin/activate
@@ -119,7 +119,7 @@ This document details the current **technology stack**, the **local and CI/CD co
 
 ### 3.2 Environment Variables Configuration
 
-Configured in [`.env`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.env) with a reference template in [`.env.example`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.env.example):
+Configured in [`.env`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.env) with a reference template in [`.env.example`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.env.example):
 
 * `SECRET_KEY`: Cryptographic signing key for sessions and CSRF tokens.
 * `FLASK_APP`: WSGI target (`run.py`).
@@ -130,7 +130,7 @@ Configured in [`.env`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.e
 ### 3.3 Code Quality & Linting
 
 * **Tool:** [Ruff](https://docs.astral.sh/ruff/) (v0.15.20).
-* **Configuration:** [`ruff.toml`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/ruff.toml).
+* **Configuration:** [`ruff.toml`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/ruff.toml).
   * Target Python Version: `py312`.
   * Line Length: 100 characters.
   * Linter Rules: Pycodestyle errors (`E`), Pyflakes (`F`), and Pycodestyle warnings (`W`).
@@ -143,33 +143,34 @@ Configured in [`.env`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.e
 
 * **Framework:** Python standard library `unittest` (compatible with `pytest`).
 * **Test Isolation:** Each test suite provisions an isolated temporary SQLite database fixture and runs Alembic migrations/tables cleanly.
-* **Key Test Suites:**
-  * [`tests/test_team_league.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/tests/test_team_league.py): 1,154 lines covering group stage creation, player tier allocations, team draft workflows, 3-rubber match scoring, tiebreakers, and match progression locks (18 tests).
-  * [`tests/test_rbac.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/tests/test_rbac.py): Enterprise RBAC hierarchy, staff delegation, court PIN mode, anti-conflict guard, optimistic concurrency control, and draft draw publication (10 tests).
-  * [`tests/test_security_remediation.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/tests/test_security_remediation.py): BOLA/IDOR protection, API bearer token auth, and cross-tournament ownership barriers (4 tests).
-  * [`tests/test_migrations.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/tests/test_migrations.py): Migration upgrade paths, SQLite batch mode verification, and schema column presence (6 tests).
-  * Vector PDF Export Suites: [`tests/test_draw_pdf_export.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/tests/test_draw_pdf_export.py), [`tests/test_order_of_play_pdf_export.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/tests/test_order_of_play_pdf_export.py), [`tests/test_participants_pdf_export.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/tests/test_participants_pdf_export.py) (32 tests).
-  * [`tests/test_admin_approval_box.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/tests/test_admin_approval_box.py): Registration approval box & payment verification (12 tests).
+* **Key Test Suites (443 tests across 57 modules):**
+  * [`tests/test_team_league.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_team_league.py): Group stage creation, player tier allocations, team draft workflows, 3-rubber match scoring, tiebreakers, and match progression locks.
+  * [`tests/test_team_doubles_championship.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_team_doubles_championship.py): 3-player squad championship, buckets, Dummy slot, Chit/OUT, and stage-wise scoring.
+  * [`tests/test_rbac.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_rbac.py): Enterprise RBAC hierarchy, staff delegation, court PIN mode, anti-conflict guard, optimistic concurrency control, and draft draw publication.
+  * [`tests/test_security_remediation.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_security_remediation.py): BOLA/IDOR protection, API bearer token auth, and cross-tournament ownership barriers.
+  * [`tests/test_migrations.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_migrations.py) & [`tests/test_database_standardization.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_database_standardization.py): Migration upgrade paths, SQLite batch mode verification, and model normalization validators.
+  * Vector PDF Export Suites: [`tests/test_draw_pdf_export.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_draw_pdf_export.py), [`tests/test_order_of_play_pdf_export.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_order_of_play_pdf_export.py), [`tests/test_participants_pdf_export.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_participants_pdf_export.py), [`tests/test_bulk_brackets_and_pdf_export.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_bulk_brackets_and_pdf_export.py).
+  * [`tests/test_admin_approval_box.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/tests/test_admin_approval_box.py): Registration approval box & payment verification.
 * **Test Execution:**
   ```bash
-  python -m unittest discover tests -v
-  # 82 tests passing (100% pass rate)
+  venv/bin/python3 -m pytest -q
+  # 443 tests collected across 57 modules
   ```
 
 ### 3.5 CI/CD Workflows (GitHub Actions)
 
-Located in [`.github/workflows/`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.github/workflows/):
+Located in [`.github/workflows/`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.github/workflows/):
 
-1. **CI & Quality Gate ([`ci.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.github/workflows/ci.yml)):**
+1. **CI & Quality Gate ([`ci.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.github/workflows/ci.yml)):**
    * Triggers: Pushes and Pull Requests targeting `main` and `uat`.
-   * Actions: Sets up Python 3.12, installs dependencies, executes `ruff check .`, and runs the 82-test automated test suite.
-2. **Production Database Migration & Sync ([`deploy-production.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.github/workflows/deploy-production.yml)):**
+   * Actions: Sets up Python 3.12, installs dependencies, executes `ruff check .`, and runs the automated test suite.
+2. **Production Database Migration & Sync ([`deploy-production.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.github/workflows/deploy-production.yml)):**
    * Triggers: Pushes to `main`, manual `workflow_dispatch`.
    * Actions: Connects to Supabase Production using `secrets.DATABASE_URL`, applies pending Alembic migrations (`flask db upgrade`), and runs `scripts/sync_db_schema.py` to reconcile tables and columns.
-3. **UAT Database Migration & Sync ([`deploy-uat.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.github/workflows/deploy-uat.yml)):**
+3. **UAT Database Migration & Sync ([`deploy-uat.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.github/workflows/deploy-uat.yml)):**
    * Triggers: Pushes to `uat`, manual `workflow_dispatch`.
    * Actions: Connects to Supabase UAT using `secrets.UAT_DATABASE_URL` (with fallback to `DATABASE_URL`), applies pending Alembic migrations, runs `scripts/sync_db_schema.py`, and automatically bootstraps superadmin.
-4. **Local / CLI UAT Initializer ([`scripts/init_uat_db.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/scripts/init_uat_db.py)):**
+4. **Local / CLI UAT Initializer ([`scripts/init_uat_db.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/scripts/init_uat_db.py)):**
    * Verifies connectivity, applies migrations, runs schema sync, bootstraps superadmin, and outputs a table roster report for any new Supabase project.
 
 ---
@@ -232,13 +233,13 @@ The following files and capabilities are currently in `main` and have not yet be
 
 | Component / File                                                                                                                                                                                     | Commit                   | Description & Impact                                                                                                                                                                          |
 | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`migrations/versions/21e2eb139372_add_category_scheduling_columns.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/migrations/versions/21e2eb139372_add_category_scheduling_columns.py) | `3cdec22`              | Alembic migration script adding `start_date`, `end_date`, `start_time`, `end_time`, and `daily_schedule` columns to the `categories` table with idempotent `sa.inspect` checks. |
-| [`scripts/sync_db_schema.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/scripts/sync_db_schema.py)                                                                                     | `3cdec22`              | Automated schema reconciliation engine that directly checks PostgreSQL/Supabase database schema against SQLAlchemy models and auto-adds missing tables/columns.                               |
-| [`.github/workflows/deploy-migrations.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.github/workflows/deploy-migrations.yml)                                                         | `ea64e65`, `3cdec22` | GitHub Actions workflow updated to sanitize `DATABASE_URL` (trimming hidden newlines/spaces) and run `scripts/sync_db_schema.py` after `flask db upgrade`.                              |
-| [`config.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/config.py)                                                                                                                     | `ea64e65`              | Added `.strip().strip("'\"")` to `db_url` parsing to prevent connection failures caused by trailing whitespace or quote wraps in environment variables.                                   |
-| [`.env.example`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.env.example)                                                                                                               | `3cdec22`              | Standard environment variable template with clean baseline keys for developers and CI/CD runners.                                                                                             |
-| [`.gitignore`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.gitignore)                                                                                                                   | `3cdec22`              | Comprehensive gitignore rules blocking cache files, temporary databases, test outputs, and node leftovers.                                                                                    |
-| [`app/web/static/uploads/.gitkeep`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/app/web/static/uploads/.gitkeep)                                                                         | `3cdec22`              | Preserves upload folder structure in fresh clones.                                                                                                                                            |
+| [`migrations/versions/21e2eb139372_add_category_scheduling_columns.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/migrations/versions/21e2eb139372_add_category_scheduling_columns.py) | `3cdec22`              | Alembic migration script adding `start_date`, `end_date`, `start_time`, `end_time`, and `daily_schedule` columns to the `categories` table with idempotent `sa.inspect` checks. |
+| [`scripts/sync_db_schema.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/scripts/sync_db_schema.py)                                                                                     | `3cdec22`              | Automated schema reconciliation engine that directly checks PostgreSQL/Supabase database schema against SQLAlchemy models and auto-adds missing tables/columns.                               |
+| [`.github/workflows/deploy-migrations.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.github/workflows/deploy-migrations.yml)                                                         | `ea64e65`, `3cdec22` | GitHub Actions workflow updated to sanitize `DATABASE_URL` (trimming hidden newlines/spaces) and run `scripts/sync_db_schema.py` after `flask db upgrade`.                              |
+| [`config.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/config.py)                                                                                                                     | `ea64e65`              | Added `.strip().strip("'\"")` to `db_url` parsing to prevent connection failures caused by trailing whitespace or quote wraps in environment variables.                                   |
+| [`.env.example`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.env.example)                                                                                                               | `3cdec22`              | Standard environment variable template with clean baseline keys for developers and CI/CD runners.                                                                                             |
+| [`.gitignore`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.gitignore)                                                                                                                   | `3cdec22`              | Comprehensive gitignore rules blocking cache files, temporary databases, test outputs, and node leftovers.                                                                                    |
+| [`app/web/static/uploads/.gitkeep`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/app/web/static/uploads/.gitkeep)                                                                         | `3cdec22`              | Preserves upload folder structure in fresh clones.                                                                                                                                            |
 | `scratch/debug_standard_view.mjs`                                                                                                                                                                  | `3cdec22`              | Cleaned up temporary debugging script (removed from `main`).                                                                                                                                |
 
 ---

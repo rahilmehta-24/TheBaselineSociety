@@ -1,16 +1,16 @@
-# TourneyPro — Quality Assurance & Testing Strategy (TESTING.md)
+# The Baseline Society — Quality Assurance & Testing Strategy (TESTING.md)
 
 **Document Status:** Approved  
-**Source of Truth:** Inherits from [`INTEGRATIONS.md`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/INTEGRATIONS.md), [`ARCHITECTURE.md`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/ARCHITECTURE.md), and [`FEATURES.md`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/FEATURES.md)  
+**Source of Truth:** Inherits from [`INTEGRATIONS.md`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/INTEGRATIONS.md), [`ARCHITECTURE.md`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/ARCHITECTURE.md), and [`FEATURES.md`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/docs/FEATURES.md)  
 **Test Framework:** `pytest` / Python Standard Library `unittest`  
-**Active Test Suite:** 254 Automated Tests Collected Across 28 Modules  
+**Active Test Suite:** 443 Automated Tests Collected Across 57 Modules  
 **Last Updated:** December 2026  
 
 ---
 
 ## 1. Testing Philosophy & Standards
 
-To guarantee enterprise-grade stability during high-stakes tournament finals, TourneyPro enforces three core testing tenets:
+To guarantee enterprise-grade stability during high-stakes tournament finals, The Baseline Society enforces three core testing tenets:
 
 1. **Real Database Isolation:** Unit and integration tests avoid fragile, unrealistic database mocks. Every test suite provisions an isolated, temporary SQLite database file via `tempfile.mkstemp()`, builds tables via `db.create_all()`, and executes live queries, transactions, and cascades.
 2. **Deterministic Mathematical Verification:** Bracket geometries, power-of-2 Bye allocations, rubber summation math ($T=7$), and cumulative group standings are asserted with exact expected numeric outputs.
@@ -20,24 +20,40 @@ To guarantee enterprise-grade stability during high-stakes tournament finals, To
 
 ## 2. Test Suite Inventory
 
-The automated test suite spans **28 test modules** (`254` collected tests) including core Group Stage, PDF, Security, and RBAC suites:
+The automated test suite spans **57 test modules** (`443` collected tests) including Group Stage, Team Doubles Championship, Scheduling, Leaderboard, Profile Unification, PDF, Security, and RBAC suites:
 
 ```
 tests/
 ├── test_group_stage_workflow_upgrades.py # Dynamic K=S+2D splits, ballot chit checkpoints, setup lock, 3-tab UI & save-score-progress
+├── test_team_doubles_championship.py     # 3-player squad championship, buckets, Dummy slot, Chit/OUT & stage scoring
 ├── test_group_structure_and_lucky_losers.py # Group split recommendation & Lucky Loser normalization
 ├── test_team_league.py                   # Group stage, rubber math, drafts, schedulers
 ├── test_round_robin_tournament_design.py # Round robin matrix scoring & standings
+├── test_round_robin_groups_and_swap.py   # RR group allocation & player swapping before fixture generation
+├── test_round_robin_points_and_standings.py # RR points & tiebreaker standings
+├── test_traditional_sets_scoring.py      # Traditional sets, 7-pt/10-pt tiebreak rules & PDF score boxes
+├── test_scheduler_v9.py                  # Scheduler v9 windows, order of play & conflict checks
+├── test_order_of_play_modes.py           # Manual, dynamic, and order_of_play modes
+├── test_order_of_play_redesign.py        # Timeline view, court lane tracking, round column & locked pills
+├── test_knockout_half_timings.py         # Separate top/bottom half scheduling windows for KO Round 1
+├── test_leaderboard_points.py            # Draw-size-scaled leaderboard point calculations
+├── test_profile_unification.py           # Guest history claiming & account merging
+├── test_database_standardization.py      # Model @validates normalization & uppercase player names
+├── test_bulk_brackets_and_pdf_export.py  # Bulk bracket generation & combined PDF export
+├── test_draw_d_slots.py                  # D. slot rendering & management for unseeded byes
+├── test_partner_validation.py            # Doubles partner validation & duplicate checks
+├── test_edit_entrant.py                  # Edit participant functionality in category management
+├── test_tournament_analytics.py          # Stage/division analytics & cash payment tracking
 ├── test_format_rules_alignment.py        # Role-gated format options & rulebook alignment
 ├── test_format_scoring_isolation.py      # Per-format scoring rule isolation
 ├── test_security_remediation.py          # BOLA / IDOR protection, JWT tokens
 ├── test_migrations.py                    # Alembic migration integrity, SQLite batch mode
-├── test_draw_pdf_export.py               # Bracket PDF rendering, ETag caching
+├── test_draw_pdf_export.py               # Bracket PDF rendering, RR matrix & ETag caching
 ├── test_order_of_play_pdf_export.py      # Daily court schedule PDF generation
 ├── test_participants_pdf_export.py       # Player rosters & check-in PDF exports
 ├── test_admin_approval_box.py            # Registration verification & payment transitions
 ├── test_rbac.py                          # RBAC roles, staff delegation, PIN, anti-conflict, locking
-└── ... (15 additional integration, academy, registration, mobile API & analytics suites)
+└── ... (28 additional integration, academy, registration, mobile API & UI suites)
 ```
 
 ### 2.1 Detailed Module Breakdown
@@ -166,7 +182,7 @@ PYTHONPATH=. pytest
 
 ## 5. Continuous Integration (CI/CD Quality Gate)
 
-Every push and Pull Request to `main` and `uat` triggers the GitHub Actions workflow [`.github/workflows/ci.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/.github/workflows/ci.yml):
+Every push and Pull Request to `main` and `uat` triggers the GitHub Actions workflow [`.github/workflows/ci.yml`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/.github/workflows/ci.yml):
 
 ```yaml
 name: CI & Quality Gate

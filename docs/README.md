@@ -4,12 +4,12 @@
 [![Framework](https://img.shields.io/badge/Framework-Flask%203.1-black.svg)](https://flask.palletsprojects.com/)
 [![ORM](https://img.shields.io/badge/ORM-SQLAlchemy%202.0-red.svg)](https://www.sqlalchemy.org/)
 [![Database](https://img.shields.io/badge/Database-SQLite%20%7C%20PostgreSQL-green.svg)](https://supabase.com/)
-[![Tests](https://img.shields.io/badge/Tests-254%20Collected-brightgreen.svg)](tests/)
+[![Tests](https://img.shields.io/badge/Tests-443%20Collected-brightgreen.svg)](tests/)
 [![Code Style](https://img.shields.io/badge/Code%20Style-Ruff-purple.svg)](https://docs.astral.sh/ruff/)
 
 **The Baseline Society** is an enterprise-grade, full-lifecycle tournament management web platform engineered for racquet sports (Lawn Tennis, Pickleball, Badminton, Padel, Table Tennis) and competitive esports. It replaces paper draw sheets, complex spreadsheets, and manual WhatsApp group coordination with an automated, mathematical tournament operating system.
 
-> **Naming note:** the product is now **The Baseline Society**. Technical identifiers still use the legacy name to avoid breaking code and integrations: the repository folder `TourneyPro/`, the manual file `TourneyPro_User_Manual.pdf`, MCP tool names `tourneypro_*`, and `tourneypro://` resource URIs. Rename them in a dedicated, tested change.
+> **Naming note:** the product is now **The Baseline Society** (and the repository folder is `TheBaselineSociety/`). Some legacy identifiers still use the older name to avoid breaking integrations: the manual file `TourneyPro_User_Manual.pdf`, MCP tool names `tourneypro_*`, and `tourneypro://` resource URIs. Rename them in a dedicated, tested change.
 
 ---
 
@@ -22,7 +22,7 @@ The Baseline Society features an exhaustive, interconnected documentation suite.
 | **[`PRD.md`](PRD.md)** | **Product Requirements Document:** Target personas, tournament formats, scoring modes, court scheduling constraints, and operational goals. |
 | **[`DESIGN.md`](DESIGN.md)** | **System & UX/UI Design:** Single light-theme design system: color tokens, motion, mobile and resolution rules, SVG bracket connectors, and component specifications. |
 | **[`ARCHITECTURE.md`](ARCHITECTURE.md)** | **Technical Architecture:** Application factory pattern, blueprint layout, service layer, and data flow sequence diagrams. |
-| **[`DATABASE.md`](DATABASE.md)** | **Database Schema & Relational Models:** Comprehensive breakdown of all 18 tables, columns, foreign keys, and migration rules. |
+| **[`DATABASE.md`](DATABASE.md)** | **Database Schema & Relational Models:** Comprehensive breakdown of all 26 tables, columns, foreign keys, normalization hooks, and migration rules. |
 | **[`API.md`](API.md)** | **RESTful API Specification:** JSON contracts, JWT bearer token authentication, request/response models, and live score polling. |
 | **[`docs/USER_MANUAL.md`](docs/USER_MANUAL.md)** | **End-User Operational Manual:** Non-technical web guide with visual screenshots for Organizers, Umpires, Captains, and Players. Available as [PDF Download](docs/TourneyPro_User_Manual.pdf). |
 | **[`AGENTS.md`](AGENTS.md)** | **AI & Developer Agent Operating Manual:** Rules of engagement, coding guidelines, security guardrails, and automated checks for AI agents. |
@@ -32,7 +32,7 @@ The Baseline Society features an exhaustive, interconnected documentation suite.
 | **[`AUTH.md`](AUTH.md)** | **Authentication & Security Architecture:** Session cookies, CSRF defense, JWT API tokens, RBAC roles, and BOLA/IDOR protection. |
 | **[`MCP.md`](MCP.md)** | **Model Context Protocol Specification:** MCP tools, resources, and server integration for AI developer agents. |
 | **[`INTEGRATIONS.md`](INTEGRATIONS.md)** | **External Services & Infrastructure:** Supabase PostgreSQL, Vercel serverless, xhtml2pdf vector generation, and future Stripe/Twilio integrations. |
-| **[`TESTING.md`](TESTING.md)** | **Quality Assurance & Testing Strategy:** 254-test automated suite inventory across 28 modules, SQLite test fixtures, and CI gates. |
+| **[`TESTING.md`](TESTING.md)** | **Quality Assurance & Testing Strategy:** 443-test automated suite inventory across 57 modules, SQLite test fixtures, and CI gates. |
 | **[`SECURITY_REVIEW.md`](SECURITY_REVIEW.md)** | **Security & Consistency Review:** findings, severity, fixes, resolution coverage matrix, and open items that need source-code verification. |
 | **[`DEBUGGING.md`](DEBUGGING.md)** | **Troubleshooting & Diagnostics Playbook:** Runbooks for database connection pooling, Alembic batch desync, and court scheduling conflicts. |
 
@@ -41,26 +41,28 @@ The Baseline Society features an exhaustive, interconnected documentation suite.
 ## ⚡ Key Platform Capabilities
 
 ### 1. Mathematical Tournament Formats
-* **Single & Doubles Elimination:** Automatic bracket balancing for non-power-of-2 entries ($2^{\lceil \log_2 N \rceil}$), intelligent Bye placement for top seeds, and explicit seed overrides.
-* **Round Robin Leagues:** Exhaustive fixture matrices with cumulative game/point tracking. Supports 1-click promotion of top finishers into Knockout stages.
+* **Single & Doubles Elimination:** Automatic bracket balancing for non-power-of-2 entries ($2^{\lceil \log_2 N \rceil}$), intelligent Bye placement (including `D.` slots for unseeded byes), custom knockout draw size configuration, and explicit seed overrides.
+* **Round Robin & Doubles Round Robin Leagues:** Exhaustive Berger/circle-method fixture matrices with cumulative game/point tracking, round-robin cross-matrix PDF export, and 1-click promotion of top finishers into Knockout stages (including single-group knockout options).
 * **Group Stage Team Leagues:** Dynamic $K = S + 2D$ multi-rubber tie format (default $K=5$: 1 Singles + 2 Doubles with 1-player-per-match zero-repeat validation), $T=7$ summation rule, dynamic clinch threshold (`11` for $3 \times 7 = 21$), Mode A (manual ballot chit draw with per-card progress checkpoints) / Mode B (1-click auto-balanced tier draft), unified 3-tab live workspace (`1. Squads & Tiers`, `2. Lineups & Score Progress`, `3. Knockouts & Finals`), and inline tie `Save Score Progress ✓`.
 * **Team Doubles Championship (3-Player Squad):** 5-step workflow (`Entries` → `Buckets A/B/C` → `Teams & Swap` → `Lineups (Chit / OUT)` → `Matches & Scoring`) with automatic Dummy slot for 2-player teams, stage-wise Points scoring (`21/+2/Cap 25`), and match suspend/resume.
 * **Flexible Category Setup & Combining:** Tournament Format-first creation (`U8`–`U18` including `U16`, `Open`), automatic hiding of Gender & Age Category for league formats, Single Elimination Doubles partner policy (`require_partner_on_registration` + Admin Pair Builder), and **Combine Categories** to merge multiple setup-stage categories while deduplicating shared players.
 
 ### 2. Intelligent Court Scheduling & Order of Play
-* Constraint-satisfaction scheduling engine respecting multi-day tournament calendars and daily operating hours (`08:00` to `20:00`).
+* Configurable **Order of Play modes** (`manual` default, `dynamic`, `order_of_play`) with a dedicated timeline view, court lane tracking, and a dedicated round column.
+* Constraint-satisfaction scheduling engine respecting multi-day tournament calendars, daily operating hours (`08:00` to `20:00`), per-category start/end dates & times (categories without a start date & start time are skipped), and separate scheduling windows for Knockout Round 1 top and bottom halves.
 * **Progression Locks:** Downstream matches are strictly locked until feeder matches complete.
-* **Player Conflict Prevention:** Prevents athletes competing in multiple categories from being scheduled on two courts simultaneously, enforcing a mandatory 30-minute rest buffer between matches.
+* **Player Conflict Prevention:** Prevents athletes competing in multiple categories from being scheduled on two courts simultaneously, tracking player availability by date. (Rest buffers and daily per-player match caps were removed in favor of explicit category scheduling windows.)
 
 ### 3. Smart Guest Registration & Player Ecosystem
-* **Zero-Friction Registration:** Guest athletes can register without creating user accounts. The system provisions a global `Player` profile and links entries to internal tracking accounts.
-* **Global Player Registry:** Tracks lifetime statistics (Matches Played, Won, Lost, Win %, Career Podiums, and Ranking Points) across all tournaments.
+* **Zero-Friction & Third-Party Registration:** Guest athletes (or parents/coaches registering third-party participants) can register without creating user accounts, with required gender, academy, phone, and date-of-birth fields, plus cash or UPI payment options.
+* **Global Player Registry & Profile Unification:** Tracks lifetime statistics (Matches Played, Won, Lost, Win %, Career Podiums, and Draw-Size-Scaled Ranking Points) across all tournaments, with uppercase player name normalization and `ProfileUnificationService` for claiming unowned guest history.
 
 ### 4. Vector PDF Export Suite
 * Downloadable, publication-ready vector PDF documents rendered via `xhtml2pdf` and `reportlab`:
-  * **Dynamic Draw Sheets:** Complete brackets with seeds, scores, and progression connectors.
+  * **Dynamic Draw Sheets & Combined PDFs:** Complete brackets (and round-robin matrices) with seeds, scores, and progression connectors, plus bulk combined draw PDF export.
   * **Order of Play:** Comprehensive daily court schedule matrices with start times and durations.
-  * **Participant Rosters:** Player rosters, payment tracking, and check-in sheets.
+  * **Participant & Desk Rosters:** Player rosters, category tier rosters, payment tracking, and check-in sheets.
+  * **Tournament Results:** Finalized podiums and category results PDFs.
 
 ### 5. First-Class Mobile Web App Experience
 * **Native Smartphone UX:** 100% responsive architecture across iOS Safari and Android Chrome (320px to 480px phone viewports, plus tablet, desktop, and venue-display tiers) with zero regression or alteration to the desktop interface.
@@ -96,7 +98,7 @@ The Baseline Society features an exhaustive, interconnected documentation suite.
 * **API & Security:** Flask-JWT-Extended 4.7.4, Flask-WTF 1.3.0, WTForms 3.2.2
 * **Frontend:** Vanilla HTML5, CSS3 (Design Tokens & Glassmorphism), Vanilla JavaScript
 * **PDF Engine:** xhtml2pdf 0.2.17, ReportLab 4.5.1
-* **Linter & Tests:** Ruff 0.15+, `pytest` / Python `unittest` (254 tests collected across 28 modules)
+* **Linter & Tests:** Ruff 0.15+, `pytest` / Python `unittest` (443 tests collected across 57 modules)
 * **Security tooling (required by `AGENTS.md`):** bandit, pip-audit; recommended runtime libraries: Flask-Limiter, Flask-Talisman
 
 ---
@@ -111,7 +113,7 @@ The Baseline Society features an exhaustive, interconnected documentation suite.
 ```bash
 # Clone the repository
 git clone <repository-url>
-cd TourneyPro
+cd TheBaselineSociety
 
 # Create and activate Python virtual environment
 python3 -m venv venv
@@ -151,27 +153,30 @@ python -m unittest discover tests -v
 ## 📂 Project Structure
 
 ```
-TourneyPro/
+TheBaselineSociety/
 ├── app/
 │   ├── api/                     # Headless RESTful API endpoints (/api/v1/)
-│   ├── core/                    # Global constants and configuration helpers
-│   ├── domain/                  # SQLAlchemy models and Marshmallow schemas
+│   ├── core/                    # Global constants, security, errors, and middleware
+│   ├── domain/                  # SQLAlchemy models (26 tables), constants, and Marshmallow schemas
 │   ├── services/
-│   │   ├── format_engine/       # Bracket algorithms (Knockout, Round Robin, Team League)
-│   │   ├── pdf/                 # Vector PDF draw, schedule, and roster adapters
-│   │   ├── utils/               # Court scheduler, validation, and audit helpers
-│   │   ├── leaderboard.py       # Live statistics and ranking calculations
+│   │   ├── format_engine/       # Bracket algorithms (Knockout, Round Robin, Group Stage, Team Doubles)
+│   │   ├── pdf/                 # Vector PDF draw, schedule, results, and roster adapters
+│   │   ├── scheduling/          # Constraint-based Order of Play & court scheduling engine
+│   │   ├── utils/               # Validation, normalization, and audit helpers
+│   │   ├── leaderboard.py       # Draw-size-scaled ranking & statistics calculations
+│   │   ├── profile_unification_service.py # Guest history claiming & account merging
+│   │   ├── rbac_service.py      # Centralized scoped RBAC permission evaluator
 │   │   └── tennis_logic.py      # Tennis score parsing and tiebreak rules
 │   ├── web/
-│   │   ├── controllers/         # Flask modular Blueprints (tournament, category, auth, etc.)
+│   │   ├── controllers/         # Flask modular Blueprints (tournament/, category/, auth/, etc.)
 │   │   ├── static/              # Vanilla CSS stylesheets, JS scripts, and brand assets
 │   │   └── templates/           # Server-side rendered Jinja2 templates
 │   └── __init__.py              # Flask Application Factory (create_app)
-├── docs/                        # User manual (Markdown, HTML, PDF)
+├── docs/                        # Documentation & User manual (Markdown, HTML, PDF)
 ├── instance/                    # Local SQLite database files (git-ignored)
 ├── migrations/                  # Alembic database migration revisions
-├── scripts/                     # Operational scripts (sync_db_schema.py, init_uat_db.py)
-├── tests/                       # 254 automated unit & integration tests across 28 modules
+├── scripts/                     # Operational scripts (sync_db_schema.py, init_uat_db.py, etc.)
+├── tests/                       # 443 automated unit & integration tests across 57 modules
 ├── config.py                    # Application configuration and connection pooling
 ├── requirements.txt             # Python dependencies
 ├── ruff.toml                    # Ruff linter rules and formatting configuration

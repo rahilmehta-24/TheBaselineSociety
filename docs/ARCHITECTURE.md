@@ -4,7 +4,7 @@
 **Source of Truth:** Inherits from [`PRD.md`](PRD.md) and [`DESIGN.md`](DESIGN.md)  
 **Architecture Version:** 2.2 (security-hardened)  
 **Runtime:** Python 3.12.8 / Flask 3.1.3 / SQLAlchemy 2.0.51  
-**Last Updated:** November 2026  
+**Last Updated:** December 2026  
 
 ---
 
@@ -79,12 +79,12 @@ The application is initialized using the Application Factory Pattern in [`app/__
 | Blueprint | Controller Path | Responsibilities & Scope |
 | :--- | :--- | :--- |
 | `main_bp` | [`app/web/controllers/main.py`](app/web/controllers/main.py) | Public landing page, search, and global index. |
-| `tournament_bp` | [`app/web/controllers/tournament.py`](app/web/controllers/tournament.py) | Tournament lifecycle, court configuration, staff appointment delegation (`/staff`), Court PIN scoring (`/court-pin`), and Order of Play rendering. |
-| `category_bp` | [`app/web/controllers/category.py`](app/web/controllers/category.py) | Category lifecycle, draw generation, draw publication state machine (`/toggle-publish`), team drafting (Mode A/B), rubber scoring, and match progression. |
+| `tournament_bp` | [`app/web/controllers/tournament/`](app/web/controllers/tournament/views.py) | Tournament lifecycle, court configuration, registration, bulk import, staff appointment delegation (`/staff`), Court PIN scoring (`/court-pin`), and Order of Play rendering. |
+| `category_bp` | [`app/web/controllers/category/`](app/web/controllers/category/views.py) | Category lifecycle, draw generation, draw publication state machine (`/toggle-publish`), team drafting (Mode A/B), group management, rubber scoring, and match progression. |
 | `player_bp` | [`app/web/controllers/player.py`](app/web/controllers/player.py) | Global player registry, player profiles, win-rate metrics, and career records. |
 | `leaderboard_bp`| [`app/web/controllers/leaderboard.py`](app/web/controllers/leaderboard.py)| Tournament podiums and overall global player leaderboards. |
 | `academy_bp` | [`app/web/controllers/academy.py`](app/web/controllers/academy.py) | Academy hubs, club rosters, member roles, and internal tournaments. |
-| `auth_bp` | [`app/web/controllers/auth.py`](app/web/controllers/auth.py) | Authentication (login/logout/register), hierarchical RBAC guards, BOLA decorators (`check_tournament_access`), and superadmin bootstrap. |
+| `auth_bp` | [`app/web/controllers/auth/`](app/web/controllers/auth/routes.py) | Authentication (login/logout/register), profile unification, hierarchical RBAC guards, BOLA decorators (`check_tournament_access`), and superadmin bootstrap. |
 | `export_bp` | [`app/web/controllers/export.py`](app/web/controllers/export.py) | High-performance PDF bracket/schedule downloads and Excel participant exports. |
 | `api_bp` | [`app/api/__init__.py`](app/api/__init__.py) | RESTful API (`/api/v1/`) with stateless JWT auth, exempt from CSRF. |
 
@@ -99,14 +99,17 @@ An extensible strategy pattern managing tournament algorithms:
 * `base.py`: Abstract base class defining `generate_bracket()`, `advance_match()`, and `get_standings()`.
 * `single_elimination/`: Calculates power-of-2 geometry, balanced Bye distribution, and single-match knockout progression.
 * `doubles_elimination/`: Manages pair entries and dual player score/point distribution.
-* `round_robin/`: Exhaustive grid generation and cumulative game point aggregations.
-* `group_stage/`: Multi-group team league logic, Mode A/B team drafting, 3-rubber fixture assembly, and Head-to-Head tiebreakers.
+* `double_elimination/`: Winners bracket, Losers bracket with mirrored drop-in rounds, and Grand Finals reset.
+* `round_robin/`: Exhaustive Berger/circle-method grid generation, doubles round robin support, single-group knockout options, and cumulative game point aggregations.
+* `group_stage/`: Multi-group team league logic, Mode A/B team drafting, dynamic $K = S + 2D$ rubber assembly, and Head-to-Head tiebreakers.
+* `team_doubles_championship/`: 3-player squad championship with Admin-only Buckets (`A`/`B`/`C`), automatic `Dummy` slot, Chit/OUT lineup selection, and stage-wise Points scoring.
 
-### 3.2 Court Scheduling Engine (`app/services/utils/scheduler.py`)
-A comprehensive constraint satisfaction algorithm for tournament logistics:
+### 3.2 Court Scheduling Engine (`app/services/scheduling/`)
+A comprehensive constraint satisfaction package (`engine.py`, `order_of_play.py`, `progression.py`, `recovery.py`, `feasibility.py`, `window_resolver.py`, `common.py`) for tournament logistics:
+* **Order of Play Modes:** Configurable `order_of_play_mode` (`manual` default, `dynamic`, `order_of_play`) with timeline view and court lane tracking.
 * **Prerequisite Progression Checks:** Evaluates `check_match_progression_allowed(match)` ensuring no match is started before feeder matches complete.
-* **Resource Conflict Resolution:** Enforces that a player is never scheduled simultaneously across courts or categories.
-* **Rest Interval Compliance:** Guarantees `min_rest_minutes` (default 30 min) between successive matches for any participant.
+* **Resource Conflict Resolution:** Enforces that a player is never scheduled simultaneously across courts or categories, tracking player availability by date.
+* **Category Window Enforcement:** Categories without explicit `start_date` and `start_time` are skipped during auto-scheduling; supports separate scheduling windows for Knockout Round 1 top and bottom halves. (Rest buffers and daily per-player match caps were removed in favor of explicit category scheduling windows.)
 * **Daily Schedule Distribution:** Balances matches across tournament days and operating hours (`court_operating_start` to `court_operating_end`).
 
 ### 3.3 Tennis & Scoring Logic (`app/services/tennis_logic.py`)
@@ -125,6 +128,12 @@ Generates vector PDF documents via `xhtml2pdf` and `reportlab`:
 * **Safety rules:** all user-supplied text is HTML-escaped before entering a template; the `link_callback` resolves only local allow-listed assets (no `http(s)://` fetches, preventing SSRF); fonts are registered from local TTF files (web fonts cannot be loaded by `xhtml2pdf`).
 
 ---
+
+### 3.5 Additional Domain Services
+* **Profile Unification (`app/services/profile_unification_service.py`):** Matches and merges unowned guest `Player` history (via Name + DOB) into verified user accounts with audit logging.
+* **Scoped RBAC (`app/services/rbac_service.py`):** Centralized permission evaluator enforcing strict isolation across Platform, Academy, and Tournament scopes.
+* **Leaderboard Engine (`app/services/leaderboard.py`):** Draw-size-scaled, format-aware ranking points calculation (`0.40` for ≤8, `0.65` for ≤16, `0.85` for ≤32, `1.00` for >32).
+* **Bulk Import & Analytics (`app/services/bulk_import_service.py`, `app/services/analytics_service.py`):** CSV/Excel participant import batches and stage/division-scoped tournament analytics.
 
 ## 4. Dual Database & Storage Strategy
 
@@ -396,7 +405,7 @@ Also verify 200 % browser zoom and large system-font settings, and provide a `vh
 
 ## 9. Baseline Society Multi-Academy Federation & Identity Architecture
 
-The Baseline Society extends TourneyPro into a federated platform for sports academies, verified facilities, and tournament organizers:
+The Baseline Society provides a federated platform for sports academies, verified facilities, and tournament organizers:
 
 ### 9.1 Real Identity, Two-Stage Onboarding & Profile Percentage
 * **Stage 1 (Auth Account):** Authenticated user account with explicit `registration_intent` (`user` vs `player`). `user` accounts participate in platforms, support, or administration without polluting player rankings. `player` accounts initialize an onboarding shell profile.

@@ -1,12 +1,12 @@
-# TourneyPro Load Testing Guide & Performance Optimization Manual
+# The Baseline Society Load Testing Guide & Performance Optimization Manual
 
-This document provides a comprehensive operational guide for load testing the **TourneyPro** backend using **Grafana k6**, along with baseline benchmark results, bottleneck analysis, interactive web dashboard instructions, and production optimization strategies.
+This document provides a comprehensive operational guide for load testing **The Baseline Society** backend using **Grafana k6**, along with baseline benchmark results, bottleneck analysis, interactive web dashboard instructions, and production optimization strategies.
 
 ---
 
 ## 1. Architecture of the Load Testing Suite
 
-The testing suite resides in the [`load_tests/`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/load_tests) directory and is structured modularly:
+The testing suite resides in the [`load_tests/`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/load_tests) directory and is structured modularly:
 
 ```text
 load_tests/
@@ -24,7 +24,7 @@ load_tests/
 ```
 
 ### Key Design Principles:
-1. **Rate-Limit Resilience**: The TourneyPro API enforces an IP-level rate limiter on `/api/v1/auth/login` (10 requests/minute). To prevent artificial 429 throttling during load tests, credentials are authenticated once during the `setup()` lifecycle hook of k6 and distributed to Virtual Users (VUs) via Bearer JWT tokens.
+1. **Rate-Limit Resilience**: The Baseline Society API enforces an IP-level rate limiter on `/api/v1/auth/login` (10 requests/minute). To prevent artificial 429 throttling during load tests, credentials are authenticated once during the `setup()` lifecycle hook of k6 and distributed to Virtual Users (VUs) via Bearer JWT tokens.
 2. **Realistic User Journeys**: Separates read-heavy traffic (browsing tournaments, categories, match schedules, and leaderboards) from write/authenticated traffic (checking user notifications, profiles, and registrations).
 3. **Automated Verification**: Every response validates HTTP 200/201 status codes and JSON payload integrity.
 
@@ -32,7 +32,7 @@ load_tests/
 
 ## 2. Baseline Benchmark Results (Initial Run)
 
-The test was executed using `load_tests/scenarios/combined-load.js` against the TourneyPro application powered by Gunicorn (`-w 4`) connected to remote Supabase PostgreSQL.
+The test was executed using `load_tests/scenarios/combined-load.js` against The Baseline Society application powered by Gunicorn (`-w 4`) connected to remote Supabase PostgreSQL.
 
 ### Execution Metrics:
 * **Total HTTP Requests Handled**: **1,201 requests**
@@ -186,7 +186,7 @@ For I/O-bound web apps that spend most time waiting on database/network response
 ### Strategy 3: Tune SQLAlchemy Connection Pool
 When running high concurrency, ensure the SQLAlchemy engine connection pool matches or exceeds your worker concurrency.
 
-In [`config.py`](file:///Users/rahilmehta24/VS_Code/Projects/TourneyPro/config.py), add pool configurations:
+In [`config.py`](file:///Users/rahilmehta24/VS_Code/Projects/TheBaselineSociety/config.py), add pool configurations:
 ```python
 if db_url and db_url.startswith('postgresql'):
     SQLALCHEMY_ENGINE_OPTIONS = {
