@@ -22,13 +22,19 @@ from app.services.utils.audit import log_audit
 
 
 def check_category_auto_completion(category):
-    from app.domain.models import Match
+    from app.domain.models import Group, Match
 
+    rr_group_count = (
+        Group.query.filter_by(category_id=category.id).count()
+        if category.format in ["round_robin", "doubles_round_robin"]
+        else 0
+    )
     has_knockout = (
         category.format in ["single_elimination", "double_elimination"]
         or category.format == "group_stage"
         or (
             category.format in ["round_robin", "doubles_round_robin"]
+            and rr_group_count >= 2
             and category.qualifiers_per_group
             and category.qualifiers_per_group > 0
         )

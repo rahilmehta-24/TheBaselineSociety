@@ -619,7 +619,13 @@ def view_category(slug, category_id):
     # Group stage structure & knockout qualification preview context
     knockout_preview = None
     structure_options = []
-    if category.has_group_stage or category.format == "team_doubles_championship":
+    is_single_group_rr = (
+        category.format in ("round_robin", "doubles_round_robin") and len(groups_data or []) <= 1
+    )
+    if (
+        (category.has_group_stage or category.format == "team_doubles_championship")
+        and not is_single_group_rr
+    ):
         from app.services.format_engine.group_stage.logic import GroupStageFormat
 
         if groups_data:
@@ -834,6 +840,7 @@ def view_category(slug, category_id):
         category=category,
         groups_data=groups_data,
         knockout_preview=knockout_preview,
+        is_single_group_rr=is_single_group_rr,
         rounds=rounds,
         winners_rounds=winners_rounds,
         losers_rounds=losers_rounds,
