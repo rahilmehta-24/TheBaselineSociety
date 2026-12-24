@@ -942,12 +942,16 @@ def update_grid_scores(slug, category_id):
     if check_category_auto_completion(category):
         category.status = "completed"
         category.completed_at = now_utc()
-        if category.format in ["round_robin", "doubles_round_robin"] and (
-            not category.qualifiers_per_group or category.qualifiers_per_group == 0
-        ):
+        if category.format in ["round_robin", "doubles_round_robin"]:
+            from app.domain.models import Group
             from app.services.leaderboard import calculate_combined_round_robin_standings
 
-            calculate_combined_round_robin_standings(category.id)
+            if (
+                not category.qualifiers_per_group
+                or category.qualifiers_per_group == 0
+                or Group.query.filter_by(category_id=category.id).count() <= 1
+            ):
+                calculate_combined_round_robin_standings(category.id)
         db.session.commit()
         from app.services.leaderboard import assign_leaderboard_points
 

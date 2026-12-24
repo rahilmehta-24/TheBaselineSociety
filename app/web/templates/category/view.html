@@ -1211,7 +1211,7 @@
             <h2 style="margin: 0;">Group Stage</h2>
         </div>
 
-        {% if knockout_preview and knockout_preview.direct_qualifiers %}
+        {% if knockout_preview and knockout_preview.direct_qualifiers and not is_single_group_rr %}
         <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--primary); border-radius: var(--radius-md); padding: 0.75rem 1rem; margin-top: 0.85rem; margin-bottom: 0.5rem; font-size: 0.85rem; color: var(--text-secondary); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
             <div>
                 <strong style="color: var(--text-primary); display: inline-flex; align-items: center; gap: 0.35rem;"><svg class="icon icon-xs" style="color: var(--accent-secondary);"><use href="#icon-trophy"></use></svg> Knockout Qualification Formula:</strong>
@@ -1415,7 +1415,7 @@
                     {% set q_limit = category.qualifiers_per_group or 2 %}
                     {% set ll_ids = knockout_preview.recommended_ll_ids if knockout_preview else [] %}
                     {% for participant in group_info.standings %}
-                    {% set is_direct_q = loop.index <= q_limit %}
+                    {% set is_direct_q = (not is_single_group_rr) and (loop.index <= q_limit) %}
                     {% set is_ll_contender = (not is_direct_q) and (participant.id in ll_ids) %}
                     <tr style="{% if is_direct_q %}background: rgba(5, 150, 105, 0.06);{% elif is_ll_contender %}background: rgba(109, 40, 217, 0.06);{% endif %}">
                         <td class="tabular-nums">
@@ -1989,7 +1989,7 @@
         {% endfor %}
 
         {% set knockout_exists = matches | selectattr('match_type', 'equalto', 'knockout') | list | length > 0 %}
-        {% if category.status in ['in_progress', 'setup', 'upcoming'] and not knockout_exists %}
+        {% if category.status in ['in_progress', 'setup', 'upcoming'] and not knockout_exists and not is_single_group_rr %}
         {% if current_user and current_user.role in ['admin', 'superadmin'] %}
             {% if pending_group_count and pending_group_count > 0 %}
             <div class="group-stage-status-banner" style="background: rgba(201, 165, 92, 0.14); border: 1px solid rgba(122, 95, 30, 0.35); border-radius: var(--radius-md); padding: 1.25rem; margin-top: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
