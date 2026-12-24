@@ -620,7 +620,7 @@ def view_category(slug, category_id):
     knockout_preview = None
     structure_options = []
     is_single_group_rr = (
-        category.format in ("round_robin", "doubles_round_robin") and len(groups_data) <= 1
+        category.format in ("round_robin", "doubles_round_robin") and len(groups_data or []) <= 1
     )
     if (
         (category.has_group_stage or category.format == "team_doubles_championship")
