@@ -420,6 +420,16 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
+def _safe_referrer_or(fallback_url: str) -> str:
+    ref = request.referrer
+    if ref and (
+        ref.startswith(request.host_url)
+        or (ref.startswith("/") and not ref.startswith("//"))
+    ):
+        return ref
+    return fallback_url
+
+
 @auth_bp.route("/organizer/activate", methods=["POST"])
 @login_required
 def activate_organizer():
@@ -431,11 +441,11 @@ def activate_organizer():
 
     if not org_name or len(org_name) < 3:
         flash("Organization, club, or host name must be at least 3 characters.", "error")
-        return redirect(request.referrer or url_for("player.dashboard"))
+        return redirect(_safe_referrer_or(url_for("player.dashboard")))
 
     if not agreed_terms:
         flash("You must agree to the Tournament Organizer Fair Play & Security terms.", "error")
-        return redirect(request.referrer or url_for("player.dashboard"))
+        return redirect(_safe_referrer_or(url_for("player.dashboard")))
 
     # Update role to admin/organizer
     user.role = "admin"
@@ -478,7 +488,7 @@ def request_admin():
             flash("Admin access requested. A superadmin will review your request.", "success")
         else:
             flash("Admin access request cancelled.", "info")
-    return redirect(request.referrer or url_for("main.index"))
+    return redirect(_safe_referrer_or(url_for("main.index")))
 
 
 @auth_bp.route("/profile")

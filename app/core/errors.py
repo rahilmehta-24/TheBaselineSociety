@@ -21,7 +21,10 @@ def register_error_handlers(app, db_instance) -> None:
             }, 400
         flash("Your session security token has expired. Please try submitting again.", "warning")
         referrer = request.referrer
-        if referrer and (referrer.startswith(request.host_url) or referrer.startswith("/")):
+        if referrer and (
+            referrer.startswith(request.host_url)
+            or (referrer.startswith("/") and not referrer.startswith("//"))
+        ):
             return redirect(referrer)
         return redirect(url_for("main.index"))
 

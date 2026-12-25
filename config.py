@@ -120,7 +120,8 @@ def get_config(env: str | None = None) -> type[Config]:
 def validate_production_config(app) -> None:
     """Fail closed in strict production environments if default secrets are still active."""
     app_env = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
-    if app_env != "production" or app.config.get("TESTING"):
+    is_prod = app_env == "production" or bool(os.environ.get("VERCEL"))
+    if not is_prod or app.config.get("TESTING"):
         return
 
     if app.config.get("SECRET_KEY") == _DEV_SECRET_KEY:

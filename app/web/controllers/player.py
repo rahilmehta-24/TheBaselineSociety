@@ -276,8 +276,8 @@ def delete_account():
     user.set_password(secrets.token_urlsafe(32))
     user.full_name = None
     user.phone_number = None
-    # Append a timestamp or ID to the email to prevent Unique Constraint violation if they register again
-    user.email = f"deleted_{int(time.time())}_{user.email}"
+    # Use a bounded, unique anonymized email to avoid String(120) overflow while freeing the original email
+    user.email = f"deleted_{user.id}_{int(time.time())}@baseline.local"
     # The original username remains taken so they must pick a new one
 
     user_players = Player.query.filter_by(user_id=user.id).all()

@@ -92,9 +92,14 @@ def check_rate_limit(
 
 
 def get_client_ip() -> str:
-    """Safely extracts client IP address accounting for proxies."""
-    if request.headers.getlist("X-Forwarded-For"):
-        return request.headers.getlist("X-Forwarded-For")[0].split(",")[0].strip()
+    """Safely extracts client IP address without trusting spoofable X-Forwarded-For left-most values."""
+    if os.environ.get("VERCEL") or os.environ.get("TRUST_PROXY"):
+        xff_list = request.headers.getlist("X-Forwarded-For")
+        if xff_list:
+            # Right-most entry is appended by the trusted edge proxy, not client-supplied.
+            last_ip = xff_list[-1].split(",")[-1].strip()
+            if last_ip:
+                return last_ip
     return request.remote_addr or "127.0.0.1"
 
 

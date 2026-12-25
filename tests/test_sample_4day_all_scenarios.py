@@ -27,7 +27,7 @@ class Sample4DayTournamentTestCase(unittest.TestCase):
             db.drop_all()
 
     def test_4day_all_categories_schedule_is_feasible_and_honors_all_constraints(self):
-        start_d = date(2026, 12, 24)
+        start_d = date.today() + timedelta(days=7)
         finale_d = start_d + timedelta(days=3)
 
         with self.app.app_context():

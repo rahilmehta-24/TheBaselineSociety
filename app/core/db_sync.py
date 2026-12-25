@@ -39,5 +39,6 @@ def _build_default_sql(col) -> str:
         if isinstance(val, (int, float)):
             return f" DEFAULT {val}"
         if isinstance(val, str):
-            return f" DEFAULT '{val}'"
+            escaped = val.replace("'", "''")
+            return f" DEFAULT '{escaped}'"
     return ""
