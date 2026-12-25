@@ -441,12 +441,14 @@ class RoundRobinFormat(TournamentFormat):
         def fallback_key(s):
             if scoring_mode == "points":
                 return (
+                    -s.get("wins", 0),
                     -s.get("point_diff", 0),
                     -s.get("points_won", s.get("points", 0)),
                     (s["participant"].manual_seed or s["participant"].seed or 999),
                 )
             else:
                 return (
+                    -s.get("wins", 0),
                     -s.get("set_diff", 0),
                     -s.get("game_diff", 0),
                     -s.get("games_won", 0),
@@ -454,6 +456,45 @@ class RoundRobinFormat(TournamentFormat):
                 )
 
         return sorted(tied_stats, key=fallback_key)
+
+    @classmethod
+    def rank_standings_list(
+        cls,
+        stats_list,
+        completed_matches,
+        scoring_mode="games",
+        category=None,
+        by_points_first=False,
+    ):
+        """Sort standings by points (or wins) descending and resolve ties via H2H / mini-league."""
+        primary_key = "points" if by_points_first else "wins"
+        ordered = sorted(stats_list, key=lambda s: -s[primary_key])
+
+        tied_groups = []
+        cur_grp = []
+        last_val = None
+        for s in ordered:
+            val = s[primary_key]
+            if last_val is None or val == last_val:
+                cur_grp.append(s)
+            else:
+                tied_groups.append(cur_grp)
+                cur_grp = [s]
+            last_val = val
+        if cur_grp:
+            tied_groups.append(cur_grp)
+
+        final_ordered = []
+        for grp in tied_groups:
+            if len(grp) == 1:
+                final_ordered.append(grp[0])
+            else:
+                final_ordered.extend(
+                    cls.break_round_robin_tie(
+                        grp, completed_matches, scoring_mode=scoring_mode, category=category
+                    )
+                )
+        return final_ordered
 
     @classmethod
     def calculate_final_rankings(cls, category, commit=True):
@@ -523,34 +564,16 @@ class RoundRobinFormat(TournamentFormat):
                 }
             )
 
-        # Priority 1: Matches won DESC
-        stats_list.sort(key=lambda s: -s["wins"])
-
-        # Group tied participants by wins
-        tied_groups = []
-        cur_grp = []
-        last_wins = None
-        for s in stats_list:
-            if last_wins is None or s["wins"] == last_wins:
-                cur_grp.append(s)
-            else:
-                tied_groups.append(cur_grp)
-                cur_grp = [s]
-            last_wins = s["wins"]
-        if cur_grp:
-            tied_groups.append(cur_grp)
-
-        # Resolve each tied group
-        final_ordered = []
-        for grp in tied_groups:
-            if len(grp) == 1:
-                final_ordered.append(grp[0])
-            else:
-                final_ordered.extend(
-                    cls.break_round_robin_tie(
-                        grp, completed_matches, scoring_mode=scoring_mode, category=category
-                    )
-                )
+        by_points_first = bool(
+            category and category.format in ("round_robin", "doubles_round_robin")
+        )
+        final_ordered = cls.rank_standings_list(
+            stats_list,
+            completed_matches,
+            scoring_mode=scoring_mode,
+            category=category,
+            by_points_first=by_points_first,
+        )
 
         # Assign final_rank
         for i, s in enumerate(final_ordered):

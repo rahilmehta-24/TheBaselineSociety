@@ -205,10 +205,11 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
         self.assertEqual(p2.final_rank, 2)
 
         self.assertEqual(p3.group_wins, 1)
-        self.assertEqual(p3.final_rank, 3)
-
+        self.assertEqual(p3.group_points, 57)  # 14 + 18 + 25
         self.assertEqual(p4.group_wins, 0)
-        self.assertEqual(p4.final_rank, 4)
+        self.assertEqual(p4.group_points, 58)  # 19 + 16 + 23
+        self.assertEqual(p4.final_rank, 3)
+        self.assertEqual(p3.final_rank, 4)
 
     def test_03_walkover_and_retirement_target_completion(self):
         """Test walkover and retirement credit full target for differential calculations."""
