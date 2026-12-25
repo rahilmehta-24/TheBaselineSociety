@@ -114,8 +114,8 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
         self.assertEqual(pA.group_wins, 2)
         self.assertEqual(pB.group_wins, 1)
         self.assertEqual(pC.group_wins, 0)
-        self.assertEqual(pA.final_rank, 1)
-        self.assertEqual(pB.final_rank, 2)
+        self.assertEqual(pB.final_rank, 1)
+        self.assertEqual(pA.final_rank, 2)
         self.assertEqual(pC.final_rank, 3)
 
     def test_round_robin_2way_tie_head_to_head(self):

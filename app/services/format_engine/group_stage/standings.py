@@ -223,38 +223,18 @@ class GroupStageStandingsMixin:
             )
             final_ordered = [{"participant": p} for p in final_ordered_participants]
         else:
-            # Standard Lawn Tennis Tournament Rules:
-            # 1. Matches won
-            # 2. H2H (2-way)
-            # 3. Mini-table for 3-way
-            # 4. Overall Diff
-            # 5. Total Scored
-            stats_list.sort(key=lambda s: -s["wins"])
-
-            # Group tied participants by wins
-            tied_groups = []
-            cur_grp = []
-            last_wins = None
-            for s in stats_list:
-                if last_wins is None or s["wins"] == last_wins:
-                    cur_grp.append(s)
-                else:
-                    tied_groups.append(cur_grp)
-                    cur_grp = [s]
-                last_wins = s["wins"]
-            if cur_grp:
-                tied_groups.append(cur_grp)
-
-            final_ordered = []
-            for grp in tied_groups:
-                if len(grp) == 1:
-                    final_ordered.append(grp[0])
-                else:
-                    final_ordered.extend(
-                        RoundRobinFormat.break_round_robin_tie(
-                            grp, completed_matches, scoring_mode=scoring_mode, category=category
-                        )
-                    )
+            # For Round Robin categories, rank by Total Points Won first, then H2H.
+            # For Group Stage categories, rank by Matches Won first, then H2H/mini-league.
+            by_points_first = bool(
+                category and category.format in ("round_robin", "doubles_round_robin")
+            )
+            final_ordered = RoundRobinFormat.rank_standings_list(
+                stats_list,
+                completed_matches,
+                scoring_mode=scoring_mode,
+                category=category,
+                by_points_first=by_points_first,
+            )
 
         group_label = group_obj.name if group_obj else f"Group {group_id}"
         group_size = len(participants)

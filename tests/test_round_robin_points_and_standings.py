@@ -489,6 +489,101 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         self.assertEqual(m.status, "pending")
         self.assertIsNone(m.winner_id)
 
+    def test_round_robin_ranks_by_total_points_then_head_to_head(self):
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+        from app.services.format_engine.round_robin.logic import RoundRobinFormat
+
+        Match.query.delete()
+        Participant.query.delete()
+        Group.query.delete()
+        Category.query.delete()
+        Tournament.query.delete()
+        User.query.delete()
+        db.session.commit()
+
+        tourn = Tournament(name="Pts First Cup", url_slug="pts-first-cup", status="in_progress")
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Singles RR",
+            format="round_robin",
+            scoring_format="points",
+            points_to_win=15,
+            num_groups=2,
+            status="in_progress",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        g1 = Group(category_id=cat.id, name="Group A")
+        g2 = Group(category_id=cat.id, name="Group B")
+        db.session.add_all([g1, g2])
+        db.session.flush()
+
+        # Group A:
+        # A1 & A2 both finish with 25 total points, A1 beat A2 H2H (15-10) -> A1 above A2
+        # A3 has 2 wins (11-0, 11-0 = 22 pts) -> ranks below A1 & A2 (25 pts each)
+        a1 = Participant(tournament_id=tourn.id, category_id=cat.id, group_id=g1.id, name="A1")
+        a2 = Participant(tournament_id=tourn.id, category_id=cat.id, group_id=g1.id, name="A2")
+        a3 = Participant(tournament_id=tourn.id, category_id=cat.id, group_id=g1.id, name="A3")
+        b1 = Participant(tournament_id=tourn.id, category_id=cat.id, group_id=g2.id, name="B1")
+        b2 = Participant(tournament_id=tourn.id, category_id=cat.id, group_id=g2.id, name="B2")
+        db.session.add_all([a1, a2, a3, b1, b2])
+        db.session.flush()
+
+        matches = [
+            # A1 beat A2: 15-10 (A1=15, A2=10)
+            Match(
+                tournament_id=tourn.id, category_id=cat.id, group_id=g1.id,
+                match_type="round_robin", round=1, match_number=1,
+                participant1_id=a1.id, participant2_id=a2.id,
+                winner_id=a1.id, score1="15", score2="10", status="completed",
+                scoring_format="points",
+            ),
+            # A3 beat A1: 15-10 (A3=15, A1=10 -> A1 total = 25)
+            Match(
+                tournament_id=tourn.id, category_id=cat.id, group_id=g1.id,
+                match_type="round_robin", round=2, match_number=2,
+                participant1_id=a3.id, participant2_id=a1.id,
+                winner_id=a3.id, score1="15", score2="10", status="completed",
+                scoring_format="points",
+            ),
+            # A2 beat A3: 15-7 (A2=15 -> A2 total = 25, A3=7 -> A3 total = 22)
+            Match(
+                tournament_id=tourn.id, category_id=cat.id, group_id=g1.id,
+                match_type="round_robin", round=3, match_number=3,
+                participant1_id=a2.id, participant2_id=a3.id,
+                winner_id=a2.id, score1="15", score2="7", status="completed",
+                scoring_format="points",
+            ),
+            # Group B: B2 beats B1 15-14 (B2=15, B1=14)
+            Match(
+                tournament_id=tourn.id, category_id=cat.id, group_id=g2.id,
+                match_type="round_robin", round=1, match_number=4,
+                participant1_id=b1.id, participant2_id=b2.id,
+                winner_id=b2.id, score1="14", score2="15", status="completed",
+                scoring_format="points",
+            ),
+        ]
+        db.session.add_all(matches)
+        db.session.commit()
+
+        # Group A live standings: A1 (25 pts, H2H win) > A2 (25 pts) > A3 (22 pts)
+        g1_standings = GroupStageFormat.calculate_group_standings(g1.id)
+        self.assertEqual([s.id for s in g1_standings], [a1.id, a2.id, a3.id])
+
+        # Combined final rankings across all groups: A1 (25, H2H) > A2 (25) > A3 (22) > B2 (15) > B1 (14)
+        RoundRobinFormat.calculate_final_rankings(cat)
+        for p in (a1, a2, a3, b1, b2):
+            db.session.refresh(p)
+        self.assertEqual(a1.final_rank, 1)
+        self.assertEqual(a2.final_rank, 2)
+        self.assertEqual(a3.final_rank, 3)
+        self.assertEqual(b2.final_rank, 4)
+        self.assertEqual(b1.final_rank, 5)
+
 
 if __name__ == "__main__":
     unittest.main()
