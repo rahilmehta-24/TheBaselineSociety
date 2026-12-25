@@ -31,7 +31,12 @@ def create_app(config_class=Config):
     @jwt.token_in_blocklist_loader
     def is_token_revoked(_header, payload):
         if "court_pin_staff_id" in payload:
-            return request.endpoint != "api.report_match"  # PIN tokens can only score
+            return request.endpoint not in (
+                "api.report_match",
+                "api.get_order_of_play_api",
+                "api.get_matches",
+                "api.live_scores",
+            )
 
         from app.domain.models import User
 

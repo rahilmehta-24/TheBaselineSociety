@@ -1129,6 +1129,175 @@ class SecurityRemediationTestCase(unittest.TestCase):
             )
             self.assertEqual(rev.edited_by_id, self.admin1_id)
 
+    def test_csv_dob_fallback_pin_private_read_stats_no_double_count_and_unpublished_draw(self):
+        """Regression tests for CSV name+DOB matching, PIN read access on private tournaments, no stats double-counting on edit, and draw_published gating."""
+        import json
+        from datetime import date
+        from app.domain.models import ParticipantImportBatch, Player, TournamentStaff
+        from app.services.bulk_import_service import execute_import_batch
+
+        with self.app.app_context():
+            # 1. Two different RAHUL SHAHs with different DOBs -> 2 Player records
+            batch = ParticipantImportBatch(
+                tournament_id=self.tourn.id,
+                user_id=self.admin1_id,
+                filename="namesakes.csv",
+                file_hash="name123",
+                total_rows=2,
+                valid_rows=2,
+                invalid_rows=0,
+                duplicate_rows=0,
+                imported_rows=0,
+                status="PENDING_CONFIRMATION",
+                error_data=json.dumps(
+                    {
+                        "errors": [],
+                        "valid": [
+                            {
+                                "category_id": self.cat.id,
+                                "full_name": "RAHUL SHAH",
+                                "email": "",
+                                "phone": "",
+                                "dob": "1995-01-10",
+                                "gender": "Male",
+                                "academy": "Acad A",
+                            },
+                            {
+                                "category_id": self.cat.id,
+                                "full_name": "RAHUL SHAH",
+                                "email": "",
+                                "phone": "",
+                                "dob": "2002-07-20",
+                                "gender": "Male",
+                                "academy": "Acad B",
+                            },
+                        ],
+                    }
+                ),
+            )
+            db.session.add(batch)
+            db.session.commit()
+            ok, _, count = execute_import_batch(batch.id, self.admin1_id)
+            self.assertTrue(ok)
+            self.assertEqual(count, 2)
+            self.assertEqual(Player.query.filter_by(name="RAHUL SHAH").count(), 2)
+
+            # 2. Private tournament + PIN token
+            priv_t = Tournament(
+                name="PIN Private Open",
+                url_slug="pin-private-open",
+                user_id=self.admin1_id,
+                is_private=True,
+                is_published=False,
+            )
+            db.session.add(priv_t)
+            db.session.flush()
+            priv_cat = Category(
+                tournament_id=priv_t.id,
+                name="Priv Cat",
+                format="single_elimination",
+                draw_published=False,
+            )
+            db.session.add(priv_cat)
+            db.session.flush()
+            priv_staff = TournamentStaff(
+                tournament_id=priv_t.id,
+                user_id=None,
+                role="scorer",
+                access_pin="112233",
+            )
+            db.session.add(priv_staff)
+
+            # 3. Match with real players for stats double-count test
+            pl1 = Player(name="STAT P1", email="sp1@test.com", dob=date(1999, 1, 1))
+            pl2 = Player(name="STAT P2", email="sp2@test.com", dob=date(1999, 2, 2))
+            db.session.add_all([pl1, pl2])
+            db.session.flush()
+            pt1 = Participant(
+                tournament_id=self.tourn.id, category_id=self.cat.id, player_id=pl1.id, name="STAT P1"
+            )
+            pt2 = Participant(
+                tournament_id=self.tourn.id, category_id=self.cat.id, player_id=pl2.id, name="STAT P2"
+            )
+            db.session.add_all([pt1, pt2])
+            db.session.flush()
+            m = db.session.get(Match, self.match_id)
+            m.participant1_id = pt1.id
+            m.participant2_id = pt2.id
+            m.status = "pending"
+            m.winner_id = None
+            db.session.commit()
+
+            priv_cat_id = priv_cat.id
+            pt1_id, pt2_id = pt1.id, pt2.id
+            pl1_id, pl2_id = pl1.id, pl2.id
+            admin_tok = create_access_token(identity=str(self.admin1_id))
+
+        client = self.app.test_client()
+        pin_tok = client.post(
+            "/api/v1/auth/court-login",
+            json={"pin": "112233", "slug": "pin-private-open"},
+        ).get_json()["access_token"]
+
+        # PIN token allowed on its own private tournament's OOP, matches, and live scores
+        self.assertEqual(
+            client.get(
+                "/api/v1/tournaments/pin-private-open/order-of-play",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            client.get(
+                f"/api/v1/matches/category/{priv_cat_id}",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            client.get(
+                "/api/v1/live/pin-private-open/scores",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+            ).status_code,
+            200,
+        )
+        # PIN token still blocked on other endpoints and unpublished public draws
+        self.assertEqual(
+            client.post(
+                "/api/v1/users/delete_account",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+            ).status_code,
+            401,
+        )
+        self.assertEqual(client.get(f"/api/v1/matches/category/{self.cat.id}").status_code, 403)
+
+        # Complete match -> edit score & flip winner -> matches_played stays 1, win/loss flips
+        self.assertEqual(
+            client.post(
+                f"/api/v1/matches/{self.match_id}/report",
+                headers={"Authorization": f"Bearer {admin_tok}"},
+                json={"action_type": "complete_match", "score1": "6", "score2": "2", "winner_id": pt1_id},
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            client.post(
+                f"/api/v1/matches/{self.match_id}/report",
+                headers={"Authorization": f"Bearer {admin_tok}"},
+                json={"action_type": "complete_match", "score1": "2", "score2": "6", "winner_id": pt2_id},
+            ).status_code,
+            200,
+        )
+        with self.app.app_context():
+            p1_db = db.session.get(Player, pl1_id)
+            p2_db = db.session.get(Player, pl2_id)
+            self.assertEqual(p1_db.matches_played, 1)
+            self.assertEqual(p1_db.matches_won, 0)
+            self.assertEqual(p1_db.matches_lost, 1)
+            self.assertEqual(p2_db.matches_played, 1)
+            self.assertEqual(p2_db.matches_won, 1)
+            self.assertEqual(p2_db.matches_lost, 0)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,6 +1,6 @@
 from app.services.utils.time_utils import now_utc
 from flask import request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity, verify_jwt_in_request
+from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt, verify_jwt_in_request
 from datetime import timedelta
 from . import api_bp
 from app.domain.models import (
@@ -32,11 +32,48 @@ def _get_optional_api_user():
     return None
 
 
+def _pin_can_view(tournament):
+    try:
+        verify_jwt_in_request(optional=True)
+        staff_id = get_jwt().get("court_pin_staff_id")
+    except Exception:
+        return False
+    staff = db.session.get(TournamentStaff, staff_id) if staff_id else None
+    return bool(
+        staff
+        and staff.tournament_id == tournament.id
+        and (not staff.pin_expires_at or staff.pin_expires_at > now_utc())
+    )
+
+
 def can_view_tournament_api(tournament, user=None):
-    """Return True if tournament is public & published, or caller is owner/staff/superadmin."""
+    """Return True if tournament is public & published, or caller is owner/staff/superadmin/PIN."""
     if not tournament:
         return False
     if not getattr(tournament, "is_private", False) and getattr(tournament, "is_published", True):
+        return True
+    if _pin_can_view(tournament):
+        return True
+    if user is None:
+        user = _get_optional_api_user()
+    if not user:
+        return False
+    if user.role == "superadmin" or tournament.user_id == user.id:
+        return True
+    staff = TournamentStaff.query.filter_by(tournament_id=tournament.id, user_id=user.id).first()
+    return staff is not None
+
+
+def can_view_category_draw_api(category, user=None):
+    """Return True if category draw is published (and tournament visible) or caller is staff/PIN."""
+    if not category or not category.tournament:
+        return False
+    tournament = category.tournament
+    if not can_view_tournament_api(tournament, user=user):
+        return False
+    if getattr(category, "draw_published", False):
+        return True
+    if _pin_can_view(tournament):
         return True
     if user is None:
         user = _get_optional_api_user()
@@ -359,6 +396,16 @@ def get_category_standings(category_id):
     category = Category.query.get_or_404(category_id)
     if not can_view_tournament_api(category.tournament):
         return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
+    if not can_view_category_draw_api(category):
+        return jsonify(
+            {
+                "success": True,
+                "category_id": category.id,
+                "draw_published": False,
+                "groups": [],
+                "participants": [],
+            }
+        ), 200
 
     # Recalculate group stats if category is group stage or round robin
     if category.has_group_stage or category.format in ["group_stage", "round_robin"]:
