@@ -29,6 +29,7 @@ from app.domain.models import (
 from app.services.format_engine import TOURNAMENT_FORMATS, get_format
 from app.services.utils.audit import log_audit
 from app.services.utils.validation import (
+    get_safe_redirect_url,
     validate_age,
     validate_email,
     validate_mobile,
@@ -399,7 +400,13 @@ def create_category(slug):
         except Exception as e:
             db.session.rollback()
             flash(f"Failed to create category: {str(e)}", "error")
-            return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
+            return redirect(
+                get_safe_redirect_url(
+                    request.referrer,
+                    url_for("tournament.view_tournament", slug=slug),
+                    host_url=request.host_url,
+                )
+            )
 
     return render_template(
         "category/create.html", tournament=tournament, formats=TOURNAMENT_FORMATS
@@ -2238,7 +2245,13 @@ def rename_category(slug, category_id):
         category.name = clean_name
         db.session.commit()
         flash(f"Category renamed to '{category.name}'", "success")
-    return redirect(request.referrer or url_for("tournament.manage_tournament", slug=slug))
+    return redirect(
+        get_safe_redirect_url(
+            request.referrer,
+            url_for("tournament.manage_tournament", slug=slug),
+            host_url=request.host_url,
+        )
+    )
 
 
 @category_bp.route("/tournaments/<slug>/categories/<int:category_id>/delete", methods=["POST"])
@@ -2257,13 +2270,25 @@ def delete_category(slug, category_id):
     explanation = request.form.get("audit_explanation", "")
     if not reason:
         flash("Audit validation failed: Reason required to delete a category.", "error")
-        return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
+        return redirect(
+            get_safe_redirect_url(
+                request.referrer,
+                url_for("tournament.view_tournament", slug=slug),
+                host_url=request.host_url,
+            )
+        )
     if len(explanation.strip()) < 20:
         flash(
             "Audit validation failed: A detailed explanation (minimum 20 characters) is required for high-risk actions.",
             "error",
         )
-        return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
+        return redirect(
+            get_safe_redirect_url(
+                request.referrer,
+                url_for("tournament.view_tournament", slug=slug),
+                host_url=request.host_url,
+            )
+        )
 
     try:
         # Log Audit
@@ -2303,4 +2328,10 @@ def delete_category(slug, category_id):
         db.session.rollback()
         flash(f"Failed to delete category: {str(e)}", "error")
 
-    return redirect(request.referrer or url_for("tournament.view_tournament", slug=slug))
+    return redirect(
+        get_safe_redirect_url(
+            request.referrer,
+            url_for("tournament.view_tournament", slug=slug),
+            host_url=request.host_url,
+        )
+    )

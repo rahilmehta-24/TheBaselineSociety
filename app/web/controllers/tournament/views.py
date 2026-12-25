@@ -1,6 +1,7 @@
 """Tournament CRUD, view, print, manage, seeding, and deletion routes."""
 
 from app.services.utils.time_utils import now_utc
+from app.services.utils.validation import get_safe_redirect_url
 from datetime import datetime, timedelta
 import json
 
@@ -2627,10 +2628,10 @@ def edit_tournament_description(slug):
 
     db.session.commit()
     flash("Tournament description updated successfully!", "success")
-    next_url = (
-        request.form.get("next")
-        or request.referrer
-        or url_for("tournament.view_tournament", slug=slug)
+    next_url = get_safe_redirect_url(
+        request.form.get("next") or request.referrer,
+        url_for("tournament.view_tournament", slug=slug),
+        host_url=request.host_url,
     )
     return redirect(next_url)
 

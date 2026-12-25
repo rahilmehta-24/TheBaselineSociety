@@ -967,6 +967,20 @@ def sanitize_rich_html(raw_html: Optional[str], max_length: int = 50000) -> Opti
     return parser.get_sanitized()
 
 
+def get_safe_redirect_url(
+    target: Optional[str], fallback_url: str, host_url: Optional[str] = None
+) -> str:
+    """Return target if it is a safe relative path or matches host_url, else fallback_url."""
+    cleaned = (target or "").strip()
+    if not cleaned:
+        return fallback_url
+    if cleaned.startswith("/") and not cleaned.startswith("//"):
+        return cleaned
+    if host_url and cleaned.startswith(host_url):
+        return cleaned
+    return fallback_url
+
+
 def render_rich_description_html(desc_text: Optional[str]) -> str:
     """
     Renders sanitized rich HTML descriptions cleanly.

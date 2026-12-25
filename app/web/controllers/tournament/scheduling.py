@@ -321,7 +321,7 @@ def report_match_result(slug, match_id):
         if match.category_id:
             from app.services.format_engine import get_format
 
-            cat = match.category or Category.query.get(match.category_id)
+            cat = match.category or db.session.get(Category, match.category_id)
             if cat:
                 fmt = get_format(cat.format)
                 if fmt:
