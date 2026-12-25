@@ -170,7 +170,7 @@
                     <span style="font-size: 0.72rem; opacity: 0.75; flex-shrink: 0;">▾</span>
                 </button>
                 <div id="categoryBreadcrumbMenu"
-                     style="display: none; position: absolute; top: calc(100% + 6px); left: 0; min-width: 280px; max-width: 360px; max-height: 340px; overflow-y: auto; background: var(--bg-card, #ffffff); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12); z-index: 60; padding: 0.35rem;">
+                     style="display: none; position: absolute; top: calc(100% + 6px); left: 0; min-width: 280px; max-width: 360px; max-height: 340px; overflow-y: auto; background: var(--bg-card, #ffffff); border: 1px solid var(--border-color); border-radius: var(--radius-md); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12); z-index: 95; padding: 0.35rem;">
                     {% for cat in tournament.categories %}
                     <a href="{{ url_for('category.view_category', slug=tournament.url_slug, category_id=cat.id) }}"
                        style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.7rem; border-radius: var(--radius-sm); text-decoration: none; font-size: 0.84rem; font-weight: {% if cat.id == category.id %}700{% else %}500{% endif %}; color: {% if cat.id == category.id %}var(--accent-primary){% else %}var(--text-primary){% endif %}; background: {% if cat.id == category.id %}rgba(15, 61, 46, 0.09){% else %}transparent{% endif %};"
