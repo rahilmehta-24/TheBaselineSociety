@@ -23,6 +23,7 @@ class Tournament(db.Model):
     creator_name = db.Column(db.String(100))
     name = db.Column(db.String(200), nullable=False)
     url_slug = db.Column(db.String(200), unique=True, nullable=False)
+    venue_name = db.Column(db.String(200), nullable=True)
     description = db.Column(db.Text)
     game_info = db.Column(db.String(200))
     format = db.Column(db.String(50))  # Legacy field, kept for backward compatibility

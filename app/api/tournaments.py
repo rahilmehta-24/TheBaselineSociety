@@ -42,7 +42,6 @@ def get_tournaments():
 
         venue_disp = (
             getattr(t, "venue_name", None)
-            or getattr(t, "court_names", None)
             or (t.academy.name if getattr(t, "academy", None) else None)
             or "Baseline Tennis Center"
         )
@@ -146,6 +145,7 @@ def create_tournament_api():
         creator_name=user.username or user.email,
         name=clean_name,
         url_slug=url_slug,
+        venue_name=venue,
         description=description,
         court_names=court_names,
         has_categories=True,

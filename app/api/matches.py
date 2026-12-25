@@ -36,6 +36,7 @@ def report_match(match_id):
     from app.services.rbac_service import check_scoring_conflict_of_interest
 
     is_staff = False
+    staff = None
     if user:
         if user.role == "superadmin" or match.tournament.user_id == user.id:
             is_staff = True
@@ -66,8 +67,11 @@ def report_match(match_id):
             }
         ), 403
 
+    conflict_user = user or (
+        db.session.get(User, staff.user_id) if staff and staff.user_id else None
+    )
     try:
-        check_scoring_conflict_of_interest(match, user)
+        check_scoring_conflict_of_interest(match, conflict_user)
     except PermissionError as pe:
         return jsonify({"success": False, "message": str(pe)}), 403
 

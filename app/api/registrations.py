@@ -202,10 +202,8 @@ def register_for_tournament(slug):
         if not player2:
             return jsonify({"success": False, "message": "Partner player profile not found"}), 404
 
-        is_p2_authorized = (
-            player2.user_id is None
-            or player2.user_id == current_user_id
-            or (caller and (caller.role == "superadmin" or tournament.user_id == caller.id))
+        is_p2_authorized = player2.user_id == current_user_id or (
+            caller and (caller.role == "superadmin" or tournament.user_id == caller.id)
         )
         if not is_p2_authorized:
             return jsonify(

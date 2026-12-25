@@ -3,7 +3,7 @@
 import logging
 import os
 
-from flask import Flask
+from flask import Flask, request
 
 from config import Config, validate_production_config
 from app.core.db_sync import sync_missing_columns
@@ -30,11 +30,14 @@ def create_app(config_class=Config):
 
     @jwt.token_in_blocklist_loader
     def is_token_revoked(_header, payload):
+        if "court_pin_staff_id" in payload:
+            return request.endpoint != "api.report_match"  # PIN tokens can only score
+
         from app.domain.models import User
 
         identity = str(payload["sub"])
-        if not identity.isdigit():  # court PIN tokens
-            return False
+        if not identity.isdigit():
+            return True
         user = db.session.get(User, int(identity))
         return (
             user is None

@@ -325,7 +325,9 @@ def delete_account():
     user.email = f"deleted_{int(time.time())}_{user.email}"
     # The original username remains taken so they must pick a new one
 
-    for p in Player.query.filter_by(user_id=user.id).all():
+    user_players = Player.query.filter_by(user_id=user.id).all()
+    player_ids = [p.id for p in user_players]
+    for p in user_players:
         p.name = f"DELETED PLAYER {p.id}"
         p.email = None
         p.contact_number = None
@@ -337,6 +339,28 @@ def delete_account():
         p.bio = None
         p.avatar_url = None
         p.current_status = "Deleted"
+
+    if player_ids:
+        from app.domain.models import Participant
+
+        linked_parts = Participant.query.filter(
+            db.or_(Participant.player_id.in_(player_ids), Participant.player2_id.in_(player_ids))
+        ).all()
+        for part in linked_parts:
+            if part.player_id in player_ids:
+                part.name = f"DELETED PLAYER {part.player_id}"
+                part.email = None
+                part.mobile = None
+                part.dob = None
+            if part.player2_id in player_ids:
+                part.partner_name = None
+                part.partner_mobile = None
+
+    user.email_verification_token = None
+    user.email_verified_at = None
+    user.is_email_verified = False
+    user.password_reset_token = None
+    user.password_reset_expires_at = None
 
     db.session.commit()
     session.clear()

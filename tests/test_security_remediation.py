@@ -713,6 +713,182 @@ class SecurityRemediationTestCase(unittest.TestCase):
                 ).first()
             )
 
+    def test_court_pin_scoped_token_venue_name_deletion_tokens_and_unowned_partner(self):
+        """PIN tokens cannot impersonate staff.user_id or hit non-scoring endpoints; venue_name saved; tokens/Participant scrubbed; unowned player2_id rejected."""
+        from datetime import date
+        from flask_jwt_extended import decode_token
+        from app.domain.models import Player, Registration, TournamentStaff
+
+        with self.app.app_context():
+            staff_user = User(
+                username="pin_linked_staff",
+                email="pin_linked@test.com",
+                role="user",
+                email_verification_token="verify-tok-123",
+                password_reset_token="reset-tok-123",
+            )
+            staff_user.set_password("pw")
+            db.session.add(staff_user)
+            db.session.flush()
+
+            staff_player = Player(
+                user_id=staff_user.id,
+                name="PIN STAFF PLAYER",
+                email="pin_linked@test.com",
+                contact_number="9876543210",
+                dob=date(1995, 3, 15),
+            )
+            guest_player = Player(
+                user_id=None,
+                name="UNOWNED GUEST PARTNER",
+                email="guest_p2@test.com",
+                contact_number="9876543212",
+            )
+            db.session.add_all([staff_player, guest_player])
+            db.session.flush()
+
+            t = db.session.get(Tournament, self.tourn.id)
+            staff = TournamentStaff(
+                tournament_id=t.id,
+                user_id=staff_user.id,
+                role="scorer",
+                access_pin="778899",
+                assigned_court="Court 1",
+            )
+            part_staff = Participant(
+                tournament_id=t.id,
+                category_id=self.cat.id,
+                player_id=staff_player.id,
+                name="PIN STAFF PLAYER",
+                email="pin_linked@test.com",
+                mobile="9876543210",
+                dob=date(1995, 3, 15),
+            )
+            db.session.add_all([staff, part_staff])
+            db.session.commit()
+
+            slug = t.url_slug
+            staff_id = staff.id
+            staff_uid = staff_user.id
+            staff_pid = staff_player.id
+            guest_pid = guest_player.id
+            part_staff_id = part_staff.id
+            staff_user_tok = create_access_token(identity=str(staff_uid))
+            admin_tok = create_access_token(identity=str(self.admin1_id))
+
+        client = self.app.test_client()
+        # 1. PIN login for staff with user_id issues court_staff_<id> (never user_id)
+        pin_res = client.post(
+            "/api/v1/auth/court-login",
+            json={"pin": "778899", "slug": slug},
+        )
+        self.assertEqual(pin_res.status_code, 200)
+        pin_tok = pin_res.get_json()["access_token"]
+        with self.app.app_context():
+            decoded = decode_token(pin_tok)
+            self.assertEqual(decoded["sub"], f"court_staff_{staff_id}")
+
+        # PIN token blocked on delete_account and tournaments
+        self.assertEqual(
+            client.post(
+                "/api/v1/users/delete_account",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+            ).status_code,
+            401,
+        )
+        self.assertEqual(
+            client.post(
+                "/api/v1/tournaments",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+                json={"name": "Should Fail"},
+            ).status_code,
+            401,
+        )
+
+        # PIN token allowed on report_match when staff.user_id is not in match
+        self.assertEqual(
+            client.post(
+                f"/api/v1/matches/{self.match_id}/report",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+                json={"action_type": "live_score", "score1": "2", "score2": "1"},
+            ).status_code,
+            200,
+        )
+
+        # Conflict of interest still enforced when staff.user_id is a participant in the match
+        with self.app.app_context():
+            m = db.session.get(Match, self.match_id)
+            m.participant1_id = part_staff_id
+            db.session.commit()
+        self.assertEqual(
+            client.post(
+                f"/api/v1/matches/{self.match_id}/report",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+                json={"action_type": "live_score", "score1": "3", "score2": "1"},
+            ).status_code,
+            403,
+        )
+
+        # 2. Unowned player2_id (user_id=None) rejected -> 403
+        self.assertEqual(
+            client.post(
+                f"/api/v1/tournaments/{slug}/register",
+                headers={"Authorization": f"Bearer {staff_user_tok}"},
+                json={
+                    "category_id": self.cat.id,
+                    "player_id": staff_pid,
+                    "player2_id": guest_pid,
+                    "payment_method": "free",
+                },
+            ).status_code,
+            403,
+        )
+
+        # 3. Venue saved as venue_name and returned by GET /tournaments (no court_names fallback)
+        res_v = client.post(
+            "/api/v1/tournaments",
+            headers={"Authorization": f"Bearer {admin_tok}"},
+            json={"name": "Venue Test Open", "venue": "Grand Slam Arena", "num_courts": 2},
+        )
+        self.assertEqual(res_v.status_code, 201)
+        list_res = client.get("/api/v1/tournaments")
+        self.assertEqual(list_res.status_code, 200)
+        venues = {item["name"]: item["venue"] for item in list_res.get_json()["tournaments"]}
+        self.assertEqual(venues["Venue Test Open"], "Grand Slam Arena")
+        self.assertNotEqual(venues["Admin 1 Tournament"], "Court 1, Court 2")
+
+        # 4. Account deletion scrubs Participant PII and User tokens
+        with self.app.app_context():
+            db.session.add(
+                Registration(
+                    tournament_id=self.tourn.id,
+                    category_id=self.cat.id,
+                    user_id=staff_uid,
+                    player_id=staff_pid,
+                    status="approved",
+                    payment_method="free",
+                    payment_status="paid",
+                )
+            )
+            db.session.commit()
+
+        self.assertEqual(
+            client.post(
+                "/api/v1/users/delete_account",
+                headers={"Authorization": f"Bearer {staff_user_tok}"},
+            ).status_code,
+            200,
+        )
+        with self.app.app_context():
+            u_del = db.session.get(User, staff_uid)
+            self.assertIsNone(u_del.email_verification_token)
+            self.assertIsNone(u_del.password_reset_token)
+            p_del = db.session.get(Participant, part_staff_id)
+            self.assertNotIn("PIN STAFF PLAYER", p_del.name)
+            self.assertIsNone(p_del.email)
+            self.assertIsNone(p_del.mobile)
+            self.assertIsNone(p_del.dob)
+
 
 if __name__ == "__main__":
     unittest.main()
