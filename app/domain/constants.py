@@ -217,7 +217,7 @@ def get_eligible_age_categories(
     age = reference_year - dob.year
     eligible = []
 
-    # Junior age brackets: eligible if age < max_age
+    # Junior age brackets: eligible if age <= max_age
     junior_limits = [
         ("Under 8", 8),
         ("Under 10", 10),
@@ -227,7 +227,7 @@ def get_eligible_age_categories(
         ("Under 18", 18),
     ]
     for cat_name, limit in junior_limits:
-        if age < limit:
+        if age <= limit:
             eligible.append(cat_name)
 
     # Open category is always open to anyone of eligible playing age

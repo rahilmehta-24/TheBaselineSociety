@@ -725,8 +725,16 @@ def delete_account():
                 part.mobile = None
                 part.dob = None
             if part.player2_id in player_ids:
+                if part.player_id not in player_ids:
+                    part.name = (
+                        part.player.name if part.player else f"DELETED PLAYER {part.player2_id}"
+                    )
                 part.partner_name = None
                 part.partner_mobile = None
+
+        for r in Registration.query.filter(Registration.player2_id.in_(player_ids)).all():
+            r.partner_name = None
+            r.partner_mobile = None
 
     # Clear password reset and email verification tokens
     user.email_verification_token = None
