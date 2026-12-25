@@ -490,80 +490,95 @@ def app_verify_security():
             from flask_jwt_extended import decode_token
 
             decoded = decode_token(raw_token)
-            user_id = decoded.get("sub")
-
-            user = (
-                db.session.get(User, int(user_id)) if user_id and str(user_id).isdigit() else None
-            )
-            if not user or user.role == "deleted":
+            if "court_pin_staff_id" in decoded:
                 checks["auth_session"] = {
                     "status": "FAIL",
-                    "description": "Account does not exist or has been deleted",
+                    "description": "Court PIN tokens are not permitted for user session verification",
                 }
                 checks["data_isolation"] = {
                     "status": "FAIL",
-                    "description": "Cannot verify data isolation for invalid user",
+                    "description": "Cannot verify user data isolation with a court PIN token",
                 }
             else:
-                checks["auth_session"] = {
-                    "status": "PASS",
-                    "description": f"Authenticated session valid for user '{user.username}' (role: {user.role})",
-                }
-                passed_count += 1
-
-                # Data isolation & profile self-healing
-                from app.services.user_service import ensure_user_profile
-
-                player = ensure_user_profile(user.id)
-                if player and player.user_id == user.id:
+                user_id = decoded.get("sub")
+                user = (
+                    db.session.get(User, int(user_id))
+                    if user_id and str(user_id).isdigit()
+                    else None
+                )
+                if (
+                    not user
+                    or user.role == "deleted"
+                    or user.account_status in ("DEACTIVATED", "SUSPENDED")
+                ):
+                    checks["auth_session"] = {
+                        "status": "FAIL",
+                        "description": "Account does not exist, is suspended, or has been deleted",
+                    }
                     checks["data_isolation"] = {
+                        "status": "FAIL",
+                        "description": "Cannot verify data isolation for invalid user",
+                    }
+                else:
+                    checks["auth_session"] = {
                         "status": "PASS",
-                        "description": f"Profile isolation verified. Player record #{player.id} bound to UID #{user.id}",
+                        "description": f"Authenticated session valid for user '{user.username}' (role: {user.role})",
                     }
                     passed_count += 1
 
-                    total_m = player.matches_played or 0
-                    won_m = player.matches_won or 0
-                    lost_m = player.matches_lost or 0
-                    win_rate = round((won_m / total_m * 100), 1) if total_m > 0 else 0.0
+                    # Data isolation & profile self-healing
+                    from app.services.user_service import ensure_user_profile
 
-                    player_payload = {
-                        "id": player.id,
-                        "name": player.name,
-                        "email": player.email,
-                        "registration_no": player.registration_no,
-                        "gender": player.gender,
-                        "age_category": player.age_category,
-                        "dob": player.dob.isoformat() if player.dob else None,
-                        "age": player.age,
-                        "contact_number": player.contact_number,
-                        "nationality": player.nationality,
-                        "height": player.height,
-                        "weight": player.weight,
-                        "blood_group": player.blood_group,
-                        "current_status": player.current_status,
-                        "academy": player.academy,
-                        "coach": player.coach,
-                        "avatar_url": player.avatar_url,
-                        "total_points": player.total_points or 0.0,
-                        "matches_played": total_m,
-                        "matches_won": won_m,
-                        "matches_lost": lost_m,
-                        "win_rate": win_rate,
-                    }
-                else:
-                    checks["data_isolation"] = {
-                        "status": "FAIL",
-                        "description": "Player profile failed isolation binding",
-                    }
+                    player = ensure_user_profile(user.id)
+                    if player and player.user_id == user.id:
+                        checks["data_isolation"] = {
+                            "status": "PASS",
+                            "description": f"Profile isolation verified. Player record #{player.id} bound to UID #{user.id}",
+                        }
+                        passed_count += 1
 
-                user_payload = {
-                    "id": user.id,
-                    "username": user.username,
-                    "email": user.email,
-                    "role": user.role,
-                    "created_at": user.created_at.isoformat() if user.created_at else None,
-                }
+                        total_m = player.matches_played or 0
+                        won_m = player.matches_won or 0
+                        lost_m = player.matches_lost or 0
+                        win_rate = round((won_m / total_m * 100), 1) if total_m > 0 else 0.0
+
+                        player_payload = {
+                            "id": player.id,
+                            "name": player.name,
+                            "email": player.email,
+                            "registration_no": player.registration_no,
+                            "gender": player.gender,
+                            "age_category": player.age_category,
+                            "dob": player.dob.isoformat() if player.dob else None,
+                            "age": player.age,
+                            "contact_number": player.contact_number,
+                            "nationality": player.nationality,
+                            "height": player.height,
+                            "weight": player.weight,
+                            "blood_group": player.blood_group,
+                            "current_status": player.current_status,
+                            "academy": player.academy,
+                            "coach": player.coach,
+                            "avatar_url": player.avatar_url,
+                            "total_points": player.total_points or 0.0,
+                            "matches_played": total_m,
+                            "matches_won": won_m,
+                            "matches_lost": lost_m,
+                            "win_rate": win_rate,
+                        }
+                    else:
+                        checks["data_isolation"] = {
+                            "status": "FAIL",
+                            "description": "Player profile failed isolation binding",
+                        }
+
+                    user_payload = {
+                        "id": user.id,
+                        "username": user.username,
+                        "email": user.email,
+                        "role": user.role,
+                        "created_at": user.created_at.isoformat() if user.created_at else None,
+                    }
 
         except Exception as e:
             checks["auth_session"] = {

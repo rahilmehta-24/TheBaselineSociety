@@ -846,7 +846,9 @@ def _sanitize_href(href_val: str) -> Optional[str]:
         return None
     cleaned = href_val.strip()
     lower = re.sub(r"[\x00-\x20]+", "", cleaned.lower())
-    if lower.startswith(("https://", "http://", "mailto:", "tel:", "upi://", "/")):
+    if lower.startswith(("https://", "http://", "mailto:", "tel:", "upi://")) or (
+        lower.startswith("/") and not lower.startswith("//")
+    ):
         return cleaned
     return None
 

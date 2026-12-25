@@ -63,11 +63,18 @@ def _apply_api_cors_headers(response) -> None:
     )
     trusted_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
 
-    is_trusted = (
-        origin in trusted_origins
-        or origin.startswith("http://localhost:")
-        or origin.startswith("http://127.0.0.1:")
-        or origin.startswith("exp://")
+    is_prod = (
+        (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
+        == "production"
+        or bool(os.environ.get("VERCEL"))
+    )
+    is_trusted = origin in trusted_origins or (
+        not is_prod
+        and (
+            origin.startswith("http://localhost:")
+            or origin.startswith("http://127.0.0.1:")
+            or origin.startswith("exp://")
+        )
     )
     if is_trusted:
         response.headers["Access-Control-Allow-Origin"] = origin

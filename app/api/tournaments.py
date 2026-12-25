@@ -177,7 +177,12 @@ def create_tournament_api():
     city = (data.get("city") or "Mumbai").strip()
     surface = data.get("surface") or "Hard"
     description = blank_to_none(data.get("description"))
-    num_courts = int(data.get("num_courts") or 2)
+    try:
+        num_courts = int(data.get("num_courts") if data.get("num_courts") is not None else 2)
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "message": "Invalid num_courts"}), 400
+    if num_courts < 1 or num_courts > 100:
+        return jsonify({"success": False, "message": "num_courts must be between 1 and 100"}), 400
 
     start_date = parse_date_safe(data.get("start_date"))
     end_date = parse_date_safe(data.get("end_date"))
@@ -253,13 +258,23 @@ def create_tournament_api():
     else:
         entry_fee = 500.0
 
+    raw_max_part = data.get("max_participants")
+    try:
+        max_participants = int(raw_max_part if raw_max_part is not None else 32)
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "message": "Invalid max_participants"}), 400
+    if max_participants < 2 or max_participants > 1024:
+        return jsonify(
+            {"success": False, "message": "max_participants must be between 2 and 1024"}
+        ), 400
+
     default_cat = Category(
         tournament_id=tournament.id,
         name=data.get("category_name") or "Men's Singles Open",
         format=cat_format,
         format_status=format_status,
         entry_fee=entry_fee,
-        max_participants=int(data.get("max_participants") or 32),
+        max_participants=max_participants,
         registration_status="OPEN",
         is_registration_open=True,
         status="registration",
@@ -563,7 +578,12 @@ def get_leaderboard():
 
     category = request.args.get("category")
     gender = request.args.get("gender")
-    limit = min(int(request.args.get("limit", 50)), 100)
+    raw_limit = request.args.get("limit", 50)
+    try:
+        limit = int(raw_limit)
+    except (TypeError, ValueError):
+        return jsonify({"success": False, "message": "Invalid limit parameter"}), 400
+    limit = max(1, min(limit, 100))
 
     from app.services.leaderboard import get_qualified_leaderboard_query
 
@@ -655,9 +675,23 @@ def finalize_category_format_api(slug, category_id):
     if "scoring_format" in data:
         category.scoring_format = data["scoring_format"]
     if "num_sets" in data:
-        category.num_sets = int(data["num_sets"])
+        try:
+            num_sets = int(data["num_sets"])
+        except (TypeError, ValueError):
+            return jsonify({"success": False, "message": "Invalid num_sets"}), 400
+        if num_sets < 1 or num_sets > 5:
+            return jsonify({"success": False, "message": "num_sets must be between 1 and 5"}), 400
+        category.num_sets = num_sets
     if "games_per_set" in data:
-        category.games_per_set = int(data["games_per_set"])
+        try:
+            games_per_set = int(data["games_per_set"])
+        except (TypeError, ValueError):
+            return jsonify({"success": False, "message": "Invalid games_per_set"}), 400
+        if games_per_set < 1 or games_per_set > 12:
+            return jsonify(
+                {"success": False, "message": "games_per_set must be between 1 and 12"}
+            ), 400
+        category.games_per_set = games_per_set
 
     db.session.commit()
 
