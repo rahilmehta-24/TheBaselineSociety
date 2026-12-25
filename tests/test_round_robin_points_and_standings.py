@@ -306,6 +306,85 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         self.assertEqual(recs[players[2].id].round_reached, "Semi-Final")
         self.assertEqual(recs[players[3].id].round_reached, "Semi-Final")
 
+    def test_round_robin_first_to_11_allows_11_10_even_with_legacy_margin_2(self):
+        Match.query.delete()
+        Participant.query.delete()
+        Group.query.delete()
+        Category.query.delete()
+        Tournament.query.delete()
+        User.query.delete()
+        db.session.commit()
+
+        admin = User(username="rr11_admin", email="rr11_admin@example.com", role="admin")
+        admin.set_password("Secret123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        tourn = Tournament(
+            user_id=admin.id,
+            name="RR 11 Open",
+            url_slug="rr-11-open",
+            status="in_progress",
+            has_categories=True,
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Girls Singles",
+            format="round_robin",
+            scoring_format="points",
+            points_to_win=11,
+            win_by_margin=2,
+            status="in_progress",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        p1 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Mysha Merchant")
+        p2 = Participant(tournament_id=tourn.id, category_id=cat.id, name="Mishka Gandhi")
+        db.session.add_all([p1, p2])
+        db.session.flush()
+
+        m = Match(
+            tournament_id=tourn.id,
+            category_id=cat.id,
+            round=1,
+            match_number=8,
+            participant1_id=p1.id,
+            participant2_id=p2.id,
+            scoring_format="points",
+            points_to_win=11,
+            win_by_margin=2,
+            status="pending",
+        )
+        db.session.add(m)
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = admin.id
+
+        resp = client.post(
+            f"/t/{tourn.url_slug}/categories/{cat.id}/match/{m.id}/report",
+            data={
+                "action": "complete_match",
+                "scoring_format": "points",
+                "points_to_win": "11",
+                "points_p1": "10",
+                "points_p2": "11",
+                "winner_id": str(p2.id),
+            },
+            headers={"X-Requested-With": "XMLHttpRequest"},
+        )
+        self.assertEqual(resp.status_code, 302)
+
+        db.session.refresh(m)
+        self.assertEqual(m.status, "completed")
+        self.assertEqual(m.winner_id, p2.id)
+        self.assertEqual((m.score1, m.score2), ("10", "11"))
+
 
 if __name__ == "__main__":
     unittest.main()

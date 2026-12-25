@@ -4,6 +4,25 @@ from app.services.format_engine.base import TournamentFormat
 from app.domain.models import Group, Match, Participant, db
 
 
+def _apply_category_scoring_metadata(match_data: dict, category) -> None:
+    """Copy category scoring settings onto a Round Robin match payload."""
+    if not category:
+        return
+    match_data["category_id"] = category.id
+    if category.scoring_format:
+        match_data["scoring_format"] = category.scoring_format
+    if category.points_to_win:
+        match_data["points_to_win"] = category.points_to_win
+    if category.games_per_set:
+        match_data["games_per_set"] = category.games_per_set
+    if category.scoring_format == "points" and category.points_to_win == 11:
+        match_data["win_by_margin"] = 1
+    elif category.win_by_margin:
+        match_data["win_by_margin"] = category.win_by_margin
+    if category.score_cap:
+        match_data["score_cap"] = category.score_cap
+
+
 class RoundRobinFormat(TournamentFormat):
     name = "Round Robin (League)"
     description = "Everyone plays everyone. Rankings are based on matches won followed by head-to-head and mini-league tiebreakers."
@@ -58,18 +77,7 @@ class RoundRobinFormat(TournamentFormat):
                         "is_final_group_round": is_final,
                         "status": "pending",
                     }
-                    if category:
-                        match_data["category_id"] = category.id
-                        if category.scoring_format:
-                            match_data["scoring_format"] = category.scoring_format
-                        if category.points_to_win:
-                            match_data["points_to_win"] = category.points_to_win
-                        if category.games_per_set:
-                            match_data["games_per_set"] = category.games_per_set
-                        if category.win_by_margin:
-                            match_data["win_by_margin"] = category.win_by_margin
-                        if category.score_cap:
-                            match_data["score_cap"] = category.score_cap
+                    _apply_category_scoring_metadata(match_data, category)
 
                     matches.append(match_data)
                     match_number += 1
@@ -628,16 +636,7 @@ def place_late_entrant_in_round_robin_group(category, participant):
                 "match_stage": "group",
                 "status": "pending",
             }
-            if category.scoring_format:
-                m_data["scoring_format"] = category.scoring_format
-            if category.points_to_win:
-                m_data["points_to_win"] = category.points_to_win
-            if category.games_per_set:
-                m_data["games_per_set"] = category.games_per_set
-            if category.win_by_margin:
-                m_data["win_by_margin"] = category.win_by_margin
-            if category.score_cap:
-                m_data["score_cap"] = category.score_cap
+            _apply_category_scoring_metadata(m_data, category)
             db.session.add(Match(**m_data))
             created += 1
 

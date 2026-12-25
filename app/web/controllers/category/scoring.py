@@ -231,6 +231,12 @@ def report_category_match_result(slug, category_id, match_id):
                 p2_raw = request.form.get("set1_p2")
 
             win_by_margin = getattr(match, "win_by_margin", None) or getattr(category, "win_by_margin", None) or 1
+            if (
+                category
+                and category.format in ("round_robin", "doubles_round_robin")
+                and points_to_win == 11
+            ):
+                win_by_margin = 1
             score_cap = getattr(match, "score_cap", None) or getattr(category, "score_cap", None)
             if category and category.format == "team_doubles_championship":
                 from app.services.format_engine.team_doubles_championship.logic import (
