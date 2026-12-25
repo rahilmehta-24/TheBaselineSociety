@@ -87,7 +87,7 @@ def create_tournament_api():
         if current_user_id and str(current_user_id).isdigit()
         else None
     )
-    if not user:
+    if not user or user.role == "deleted" or user.account_status in ("DEACTIVATED", "SUSPENDED"):
         return jsonify({"success": False, "message": "User not authenticated"}), 401
 
     # If regular player is hosting, promote to admin role
@@ -138,13 +138,16 @@ def create_tournament_api():
 
     initial_status = "registration" if registration_status == "OPEN" else "setup"
 
+    raw_court_names = blank_to_none(data.get("court_names"))
+    court_names = raw_court_names or ", ".join(f"Court {i}" for i in range(1, num_courts + 1))
+
     tournament = Tournament(
         user_id=user.id,
         creator_name=user.username or user.email,
         name=clean_name,
         url_slug=url_slug,
         description=description,
-        court_names=venue,
+        court_names=court_names,
         has_categories=True,
         start_date=start_date,
         end_date=end_date,
@@ -171,12 +174,23 @@ def create_tournament_api():
             400,
         )
 
+    raw_entry_fee = data.get("entry_fee")
+    if raw_entry_fee is not None:
+        try:
+            entry_fee = float(raw_entry_fee)
+        except (TypeError, ValueError):
+            return jsonify({"success": False, "message": "Invalid entry_fee"}), 400
+        if entry_fee < 0:
+            return jsonify({"success": False, "message": "entry_fee cannot be negative"}), 400
+    else:
+        entry_fee = 500.0
+
     default_cat = Category(
         tournament_id=tournament.id,
         name=data.get("category_name") or "Men's Singles Open",
         format=cat_format,
         format_status=format_status,
-        entry_fee=float(data.get("entry_fee") or 500.0),
+        entry_fee=entry_fee,
         max_participants=int(data.get("max_participants") or 32),
         registration_status="OPEN",
         is_registration_open=True,
@@ -544,6 +558,8 @@ def finalize_category_format_api(slug, category_id):
     new_format = data.get("format")
     if not new_format:
         return jsonify({"success": False, "message": "Format is required"}), 400
+    if new_format not in TOURNAMENT_FORMATS:
+        return jsonify({"success": False, "message": f"Invalid tournament format: '{new_format}'"}), 400
 
     old_format = category.format
     category.format = new_format
@@ -715,9 +731,7 @@ def api_bulk_import_confirm(slug):
     if batch.tournament_id != tournament.id:
         return jsonify({"success": False, "message": "Unauthorized cross-tournament batch"}), 403
 
-    ok, message, imported_count = execute_import_batch(
-        batch.id, user.id, valid_rows=data.get("valid_rows")
-    )
+    ok, message, imported_count = execute_import_batch(batch.id, user.id)
     return jsonify(
         {"success": ok, "message": message, "imported_count": imported_count, "batch_id": batch.id}
     ), (200 if ok else 400)

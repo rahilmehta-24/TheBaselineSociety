@@ -586,6 +586,8 @@ def execute_import_batch(
 
     if batch.status == "COMPLETED":
         return True, "Batch has already been imported.", batch.imported_rows
+    if batch.status != "PENDING_CONFIRMATION":
+        return False, "Batch can't be imported again. Please re-upload.", 0
 
     tournament = batch.tournament
     if not tournament:

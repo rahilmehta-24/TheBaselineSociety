@@ -185,7 +185,35 @@ def register_for_tournament(slug):
         if not ok_pmob:
             return jsonify({"success": False, "message": clean_pmob}), 400
         partner_mobile = clean_pmob
-    player2_id = data.get("player2_id")
+    raw_player2_id = data.get("player2_id")
+    player2_id = None
+    if raw_player2_id is not None and str(raw_player2_id).strip() != "":
+        try:
+            player2_id = int(raw_player2_id)
+        except (TypeError, ValueError):
+            return jsonify({"success": False, "message": "Invalid player2_id"}), 400
+
+        if player2_id == player.id:
+            return jsonify(
+                {"success": False, "message": "Partner cannot be the same as primary player"}
+            ), 400
+
+        player2 = db.session.get(Player, player2_id)
+        if not player2:
+            return jsonify({"success": False, "message": "Partner player profile not found"}), 404
+
+        is_p2_authorized = (
+            player2.user_id is None
+            or player2.user_id == current_user_id
+            or (caller and (caller.role == "superadmin" or tournament.user_id == caller.id))
+        )
+        if not is_p2_authorized:
+            return jsonify(
+                {
+                    "success": False,
+                    "message": "Forbidden: You cannot attach another user's player profile as partner",
+                }
+            ), 403
 
     needs_partner = bool(getattr(category, "requires_partner_registration", False))
     if needs_partner:
@@ -334,6 +362,29 @@ def review_registration(registration_id):
             pass
 
     elif status == "rejected":
+        existing_part = Participant.query.filter_by(
+            tournament_id=tournament.id, category_id=reg.category_id, player_id=reg.player_id
+        ).first()
+        if existing_part:
+            from app.domain.models import Match
+
+            has_matches = Match.query.filter(
+                Match.category_id == reg.category_id,
+                db.or_(
+                    Match.participant1_id == existing_part.id,
+                    Match.participant2_id == existing_part.id,
+                ),
+            ).first()
+            if has_matches:
+                db.session.rollback()
+                return jsonify(
+                    {
+                        "success": False,
+                        "message": "Cannot reject an approved registration after matches have been generated for this participant",
+                    }
+                ), 409
+            db.session.delete(existing_part)
+
         reason = data.get("reason", "Entry could not be accepted")
         try:
             from app.services.notification_service import notify_registration_status

@@ -433,6 +433,286 @@ class SecurityRemediationTestCase(unittest.TestCase):
             )
             self.assertEqual(res.status_code, 400)
 
+    def test_revoked_jwt_blocked_centrally_and_match_score_revision_history(self):
+        """Deleted/deactivated JWTs are blocked centrally; MatchScoreRevision stores previous score."""
+        from app.domain.models import MatchScoreRevision
+
+        with self.app.app_context():
+            u = User(username="revoked_jwt_u", email="revoked_jwt@test.com", role="user")
+            u.set_password("pw")
+            db.session.add(u)
+            p1 = Participant(tournament_id=self.tourn.id, category_id=self.cat.id, name="P1 REV")
+            p2 = Participant(tournament_id=self.tourn.id, category_id=self.cat.id, name="P2 REV")
+            db.session.add_all([p1, p2])
+            db.session.flush()
+            m = db.session.get(Match, self.match_id)
+            m.participant1_id = p1.id
+            m.participant2_id = p2.id
+            db.session.commit()
+            uid = u.id
+            tok = create_access_token(identity=str(uid))
+            token_admin1 = create_access_token(identity=str(self.admin1_id))
+            p1_id = p1.id
+
+        client = self.app.test_client()
+        # Deactivate user -> existing JWT must be rejected on /tournaments POST
+        with self.app.app_context():
+            u = db.session.get(User, uid)
+            u.role = "deleted"
+            u.account_status = "DEACTIVATED"
+            db.session.commit()
+
+        res_revoked = client.post(
+            "/api/v1/tournaments",
+            headers={"Authorization": f"Bearer {tok}"},
+            json={"name": "Revoked Should Fail"},
+        )
+        self.assertEqual(res_revoked.status_code, 401)
+
+        # Unknown action_type -> 400 (not 500)
+        res_bad_action = client.post(
+            f"/api/v1/matches/{self.match_id}/report",
+            headers={"Authorization": f"Bearer {token_admin1}"},
+            json={"action_type": "non_existent_action"},
+        )
+        self.assertEqual(res_bad_action.status_code, 400)
+
+        # Complete match, then revise score -> MatchScoreRevision keeps old score
+        res_complete = client.post(
+            f"/api/v1/matches/{self.match_id}/report",
+            headers={"Authorization": f"Bearer {token_admin1}"},
+            json={
+                "action_type": "complete_match",
+                "score1": "6",
+                "score2": "2",
+                "winner_id": p1_id,
+            },
+        )
+        self.assertEqual(res_complete.status_code, 200)
+
+        res_revise = client.post(
+            f"/api/v1/matches/{self.match_id}/report",
+            headers={"Authorization": f"Bearer {token_admin1}"},
+            json={
+                "action_type": "complete_match",
+                "score1": "6",
+                "score2": "4",
+                "winner_id": p1_id,
+            },
+        )
+        self.assertEqual(res_revise.status_code, 200)
+
+        with self.app.app_context():
+            rev = MatchScoreRevision.query.filter_by(match_id=self.match_id).first()
+            self.assertIsNotNone(rev)
+            self.assertEqual(rev.previous_score1, "6")
+            self.assertEqual(rev.previous_score2, "2")
+            self.assertEqual(rev.new_score1, "6")
+            self.assertEqual(rev.new_score2, "4")
+
+    def test_csv_import_partial_blocked_and_player_pii_scrubbed_on_delete(self):
+        """PARTIAL CSV batches cannot be re-confirmed; delete_account scrubs Player PII and keeps FKs intact."""
+        from datetime import date
+        from app.domain.models import AcademyApplication, ParticipantImportBatch, Player
+        from app.services.bulk_import_service import execute_import_batch
+
+        with self.app.app_context():
+            batch = ParticipantImportBatch(
+                tournament_id=self.tourn.id,
+                user_id=self.admin1_id,
+                filename="test.csv",
+                file_hash="abc123",
+                total_rows=1,
+                valid_rows=1,
+                invalid_rows=0,
+                duplicate_rows=0,
+                imported_rows=0,
+                status="PARTIAL",
+            )
+            db.session.add(batch)
+
+            u = User(username="del_fk_user", email="delfk@test.com", role="user")
+            u.set_password("pw")
+            db.session.add(u)
+            db.session.flush()
+            pl = Player(
+                user_id=u.id,
+                name="REAL PLAYER NAME",
+                email="delfk@test.com",
+                contact_number="9876543210",
+                dob=date(1998, 5, 12),
+                emergency_contact_name="Emergency Contact",
+                emergency_contact_phone="9123456789",
+            )
+            app_req = AcademyApplication(
+                applicant_id=u.id,
+                name="My Academy",
+                contact_email="acad@test.com",
+            )
+            db.session.add_all([pl, app_req])
+            db.session.commit()
+            batch_id, uid, pid = batch.id, u.id, pl.id
+            tok = create_access_token(identity=str(uid))
+
+            ok, msg, count = execute_import_batch(batch_id, self.admin1_id)
+            self.assertFalse(ok)
+            self.assertEqual(count, 0)
+
+        client = self.app.test_client()
+        res_del = client.post(
+            "/api/v1/users/delete_account",
+            headers={"Authorization": f"Bearer {tok}"},
+        )
+        self.assertEqual(res_del.status_code, 200)
+
+        with self.app.app_context():
+            p_reloaded = db.session.get(Player, pid)
+            self.assertNotIn("REAL PLAYER", p_reloaded.name)
+            self.assertIsNone(p_reloaded.contact_number)
+            self.assertIsNone(p_reloaded.dob)
+            self.assertIsNone(p_reloaded.emergency_contact_name)
+            self.assertIsNone(p_reloaded.emergency_contact_phone)
+
+    def test_tournament_fee_zero_courts_format_and_superadmin_activate(self):
+        """Free tournaments keep entry_fee=0, venue != court_names, invalid format rejected, superadmin not demoted."""
+        with self.app.app_context():
+            sa = User(username="sa_keep_role", email="sa_keep@test.com", role="superadmin")
+            sa.set_password("pw")
+            db.session.add(sa)
+            db.session.commit()
+            sa_id = sa.id
+            sa_tok = create_access_token(identity=str(sa_id))
+            admin_tok = create_access_token(identity=str(self.admin1_id))
+
+        client = self.app.test_client()
+        # Free tournament with venue
+        res_create = client.post(
+            "/api/v1/tournaments",
+            headers={"Authorization": f"Bearer {admin_tok}"},
+            json={"name": "Free Open", "entry_fee": 0, "venue": "Central Club", "num_courts": 3},
+        )
+        self.assertEqual(res_create.status_code, 201)
+        slug = res_create.get_json()["tournament"]["slug"]
+
+        with self.app.app_context():
+            t = Tournament.query.filter_by(url_slug=slug).first()
+            self.assertEqual(t.categories[0].entry_fee, 0.0)
+            self.assertNotEqual(t.court_names, "Central Club")
+            self.assertIn("Court 1", t.court_names)
+            cat_id = t.categories[0].id
+
+        # Invalid format rejected
+        res_bad_fmt = client.post(
+            f"/api/v1/tournaments/{slug}/categories/{cat_id}/format",
+            headers={"Authorization": f"Bearer {admin_tok}"},
+            json={"format": "bogus_format"},
+        )
+        self.assertEqual(res_bad_fmt.status_code, 400)
+
+        # Superadmin calling /organizer/activate stays superadmin
+        res_act = client.post(
+            "/api/v1/organizer/activate",
+            headers={"Authorization": f"Bearer {sa_tok}"},
+            json={"organization_name": "SA Club", "agreed_terms": True},
+        )
+        self.assertEqual(res_act.status_code, 200)
+        with self.app.app_context():
+            self.assertEqual(db.session.get(User, sa_id).role, "superadmin")
+
+    def test_registration_player2_auth_rejection_cleanup_and_missing_organizer_email(self):
+        """player2_id ownership enforced, rejecting approved reg removes participant, missing organizer email doesn't crash."""
+        from app.domain.models import Player, Registration
+        from app.services.email_service import notify_registration_created, notify_registration_status_update
+
+        with self.app.app_context():
+            u1 = User(username="reg_u1", email="reg_u1@test.com", role="user")
+            u1.set_password("pw")
+            u2 = User(username="reg_u2", email="reg_u2@test.com", role="user")
+            u2.set_password("pw")
+            db.session.add_all([u1, u2])
+            db.session.flush()
+
+            p_u1 = Player(user_id=u1.id, name="USER ONE PLAYER", email="reg_u1@test.com", contact_number="9876543210")
+            p_u2 = Player(user_id=u2.id, name="USER TWO PLAYER", email="reg_u2@test.com", contact_number="9876543211")
+            db.session.add_all([p_u1, p_u2])
+
+            orphan_t = Tournament(name="Orphan Tourney", url_slug="orphan-tourney-email", user_id=None)
+            db.session.add(orphan_t)
+            db.session.flush()
+            orphan_cat = Category(tournament_id=orphan_t.id, name="Singles", format="single_elimination", entry_fee=0.0)
+            db.session.add(orphan_cat)
+            db.session.flush()
+
+            reg_orphan = Registration(
+                tournament_id=orphan_t.id,
+                category_id=orphan_cat.id,
+                user_id=u1.id,
+                player_id=p_u1.id,
+                status="pending",
+                payment_method="free",
+                payment_status="paid",
+            )
+            db.session.add(reg_orphan)
+            db.session.commit()
+
+            u1_tok = create_access_token(identity=str(u1.id))
+            admin_tok = create_access_token(identity=str(self.admin1_id))
+            p_u1_id, p_u2_id, reg_orphan_id = p_u1.id, p_u2.id, reg_orphan.id
+
+            # Missing organizer email notifications should not raise AttributeError
+            notify_registration_created(reg_orphan_id)
+            notify_registration_status_update(reg_orphan_id, "approved")
+
+        client = self.app.test_client()
+        # Attaching someone else's player2_id -> 403
+        res_p2 = client.post(
+            f"/api/v1/tournaments/{self.tourn.url_slug}/register",
+            headers={"Authorization": f"Bearer {u1_tok}"},
+            json={
+                "category_id": self.cat.id,
+                "player_id": p_u1_id,
+                "player2_id": p_u2_id,
+                "payment_method": "free",
+            },
+        )
+        self.assertEqual(res_p2.status_code, 403)
+
+        # Approving then rejecting removes Participant from category
+        with self.app.app_context():
+            t = db.session.get(Tournament, self.tourn.id)
+            reg_own = Registration(
+                tournament_id=t.id,
+                category_id=self.cat.id,
+                user_id=db.session.get(Player, p_u1_id).user_id,
+                player_id=p_u1_id,
+                status="pending",
+                payment_method="free",
+                payment_status="paid",
+            )
+            db.session.add(reg_own)
+            db.session.commit()
+            reg_own_id = reg_own.id
+
+        res_app = client.post(
+            f"/api/v1/registrations/{reg_own_id}/review",
+            headers={"Authorization": f"Bearer {admin_tok}"},
+            json={"status": "approved"},
+        )
+        self.assertEqual(res_app.status_code, 200)
+
+        res_rej = client.post(
+            f"/api/v1/registrations/{reg_own_id}/review",
+            headers={"Authorization": f"Bearer {admin_tok}"},
+            json={"status": "rejected", "reason": "Withdrawn"},
+        )
+        self.assertEqual(res_rej.status_code, 200)
+        with self.app.app_context():
+            self.assertIsNone(
+                Participant.query.filter_by(
+                    tournament_id=self.tourn.id, category_id=self.cat.id, player_id=p_u1_id
+                ).first()
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
