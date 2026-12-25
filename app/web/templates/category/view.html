@@ -589,6 +589,33 @@
     </div>
     {% endif %}
 
+    {% macro render_withdrawal_badge(status) %}
+        {% if status == 'walkover' %}
+            <span style="margin-left: 6px; font-size: 0.68rem; font-weight: 800; padding: 1px 6px; border-radius: 4px; background: rgba(220, 38, 38, 0.12); color: #B91C1C; border: 1px solid rgba(220, 38, 38, 0.3);" title="Player Walkover">W/O</span>
+        {% elif status == 'retired' %}
+            <span style="margin-left: 6px; font-size: 0.68rem; font-weight: 800; padding: 1px 6px; border-radius: 4px; background: rgba(201, 165, 92, 0.18); color: #7A5F1E; border: 1px solid rgba(122, 95, 30, 0.35);" title="Player Retired">RET</span>
+        {% elif status == 'withdrawal' %}
+            <span style="margin-left: 6px; font-size: 0.68rem; font-weight: 800; padding: 1px 6px; border-radius: 4px; background: rgba(107, 114, 128, 0.14); color: #374151; border: 1px solid rgba(107, 114, 128, 0.35);" title="Player Withdrawn">WD</span>
+        {% endif %}
+    {% endmacro %}
+
+    {% macro render_participant_status_trigger(p, can_score, label_text) %}
+        {% if can_score %}
+            <button type="button"
+                    onclick="openParticipantWithdrawalModal({{ p.id }}, '{{ p.name|escape }}', '{{ p.withdrawal_status or '' }}')"
+                    style="background: none; border: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; display: inline-flex; align-items: center; gap: 4px; text-decoration: none;"
+                    onmouseover="this.style.textDecoration='underline'"
+                    onmouseout="this.style.textDecoration='none'"
+                    title="Click to set Walkover / Retired / Withdrawal status">
+                <span style="{% if p.withdrawal_status %}text-decoration: line-through; opacity: 0.7;{% endif %}">{{ label_text }}</span>
+                {{ render_withdrawal_badge(p.withdrawal_status) }}
+            </button>
+        {% else %}
+            <span style="{% if p.withdrawal_status %}text-decoration: line-through; opacity: 0.7;{% endif %}">{{ label_text }}</span>
+            {{ render_withdrawal_badge(p.withdrawal_status) }}
+        {% endif %}
+    {% endmacro %}
+
     {% macro render_fixture_score_badge(match) %}
         {% set s1 = (match.score1 or '')|string|trim %}
         {% set s2 = (match.score2 or '')|string|trim %}
@@ -618,6 +645,66 @@
             </span>
         {% endif %}
     {% endmacro %}
+
+    {% if can_score %}
+    <div id="participantWithdrawalModal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); z-index: 2200; align-items: center; justify-content: center; padding: 1rem;">
+        <div style="background: var(--bg-card, #ffffff); border: 1px solid var(--border-color); border-radius: var(--radius-lg); max-width: 440px; width: 100%; padding: 1.5rem; box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                <h3 style="margin: 0; font-size: 1.1rem; color: var(--text-primary);" id="pwModalTitle">Participant Status</h3>
+                <button type="button" onclick="closeParticipantWithdrawalModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted);">&times;</button>
+            </div>
+            <p style="margin: 0 0 1rem; font-size: 0.85rem; color: var(--text-secondary); line-height: 1.45;">
+                Marking <strong id="pwModalPlayerName"></strong> as Walkover, Retired, or Withdrawal will show <strong>X</strong> across their matrix row &amp; column, disable scoring for their matches, and exclude their matches from all other players' points.
+            </p>
+            <form id="participantWithdrawalForm" method="POST" action="">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="return_to" class="js-return-to-input">
+                <input type="hidden" name="withdrawal_status" id="pwModalStatusInput" value="">
+                <div style="display: grid; gap: 0.55rem; margin-bottom: 1rem;">
+                    <button type="button" onclick="submitParticipantWithdrawal('walkover')" class="btn btn-sm" style="padding: 0.55rem 0.9rem; background: rgba(220, 38, 38, 0.10); color: #B91C1C; border: 1px solid rgba(220, 38, 38, 0.32); border-radius: var(--radius-sm); font-weight: 700; text-align: left;">
+                        Walkover (W/O)
+                    </button>
+                    <button type="button" onclick="submitParticipantWithdrawal('retired')" class="btn btn-sm" style="padding: 0.55rem 0.9rem; background: rgba(201, 165, 92, 0.18); color: #7A5F1E; border: 1px solid rgba(122, 95, 30, 0.35); border-radius: var(--radius-sm); font-weight: 700; text-align: left;">
+                        Retired (RET)
+                    </button>
+                    <button type="button" onclick="submitParticipantWithdrawal('withdrawal')" class="btn btn-sm" style="padding: 0.55rem 0.9rem; background: rgba(107, 114, 128, 0.12); color: #374151; border: 1px solid rgba(107, 114, 128, 0.32); border-radius: var(--radius-sm); font-weight: 700; text-align: left;">
+                        Withdrawal (WD)
+                    </button>
+                    <button type="button" id="pwRestoreBtn" onclick="submitParticipantWithdrawal('active')" class="btn btn-sm btn-secondary" style="display: none; padding: 0.55rem 0.9rem; font-weight: 700; text-align: left;">
+                        Restore Active (Clear Status)
+                    </button>
+                </div>
+                <div style="display: flex; justify-content: flex-end;">
+                    <button type="button" onclick="closeParticipantWithdrawalModal()" class="btn btn-secondary btn-sm">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script>
+        function openParticipantWithdrawalModal(participantId, participantName, currentStatus) {
+            const modal = document.getElementById('participantWithdrawalModal');
+            const form = document.getElementById('participantWithdrawalForm');
+            const nameEl = document.getElementById('pwModalPlayerName');
+            const restoreBtn = document.getElementById('pwRestoreBtn');
+            if (!modal || !form) return;
+            form.action = "/tournaments/{{ tournament.url_slug }}/categories/{{ category.id }}/participants/" + participantId + "/withdrawal";
+            if (nameEl) nameEl.textContent = participantName;
+            if (restoreBtn) restoreBtn.style.display = currentStatus ? 'block' : 'none';
+            modal.style.display = 'flex';
+        }
+        function closeParticipantWithdrawalModal() {
+            const modal = document.getElementById('participantWithdrawalModal');
+            if (modal) modal.style.display = 'none';
+        }
+        function submitParticipantWithdrawal(statusVal) {
+            const form = document.getElementById('participantWithdrawalForm');
+            const input = document.getElementById('pwModalStatusInput');
+            if (!form || !input) return;
+            input.value = statusVal;
+            form.submit();
+        }
+    </script>
+    {% endif %}
 
     {% if rounds %}
     <!-- BRACKET VIEW -->
@@ -1488,14 +1575,19 @@
                         </td>
                         {% else %}
                         <td>
-                            {% for pl in participant | participant_players %}
-                                {% if pl.player_id %}
-                                    <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
-                                {% else %}
-                                    {{ pl.name }}
-                                {% endif %}
-                                {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
-                            {% endfor %}
+                            {% if can_score %}
+                                {{ render_participant_status_trigger(participant, true, participant.name) }}
+                            {% else %}
+                                {% for pl in participant | participant_players %}
+                                    {% if pl.player_id %}
+                                        <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
+                                    {% else %}
+                                        {{ pl.name }}
+                                    {% endif %}
+                                    {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
+                                {% endfor %}
+                                {{ render_withdrawal_badge(participant.withdrawal_status) }}
+                            {% endif %}
                         </td>
                         <td class="tabular-nums" style="text-align: center;">{{ participant._matches_played if participant._matches_played is defined else ((participant.group_wins or 0) + (participant.group_losses or 0)) }}</td>
                         <td class="tabular-nums" style="text-align: center; font-weight: 700; color: #065F46;">{{ participant.group_wins }}</td>
@@ -1549,7 +1641,7 @@
                                 <th style="text-align: left; padding: 0.5rem 0.75rem;">Player / Opponent</th>
                                 {% for opp in group_info.standings %}
                                 <th style="text-align: center; padding: 0.5rem; min-width: 110px; white-space: normal;" title="{{ opp.display_name_with_captain }}">
-                                    {{ opp.display_name_with_captain }}
+                                    {{ render_participant_status_trigger(opp, can_score, opp.display_name_with_captain) }}
                                 </th>
                                 {% endfor %}
                             </tr>
@@ -1558,12 +1650,16 @@
                             {% for row_p in group_info.standings %}
                             <tr>
                                 <td style="text-align: left; font-weight: 600; padding: 0.5rem 0.75rem; background: var(--bg-secondary);">
-                                    {{ row_p.display_name_with_captain }}
+                                    {{ render_participant_status_trigger(row_p, can_score, row_p.display_name_with_captain) }}
                                 </td>
                                 {% for col_p in group_info.standings %}
                                 {% if row_p.id == col_p.id %}
                                 <td style="background: repeating-linear-gradient(45deg, rgba(0,0,0,0.06), rgba(0,0,0,0.06) 5px, rgba(0,0,0,0.12) 5px, rgba(0,0,0,0.12) 10px); color: var(--text-muted); font-size: 0.75rem;">
                                     —
+                                </td>
+                                {% elif row_p.withdrawal_status or col_p.withdrawal_status %}
+                                <td style="padding: 0.35rem; background: rgba(107, 114, 128, 0.08); color: var(--text-muted); font-weight: 800; font-size: 0.9rem; letter-spacing: 0.04em;" title="Scoring disabled (player withdrawn/walkover/retired)">
+                                    X
                                 </td>
                                 {% else %}
                                 {% set cell = group_info.score_matrix.get((row_p.id, col_p.id)) if group_info.score_matrix else None %}
@@ -1912,10 +2008,11 @@
                         </thead>
                         <tbody>
                             {% for match in group_info.matches %}
-                            <tr class="match-card {% if match.status == 'completed' %}completed{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}"
+                            {% set match_wo_status = (match.participant1.withdrawal_status if match.participant1 and match.participant1.withdrawal_status else (match.participant2.withdrawal_status if match.participant2 and match.participant2.withdrawal_status else none)) %}
+                            <tr class="match-card {% if match.status == 'completed' %}completed{% endif %} {% if match.participant1 and match.participant2 and not match_wo_status %}clickable-match{% endif %}"
                                 id="match-card-{{ match.id }}"
                                 data-match-id="{{ match.id }}"
-                                {% if match.participant1 and match.participant2 %}
+                                {% if match.participant1 and match.participant2 and not match_wo_status %}
                                 onclick="{% if category.format == 'team_doubles_championship' and can_score and match.status == 'pending' %}openTdcLineupModal({{ match.id }}, {{ match.participant1_id }}, '{{ match.participant1.name|escape }}', {{ match.participant2_id }}, '{{ match.participant2.name|escape }}'){% else %}openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard'){% endif %}"
                                 title="Click to view/score match"
                                 style="cursor: pointer;"
@@ -1950,7 +2047,9 @@
                                     {% if match.scheduled_time %}{{ match.scheduled_time | ist('%d %b %H:%M') }} IST{% endif %}{% if match.scheduled_time and match.court_name %} &bull; {% endif %}{% if match.court_name %}{{ match.court_name }}{% endif %}{% if not match.scheduled_time and not match.court_name %}—{% endif %}
                                 </td>
                                 <td style="text-align: center; white-space: nowrap;">
-                                    {% if match.status == 'completed' %}
+                                    {% if match_wo_status %}
+                                        <span class="match-status-badge" style="background: rgba(107, 114, 128, 0.14); color: #374151;">X {{ 'W/O' if match_wo_status == 'walkover' else ('RET' if match_wo_status == 'retired' else 'WD') }}</span>
+                                    {% elif match.status == 'completed' %}
                                         {{ render_fixture_score_badge(match) }}
                                     {% elif match.status == 'in_progress' %}
                                         <span class="match-status-badge badge-inprogress">● Live</span>
@@ -1962,7 +2061,9 @@
                                 </td>
                                 {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                                 <td style="text-align: center; white-space: nowrap;" onclick="event.stopPropagation();">
-                                    {% if match.participant1 and match.participant2 %}
+                                    {% if match_wo_status %}
+                                        <span style="color: var(--text-muted); font-size: 0.78rem;">—</span>
+                                    {% elif match.participant1 and match.participant2 %}
                                         {% if category.format == 'team_doubles_championship' %}
                                             {% if match.status == 'pending' %}
                                             <button type="button" onclick="openTdcLineupModal({{ match.id }}, {{ match.participant1_id }}, '{{ match.participant1.name|escape }}', {{ match.participant2_id }}, '{{ match.participant2.name|escape }}')" class="btn btn-small btn-primary" style="font-size: 0.75rem; padding: 0.28rem 0.65rem;">
@@ -2332,14 +2433,19 @@
                                 {% endif %}
                             </td>
                             <td style="font-weight: 600;">
-                                {% for pl in s.participant | participant_players %}
-                                    {% if pl.player_id %}
-                                    <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
-                                    {% else %}
-                                    <span>{{ pl.name }}</span>
-                                    {% endif %}
-                                    {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
-                                {% endfor %}
+                                {% if can_score %}
+                                    {{ render_participant_status_trigger(s.participant, true, s.participant.name) }}
+                                {% else %}
+                                    {% for pl in s.participant | participant_players %}
+                                        {% if pl.player_id %}
+                                        <a href="{{ url_for('player.view_player', player_id=pl.player_id) }}" style="color: inherit; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">{{ pl.name }}</a>
+                                        {% else %}
+                                        <span>{{ pl.name }}</span>
+                                        {% endif %}
+                                        {% if not loop.last %}<span style="color: var(--text-muted); margin: 0 2px;">/</span>{% endif %}
+                                    {% endfor %}
+                                    {{ render_withdrawal_badge(s.participant.withdrawal_status) }}
+                                {% endif %}
                             </td>
                             <td style="text-align: center;" class="tabular-nums">{{ s.played }}</td>
                             <td style="text-align: center; font-weight: 700; color: #065F46;" class="tabular-nums">{{ s.wins }}</td>
@@ -2393,7 +2499,7 @@
                                 <th style="text-align: left; padding: 0.5rem 0.75rem;">Player / Opponent</th>
                                 {% for opp_s in rr_standings %}
                                 <th style="text-align: center; padding: 0.5rem; min-width: 80px;" title="{{ opp_s.participant.name }}">
-                                    {{ opp_s.participant.name[:12] }}{% if opp_s.participant.name|length > 12 %}…{% endif %}
+                                    {{ render_participant_status_trigger(opp_s.participant, can_score, opp_s.participant.name[:12] ~ ('…' if opp_s.participant.name|length > 12 else '')) }}
                                 </th>
                                 {% endfor %}
                             </tr>
@@ -2402,12 +2508,16 @@
                             {% for row_s in rr_standings %}
                             <tr>
                                 <td style="text-align: left; font-weight: 600; padding: 0.5rem 0.75rem; background: var(--bg-secondary);">
-                                    {{ row_s.participant.name }}
+                                    {{ render_participant_status_trigger(row_s.participant, can_score, row_s.participant.name) }}
                                 </td>
                                 {% for col_s in rr_standings %}
                                 {% if row_s.participant.id == col_s.participant.id %}
                                 <td style="background: repeating-linear-gradient(45deg, rgba(0,0,0,0.06), rgba(0,0,0,0.06) 5px, rgba(0,0,0,0.12) 5px, rgba(0,0,0,0.12) 10px); color: var(--text-muted); font-size: 0.75rem;">
                                     —
+                                </td>
+                                {% elif row_s.participant.withdrawal_status or col_s.participant.withdrawal_status %}
+                                <td style="padding: 0.35rem; background: rgba(107, 114, 128, 0.08); color: var(--text-muted); font-weight: 800; font-size: 0.9rem; letter-spacing: 0.04em;" title="Scoring disabled (player withdrawn/walkover/retired)">
+                                    X
                                 </td>
                                 {% else %}
                                 {% set cell = rr_score_matrix.get((row_s.participant.id, col_s.participant.id)) if rr_score_matrix else None %}
@@ -2486,10 +2596,11 @@
                 </thead>
                 <tbody>
                     {% for match in rr_matches %}
-                    <tr class="match-card {% if match.status == 'completed' %}completed{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}"
+                    {% set match_wo_status = (match.participant1.withdrawal_status if match.participant1 and match.participant1.withdrawal_status else (match.participant2.withdrawal_status if match.participant2 and match.participant2.withdrawal_status else none)) %}
+                    <tr class="match-card {% if match.status == 'completed' %}completed{% endif %} {% if match.participant1 and match.participant2 and not match_wo_status %}clickable-match{% endif %}"
                         id="match-card-{{ match.id }}"
                         data-match-id="{{ match.id }}"
-                        {% if match.participant1 and match.participant2 %}
+                        {% if match.participant1 and match.participant2 and not match_wo_status %}
                         onclick="openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or category.games_per_set or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')"
                         title="Click to view details"
                         style="cursor: pointer;"
@@ -2536,7 +2647,9 @@
                             {% endif %}
                         </td>
                         <td style="text-align: center; white-space: nowrap;">
-                            {% if match.status == 'completed' %}
+                            {% if match_wo_status %}
+                                <span class="match-status-badge" style="background: rgba(107, 114, 128, 0.14); color: #374151;">X {{ 'W/O' if match_wo_status == 'walkover' else ('RET' if match_wo_status == 'retired' else 'WD') }}</span>
+                            {% elif match.status == 'completed' %}
                                 {{ render_fixture_score_badge(match) }}
                             {% elif match.status == 'in_progress' %}
                                 <span class="match-status-badge badge-inprogress">● Live</span>
@@ -2546,7 +2659,9 @@
                         </td>
                         {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                         <td style="text-align: center;">
-                            {% if match.participant1 and match.participant2 %}
+                            {% if match_wo_status %}
+                                <span style="color: var(--text-muted); font-size: 0.78rem;">—</span>
+                            {% elif match.participant1 and match.participant2 %}
                             <button type="button" onclick="event.stopPropagation(); openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or category.games_per_set or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, 'standard')" class="btn btn-small btn-secondary" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
                                 {{ 'Edit' if match.status == 'completed' else 'Report Result' }}
                             </button>

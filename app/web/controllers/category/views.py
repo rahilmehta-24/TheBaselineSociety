@@ -817,7 +817,11 @@ def view_category(slug, category_id):
     ]
     total_group_matches = len(group_parent_matches)
     pending_group_count = sum(
-        1 for m in group_parent_matches if getattr(m, "status", None) != "completed"
+        1
+        for m in group_parent_matches
+        if getattr(m, "status", None) != "completed"
+        and not getattr(m.participant1, "withdrawal_status", None)
+        and not getattr(m.participant2, "withdrawal_status", None)
     )
 
     return render_template(

@@ -44,7 +44,12 @@ def check_category_auto_completion(category):
     if not all_matches:
         return False
 
-    pending = any(m.status == "pending" for m in all_matches)
+    pending = any(
+        m.status == "pending"
+        and not getattr(m.participant1, "withdrawal_status", None)
+        and not getattr(m.participant2, "withdrawal_status", None)
+        for m in all_matches
+    )
     if pending:
         return False
 

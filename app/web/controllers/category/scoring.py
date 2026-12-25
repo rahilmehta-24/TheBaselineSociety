@@ -43,6 +43,15 @@ def report_category_match_result(slug, category_id, match_id):
     category = Category.query.get_or_404(category_id)
     match = Match.query.get_or_404(match_id)
 
+    if getattr(match.participant1, "withdrawal_status", None) or getattr(
+        match.participant2, "withdrawal_status", None
+    ):
+        flash(
+            "Scoring is disabled for matches involving a withdrawn, retired, or walkover participant.",
+            "error",
+        )
+        return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
+
     # 1. Anti-Conflict of Interest Check
     current_u = get_current_user()
     try:
@@ -903,6 +912,10 @@ def update_grid_scores(slug, category_id):
         match = db.session.get(Match, match_id)
         if not match or match.category_id != category.id:
             continue
+        if getattr(match.participant1, "withdrawal_status", None) or getattr(
+            match.participant2, "withdrawal_status", None
+        ):
+            continue
 
         raw_p1 = scores.get("raw_p1", "")
         raw_p2 = scores.get("raw_p2", "")
@@ -1010,6 +1023,76 @@ def update_grid_scores(slug, category_id):
         )
     if updated_count > 0 or not tied_errors:
         flash(f"Successfully updated {updated_count} matches.", "success")
+    return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
+
+
+# =========================================================================
+# PARTICIPANT WITHDRAWAL / WALKOVER / RETIREMENT (WHOLE CATEGORY/GROUP)
+# =========================================================================
+
+
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/participants/<int:participant_id>/withdrawal",
+    methods=["POST"],
+)
+@login_required
+def set_participant_withdrawal_status(slug, category_id, participant_id):
+    """Mark a participant as walkover/retired/withdrawal (or restore active) across a Round Robin / Group Stage category."""
+    from app.domain.models import Group, Participant
+
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    check_tournament_access(tournament, min_role="scorer")
+    category = Category.query.get_or_404(category_id)
+    participant = Participant.query.get_or_404(participant_id)
+    if participant.category_id != category.id:
+        flash("Participant does not belong to this category.", "error")
+        return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
+
+    raw_status = (request.form.get("withdrawal_status") or "").strip().lower()
+    allowed = {"walkover", "retired", "withdrawal", "active", ""}
+    if raw_status not in allowed:
+        flash("Invalid participant status.", "error")
+        return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
+
+    participant.withdrawal_status = None if raw_status in ("active", "") else raw_status
+    db.session.commit()
+
+    if category.has_group_stage:
+        from app.services.leaderboard import recalculate_all_group_stats
+
+        recalculate_all_group_stats(category.id)
+    if category.format in ("round_robin", "doubles_round_robin"):
+        from app.services.leaderboard import calculate_combined_round_robin_standings
+
+        calculate_combined_round_robin_standings(category.id)
+
+    if check_category_auto_completion(category):
+        category.status = "completed"
+        category.completed_at = now_utc()
+        if category.format in ("round_robin", "doubles_round_robin"):
+            from app.services.leaderboard import calculate_combined_round_robin_standings
+
+            if (
+                not category.qualifiers_per_group
+                or category.qualifiers_per_group == 0
+                or Group.query.filter_by(category_id=category.id).count() <= 1
+            ):
+                calculate_combined_round_robin_standings(category.id)
+        db.session.commit()
+
+    label_map = {
+        "walkover": "Walkover (W/O)",
+        "retired": "Retired (RET)",
+        "withdrawal": "Withdrawal (WD)",
+    }
+    if participant.withdrawal_status:
+        flash(
+            f"{participant.name} marked as {label_map[participant.withdrawal_status]}.",
+            "success",
+        )
+    else:
+        flash(f"{participant.name} restored to active status.", "success")
+
     return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
 
