@@ -647,6 +647,131 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         self.assertEqual(b2.final_rank, 4)
         self.assertEqual(b1.final_rank, 5)
 
+    def test_participant_withdrawal_excludes_scores_shows_matrix_x_and_blocks_scoring(self):
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+        from app.services.format_engine.round_robin.logic import RoundRobinFormat
+
+        Match.query.delete()
+        Participant.query.delete()
+        Group.query.delete()
+        Category.query.delete()
+        Tournament.query.delete()
+        User.query.delete()
+        db.session.commit()
+
+        admin = User(username="wd_admin", email="wd_admin@example.com", role="admin")
+        admin.set_password("Secret123!")
+        db.session.add(admin)
+        db.session.flush()
+
+        tourn = Tournament(
+            user_id=admin.id,
+            name="WD Cup",
+            url_slug="wd-cup",
+            status="in_progress",
+            has_categories=True,
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Boys U14",
+            format="round_robin",
+            scoring_format="points",
+            points_to_win=15,
+            num_groups=1,
+            status="in_progress",
+            draw_published=True,
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        g = Group(category_id=cat.id, name="Group A")
+        db.session.add(g)
+        db.session.flush()
+
+        p1 = Participant(tournament_id=tourn.id, category_id=cat.id, group_id=g.id, name="Pratham")
+        p2 = Participant(tournament_id=tourn.id, category_id=cat.id, group_id=g.id, name="Satvik")
+        p3 = Participant(tournament_id=tourn.id, category_id=cat.id, group_id=g.id, name="Param")
+        db.session.add_all([p1, p2, p3])
+        db.session.flush()
+
+        # p1 beat p2 15-6; p1 also has a previously scored W/O vs p3; p2 vs p3 is pending
+        m12 = Match(
+            tournament_id=tourn.id, category_id=cat.id, group_id=g.id,
+            match_type="round_robin", round=1, match_number=1,
+            participant1_id=p1.id, participant2_id=p2.id,
+            winner_id=p1.id, score1="15", score2="6", status="completed",
+            scoring_format="points",
+        )
+        m13 = Match(
+            tournament_id=tourn.id, category_id=cat.id, group_id=g.id,
+            match_type="round_robin", round=2, match_number=2,
+            participant1_id=p1.id, participant2_id=p3.id,
+            winner_id=p1.id, score1="W/O", score2="", status="completed",
+            scoring_format="points",
+        )
+        m23 = Match(
+            tournament_id=tourn.id, category_id=cat.id, group_id=g.id,
+            match_type="round_robin", round=3, match_number=3,
+            participant1_id=p2.id, participant2_id=p3.id,
+            status="pending", scoring_format="points",
+        )
+        db.session.add_all([m12, m13, m23])
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = admin.id
+
+        # 1. Mark Param (p3) as walkover
+        resp = client.post(
+            f"/tournaments/{tourn.url_slug}/categories/{cat.id}/participants/{p3.id}/withdrawal",
+            data={"withdrawal_status": "walkover"},
+        )
+        self.assertEqual(resp.status_code, 302)
+        db.session.refresh(p3)
+        self.assertEqual(p3.withdrawal_status, "walkover")
+
+        # 2. Standings exclude p3's matches: p1 has 1 win / 15 pts (NOT 30!), p2 has 6 pts, p3 is last with 0
+        standings = GroupStageFormat.calculate_group_standings(g.id)
+        self.assertEqual([s.id for s in standings], [p1.id, p2.id, p3.id])
+        self.assertEqual((p1.group_wins, p1.group_points), (1, 15))
+        self.assertEqual((p2.group_wins, p2.group_points), (0, 6))
+        self.assertEqual((p3.group_wins, p3.group_points), (0, 0))
+
+        RoundRobinFormat.calculate_final_rankings(cat)
+        for p in (p1, p2, p3):
+            db.session.refresh(p)
+        self.assertEqual((p1.final_rank, p2.final_rank, p3.final_rank), (1, 2, 3))
+
+        # 3. View renders X in matrix for p3's cells and no matrix input for m23/m13
+        view_resp = client.get(f"/tournaments/{tourn.url_slug}/categories/{cat.id}")
+        self.assertEqual(view_resp.status_code, 200)
+        html = view_resp.get_data(as_text=True)
+        self.assertIn('id="participantWithdrawalModal"', html)
+        self.assertIn("function openParticipantWithdrawalModal(", html)
+        self.assertIn("openParticipantWithdrawalModal", html)
+        self.assertNotIn(f"matrix-input-{m23.id}-", html)
+        self.assertIn(f"matrix-input-{m12.id}-1", html)
+
+        # 4. Scoring m23 via grid or modal is blocked while p3 is withdrawn
+        client.post(
+            f"/tournaments/{tourn.url_slug}/categories/{cat.id}/update_grid",
+            data={"action_type": "complete_match", f"match_{m23.id}_p1": "15", f"match_{m23.id}_p2": "10"},
+        )
+        db.session.refresh(m23)
+        self.assertEqual(m23.status, "pending")
+
+        # 5. Restoring p3 to active re-enables scoring
+        client.post(
+            f"/tournaments/{tourn.url_slug}/categories/{cat.id}/participants/{p3.id}/withdrawal",
+            data={"withdrawal_status": "active"},
+        )
+        db.session.refresh(p3)
+        self.assertIsNone(p3.withdrawal_status)
+
 
 if __name__ == "__main__":
     unittest.main()

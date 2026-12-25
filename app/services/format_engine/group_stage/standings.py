@@ -61,6 +61,12 @@ class GroupStageStandingsMixin:
         for match in matches:
             if match.status != "completed":
                 continue
+            p1_obj = participant_map.get(match.participant1_id)
+            p2_obj = participant_map.get(match.participant2_id)
+            if getattr(p1_obj, "withdrawal_status", None) or getattr(
+                p2_obj, "withdrawal_status", None
+            ):
+                continue
             winner_id = match.winner_id
             if not winner_id and match.score1 is not None and match.score2 is not None:
                 try:

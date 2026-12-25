@@ -373,6 +373,8 @@ def recalculate_all_group_stats(category_id):
 
         if not p1 or not p2:
             continue
+        if getattr(p1, "withdrawal_status", None) or getattr(p2, "withdrawal_status", None):
+            continue
 
         winner = p1 if match.winner_id == p1.id else p2
         loser = p2 if match.winner_id == p1.id else p1

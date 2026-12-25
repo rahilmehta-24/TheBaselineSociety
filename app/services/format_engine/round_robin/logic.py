@@ -467,8 +467,15 @@ class RoundRobinFormat(TournamentFormat):
         by_points_first=False,
     ):
         """Sort standings by points (or wins) descending and resolve ties via H2H / mini-league."""
+        active_stats = [
+            s for s in stats_list if not getattr(s["participant"], "withdrawal_status", None)
+        ]
+        withdrawn_stats = [
+            s for s in stats_list if getattr(s["participant"], "withdrawal_status", None)
+        ]
+
         primary_key = "points" if by_points_first else "wins"
-        ordered = sorted(stats_list, key=lambda s: -s[primary_key])
+        ordered = sorted(active_stats, key=lambda s: -s[primary_key])
 
         tied_groups = []
         cur_grp = []
@@ -494,6 +501,7 @@ class RoundRobinFormat(TournamentFormat):
                         grp, completed_matches, scoring_mode=scoring_mode, category=category
                     )
                 )
+        final_ordered.extend(withdrawn_stats)
         return final_ordered
 
     @classmethod
@@ -506,7 +514,15 @@ class RoundRobinFormat(TournamentFormat):
             Match.category_id == category.id, Match.parent_match_id.is_(None)
         ).all()
 
-        completed_matches = [m for m in matches if m.status == "completed" and m.winner_id]
+        withdrawn_ids = {p.id for p in participants if getattr(p, "withdrawal_status", None)}
+        completed_matches = [
+            m
+            for m in matches
+            if m.status == "completed"
+            and m.winner_id
+            and m.participant1_id not in withdrawn_ids
+            and m.participant2_id not in withdrawn_ids
+        ]
         scoring_mode = getattr(category, "scoring_format", "games") or "games"
 
         stats_list = []

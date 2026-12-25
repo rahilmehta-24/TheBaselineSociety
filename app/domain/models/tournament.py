@@ -380,6 +380,7 @@ class Participant(db.Model):
     manual_seed = db.Column(db.Integer)  # Manually assigned seed (takes priority)
     checked_in = db.Column(db.Boolean, default=False)
     eliminated = db.Column(db.Boolean, default=False)
+    withdrawal_status = db.Column(db.String(20), nullable=True)  # walkover, retired, withdrawal
     final_rank = db.Column(db.Integer)  # 1=Winner, 2=Runner-up, 3-4=Semi-finalists
 
     # Group stage stats
