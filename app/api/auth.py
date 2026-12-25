@@ -1,3 +1,4 @@
+import secrets
 from app.services.utils.time_utils import now_utc
 from flask import request, jsonify
 from flask_jwt_extended import (
@@ -47,6 +48,7 @@ def login():
 
     if user and (
         user.role == "deleted"
+        or user.account_status == "DEACTIVATED"
         or user.username == "anonymous_registrations"
         or user.email in ("anonymous@tourneypro.com", "anonymous@thebaselinesociety.com")
     ):
@@ -244,8 +246,8 @@ def refresh_token():
         if current_user_id and str(current_user_id).isdigit()
         else None
     )
-    if not user:
-        return jsonify({"success": False, "message": "User not found"}), 404
+    if not user or user.role == "deleted" or user.account_status == "DEACTIVATED":
+        return jsonify({"success": False, "message": "User not found"}), 401
 
     new_access_token = create_access_token(identity=str(user.id))
     return jsonify({"success": True, "access_token": new_access_token}), 200
@@ -254,6 +256,20 @@ def refresh_token():
 @api_bp.route("/auth/court-login", methods=["POST"])
 def court_login():
     """Court umpire & scorer quick login using 4 to 6 digit tournament PIN."""
+    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip, reset_rate_limit
+
+    client_ip = get_client_ip()
+    allowed, retry_after = check_rate_limit(
+        f"api_court_login_{client_ip}", max_requests=10, window_seconds=60
+    )
+    if not allowed:
+        return jsonify(
+            {
+                "success": False,
+                "message": f"Too many PIN attempts. Please wait {retry_after} seconds before trying again.",
+            }
+        ), 429
+
     data = request.get_json() or {}
     pin = str(data.get("pin", "")).strip()
     slug = data.get("slug")
@@ -262,17 +278,29 @@ def court_login():
     if not pin or not pin.isdigit():
         return jsonify({"success": False, "message": "Valid numeric PIN required"}), 400
 
+    if not slug and not tournament_id:
+        return jsonify(
+            {
+                "success": False,
+                "message": "Tournament slug or tournament_id is required to sign in with a Court PIN.",
+            }
+        ), 400
+
     tournament = None
     if slug:
         tournament = Tournament.query.filter_by(url_slug=slug).first()
     elif tournament_id:
-        tournament = db.session.get(Tournament, tournament_id)
+        try:
+            tournament = db.session.get(Tournament, int(tournament_id))
+        except (TypeError, ValueError):
+            tournament = None
 
-    query = TournamentStaff.query.filter_by(access_pin=pin)
-    if tournament:
-        query = query.filter_by(tournament_id=tournament.id)
+    if not tournament:
+        return jsonify({"success": False, "message": "Tournament not found"}), 404
 
-    staff_candidates = query.all()
+    staff_candidates = TournamentStaff.query.filter_by(
+        access_pin=pin, tournament_id=tournament.id
+    ).all()
     if not staff_candidates:
         return jsonify({"success": False, "message": "Invalid access PIN"}), 401
 
@@ -280,8 +308,7 @@ def court_login():
     if staff.pin_expires_at and staff.pin_expires_at < now_utc():
         return jsonify({"success": False, "message": "Court access PIN has expired"}), 401
 
-    if not tournament:
-        tournament = db.session.get(Tournament, staff.tournament_id)
+    reset_rate_limit(f"api_court_login_{client_ip}")
 
     identity = str(staff.user_id) if staff.user_id else f"court_staff_{staff.id}"
     additional_claims = {
@@ -317,8 +344,8 @@ def get_current_user_profile():
         if current_user_id and str(current_user_id).isdigit()
         else None
     )
-    if not user:
-        return jsonify({"success": False, "message": "User not found"}), 404
+    if not user or user.role == "deleted" or user.account_status == "DEACTIVATED":
+        return jsonify({"success": False, "message": "User not found"}), 401
 
     # Ensure profile exists for authenticated user (self-healing if missing)
     from app.services.user_service import ensure_user_profile
@@ -579,8 +606,8 @@ def activate_organizer():
         if current_user_id and str(current_user_id).isdigit()
         else None
     )
-    if not user:
-        return jsonify({"success": False, "message": "User not found"}), 404
+    if not user or user.role == "deleted" or user.account_status == "DEACTIVATED":
+        return jsonify({"success": False, "message": "User not found"}), 401
 
     data = request.get_json() or {}
     org_name = (data.get("organization_name") or "").strip()
@@ -651,8 +678,8 @@ def delete_account():
         if current_user_id and str(current_user_id).isdigit()
         else None
     )
-    if not user:
-        return jsonify({"success": False, "message": "User not found"}), 404
+    if not user or user.role == "deleted" or user.account_status == "DEACTIVATED":
+        return jsonify({"success": False, "message": "User not found"}), 401
 
     # Scrub push device registrations and notifications
     DeviceRegistration.query.filter_by(user_id=user.id).delete()
@@ -665,7 +692,11 @@ def delete_account():
         # Anonymize PII to prevent breaking historic tournament integrity
         user.username = f"deleted_user_{user.id}"
         user.email = f"deleted_{user.id}@baseline.local"
-        user.set_password("DELETED_ACCOUNT_SECURE_TOKEN_STUB")
+        user.set_password(secrets.token_urlsafe(32))
+        user.role = "deleted"
+        user.account_status = "DEACTIVATED"
+        user.full_name = None
+        user.phone_number = None
     else:
         db.session.delete(user)
 

@@ -52,6 +52,7 @@ def login():
 
         if user and (
             user.role == "deleted"
+            or user.account_status == "DEACTIVATED"
             or user.username == "anonymous_registrations"
             or user.email in ("anonymous@tourneypro.com", "anonymous@thebaselinesociety.com")
         ):
@@ -565,6 +566,8 @@ def clear_user_database():
 @auth_bp.route("/score-login", methods=["GET", "POST"])
 def global_score_login():
     """Global Score Logger sign-in using a tournament's unique 6-digit Court PIN."""
+    available_tournaments = Tournament.query.order_by(Tournament.created_at.desc()).all()
+
     if request.method == "POST":
         from app.services.utils.rate_limiter import (
             check_rate_limit,
@@ -580,22 +583,47 @@ def global_score_login():
                 f"Too many PIN attempts. Please wait {retry_after} seconds before trying again.",
                 "error",
             )
-            return render_template("auth/score_login.html", tournament=None)
+            return render_template(
+                "auth/score_login.html",
+                tournament=None,
+                available_tournaments=available_tournaments,
+            )
+
+        tournament_id = request.form.get("tournament_id", type=int)
+        tournament = db.session.get(Tournament, tournament_id) if tournament_id else None
+        if not tournament:
+            flash(
+                "Please select a tournament before entering your 6-digit Court PIN.",
+                "error",
+            )
+            return render_template(
+                "auth/score_login.html",
+                tournament=None,
+                available_tournaments=available_tournaments,
+            )
 
         pin = request.form.get("pin", "").strip()
         if not pin or len(pin) != 6 or not pin.isdigit():
             flash("Please enter a valid 6-digit PIN.", "error")
-            return render_template("auth/score_login.html", tournament=None)
+            return render_template(
+                "auth/score_login.html",
+                tournament=None,
+                available_tournaments=available_tournaments,
+                selected_tournament_id=tournament.id,
+            )
 
-        tournament_id = request.form.get("tournament_id", type=int)
-        query = TournamentStaff.query.filter_by(access_pin=pin)
-        if tournament_id:
-            query = query.filter_by(tournament_id=tournament_id)
-        matches = query.all()
+        matches = TournamentStaff.query.filter_by(
+            access_pin=pin, tournament_id=tournament.id
+        ).all()
 
         if not matches:
             flash("Invalid 6-digit Court PIN. Please verify with your tournament admin.", "error")
-            return render_template("auth/score_login.html", tournament=None)
+            return render_template(
+                "auth/score_login.html",
+                tournament=None,
+                available_tournaments=available_tournaments,
+                selected_tournament_id=tournament.id,
+            )
 
         now = now_utc()
         valid_matches = [s for s in matches if not s.pin_expires_at or s.pin_expires_at > now]
@@ -604,27 +632,14 @@ def global_score_login():
                 "This court access PIN has expired. Please request a new PIN from the tournament organizer.",
                 "error",
             )
-            return render_template("auth/score_login.html", tournament=None)
-
-        if len(valid_matches) > 1:
-            matching_tournaments = [
-                db.session.get(Tournament, s.tournament_id)
-                for s in valid_matches
-                if s.tournament_id
-            ]
             return render_template(
                 "auth/score_login.html",
                 tournament=None,
-                pin_value=pin,
-                matching_tournaments=[t for t in matching_tournaments if t],
+                available_tournaments=available_tournaments,
+                selected_tournament_id=tournament.id,
             )
 
         staff = valid_matches[0]
-        tournament = db.session.get(Tournament, staff.tournament_id)
-        if not tournament:
-            flash("Tournament not found for this PIN.", "error")
-            return render_template("auth/score_login.html", tournament=None)
-
         reset_rate_limit(rate_key)
         session[f"court_pin_staff_{tournament.id}"] = {
             "staff_id": staff.id,
@@ -634,7 +649,11 @@ def global_score_login():
         flash(f"Score Logger Mode activated for {tournament.name}.", "success")
         return redirect(url_for("tournament.order_of_play", slug=tournament.url_slug))
 
-    return render_template("auth/score_login.html", tournament=None)
+    return render_template(
+        "auth/score_login.html",
+        tournament=None,
+        available_tournaments=available_tournaments,
+    )
 
 
 @auth_bp.route("/t/<slug>/score-login", methods=["GET", "POST"])

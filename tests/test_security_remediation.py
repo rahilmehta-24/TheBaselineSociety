@@ -266,6 +266,173 @@ class SecurityRemediationTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 201)
         self.assertTrue(res.get_json()["success"])
 
+    def test_deleted_owner_account_cannot_login(self):
+        """Deleted tournament owners get random passwords, deleted role, DEACTIVATED status, and cannot login."""
+        with self.app.app_context():
+            owner = User(username="owner_to_delete", email="own_del@test.com", role="admin")
+            owner.set_password("secret123")
+            owner.full_name = "Owner Name"
+            owner.phone_number = "9876543210"
+            db.session.add(owner)
+            db.session.flush()
+            owned_t = Tournament(
+                name="Owned Tourney", url_slug="owned-tourney-del", user_id=owner.id
+            )
+            db.session.add(owned_t)
+            db.session.commit()
+            owner_id = owner.id
+            token = create_access_token(identity=str(owner_id))
+
+        client = self.app.test_client()
+        res = client.post(
+            "/api/v1/users/delete_account",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        self.assertEqual(res.status_code, 200)
+
+        with self.app.app_context():
+            scrubbed = db.session.get(User, owner_id)
+            self.assertEqual(scrubbed.role, "deleted")
+            self.assertEqual(scrubbed.account_status, "DEACTIVATED")
+            self.assertIsNone(scrubbed.full_name)
+            self.assertIsNone(scrubbed.phone_number)
+            self.assertFalse(scrubbed.check_password("DELETED_ACCOUNT_SECURE_TOKEN_STUB"))
+
+        # Neither old password nor legacy stub password can log in
+        for pwd in ("DELETED_ACCOUNT_SECURE_TOKEN_STUB", "secret123"):
+            login_res = client.post(
+                "/api/v1/auth/login",
+                json={"username": f"deleted_user_{owner_id}", "password": pwd},
+            )
+            self.assertEqual(login_res.status_code, 401)
+
+    def test_court_login_requires_tournament_and_rate_limits(self):
+        """court_login requires valid tournament slug/id and enforces rate limiting."""
+        from app.domain.models import TournamentStaff
+        from app.services.utils.rate_limiter import reset_rate_limit
+
+        with self.app.app_context():
+            t = db.session.get(Tournament, self.tourn.id)
+            slug = t.url_slug
+            staff = TournamentStaff(
+                tournament_id=t.id,
+                user_id=None,
+                role="scorer",
+                access_pin="654321",
+                assigned_court="Court 1",
+            )
+            db.session.add(staff)
+            db.session.commit()
+
+        client = self.app.test_client()
+        reset_rate_limit("api_court_login_127.0.0.1")
+        try:
+            # Web global score-login page tells the user to select a tournament
+            web_get = client.get("/score-login")
+            self.assertEqual(web_get.status_code, 200)
+            self.assertIn(b"Select Tournament", web_get.data)
+
+            # Missing slug / tournament_id -> 400
+            res_missing = client.post("/api/v1/auth/court-login", json={"pin": "654321"})
+            self.assertEqual(res_missing.status_code, 400)
+
+            # Wrong slug -> 404 (never searches across other tournaments)
+            res_wrong_slug = client.post(
+                "/api/v1/auth/court-login",
+                json={"pin": "654321", "slug": "non-existent-slug"},
+            )
+            self.assertEqual(res_wrong_slug.status_code, 404)
+
+            # Brute-force attempts -> 429 after 10 total requests (2 above + 8 here)
+            for _ in range(8):
+                r = client.post(
+                    "/api/v1/auth/court-login", json={"pin": "000000", "slug": slug}
+                )
+                self.assertEqual(r.status_code, 401)
+            r_blocked = client.post(
+                "/api/v1/auth/court-login", json={"pin": "000000", "slug": slug}
+            )
+            self.assertEqual(r_blocked.status_code, 429)
+        finally:
+            reset_rate_limit("api_court_login_127.0.0.1")
+
+    def test_check_academy_access_active_and_admin_roles(self):
+        """check_academy_access filters on ACTIVE membership and allows head_coach (not coach) for admin."""
+        from werkzeug.exceptions import Forbidden
+        from app.core.security import check_academy_access
+        from app.domain.models import Academy, AcademyMember
+
+        with self.app.app_context():
+            owner = User(username="acad_owner_sec", email="acad_owner_sec@test.com", role="user")
+            owner.set_password("pw")
+            head_coach = User(username="acad_hc_sec", email="acad_hc_sec@test.com", role="user")
+            head_coach.set_password("pw")
+            coach = User(username="acad_coach_sec", email="acad_coach_sec@test.com", role="user")
+            coach.set_password("pw")
+            removed = User(username="acad_rem_sec", email="acad_rem_sec@test.com", role="user")
+            removed.set_password("pw")
+            db.session.add_all([owner, head_coach, coach, removed])
+            db.session.flush()
+
+            acad = Academy(name="Sec Academy", url_slug="sec-academy", owner_id=owner.id, status="ACTIVE")
+            db.session.add(acad)
+            db.session.flush()
+
+            db.session.add_all(
+                [
+                    AcademyMember(
+                        academy_id=acad.id, user_id=head_coach.id, role="head_coach", membership_status="ACTIVE"
+                    ),
+                    AcademyMember(
+                        academy_id=acad.id, user_id=coach.id, role="coach", membership_status="ACTIVE"
+                    ),
+                    AcademyMember(
+                        academy_id=acad.id, user_id=removed.id, role="admin", membership_status="TRANSFERRED"
+                    ),
+                ]
+            )
+            db.session.commit()
+            acad_id, hc_id, coach_id, rem_id = acad.id, head_coach.id, coach.id, removed.id
+
+        with self.app.test_request_context("/"):
+            from flask import g, session
+
+            acad = db.session.get(Academy, acad_id)
+
+            g.pop("current_user", None)
+            session["user_id"] = hc_id
+            self.assertTrue(check_academy_access(acad, require_admin=True))
+
+            g.pop("current_user", None)
+            session["user_id"] = coach_id
+            self.assertTrue(check_academy_access(acad, require_admin=False))
+            with self.assertRaises(Forbidden):
+                check_academy_access(acad, require_admin=True)
+
+            g.pop("current_user", None)
+            session["user_id"] = rem_id
+            with self.assertRaises(Forbidden):
+                check_academy_access(acad, require_admin=False)
+
+    def test_api_report_match_rejects_invalid_winner_id(self):
+        """POST /api/v1/matches/<id>/report rejects winner_id not in match participants."""
+        with self.app.app_context():
+            token_admin1 = create_access_token(identity=str(self.admin1_id))
+
+        client = self.app.test_client()
+        for bad_winner in (999999, "not-an-int"):
+            res = client.post(
+                f"/api/v1/matches/{self.match_id}/report",
+                headers={"Authorization": f"Bearer {token_admin1}"},
+                json={
+                    "action_type": "complete_match",
+                    "score1": "6",
+                    "score2": "4",
+                    "winner_id": bad_winner,
+                },
+            )
+            self.assertEqual(res.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

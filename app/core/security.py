@@ -179,10 +179,12 @@ def check_academy_access(academy, require_admin=False):
     if user.role == "superadmin" or academy.owner_id == user.id:
         return True
 
-    membership = AcademyMember.query.filter_by(academy_id=academy.id, user_id=user.id).first()
+    membership = AcademyMember.query.filter_by(
+        academy_id=academy.id, user_id=user.id, membership_status="ACTIVE"
+    ).first()
     if not membership:
         abort(403)
-    if require_admin and membership.role not in ("admin", "coach"):
+    if require_admin and membership.role not in ("owner", "admin", "head_coach"):
         abort(403)
     return True
 
