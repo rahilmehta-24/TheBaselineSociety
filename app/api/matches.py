@@ -12,11 +12,13 @@ from datetime import datetime
 @api_bp.route("/matches/category/<int:category_id>", methods=["GET"])
 def get_matches(category_id):
     from app.domain.models import Category
-    from app.api.tournaments import can_view_tournament_api
+    from app.api.tournaments import can_view_category_draw_api, can_view_tournament_api
 
     category = Category.query.get_or_404(category_id)
     if not can_view_tournament_api(category.tournament):
         return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
+    if not can_view_category_draw_api(category):
+        return jsonify({"success": False, "message": "Forbidden: Draw is not published yet"}), 403
 
     matches = (
         Match.query.filter_by(category_id=category_id)
@@ -169,7 +171,9 @@ def report_match(match_id):
                     }
                 ), 400
 
-            if match.status == "completed":
+            was_completed = match.status == "completed"
+            prev_winner_id = match.winner_id
+            if was_completed:
                 from app.domain.models import MatchScoreRevision
 
                 reason = data.get("reason") or data.get("edit_reason") or "Score revised via API"
@@ -178,7 +182,7 @@ def report_match(match_id):
                     edited_by_id=conflict_user.id if conflict_user else None,
                     previous_score1=prev_score1,
                     previous_score2=prev_score2,
-                    previous_winner_id=match.winner_id,
+                    previous_winner_id=prev_winner_id,
                     new_score1=score1,
                     new_score2=score2,
                     new_winner_id=winner_id,
@@ -192,7 +196,24 @@ def report_match(match_id):
             match.completed_at = now_utc()
             db.session.commit()
 
-            update_live_player_stats(match)
+            if not was_completed:
+                update_live_player_stats(match)
+            elif prev_winner_id and prev_winner_id != winner_id:
+                from app.domain.models import Participant, Player
+
+                for part_id, won_delta, lost_delta in (
+                    (prev_winner_id, -1, 1),
+                    (winner_id, 1, -1),
+                ):
+                    part = db.session.get(Participant, part_id)
+                    if not part:
+                        continue
+                    for pid in (part.player_id, part.player2_id):
+                        if pid:
+                            pl = db.session.get(Player, pid)
+                            if pl:
+                                pl.matches_won = max(0, (pl.matches_won or 0) + won_delta)
+                                pl.matches_lost = max(0, (pl.matches_lost or 0) + lost_delta)
 
             fmt = get_format(match.category.format)
             if fmt:

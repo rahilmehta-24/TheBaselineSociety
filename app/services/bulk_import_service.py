@@ -642,7 +642,7 @@ def execute_import_batch(
                 notes = row.get("notes") or ""
                 level = row.get("player_level") or None
 
-                # Find or create Player (require name match alongside email/phone to avoid merging siblings)
+                # Find or create Player (require name + email/phone/dob to avoid merging siblings or namesakes)
                 from app.services.utils.validation import normalize_player_name
 
                 norm_name = normalize_player_name(full_name) or full_name
@@ -651,8 +651,8 @@ def execute_import_batch(
                     player = Player.query.filter_by(email=email, name=norm_name).first()
                 if not player and phone:
                     player = Player.query.filter_by(contact_number=phone, name=norm_name).first()
-                if not player:
-                    player = Player.query.filter_by(name=norm_name).first()
+                if not player and parsed_dob:
+                    player = Player.query.filter_by(name=norm_name, dob=parsed_dob).first()
 
                 if not player:
                     # Match user if exists
