@@ -213,8 +213,15 @@ class QAHardeningTestCase(unittest.TestCase):
         login_resp = self.client.get("/login")
         self.assertIn("Score Logger PIN Login", login_resp.get_data(as_text=True))
 
-        # Global /score-login signs in with just the unique 6-digit PIN
-        resp = self.client.post("/score-login", data={"pin": pin}, follow_redirects=True)
+        # Global /score-login requires selecting a tournament
+        missing_resp = self.client.post("/score-login", data={"pin": pin}, follow_redirects=True)
+        self.assertEqual(missing_resp.status_code, 200)
+        self.assertIn("Please select a tournament", missing_resp.get_data(as_text=True))
+
+        # Global /score-login signs in with tournament_id + 6-digit PIN
+        resp = self.client.post(
+            "/score-login", data={"tournament_id": str(t.id), "pin": pin}, follow_redirects=True
+        )
         self.assertEqual(resp.status_code, 200)
         html = resp.get_data(as_text=True)
         self.assertIn("Score Logger Mode Active", html)

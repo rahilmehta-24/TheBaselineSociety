@@ -270,11 +270,15 @@ def delete_account():
     player = Player.query.filter_by(user_id=user.id).first()
 
     # Soft delete and free up the email so they can register again
-    user.role = "deleted"
-    user.password_hash = "*deleted*"
-    # Append a timestamp or ID to the email to prevent Unique Constraint violation if they register again
+    import secrets
     import time
 
+    user.role = "deleted"
+    user.account_status = "DEACTIVATED"
+    user.set_password(secrets.token_urlsafe(32))
+    user.full_name = None
+    user.phone_number = None
+    # Append a timestamp or ID to the email to prevent Unique Constraint violation if they register again
     user.email = f"deleted_{int(time.time())}_{user.email}"
     # The original username remains taken so they must pick a new one
 

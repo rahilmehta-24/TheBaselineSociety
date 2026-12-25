@@ -128,9 +128,27 @@ def report_match(match_id):
             return jsonify({"success": True, "message": "Live score updated"}), 200
 
         elif action_type == "complete_match":
-            winner_id = data.get("winner_id")
-            if not winner_id:
+            raw_winner_id = data.get("winner_id")
+            if raw_winner_id is None:
+                db.session.rollback()
                 return jsonify({"success": False, "message": "Winner ID required"}), 400
+            try:
+                winner_id = int(raw_winner_id)
+            except (TypeError, ValueError):
+                db.session.rollback()
+                return jsonify({"success": False, "message": "Invalid winner_id"}), 400
+
+            valid_participants = {
+                pid for pid in (match.participant1_id, match.participant2_id) if pid is not None
+            }
+            if winner_id not in valid_participants:
+                db.session.rollback()
+                return jsonify(
+                    {
+                        "success": False,
+                        "message": "winner_id must be participant1_id or participant2_id of this match",
+                    }
+                ), 400
 
             if match.status == "completed":
                 from app.domain.models import MatchScoreRevision
