@@ -12,6 +12,10 @@ def live_scores(slug):
     Called by the frontend every 5 seconds for live score updates.
     """
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    from app.api.tournaments import can_view_tournament_api
+
+    if not can_view_tournament_api(tournament):
+        return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
 
     matches = Match.query.filter_by(tournament_id=tournament.id).all()
 

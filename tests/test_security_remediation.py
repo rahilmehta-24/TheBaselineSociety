@@ -503,7 +503,11 @@ class SecurityRemediationTestCase(unittest.TestCase):
         self.assertEqual(res_revise.status_code, 200)
 
         with self.app.app_context():
-            rev = MatchScoreRevision.query.filter_by(match_id=self.match_id).first()
+            rev = (
+                MatchScoreRevision.query.filter_by(match_id=self.match_id)
+                .order_by(MatchScoreRevision.id.desc())
+                .first()
+            )
             self.assertIsNotNone(rev)
             self.assertEqual(rev.previous_score1, "6")
             self.assertEqual(rev.previous_score2, "2")
@@ -888,6 +892,242 @@ class SecurityRemediationTestCase(unittest.TestCase):
             self.assertIsNone(p_del.email)
             self.assertIsNone(p_del.mobile)
             self.assertIsNone(p_del.dob)
+
+    def test_doubles_partner_deletion_private_api_reopen_match_pin_editor_csv_siblings_age_cors(self):
+        """Regression tests for doubles partner scrub, private/unpublished API gating, 409 reopen, PIN editor, CSV siblings, age <= limit, and CORS PATCH."""
+        from datetime import date
+        from app.domain.constants import get_eligible_age_categories
+        from app.domain.models import (
+            MatchScoreRevision,
+            ParticipantImportBatch,
+            Player,
+            Registration,
+            TournamentStaff,
+        )
+        from app.services.bulk_import_service import execute_import_batch
+
+        with self.app.app_context():
+            # 1. Junior age <= limit
+            dob_12 = date(date.today().year - 12, 1, 1)
+            self.assertIn("Under 12", get_eligible_age_categories(dob_12))
+
+            # 2. Doubles partner deletion scrubs Participant.name and Registration partner fields
+            p_main_u = User(username="dbl_main", email="dbl_main@test.com", role="user")
+            p_main_u.set_password("pw")
+            p_part_u = User(username="dbl_part", email="dbl_part@test.com", role="user")
+            p_part_u.set_password("pw")
+            db.session.add_all([p_main_u, p_part_u])
+            db.session.flush()
+
+            pl_main = Player(user_id=p_main_u.id, name="ALICE MAIN", email="dbl_main@test.com")
+            pl_part = Player(user_id=p_part_u.id, name="BOB PARTNER", email="dbl_part@test.com")
+            db.session.add_all([pl_main, pl_part])
+            db.session.flush()
+
+            dbl_part = Participant(
+                tournament_id=self.tourn.id,
+                category_id=self.cat.id,
+                player_id=pl_main.id,
+                player2_id=pl_part.id,
+                name="ALICE MAIN / BOB PARTNER",
+                partner_name="BOB PARTNER",
+                partner_mobile="9876543210",
+            )
+            dbl_reg = Registration(
+                tournament_id=self.tourn.id,
+                category_id=self.cat.id,
+                user_id=p_main_u.id,
+                player_id=pl_main.id,
+                player2_id=pl_part.id,
+                partner_name="BOB PARTNER",
+                partner_mobile="9876543210",
+                status="approved",
+                payment_method="free",
+                payment_status="paid",
+            )
+            db.session.add_all([dbl_part, dbl_reg])
+
+            # 3. Private & unpublished tournaments
+            priv_t = Tournament(
+                name="Secret Tourney",
+                url_slug="secret-tourney-api",
+                user_id=self.admin1_id,
+                is_private=True,
+                is_published=False,
+            )
+            db.session.add(priv_t)
+            db.session.flush()
+            priv_cat = Category(
+                tournament_id=priv_t.id, name="Secret Cat", format="single_elimination"
+            )
+            db.session.add(priv_cat)
+
+            # 4. CSV siblings sharing parent phone/email
+            import json
+
+            batch = ParticipantImportBatch(
+                tournament_id=self.tourn.id,
+                user_id=self.admin1_id,
+                filename="siblings.csv",
+                file_hash="sib123",
+                total_rows=2,
+                valid_rows=2,
+                invalid_rows=0,
+                duplicate_rows=0,
+                imported_rows=0,
+                status="PENDING_CONFIRMATION",
+                error_data=json.dumps(
+                    {
+                        "errors": [],
+                        "valid": [
+                            {
+                                "category_id": self.cat.id,
+                                "full_name": "SIBLING ONE",
+                                "email": "parent@test.com",
+                                "phone": "9998887776",
+                                "dob": "2012-05-01",
+                                "gender": "Male",
+                                "academy": "Test Acad",
+                            },
+                            {
+                                "category_id": self.cat.id,
+                                "full_name": "SIBLING TWO",
+                                "email": "parent@test.com",
+                                "phone": "9998887776",
+                                "dob": "2014-08-01",
+                                "gender": "Female",
+                                "academy": "Test Acad",
+                            },
+                        ],
+                    }
+                ),
+            )
+            db.session.add(batch)
+            db.session.commit()
+
+            ok, _, count = execute_import_batch(batch.id, self.admin1_id)
+            self.assertTrue(ok)
+            self.assertEqual(count, 2)
+            self.assertEqual(Player.query.filter_by(email="parent@test.com").count(), 2)
+
+            part_u_tok = create_access_token(identity=str(p_part_u.id))
+            admin_tok = create_access_token(identity=str(self.admin1_id))
+            dbl_part_id, dbl_reg_id, priv_cat_id = dbl_part.id, dbl_reg.id, priv_cat.id
+
+        client = self.app.test_client()
+        # Delete partner -> Participant.name reverts to primary player, Registration partner cleared
+        self.assertEqual(
+            client.post(
+                "/api/v1/users/delete_account",
+                headers={"Authorization": f"Bearer {part_u_tok}"},
+            ).status_code,
+            200,
+        )
+        with self.app.app_context():
+            dp = db.session.get(Participant, dbl_part_id)
+            dr = db.session.get(Registration, dbl_reg_id)
+            self.assertEqual(dp.name, "ALICE MAIN")
+            self.assertIsNone(dp.partner_name)
+            self.assertIsNone(dp.partner_mobile)
+            self.assertIsNone(dr.partner_name)
+            self.assertIsNone(dr.partner_mobile)
+
+        # Private tournament hidden from public list & endpoints, visible to owner
+        pub_list = client.get("/api/v1/tournaments").get_json()["tournaments"]
+        self.assertNotIn("Secret Tourney", [x["name"] for x in pub_list])
+        self.assertEqual(client.get("/api/v1/tournaments/secret-tourney-api").status_code, 403)
+        self.assertEqual(
+            client.get(f"/api/v1/tournaments/secret-tourney-api/categories/{priv_cat_id}").status_code,
+            403,
+        )
+        self.assertEqual(
+            client.get("/api/v1/tournaments/secret-tourney-api/order-of-play").status_code, 403
+        )
+        self.assertEqual(
+            client.get(f"/api/v1/categories/{priv_cat_id}/standings").status_code, 403
+        )
+        self.assertEqual(
+            client.get(f"/api/v1/matches/category/{priv_cat_id}").status_code, 403
+        )
+        self.assertEqual(client.get("/api/v1/live/secret-tourney-api/scores").status_code, 403)
+        self.assertEqual(
+            client.get(
+                "/api/v1/tournaments/secret-tourney-api",
+                headers={"Authorization": f"Bearer {admin_tok}"},
+            ).status_code,
+            200,
+        )
+
+        # CORS includes PATCH
+        cors_res = client.options(
+            "/api/v1/tournaments",
+            headers={"Origin": "http://localhost:3000"},
+        )
+        self.assertIn("PATCH", cors_res.headers.get("Access-Control-Allow-Methods", ""))
+
+        # Complete match -> reopening with pending/live_score returns 409; PIN edit records edited_by_id
+        with self.app.app_context():
+            m = db.session.get(Match, self.match_id)
+            p1 = Participant(tournament_id=self.tourn.id, category_id=self.cat.id, name="M P1")
+            p2 = Participant(tournament_id=self.tourn.id, category_id=self.cat.id, name="M P2")
+            db.session.add_all([p1, p2])
+            db.session.flush()
+            m.participant1_id = p1.id
+            m.participant2_id = p2.id
+            pin_staff = TournamentStaff(
+                tournament_id=self.tourn.id,
+                user_id=self.admin1_id,
+                role="official",
+                access_pin="889900",
+            )
+            db.session.add(pin_staff)
+            db.session.commit()
+            p1_id = p1.id
+
+        pin_tok = client.post(
+            "/api/v1/auth/court-login",
+            json={"pin": "889900", "slug": "admin-1-tourn"},
+        ).get_json()["access_token"]
+
+        self.assertEqual(
+            client.post(
+                f"/api/v1/matches/{self.match_id}/report",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+                json={"action_type": "complete_match", "score1": "6", "score2": "1", "winner_id": p1_id},
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            client.post(
+                f"/api/v1/matches/{self.match_id}/report",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+                json={"action_type": "pending"},
+            ).status_code,
+            409,
+        )
+        self.assertEqual(
+            client.post(
+                f"/api/v1/matches/{self.match_id}/report",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+                json={"action_type": "live_score", "score1": "6", "score2": "2"},
+            ).status_code,
+            409,
+        )
+        self.assertEqual(
+            client.post(
+                f"/api/v1/matches/{self.match_id}/report",
+                headers={"Authorization": f"Bearer {pin_tok}"},
+                json={"action_type": "complete_match", "score1": "6", "score2": "3", "winner_id": p1_id},
+            ).status_code,
+            200,
+        )
+        with self.app.app_context():
+            rev = (
+                MatchScoreRevision.query.filter_by(match_id=self.match_id)
+                .order_by(MatchScoreRevision.id.desc())
+                .first()
+            )
+            self.assertEqual(rev.edited_by_id, self.admin1_id)
 
 
 if __name__ == "__main__":

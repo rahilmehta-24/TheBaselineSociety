@@ -11,6 +11,13 @@ from datetime import datetime
 
 @api_bp.route("/matches/category/<int:category_id>", methods=["GET"])
 def get_matches(category_id):
+    from app.domain.models import Category
+    from app.api.tournaments import can_view_tournament_api
+
+    category = Category.query.get_or_404(category_id)
+    if not can_view_tournament_api(category.tournament):
+        return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
+
     matches = (
         Match.query.filter_by(category_id=category_id)
         .order_by(Match.round, Match.match_number)
@@ -93,6 +100,10 @@ def report_match(match_id):
         db.session.rollback()
         return jsonify({"success": False, "message": f"Invalid action_type: '{action_type}'"}), 400
 
+    if match.status == "completed" and action_type in ("pending", "live_score"):
+        db.session.rollback()
+        return jsonify({"success": False, "message": "Cannot reopen a completed match"}), 409
+
     scheduled_time_str = data.get("scheduled_time")
     if scheduled_time_str:
         try:
@@ -164,7 +175,7 @@ def report_match(match_id):
                 reason = data.get("reason") or data.get("edit_reason") or "Score revised via API"
                 revision = MatchScoreRevision(
                     match_id=match.id,
-                    edited_by_id=user.id if user else None,
+                    edited_by_id=conflict_user.id if conflict_user else None,
                     previous_score1=prev_score1,
                     previous_score2=prev_score2,
                     previous_winner_id=match.winner_id,

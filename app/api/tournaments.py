@@ -1,6 +1,6 @@
 from app.services.utils.time_utils import now_utc
 from flask import request, jsonify
-from flask_jwt_extended import jwt_required, get_jwt_identity
+from flask_jwt_extended import jwt_required, get_jwt_identity, verify_jwt_in_request
 from datetime import timedelta
 from . import api_bp
 from app.domain.models import (
@@ -20,6 +20,34 @@ from app.services.utils.scheduler import get_order_of_play
 from app.services.utils.validation import blank_to_none, parse_date_safe, parse_datetime_safe
 
 
+def _get_optional_api_user():
+    """Return authenticated User from optional JWT header, or None."""
+    try:
+        verify_jwt_in_request(optional=True)
+    except Exception:
+        return None
+    identity = get_jwt_identity()
+    if identity and str(identity).isdigit():
+        return db.session.get(User, int(identity))
+    return None
+
+
+def can_view_tournament_api(tournament, user=None):
+    """Return True if tournament is public & published, or caller is owner/staff/superadmin."""
+    if not tournament:
+        return False
+    if not getattr(tournament, "is_private", False) and getattr(tournament, "is_published", True):
+        return True
+    if user is None:
+        user = _get_optional_api_user()
+    if not user:
+        return False
+    if user.role == "superadmin" or tournament.user_id == user.id:
+        return True
+    staff = TournamentStaff.query.filter_by(tournament_id=tournament.id, user_id=user.id).first()
+    return staff is not None
+
+
 @api_bp.route("/tournaments", methods=["GET"])
 def get_tournaments():
     """List tournaments with optional filtering for mobile discovery & events landing."""
@@ -28,9 +56,12 @@ def get_tournaments():
     if status:
         query = query.filter_by(status=status)
     tournaments = query.all()
+    viewer = _get_optional_api_user()
 
     data = []
     for t in tournaments:
+        if not can_view_tournament_api(t, user=viewer):
+            continue
         dates_disp = ""
         if t.start_date and t.end_date:
             dates_disp = f"{t.start_date.strftime('%b %d')} - {t.end_date.strftime('%b %d, %Y')}"
@@ -222,12 +253,17 @@ def create_tournament_api():
 @api_bp.route("/tournaments/<slug>", methods=["GET"])
 def get_tournament_by_slug(slug):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    if not can_view_tournament_api(tournament):
+        return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
     return jsonify({"success": True, "tournament": tournament_schema.dump(tournament)}), 200
 
 
 @api_bp.route("/tournaments/<slug>/categories/<int:category_id>", methods=["GET"])
 def get_category_details(slug, category_id):
-    category = Category.query.get_or_404(category_id)
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    if not can_view_tournament_api(tournament):
+        return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
+    category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
     return jsonify({"success": True, "category": category_schema.dump(category)}), 200
 
 
@@ -237,6 +273,9 @@ def get_order_of_play_api(slug):
     Mobile Order of Play endpoint — structured court schedules,
     real-time match states, Not Before flags, and lock versions.
     """
+    tournament_check = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    if not can_view_tournament_api(tournament_check):
+        return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
     filter_date = parse_date_safe(request.args.get("date"))
 
     oop_data = get_order_of_play(slug, filter_date=filter_date)
@@ -318,6 +357,8 @@ def get_category_standings(category_id):
     and category participant rankings.
     """
     category = Category.query.get_or_404(category_id)
+    if not can_view_tournament_api(category.tournament):
+        return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
 
     # Recalculate group stats if category is group stage or round robin
     if category.has_group_stage or category.format in ["group_stage", "round_robin"]:
