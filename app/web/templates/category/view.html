@@ -589,6 +589,36 @@
     </div>
     {% endif %}
 
+    {% macro render_fixture_score_badge(match) %}
+        {% set s1 = (match.score1 or '')|string|trim %}
+        {% set s2 = (match.score2 or '')|string|trim %}
+        {% if 'w/o' in (s1 + s2).lower() %}
+            <span class="match-status-badge badge-completed">⚑ W/O</span>
+        {% elif s1 and s2 and '-' not in s1 and '-' not in s2 %}
+            <span class="match-status-badge badge-completed tabular-nums">
+                {% if match.winner_id == match.participant1_id %}
+                    <strong style="font-weight: 800;">{{ s1 | format_tennis_score | safe }}</strong>
+                {% else %}
+                    <span style="font-weight: 500; opacity: 0.8;">{{ s1 | format_tennis_score | safe }}</span>
+                {% endif %}
+                <span style="margin: 0 2px; font-weight: 400; opacity: 0.7;">-</span>
+                {% if match.winner_id == match.participant2_id %}
+                    <strong style="font-weight: 800;">{{ s2 | format_tennis_score | safe }}</strong>
+                {% else %}
+                    <span style="font-weight: 500; opacity: 0.8;">{{ s2 | format_tennis_score | safe }}</span>
+                {% endif %}
+            </span>
+        {% else %}
+            <span class="match-status-badge badge-completed">
+                {% if match.winner_id == match.participant1_id %}
+                    {{ s1 | format_tennis_score | safe }}
+                {% else %}
+                    {{ s2 | format_tennis_score | safe }}
+                {% endif %}
+            </span>
+        {% endif %}
+    {% endmacro %}
+
     {% if rounds %}
     <!-- BRACKET VIEW -->
     {% macro render_set_scores(score_str, num_sets, scoring_format=None) %}
@@ -1509,7 +1539,7 @@
                 </div>
                 {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] and not (category.max_players_per_team and category.max_players_per_team > 1) %}
                 <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0 0 0.5rem 0;">
-                    Type match scores directly in the cells and click <strong>Save Grid Scores</strong>, or click the ✏️ icon on any matchup for detailed scoring (tiebreaks, walkovers, retirements).
+                    Type match scores directly in the cells (or <strong>W/O</strong> on a withdrawing player's cell) and click <strong>Save Grid Scores</strong>, or click the ✏️ icon on any matchup for detailed scoring (tiebreaks, walkovers, retirements).
                 </p>
                 {% endif %}
                 <div class="table-container" style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px;">
@@ -1921,13 +1951,7 @@
                                 </td>
                                 <td style="text-align: center; white-space: nowrap;">
                                     {% if match.status == 'completed' %}
-                                        <span class="match-status-badge badge-completed">
-                                            {% if match.winner_id == match.participant1_id %}
-                                                {{ match.score1 | format_tennis_score | safe }}
-                                            {% else %}
-                                                {{ match.score2 | format_tennis_score | safe }}
-                                            {% endif %}
-                                        </span>
+                                        {{ render_fixture_score_badge(match) }}
                                     {% elif match.status == 'in_progress' %}
                                         <span class="match-status-badge badge-inprogress">● Live</span>
                                     {% elif match.status == 'suspended' %}
@@ -2359,7 +2383,7 @@
                 </div>
                 {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                 <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0 0 0.5rem 0;">
-                    Type match scores directly in the cells and click <strong>Save Grid Scores</strong>, or click the ✏️ icon on any matchup for detailed scoring (tiebreaks, walkovers, retirements).
+                    Type match scores directly in the cells (or <strong>W/O</strong> on a withdrawing player's cell) and click <strong>Save Grid Scores</strong>, or click the ✏️ icon on any matchup for detailed scoring (tiebreaks, walkovers, retirements).
                 </p>
                 {% endif %}
                 <div class="table-container" style="overflow-x: auto; border: 1px solid var(--border-color); border-radius: 8px;">
@@ -2393,7 +2417,7 @@
                                         {% if can_score and category.status in ['upcoming', 'in_progress', 'completed'] %}
                                         <div style="display: flex; align-items: center; justify-content: center; gap: 4px;">
                                             <input type="text" 
-                                                   form="group-matrix-form"
+                                                   form="rr-matrix-form"
                                                    name="match_{{ m.id }}_p{% if cell.is_p1 %}1{% else %}2{% endif %}" 
                                                    id="matrix-input-{{ m.id }}-{% if cell.is_p1 %}1{% else %}2{% endif %}" 
                                                    data-match-id="{{ m.id }}" 
@@ -2513,17 +2537,7 @@
                         </td>
                         <td style="text-align: center; white-space: nowrap;">
                             {% if match.status == 'completed' %}
-                                {% if 'w/o' in ((match.score1 or '') + (match.score2 or '')).lower() %}
-                                    <span class="match-status-badge badge-completed">⚑ W/O</span>
-                                {% else %}
-                                    <span class="match-status-badge badge-completed">
-                                        {% if match.winner_id == match.participant1_id %}
-                                            {{ match.score1 | format_tennis_score | safe }}
-                                        {% else %}
-                                            {{ match.score2 | format_tennis_score | safe }}
-                                        {% endif %}
-                                    </span>
-                                {% endif %}
+                                {{ render_fixture_score_badge(match) }}
                             {% elif match.status == 'in_progress' %}
                                 <span class="match-status-badge badge-inprogress">● Live</span>
                             {% else %}
