@@ -310,7 +310,7 @@ def court_login():
 
     reset_rate_limit(f"api_court_login_{client_ip}")
 
-    identity = str(staff.user_id) if staff.user_id else f"court_staff_{staff.id}"
+    identity = f"court_staff_{staff.id}"
     additional_claims = {
         "court_pin_staff_id": staff.id,
         "tournament_id": tournament.id,
@@ -693,12 +693,15 @@ def delete_account():
         AcademyApplication,
         AcademyMember,
         MatchScoreRevision,
+        Participant,
         Player,
         Registration,
     )
 
-    # Scrub PII on all Player profiles linked to this user
-    for player in Player.query.filter_by(user_id=user.id).all():
+    # Scrub PII on all Player profiles and linked Participant rows
+    user_players = Player.query.filter_by(user_id=user.id).all()
+    player_ids = [p.id for p in user_players]
+    for player in user_players:
         player.name = f"DELETED PLAYER {player.id}"
         player.email = None
         player.contact_number = None
@@ -710,6 +713,27 @@ def delete_account():
         player.bio = None
         player.avatar_url = None
         player.current_status = "Deleted"
+
+    if player_ids:
+        linked_parts = Participant.query.filter(
+            db.or_(Participant.player_id.in_(player_ids), Participant.player2_id.in_(player_ids))
+        ).all()
+        for part in linked_parts:
+            if part.player_id in player_ids:
+                part.name = f"DELETED PLAYER {part.player_id}"
+                part.email = None
+                part.mobile = None
+                part.dob = None
+            if part.player2_id in player_ids:
+                part.partner_name = None
+                part.partner_mobile = None
+
+    # Clear password reset and email verification tokens
+    user.email_verification_token = None
+    user.email_verified_at = None
+    user.is_email_verified = False
+    user.password_reset_token = None
+    user.password_reset_expires_at = None
 
     # Preserve historic/FK-linked records by anonymizing & soft-deleting when any exist
     has_linked_records = any(
