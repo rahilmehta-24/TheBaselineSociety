@@ -840,38 +840,59 @@ def update_grid_scores(slug, category_id):
 
     # Process form data
     # Expected format: match_{id}_p1, match_{id}_p2
+    walkover_tokens = {"w/o", "wo", "walkover"}
     match_updates = {}
     for key, value in request.form.items():
         if key.startswith("match_"):
             parts = key.split("_")
-            if len(parts) == 3:
+            if len(parts) == 3 and parts[2] in ("p1", "p2"):
                 try:
                     match_id = int(parts[1])
-                    player_idx = parts[2]
-
-                    if match_id not in match_updates:
-                        match_updates[match_id] = {}
-
-                    val_str = str(value or "").strip()
-                    if val_str != "":
-                        if "-" in val_str:
-                            sub_parts = val_str.split("-", 1)
-                            p1_val = int(sub_parts[0].strip())
-                            p2_val = int(sub_parts[1].strip())
-                            if player_idx == "p1":
-                                match_updates[match_id]["p1"] = p1_val
-                                match_updates[match_id]["p2"] = p2_val
-                            else:
-                                match_updates[match_id]["p2"] = p1_val
-                                match_updates[match_id]["p1"] = p2_val
-                        else:
-                            v_int = int(val_str)
-                            if v_int >= 0:
-                                match_updates[match_id][player_idx] = v_int
-                    else:
-                        match_updates[match_id][player_idx] = None
                 except ValueError:
                     continue
+                player_idx = parts[2]
+
+                if match_id not in match_updates:
+                    match_updates[match_id] = {}
+
+                val_str = str(value or "").strip()
+                match_updates[match_id][f"raw_{player_idx}"] = val_str
+                if val_str == "":
+                    match_updates[match_id][player_idx] = None
+                    continue
+
+                if val_str.lower() in walkover_tokens:
+                    continue
+
+                try:
+                    if "-" in val_str:
+                        sub_parts = val_str.split("-", 1)
+                        p1_val = int(sub_parts[0].strip())
+                        p2_val = int(sub_parts[1].strip())
+                        if player_idx == "p1":
+                            match_updates[match_id]["p1"] = p1_val
+                            match_updates[match_id]["p2"] = p2_val
+                        else:
+                            match_updates[match_id]["p2"] = p1_val
+                            match_updates[match_id]["p1"] = p2_val
+                    else:
+                        v_int = int(val_str)
+                        if v_int >= 0:
+                            match_updates[match_id][player_idx] = v_int
+                except ValueError:
+                    continue
+
+    def _complete_grid_match(match_obj):
+        if match_obj.status != "completed":
+            match_obj.status = "completed"
+            completed_dt = now_utc()
+            match_obj.completed_at = completed_dt
+            match_obj.actual_end_time = completed_dt.replace(tzinfo=None)
+            if getattr(match_obj, "actual_start_time", None):
+                start_naive = match_obj.actual_start_time.replace(tzinfo=None)
+                match_obj.actual_duration_minutes = max(
+                    int((match_obj.actual_end_time - start_naive).total_seconds() // 60), 0
+                )
 
     # Update matches
     action_type = (request.form.get("action_type") or "complete_match").strip().lower()
@@ -881,6 +902,34 @@ def update_grid_scores(slug, category_id):
     for match_id, scores in match_updates.items():
         match = db.session.get(Match, match_id)
         if not match or match.category_id != category.id:
+            continue
+
+        raw_p1 = scores.get("raw_p1", "")
+        raw_p2 = scores.get("raw_p2", "")
+        existing_s1 = str(getattr(match, "score1", "") or "").strip()
+        existing_s2 = str(getattr(match, "score2", "") or "").strip()
+
+        # Preserve already-completed non-numeric matches (e.g. W/O, RET, multi-set) when unchanged
+        if match.status == "completed" and (raw_p1, raw_p2) == (existing_s1, existing_s2):
+            if raw_p1.lower() in walkover_tokens or raw_p2.lower() in walkover_tokens:
+                continue
+            if scores.get("p1") is None and scores.get("p2") is None and (raw_p1 or raw_p2):
+                continue
+
+        p1_is_wo = raw_p1.lower() in walkover_tokens
+        p2_is_wo = raw_p2.lower() in walkover_tokens
+        if (p1_is_wo ^ p2_is_wo) and not is_live_mode:
+            # Typing W/O in a player's cell means that player gave the walkover (opponent wins)
+            if p1_is_wo:
+                match.winner_id = match.participant2_id
+                match.score1 = ""
+                match.score2 = "W/O"
+            else:
+                match.winner_id = match.participant1_id
+                match.score1 = "W/O"
+                match.score2 = ""
+            _complete_grid_match(match)
+            updated_count += 1
             continue
 
         score1 = scores.get("p1")
@@ -911,18 +960,9 @@ def update_grid_scores(slug, category_id):
             match.score1 = str(score1)
             match.score2 = str(score2)
             match.winner_id = winner_id
-            if match.status != "completed":
-                match.status = "completed"
-                completed_dt = now_utc()
-                match.completed_at = completed_dt
-                match.actual_end_time = completed_dt.replace(tzinfo=None)
-                if getattr(match, "actual_start_time", None):
-                    start_naive = match.actual_start_time.replace(tzinfo=None)
-                    match.actual_duration_minutes = max(
-                        int((match.actual_end_time - start_naive).total_seconds() // 60), 0
-                    )
+            _complete_grid_match(match)
             updated_count += 1
-        elif score1 is None and score2 is None:
+        elif raw_p1 == "" and raw_p2 == "":
             # If scores are cleared, revert match to pending
             if match.status in ("completed", "in_progress"):
                 match.status = "pending"
