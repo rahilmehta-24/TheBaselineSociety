@@ -277,13 +277,16 @@ def _extract_category_scoring_config(format_type, form):
 
     if scoring_format == "points":
         raw_points = form.get("points_to_win", type=int)
+        resolved_points = raw_points if raw_points is not None else 11
+        if format_type in ("round_robin", "doubles_round_robin") and resolved_points == 11:
+            base["win_by_margin"] = 1
         base.update(
             {
                 "scoring_format": "points",
                 "num_sets": None,
                 "games_per_set": None,
                 "total_games": None,
-                "points_to_win": raw_points if raw_points is not None else 11,
+                "points_to_win": resolved_points,
                 "max_players_per_team": None,
                 "singles_count": None,
                 "doubles_count": None,
