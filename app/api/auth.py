@@ -630,7 +630,8 @@ def activate_organizer():
             }
         ), 400
 
-    user.role = "admin"
+    if user.role not in ("admin", "superadmin"):
+        user.role = "admin"
     user.admin_requested = False
 
     from app.domain.models import Player
@@ -686,10 +687,44 @@ def delete_account():
     InAppNotification.query.filter_by(user_id=user.id).delete()
     UserNotificationPreferences.query.filter_by(user_id=user.id).delete()
 
-    # Check if user owns active tournaments
-    owned_tournaments_count = Tournament.query.filter_by(user_id=user.id).count()
-    if owned_tournaments_count > 0:
-        # Anonymize PII to prevent breaking historic tournament integrity
+    from app.domain.models import (
+        Academy,
+        AcademyAnnouncement,
+        AcademyApplication,
+        AcademyMember,
+        MatchScoreRevision,
+        Player,
+        Registration,
+    )
+
+    # Scrub PII on all Player profiles linked to this user
+    for player in Player.query.filter_by(user_id=user.id).all():
+        player.name = f"DELETED PLAYER {player.id}"
+        player.email = None
+        player.contact_number = None
+        player.dob = None
+        player.emergency_contact_name = None
+        player.emergency_contact_phone = None
+        player.address = None
+        player.blood_group = None
+        player.bio = None
+        player.avatar_url = None
+        player.current_status = "Deleted"
+
+    # Preserve historic/FK-linked records by anonymizing & soft-deleting when any exist
+    has_linked_records = any(
+        (
+            Tournament.query.filter_by(user_id=user.id).count() > 0,
+            Registration.query.filter_by(user_id=user.id).count() > 0,
+            Academy.query.filter_by(owner_id=user.id).count() > 0,
+            AcademyMember.query.filter_by(user_id=user.id).count() > 0,
+            AcademyApplication.query.filter_by(applicant_id=user.id).count() > 0,
+            AcademyAnnouncement.query.filter_by(author_id=user.id).count() > 0,
+            MatchScoreRevision.query.filter_by(edited_by_id=user.id).count() > 0,
+        )
+    )
+    if has_linked_records:
+        # Anonymize PII to prevent breaking historic tournament/registration/academy integrity
         user.username = f"deleted_user_{user.id}"
         user.email = f"deleted_{user.id}@baseline.local"
         user.set_password(secrets.token_urlsafe(32))

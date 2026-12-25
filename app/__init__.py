@@ -28,6 +28,20 @@ def create_app(config_class=Config):
     jwt.init_app(app)
     ma.init_app(app)
 
+    @jwt.token_in_blocklist_loader
+    def is_token_revoked(_header, payload):
+        from app.domain.models import User
+
+        identity = str(payload["sub"])
+        if not identity.isdigit():  # court PIN tokens
+            return False
+        user = db.session.get(User, int(identity))
+        return (
+            user is None
+            or user.role == "deleted"
+            or user.account_status in ("DEACTIVATED", "SUSPENDED")
+        )
+
     # Ensure instance and upload folders exist
     _ensure_runtime_directories(app)
 

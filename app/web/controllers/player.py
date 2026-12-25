@@ -267,8 +267,6 @@ def delete_account():
     if not user:
         return redirect(url_for("auth.login"))
 
-    player = Player.query.filter_by(user_id=user.id).first()
-
     # Soft delete and free up the email so they can register again
     import secrets
     import time
@@ -282,8 +280,18 @@ def delete_account():
     user.email = f"deleted_{int(time.time())}_{user.email}"
     # The original username remains taken so they must pick a new one
 
-    if player:
-        player.current_status = "Deleted"
+    for p in Player.query.filter_by(user_id=user.id).all():
+        p.name = f"DELETED PLAYER {p.id}"
+        p.email = None
+        p.contact_number = None
+        p.dob = None
+        p.emergency_contact_name = None
+        p.emergency_contact_phone = None
+        p.address = None
+        p.blood_group = None
+        p.bio = None
+        p.avatar_url = None
+        p.current_status = "Deleted"
 
     db.session.commit()
     session.clear()

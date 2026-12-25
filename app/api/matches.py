@@ -85,6 +85,9 @@ def report_match(match_id):
 
     # Determine action type (pending, live_score, complete_match)
     action_type = data.get("action_type", "complete_match")
+    if action_type not in ("pending", "live_score", "complete_match"):
+        db.session.rollback()
+        return jsonify({"success": False, "message": f"Invalid action_type: '{action_type}'"}), 400
 
     scheduled_time_str = data.get("scheduled_time")
     if scheduled_time_str:
@@ -118,6 +121,7 @@ def report_match(match_id):
         score1 = blank_to_none(data.get("score1"))
         score2 = blank_to_none(data.get("score2"))
 
+        prev_score1, prev_score2 = match.score1, match.score2
         match.score1 = score1
         match.score2 = score2
 
@@ -157,8 +161,8 @@ def report_match(match_id):
                 revision = MatchScoreRevision(
                     match_id=match.id,
                     edited_by_id=user.id if user else None,
-                    previous_score1=match.score1,
-                    previous_score2=match.score2,
+                    previous_score1=prev_score1,
+                    previous_score2=prev_score2,
                     previous_winner_id=match.winner_id,
                     new_score1=score1,
                     new_score2=score2,

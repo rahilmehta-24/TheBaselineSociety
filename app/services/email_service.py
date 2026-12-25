@@ -235,10 +235,9 @@ def notify_registration_created(registration_id: int, async_send: bool = True) -
     # Resolve Organizer details
     organizer = db.session.get(User, tournament.user_id) if tournament.user_id else None
     organizer_name = (
-        organizer.full_name
-        or organizer.username
-        or tournament.creator_name
-        or "Tournament Organizer"
+        (organizer.full_name or organizer.username)
+        if organizer
+        else (tournament.creator_name or "Tournament Organizer")
     )
     organizer_email = organizer.email if (organizer and organizer.email) else None
     organizer_phone = getattr(organizer, "phone_number", "") if organizer else ""
@@ -364,7 +363,11 @@ def notify_registration_status_update(
 
     organizer = db.session.get(User, tournament.user_id) if tournament.user_id else None
     organizer_email = organizer.email if (organizer and organizer.email) else None
-    organizer_name = organizer.full_name or organizer.username or "Tournament Director"
+    organizer_name = (
+        (organizer.full_name or organizer.username)
+        if organizer
+        else (tournament.creator_name or "Tournament Director")
+    )
 
     status_lower = status.strip().lower()
     if status_lower in ("approved", "accepted"):
