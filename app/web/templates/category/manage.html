@@ -1362,6 +1362,9 @@
             tabContentRules.style.display = 'block';
             tabContentPlayers.style.display = 'none';
         }
+        try {
+            sessionStorage.setItem('manageActiveTab_{{ category.id }}', tab);
+        } catch (e) {}
     }
 
     function toggleScoringFields() {
@@ -1433,6 +1436,9 @@
         if (timingsEl) timingsEl.style.display = (tabId === 'timings_tab') ? 'block' : 'none';
         const saveBtn = document.getElementById('saveDivisionSettingsBtn');
         if (saveBtn) saveBtn.style.display = (tabId === 'timings_tab') ? 'none' : 'inline-flex';
+        try {
+            sessionStorage.setItem('manageActiveSubTab_{{ category.id }}', tabId);
+        } catch (e) {}
     }
 
     function renderManageRubberBreakdown(k, s, d) {
@@ -1601,13 +1607,29 @@
         if (hash === '#participants' || hash === '#players') {
             switchCategoryTab('players');
             document.getElementById('participants')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else if (hash === '#rules' || hash === '#rules_tab' || hash === '#structure_tab' || hash === '#timings_tab') {
+            return true;
+        } else if (hash === '#rules' || hash === '#rules_tab' || hash === '#structure_tab' || hash === '#timings_tab' || hash === '#rr_groups_card') {
             switchCategoryTab('rules');
-            if (hash === '#structure_tab') switchStep1SubTab('structure_tab');
+            if (hash === '#structure_tab' || hash === '#rr_groups_card') switchStep1SubTab('structure_tab');
             else if (hash === '#timings_tab') switchStep1SubTab('timings_tab');
             else switchStep1SubTab('rules_tab');
-            document.getElementById('tabContentRules')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return true;
         }
+        return false;
+    }
+
+    function restoreManageTabState() {
+        if (syncManageTabFromHash()) return;
+        try {
+            const savedTab = sessionStorage.getItem('manageActiveTab_{{ category.id }}');
+            const savedSubTab = sessionStorage.getItem('manageActiveSubTab_{{ category.id }}');
+            if (savedTab === 'rules' || savedTab === 'players') {
+                switchCategoryTab(savedTab);
+            }
+            if (savedSubTab && ['rules_tab', 'structure_tab', 'timings_tab'].includes(savedSubTab)) {
+                switchStep1SubTab(savedSubTab);
+            }
+        } catch (e) {}
     }
 
     // Category Dates & Spanned Times Management (Item 5)
@@ -1696,24 +1718,18 @@
         document.querySelectorAll('.manage-daily-end').forEach(el => el.value = defaultEnd);
     }
 
-    document.addEventListener('DOMContentLoaded', function() {
+    function initManageCategoryPage() {
         if (document.getElementById('scoring_format')) toggleScoringFields();
         if (document.getElementById('format')) toggleGroupStageFields();
         if (document.getElementById('manageRubberBreakdownBox')) {
             highlightManageTeamSizeChip(parseInt(document.getElementById('max_players_per_team')?.value, 10) || 5);
         }
-        syncManageTabFromHash();
+        restoreManageTabState();
         onManageCatDateChange();
-    });
+    }
+
+    document.addEventListener('DOMContentLoaded', initManageCategoryPage);
     window.addEventListener('hashchange', syncManageTabFromHash);
-    document.addEventListener('turbo:load', function() {
-        if (document.getElementById('scoring_format')) toggleScoringFields();
-        if (document.getElementById('format')) toggleGroupStageFields();
-        if (document.getElementById('manageRubberBreakdownBox')) {
-            highlightManageTeamSizeChip(parseInt(document.getElementById('max_players_per_team')?.value, 10) || 5);
-        }
-        syncManageTabFromHash();
-        onManageCatDateChange();
-    });
+    document.addEventListener('turbo:load', initManageCategoryPage);
 </script>
 {% endblock %}

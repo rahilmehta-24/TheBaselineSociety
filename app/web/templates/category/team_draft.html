@@ -1262,7 +1262,7 @@ function syncStageFromHash() {
     return false;
 }
 
-document.addEventListener('DOMContentLoaded', function() {
+function initTeamDraftPage() {
     updateCounters();
     populateChitDropdownsFromDOM();
     updateChitDropdownAvailability();
@@ -1277,23 +1277,30 @@ document.addEventListener('DOMContentLoaded', function() {
     if (savedScrollY !== null) {
         const y = parseInt(savedScrollY, 10);
         if (!Number.isNaN(y)) {
-            requestAnimationFrame(() => window.scrollTo(0, y));
+            requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, y)));
         }
     }
     sessionStorage.removeItem('teamDraftActiveStage');
     sessionStorage.removeItem('teamDraftScrollY');
 
-    document.querySelectorAll('.stage-section form').forEach(formEl => {
+    document.querySelectorAll('form[method="POST"], form[method="post"]').forEach(formEl => {
+        if (formEl.dataset.teamDraftScrollBound) return;
+        formEl.dataset.teamDraftScrollBound = '1';
         formEl.addEventListener('submit', function() {
             const activeSection = formEl.closest('.stage-section');
             let stageKey = 'setup';
             if (activeSection && activeSection.id === 'stageTeams') stageKey = 'teams';
             else if (activeSection && activeSection.id === 'stageSchedule') stageKey = 'schedule';
-            sessionStorage.setItem('teamDraftActiveStage', stageKey);
-            sessionStorage.setItem('teamDraftScrollY', String(window.scrollY));
+            try {
+                sessionStorage.setItem('teamDraftActiveStage', stageKey);
+                sessionStorage.setItem('teamDraftScrollY', String(window.scrollY));
+            } catch (e) {}
         });
     });
-});
+}
+
+document.addEventListener('DOMContentLoaded', initTeamDraftPage);
+document.addEventListener('turbo:load', initTeamDraftPage);
 
 window.addEventListener('hashchange', syncStageFromHash);
 </script>

@@ -759,6 +759,47 @@
                     }
                 }, 10000);
             });
+
+            // Global POST-form scroll position preservation across redirects & Turbo Drive
+            if (!window._tourneyGlobalScrollBound) {
+                window._tourneyGlobalScrollBound = true;
+                document.addEventListener('submit', function(e) {
+                    const form = e.target;
+                    if (!form || form.tagName !== 'FORM') return;
+                    if ((form.getAttribute('method') || 'GET').toUpperCase() !== 'POST') return;
+                    if (form.dataset.noScrollRestore === 'true') return;
+                    try {
+                        sessionStorage.setItem('tourneypro_global_scroll_restore', JSON.stringify({
+                            path: window.location.pathname,
+                            y: window.scrollY,
+                            ts: Date.now()
+                        }));
+                    } catch (err) {}
+                });
+
+                function restoreGlobalScrollPosition() {
+                    try {
+                        const raw = sessionStorage.getItem('tourneypro_global_scroll_restore');
+                        if (!raw) return;
+                        sessionStorage.removeItem('tourneypro_global_scroll_restore');
+                        const parsed = JSON.parse(raw);
+                        if (
+                            parsed &&
+                            parsed.path === window.location.pathname &&
+                            typeof parsed.y === 'number' &&
+                            (!parsed.ts || (Date.now() - parsed.ts) < 15000)
+                        ) {
+                            requestAnimationFrame(function() {
+                                requestAnimationFrame(function() {
+                                    window.scrollTo(0, parsed.y);
+                                });
+                            });
+                        }
+                    } catch (err) {}
+                }
+                document.addEventListener('DOMContentLoaded', restoreGlobalScrollPosition);
+                document.addEventListener('turbo:load', restoreGlobalScrollPosition);
+            }
         </script>
 
         {% if current_user and current_user.role == 'user' %}

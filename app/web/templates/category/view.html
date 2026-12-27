@@ -3066,9 +3066,8 @@ function initCategoryViewState() {
     if (typeof window.reapplyActiveGroupView === 'function') {
         window.reapplyActiveGroupView();
     }
-    ['group-matrix-form', 'rr-matrix-form', 'lineupForm', 'tdcLineupForm'].forEach(function(fid) {
-        const f = document.getElementById(fid);
-        if (!f || f.dataset.scrollReturnBound) return;
+    document.querySelectorAll('form[method="POST"], form[method="post"]').forEach(function(f) {
+        if (f.dataset.scrollReturnBound) return;
         f.dataset.scrollReturnBound = '1';
         f.addEventListener('submit', function() {
             const ri = f.querySelector('.js-return-to-input');
