@@ -541,9 +541,7 @@ def export_category_tier_roster_pdf(slug, category_id):
         abort(403)
     check_tournament_ownership(tournament)
 
-    if category.format not in ("group_stage", "team_doubles_championship"):
-        flash("Tier roster export is only available for Group Stage and Team Doubles Championship.", "warning")
-        return redirect(url_for("category.manage_category", slug=slug, category_id=category_id))
+    is_tier_roster = category.format in ("group_stage", "team_doubles_championship")
 
     seen_player_ids = set()
     players_out = []
@@ -583,6 +581,8 @@ def export_category_tier_roster_pdf(slug, category_id):
                 _add_player(m.player)
         elif p.player:
             _add_player(p.player)
+            if getattr(p, "player2", None):
+                _add_player(p.player2)
         elif p.name:
             players_out.append({"id": None, "name": p.name, "gender": "-", "tier": None})
 
@@ -624,14 +624,22 @@ def export_category_tier_roster_pdf(slug, category_id):
     unassigned_players = [p for p in players_out if p.get("tier") not in tier_set]
     assigned_count = len(players_out) - len(unassigned_players)
 
+    from app.services.format_engine import TOURNAMENT_FORMATS
+
+    fmt_obj = TOURNAMENT_FORMATS.get(category.format)
+    fmt_label = (
+        fmt_obj.get("name") if isinstance(fmt_obj, dict) else getattr(fmt_obj, "name", None)
+    ) or (category.format or "Division")
+
     roster_data = {
         "tournament_name": tournament.name,
         "category_name": category.name,
         "format_label": (
             "Team Doubles Championship"
             if category.format == "team_doubles_championship"
-            else "Group Stage + Knockout"
+            else ("Group Stage + Knockout" if category.format == "group_stage" else fmt_label)
         ),
+        "is_tier_roster": is_tier_roster,
         "players": players_out,
         "tiers": tiers_grouped,
         "unassigned_players": unassigned_players,
@@ -640,7 +648,8 @@ def export_category_tier_roster_pdf(slug, category_id):
         "generated_at": format_datetime_ist(now_ist(), "%d %b %Y, %H:%M IST"),
     }
 
-    filename = _build_pdf_filename(tournament.name or f"Tournament-{tournament.id}", category.name, "Tier-Roster")
+    suffix = "Tier-Roster" if is_tier_roster else "Roster"
+    filename = _build_pdf_filename(tournament.name or f"Tournament-{tournament.id}", category.name, suffix)
     pdf_buffer = DrawPdfService.render_category_tier_roster_pdf(roster_data)
     return make_pdf_response(pdf_buffer.getvalue(), filename)
 
