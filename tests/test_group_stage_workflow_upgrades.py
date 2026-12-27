@@ -1089,3 +1089,187 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         )
         with self.app.app_context():
             self.assertIsNone(Match.query.get(r1_id).p1_player1_id)
+
+    def test_knockout_stage_has_allot_lineup_and_rubber_scoring(self):
+        """Verify Group Stage + Knockout team events show Allot Lineup & rubber scoring in Knockout stage."""
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+
+        self._login_as(self.sa_id, "superadmin")
+        with self.app.app_context():
+            cat = Category(
+                tournament_id=self.tournament_id,
+                name="GS KO Team Rubbers",
+                format="group_stage",
+                has_group_stage=True,
+                max_players_per_team=5,
+                total_games=7,
+                num_groups=2,
+                qualifiers_per_group=2,
+                status="in_progress",
+            )
+            db.session.add(cat)
+            db.session.flush()
+            cat_id = cat.id
+
+            g1 = Group(category_id=cat_id, name="Group A")
+            g2 = Group(category_id=cat_id, name="Group B")
+            db.session.add_all([g1, g2])
+            db.session.flush()
+
+            teams = []
+            team_players = {}
+            for idx, (t_name, grp) in enumerate(
+                [("T1", g1), ("T2", g1), ("T3", g2), ("T4", g2)], start=1
+            ):
+                p = Participant(
+                    tournament_id=self.tournament_id,
+                    category_id=cat_id,
+                    group_id=grp.id,
+                    name=t_name,
+                    seed=idx,
+                )
+                db.session.add(p)
+                db.session.flush()
+                teams.append(p)
+                t_pids = []
+                for j in range(1, 6):
+                    pl = Player(name=f"{t_name}_P{j}", gender="Male")
+                    db.session.add(pl)
+                    db.session.flush()
+                    db.session.add(
+                        TeamMember(
+                            participant_id=p.id,
+                            player_id=pl.id,
+                            role="captain" if j == 1 else "member",
+                            roster_order=j,
+                        )
+                    )
+                    t_pids.append(pl.id)
+                team_players[p.id] = t_pids
+
+            # Minimal completed group matches so calculate_group_standings orders T1>T2, T3>T4
+            gm1 = Match(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=g1.id,
+                round=1,
+                match_number=1,
+                match_type="group_stage",
+                participant1_id=teams[0].id,
+                participant2_id=teams[1].id,
+                winner_id=teams[0].id,
+                score1="2",
+                score2="1",
+                status="completed",
+            )
+            gm2 = Match(
+                tournament_id=self.tournament_id,
+                category_id=cat_id,
+                group_id=g2.id,
+                round=1,
+                match_number=1,
+                match_type="group_stage",
+                participant1_id=teams[2].id,
+                participant2_id=teams[3].id,
+                winner_id=teams[2].id,
+                score1="2",
+                score2="1",
+                status="completed",
+            )
+            db.session.add_all([gm1, gm2])
+            db.session.commit()
+
+            ko_matches = GroupStageFormat.generate_knockout_from_groups(cat)
+            for km in ko_matches:
+                sub_list = km.pop("sub_matches", [])
+                parent = Match(**km, tournament_id=self.tournament_id)
+                db.session.add(parent)
+                db.session.flush()
+                for sm in sub_list:
+                    sm["parent_match_id"] = parent.id
+                    db.session.add(Match(**sm, tournament_id=self.tournament_id))
+            db.session.commit()
+
+            sf1 = Match.query.filter_by(
+                category_id=cat_id, match_type="knockout", round=1, match_number=1, parent_match_id=None
+            ).first()
+            sf2 = Match.query.filter_by(
+                category_id=cat_id, match_type="knockout", round=1, match_number=2, parent_match_id=None
+            ).first()
+            final_m = Match.query.filter_by(
+                category_id=cat_id, match_type="knockout", round=2, match_number=1, parent_match_id=None
+            ).first()
+            sf1_id, sf2_id, final_id = sf1.id, sf2.id, final_m.id
+            sf1_p1, sf1_p2 = sf1.participant1_id, sf1.participant2_id
+            sf1_rubbers = sorted(sf1.sub_matches, key=lambda r: r.rubber_number)
+            sf1_r_ids = [r.id for r in sf1_rubbers]
+            sf2_rubbers = sorted(sf2.sub_matches, key=lambda r: r.rubber_number)
+            sf2_r_ids = [r.id for r in sf2_rubbers]
+
+        # GET knockout tab shows Knockout Ties with Allot Lineup button & rubbers lookup
+        resp = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}?tab=knockout")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.data.decode("utf-8")
+        self.assertIn("Knockout Ties — Lineups &amp; Score Progress", html)
+        self.assertIn(f'id="fixture-{sf1_id}"', html)
+        self.assertIn(f'id="btn-allot-lineup-{sf1_id}"', html)
+        self.assertIn(f"{sf1_id}: [", html)
+
+        # Allot lineup on SF1 knockout tie
+        p1_list = team_players[sf1_p1]
+        p2_list = team_players[sf1_p2]
+        allot_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/fixtures/{sf1_id}/lineup",
+            data={
+                "r1_p1_player1": p1_list[0],
+                "r1_p2_player1": p2_list[0],
+                "r2_p1_player1": p1_list[1],
+                "r2_p1_player2": p1_list[2],
+                "r2_p2_player1": p2_list[1],
+                "r2_p2_player2": p2_list[2],
+                "r3_p1_player1": p1_list[3],
+                "r3_p1_player2": p1_list[4],
+                "r3_p2_player1": p2_list[3],
+                "r3_p2_player2": p2_list[4],
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(allot_resp.status_code, 302)
+        self.assertIn("tab=knockout", allot_resp.headers["Location"])
+        self.assertIn(f"#fixture-{sf1_id}", allot_resp.headers["Location"])
+
+        with self.app.app_context():
+            r1 = Match.query.get(sf1_r_ids[0])
+            self.assertEqual(r1.p1_player1_id, p1_list[0])
+            self.assertEqual(r1.p2_player1_id, p2_list[0])
+
+            # Complete SF1 rubbers (2-0 clinch) and SF2 rubbers to advance both winners to Final
+            sf1_obj = Match.query.get(sf1_id)
+            sf2_obj = Match.query.get(sf2_id)
+            for idx, r_id in enumerate(sf1_r_ids[:2]):
+                rm = Match.query.get(r_id)
+                rm.score1 = "7-0"
+                rm.score2 = "0"
+                rm.winner_id = sf1_obj.participant1_id
+                rm.status = "completed"
+                GroupStageFormat.advance_match(rm, Category.query.get(cat_id), rm.winner_id)
+
+            for idx, r_id in enumerate(sf2_r_ids[:2]):
+                rm = Match.query.get(r_id)
+                rm.score1 = "7-0"
+                rm.score2 = "0"
+                rm.winner_id = sf2_obj.participant1_id
+                rm.status = "completed"
+                GroupStageFormat.advance_match(rm, Category.query.get(cat_id), rm.winner_id)
+
+            final_obj = Match.query.get(final_id)
+            self.assertIsNotNone(final_obj.participant1_id)
+            self.assertIsNotNone(final_obj.participant2_id)
+            self.assertEqual(len(final_obj.sub_matches), 3)
+
+        # Final tie should also appear with Allot Lineup button
+        resp_final = self.client.get(f"/tournaments/{self.slug}/categories/{cat_id}?tab=knockout")
+        self.assertEqual(resp_final.status_code, 200)
+        final_html = resp_final.data.decode("utf-8")
+        self.assertIn(f'id="btn-allot-lineup-{final_id}"', final_html)
+        self.assertIn(f"{final_id}: [", final_html)

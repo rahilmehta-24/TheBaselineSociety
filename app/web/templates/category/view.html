@@ -706,8 +706,6 @@
     </script>
     {% endif %}
 
-    {% if rounds %}
-    <!-- BRACKET VIEW -->
     {% macro render_set_scores(score_str, num_sets, scoring_format=None) %}
         {% if score_str and score_str != 'N/A' %}
             {% set set_scores = score_str.split(', ') %}
@@ -774,6 +772,232 @@
         {% endif %}
     {% endmacro %}
 
+    {% macro render_team_tie_card(fixture, round_label=none) %}
+                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; display: flex; flex-direction: column; justify-content: flex-start; box-shadow: var(--shadow-sm);" id="fixture-{{ fixture.id }}">
+                    <!-- Tie Card Header (2 Clean, Non-Wrapping Rows) -->
+                    <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem;">
+                        <!-- Header Row 1: Title, Round & Status Badges (Lineup & Match) -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
+                                <span style="font-weight: 800; font-size: 0.82rem; color: var(--text-primary); background: var(--bg-tertiary); padding: 0.2rem 0.55rem; border-radius: 6px; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;">
+                                    Tie #{{ fixture.match_number }}
+                                </span>
+                                <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); white-space: nowrap;">
+                                    {{ round_label or ('Round ' ~ fixture.round) }}
+                                </span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.45rem;">
+                                {% set ns_lineup = namespace(complete=true) %}
+                                {% for sub_m in fixture.sub_matches %}
+                                    {% if (sub_m.rubber_type or '').startswith('singles') and (not sub_m.p1_player1_id or not sub_m.p2_player1_id) %}
+                                        {% set ns_lineup.complete = false %}
+                                    {% elif not (sub_m.rubber_type or '').startswith('singles') and (not sub_m.p1_player1_id or not sub_m.p1_player2_id or not sub_m.p2_player1_id or not sub_m.p2_player2_id) %}
+                                        {% set ns_lineup.complete = false %}
+                                    {% endif %}
+                                {% endfor %}
+                                {% if ns_lineup.complete and fixture.sub_matches %}
+                                    <span style="background: rgba(5, 150, 105, 0.14); color: #065F46; border: 1px solid rgba(5, 150, 105, 0.35); padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                        <svg class="icon icon-xs"><use href="#icon-check"></use></svg> Lineup Allotted
+                                    </span>
+                                {% else %}
+                                    <span style="background: rgba(201, 165, 92, 0.18); color: #7A5F1E; border: 1px solid rgba(122, 95, 30, 0.35); padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                        <svg class="icon icon-xs"><use href="#icon-clock"></use></svg> Lineup Pending
+                                    </span>
+                                {% endif %}
+
+                                {% set status_pill_style = 'background: rgba(5, 150, 105, 0.14); color: #065F46; border: 1px solid rgba(5, 150, 105, 0.35);' if fixture.status == 'completed' else ('background: rgba(234, 179, 8, 0.18); color: #854D0E; border: 1px solid rgba(202, 138, 4, 0.45);' if fixture.status == 'in_progress' else 'background: rgba(220, 38, 38, 0.12); color: #991B1B; border: 1px solid rgba(220, 38, 38, 0.35);') %}
+                                <span class="status-badge status-{{ fixture.status }}" style="font-size: 0.72rem; padding: 0.2rem 0.55rem; border-radius: 9999px; text-transform: capitalize; font-weight: 600; white-space: nowrap; flex-shrink: 0; {{ status_pill_style }}">
+                                    {{ fixture.status.replace('_', ' ').title() }}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Header Row 2: Schedule (Date/Time/Court) & Admin Allot Button -->
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.75rem; flex-wrap: wrap;">
+                            {% set tie_time = fixture.scheduled_time or (fixture.sub_matches[0].scheduled_time if fixture.sub_matches and fixture.sub_matches[0].scheduled_time else none) %}
+                            {% set tie_court = fixture.court_name or (fixture.sub_matches[0].court_name if fixture.sub_matches and fixture.sub_matches[0].court_name else none) %}
+                            {% if tie_time %}
+                                <span style="background: rgba(15, 61, 46, 0.08); color: var(--accent-primary-text); border: 1px solid rgba(15, 61, 46, 0.25); padding: 3px 9px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;" title="Scheduled: {{ tie_time | ist('%d %b %Y, %H:%M') }}{% if tie_court %} • {{ tie_court }}{% endif %}">
+                                    <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> {{ tie_time | ist('%d %b, %H:%M') }}{% if tie_court %} &bull; {{ tie_court }}{% endif %}
+                                </span>
+                            {% else %}
+                                <span style="background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 3px 9px; border-radius: 6px; font-weight: 500; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem;">
+                                    <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Schedule Pending
+                                </span>
+                            {% endif %}
+
+                            {% if can_score and fixture.participant1 and fixture.participant2 %}
+                            <button type="button"
+                                id="btn-allot-lineup-{{ fixture.id }}"
+                                class="btn btn-secondary btn-small"
+                                style="font-size: 0.72rem; padding: 0.25rem 0.6rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; flex-shrink: 0;"
+                                data-fixture-id="{{ fixture.id }}"
+                                data-t1-name="{{ fixture.participant1.name|escape }}"
+                                data-t2-name="{{ fixture.participant2.name|escape }}"
+                                data-t1-id="{{ fixture.participant1_id }}"
+                                data-t2-id="{{ fixture.participant2_id }}"
+                                onclick="event.stopPropagation(); openLineupModal({{ fixture.id }}, '{{ fixture.participant1.name|escape }}', '{{ fixture.participant2.name|escape }}', {{ fixture.participant1_id }}, {{ fixture.participant2_id }})">
+                                <svg class="icon icon-xs"><use href="#icon-edit"></use></svg> Allot Lineup
+                            </button>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!-- Team Scoreboard Strip (Unwrapped Names + VS Divider + Dynamic Clinch Target) -->
+                    {% set total_rubbers_count = fixture.sub_matches|length or 3 %}
+                    {% set tie_target_clinch = (((category.total_games or 7) * total_rubbers_count) // 2) + 1 %}
+                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); padding: 0.65rem 0.75rem; border-radius: var(--radius-md); min-height: 52px;">
+                        <div style="flex: 1; text-align: left; min-width: 0;">
+                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant1_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant1.display_name_with_captain if fixture.participant1 else 'TBD' }}">
+                                {% if fixture.winner_id == fixture.participant1_id %}<span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>{% endif %}
+                                <span>{{ fixture.participant1.display_name_with_captain if fixture.participant1 else 'TBD' }}</span>
+                            </div>
+                        </div>
+
+                        <div style="flex-shrink: 0; padding: 0 0.35rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.2rem;">
+                            <span style="font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; color: #78350F; background: rgba(201,165,92,0.25); padding: 1px 6px; border-radius: 9999px;">VS</span>
+                            <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 1.05rem; font-weight: 800; color: var(--accent-primary); font-family: monospace; letter-spacing: 0.04em; white-space: nowrap;" class="tabular-nums">
+                                {{ fixture.score1 or 0 }} – {{ fixture.score2 or 0 }}
+                            </div>
+                        </div>
+
+                        <div style="flex: 1; text-align: right; min-width: 0;">
+                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant2_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant2.display_name_with_captain if fixture.participant2 else 'TBD' }}">
+                                <span>{{ fixture.participant2.display_name_with_captain if fixture.participant2 else 'TBD' }}</span>
+                                {% if fixture.winner_id == fixture.participant2_id %}<span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>{% endif %}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Rubbers List (Fair Play Locked for Public until Admin Saves Captain Lineups) -->
+                    {% if (not is_admin_viewer) and (not ns_lineup.complete or not fixture.sub_matches) %}
+                    <div style="background: rgba(15, 61, 46, 0.06); border: 1px dashed rgba(15, 61, 46, 0.28); border-radius: var(--radius-md); padding: 0.9rem 1rem; font-size: 0.82rem; color: #0F3D2E;">
+                        <div style="font-weight: 750; margin-bottom: 0.2rem;">🔒 Tie Lineups Pending Captain Nomination</div>
+                        <div style="color: var(--text-secondary);">Team Captains submit nomination slips to the organizer beforehand. Matchups and live scoring appear here once Admin enters the official lineups.</div>
+                    </div>
+                    {% else %}
+                    <div style="display: flex; flex-direction: column; gap: 0.55rem;">
+                        {% set is_tie_clinched = ((fixture.score1|int if fixture.score1 else 0) >= tie_target_clinch or (fixture.score2|int if fixture.score2 else 0) >= tie_target_clinch) %}
+                        {% for r in fixture.sub_matches | sort(attribute='rubber_number') %}
+                        {% set is_dead_rubber = is_tie_clinched and r.status != 'completed' %}
+
+                        {% set s1 = '-' %}
+                        {% set s2 = '-' %}
+                        {% if r.score1 %}
+                            {% set clean_s = r.score1.split('(')[0].strip() %}
+                            {% if '-' in clean_s %}
+                                {% set parts = clean_s.split('-') %}
+                                {% set s1 = parts[0].strip() %}
+                                {% set s2 = parts[1].strip() %}
+                            {% elif clean_s.isdigit() %}
+                                {% set s1 = clean_s %}
+                                {% set s2 = r.score2 if r.score2 is not none else '-' %}
+                            {% else %}
+                                {% set s1 = r.score1 %}
+                                {% set s2 = r.score2 if r.score2 is not none else '-' %}
+                            {% endif %}
+                        {% endif %}
+
+                        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.65rem 0.85rem; display: flex; flex-direction: column; gap: 0.4rem; {% if is_dead_rubber %}opacity: 0.55;{% endif %}">
+                            <!-- Rubber Header Bar: Type on Left, Schedule on Right -->
+                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border-color);">
+                                <span style="font-weight: 750; color: var(--accent-secondary-text); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.3rem;">
+                                    {% if r.rubber_type == 'singles' %}Singles (R{{ r.rubber_number or 1 }})
+                                    {% elif (r.rubber_type or '').startswith('singles_') %}Singles {{ r.rubber_type.replace('singles_', '') }} (R{{ r.rubber_number }})
+                                    {% elif (r.rubber_type or '').startswith('doubles_') %}Doubles {{ r.rubber_type.replace('doubles_', '') }} (R{{ r.rubber_number }})
+                                    {% else %}Rubber {{ r.rubber_number }}
+                                    {% endif %}
+                                    {% if is_dead_rubber %}
+                                    <span style="font-size: 0.65rem; background: var(--bg-tertiary); color: var(--text-muted); padding: 1px 5px; border-radius: 4px; margin-left: 4px;">Dead Rubber (Tie Clinched)</span>
+                                    {% endif %}
+                                </span>
+                                <div style="display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-muted); font-size: 0.72rem; white-space: nowrap; flex-shrink: 0;">
+                                    {% if r.scheduled_time %}
+                                        <span style="color: var(--accent-primary-text); font-weight: 600; display: inline-flex; align-items: center; gap: 0.2rem;"><svg class="icon icon-xs"><use href="#icon-clock"></use></svg> {{ r.scheduled_time | ist('%H:%M') }}</span>
+                                    {% endif %}
+                                    {% if r.court_name %}
+                                        <span>&bull; {{ r.court_name }}</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <!-- Matchup & Score Rows (Unwrapped Names + VS Divider) -->
+                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.65rem;">
+                                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem;">
+                                    <!-- Team 1 Player(s) -->
+                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 20px;">
+                                        <div style="display: flex; align-items: center; gap: 0.35rem; min-width: 0; flex: 1;">
+                                            {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}
+                                                <span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>
+                                            {% endif %}
+                                            {% if r.p1_player1 %}
+                                                <span style="font-size: 0.82rem; font-weight: {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}700{% else %}500{% endif %}; color: var(--text-primary); white-space: normal; word-break: break-word;">
+                                                    {{ r.p1_player1.name }}{% if r.p1_player2 %} <span style="color: var(--text-muted); font-weight: 400;">/</span> {{ r.p1_player2.name }}{% endif %}
+                                                </span>
+                                            {% else %}
+                                                <span style="color: #7A5F1E; font-style: italic; font-size: 0.76rem;">Nomination Pending</span>
+                                            {% endif %}
+                                        </div>
+                                        <span style="flex-shrink: 0; font-family: monospace; font-size: 0.85rem; font-weight: 750; min-width: 24px; text-align: center; color: {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}var(--accent-success-text){% elif r.status == 'completed' %}var(--text-secondary){% else %}var(--text-muted){% endif %}; background: var(--bg-secondary); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-color);" class="tabular-nums">
+                                            {{ s1 }}
+                                        </span>
+                                    </div>
+
+                                    <div style="font-size: 0.65rem; font-weight: 800; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase;">vs</div>
+
+                                    <!-- Team 2 Player(s) -->
+                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 20px;">
+                                        <div style="display: flex; align-items: center; gap: 0.35rem; min-width: 0; flex: 1;">
+                                            {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}
+                                                <span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>
+                                            {% endif %}
+                                            {% if r.p2_player1 %}
+                                                <span style="font-size: 0.82rem; font-weight: {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}700{% else %}500{% endif %}; color: var(--text-primary); white-space: normal; word-break: break-word;">
+                                                    {{ r.p2_player1.name }}{% if r.p2_player2 %} <span style="color: var(--text-muted); font-weight: 400;">/</span> {{ r.p2_player2.name }}{% endif %}
+                                                </span>
+                                            {% else %}
+                                                <span style="color: #7A5F1E; font-style: italic; font-size: 0.76rem;">Nomination Pending</span>
+                                            {% endif %}
+                                        </div>
+                                        <span style="flex-shrink: 0; font-family: monospace; font-size: 0.85rem; font-weight: 750; min-width: 24px; text-align: center; color: {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}var(--accent-success-text){% elif r.status == 'completed' %}var(--text-secondary){% else %}var(--text-muted){% endif %}; background: var(--bg-secondary); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-color);" class="tabular-nums">
+                                            {{ s2 }}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <!-- Score Modal Trigger Column -->
+                                {% if is_admin_viewer %}
+                                {% set p1_modal_label = (r.p1_player1.name ~ (' / ' ~ r.p1_player2.name if r.p1_player2 else '')) if r.p1_player1 else (fixture.participant1.name if fixture.participant1 else 'P1') %}
+                                {% set p2_modal_label = (r.p2_player1.name ~ (' / ' ~ r.p2_player2.name if r.p2_player2 else '')) if r.p2_player1 else (fixture.participant2.name if fixture.participant2 else 'P2') %}
+                                {% if category.format == 'team_doubles_championship' %}
+                                    {% set tdc_stage_key = 'final' if (fixture.match_stage == 'final' or (fixture.match_type == 'knockout' and fixture.round and fixture.round >= 2)) else ('semifinal' if (fixture.match_stage == 'semifinal' or fixture.match_type == 'knockout') else 'group') %}
+                                    {% set tdc_sc = (tdc_stage_scoring.get(tdc_stage_key) or tdc_stage_scoring.get('group') or {}) if tdc_stage_scoring else {} %}
+                                    {% set tdc_target = r.points_to_win or tdc_sc.get('target', 21) %}
+                                {% endif %}
+                                <div style="flex-shrink: 0; border-left: 1px solid var(--border-color); padding-left: 0.6rem; display: flex; align-items: center;">
+                                    <button type="button"
+                                        class="btn btn-secondary btn-small"
+                                        style="padding: 0.3rem 0.55rem; font-size: 0.74rem; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.25rem;"
+                                        title="Open scoring modal"
+                                        {% if category.format == 'team_doubles_championship' %}
+                                        onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ p1_modal_label|escape }}', {{ r.participant1_id or 'null' }}, '{{ p2_modal_label|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'points', 1, null, {{ tdc_target }}, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'standard')"
+                                        {% else %}
+                                        onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ p1_modal_label|escape }}', {{ r.participant1_id or 'null' }}, '{{ p2_modal_label|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'games', 1, {{ category.total_games or 7 }}, null, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'rubber')"
+                                        {% endif %}>
+                                        <svg class="icon icon-xs"><use href="#icon-edit"></use></svg>
+                                    </button>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+    {% endmacro %}
+
+    {% if rounds %}
+    <!-- BRACKET VIEW -->
     {% macro render_bracket_tree(rounds_dict, is_losers=false) %}
     {% if not is_export %}
     <div class="mobile-bracket-tabs mobile-bracket-round-nav">
@@ -847,7 +1071,7 @@
                 {% set p1_name = match.participant1.name if match.participant1 else '' %}
                 {% set p2_name = match.participant2.name if match.participant2 else '' %}
                 <div class="match-card-wrapper {% if not has_vertical %}no-vertical-connector{% endif %} {% if loop.index % 2 == 1 %}match-pair-top{% else %}match-pair-bottom{% endif %}" data-match-id="{{ match.id }}" data-round="{{ round_num }}" data-match-idx="{{ loop.index0 }}" data-match-number="{{ match.match_number }}" data-p1="{{ p1_name|lower }}" data-p2="{{ p2_name|lower }}">
-                    <div class="tennis-match {% if match.status == 'completed' %}tennis-match-completed{% endif %} {% if is_bye_match %}tennis-match-bye{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" data-p1-id="{{ match.participant1_id or '' }}" data-p2-id="{{ match.participant2_id or '' }}" onmouseenter="highlightPlayerPath(this)" onmouseleave="clearPlayerPath(this)" {% if is_bye_match %}style="opacity: 0.72; border-style: dashed;"{% endif %} {% if match.participant1 and match.participant2 %}onclick="{% if category.format == 'team_doubles_championship' and can_score and match.status == 'pending' %}openTdcLineupModal({{ match.id }}, {{ match.participant1_id }}, '{{ match.participant1.name|escape }}', {{ match.participant2_id }}, '{{ match.participant2.name|escape }}'){% else %}openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, '{{ 'rubber' if (match.parent_match_id or match.rubber_type or category.format == 'group_stage') else 'standard' }}'){% endif %}" title="Click to view details"{% endif %}>
+                    <div class="tennis-match {% if match.status == 'completed' %}tennis-match-completed{% endif %} {% if is_bye_match %}tennis-match-bye{% endif %} {% if match.participant1 and match.participant2 %}clickable-match{% endif %}" id="match-card-{{ match.id }}" data-match-id="{{ match.id }}" data-p1-id="{{ match.participant1_id or '' }}" data-p2-id="{{ match.participant2_id or '' }}" onmouseenter="highlightPlayerPath(this)" onmouseleave="clearPlayerPath(this)" {% if is_bye_match %}style="opacity: 0.72; border-style: dashed;"{% endif %} {% if match.participant1 and match.participant2 %}onclick="{% if match.sub_matches and match.sub_matches|length > 0 %}document.getElementById('fixture-{{ match.id }}')?.scrollIntoView({behavior: 'smooth', block: 'center'}){% elif category.format == 'team_doubles_championship' and can_score and match.status == 'pending' %}openTdcLineupModal({{ match.id }}, {{ match.participant1_id }}, '{{ match.participant1.name|escape }}', {{ match.participant2_id }}, '{{ match.participant2.name|escape }}'){% else %}openMatchModal({{ match.id }}, '{{ match.status }}', '{{ match.scheduled_time.strftime('%Y-%m-%dT%H:%M') if match.scheduled_time else '' }}', '{{ match.participant1.name|escape if match.participant1 else '' }}', {{ match.participant1_id or 'null' }}, '{{ match.participant2.name|escape if match.participant2 else '' }}', {{ match.participant2_id or 'null' }}, {{ 'true' if can_score else 'false' }}, '{{ match.score1 or '' }}', '{{ match.score2 or '' }}', '{{ match.scoring_format or category.scoring_format or 'games' }}', '{{ match.num_sets or category.num_sets or 3 }}', '{{ match.games_per_set or (category.total_games if category.format == 'group_stage' else category.games_per_set) or 6 }}', '{{ match.points_to_win or category.points_to_win or 11 }}', {{ match.winner_id or 'null' }}, {{ match.match_number or 'null' }}, '{{ 'rubber' if (match.parent_match_id or match.rubber_type or category.format == 'group_stage') else 'standard' }}'){% endif %}" title="{% if match.sub_matches and match.sub_matches|length > 0 %}Scroll to tie lineups &amp; rubbers{% else %}Click to view details{% endif %}"{% endif %}>
                         <div class="tennis-match-header" style="display: flex; align-items: center; justify-content: space-between;">
                             <span>Match #{{ match.match_number }}</span>
                             <div style="display: flex; align-items: center; gap: 6px;">
@@ -1173,6 +1397,49 @@
         {% else %}
             <!-- SINGLE ELIMINATION -->
             {{ render_bracket_tree(rounds) }}
+        {% endif %}
+
+        {% if not is_export and rounds and (category.max_players_per_team and category.max_players_per_team > 1) %}
+        {% set ns_ko_team = namespace(has_ties=false) %}
+        {% for r_num, r_list in rounds.items() %}
+            {% for km in r_list %}
+                {% if km.sub_matches and km.sub_matches|length > 0 %}
+                    {% set ns_ko_team.has_ties = true %}
+                {% endif %}
+            {% endfor %}
+        {% endfor %}
+        {% if ns_ko_team.has_ties %}
+        {% set ko_sorted_rounds = rounds.keys()|sort %}
+        {% set ko_total_rounds = ko_sorted_rounds|max if ko_sorted_rounds else 0 %}
+        <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--border-color);">
+            <div class="group-fixtures-header" style="margin-bottom: 1rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem;">
+                <h4 style="margin: 0; font-size: 1.15rem; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+                    <span><svg class="icon icon-xs" style="margin-right: 4px;"><use href="#icon-tennis"></use></svg>Knockout Ties — Lineups &amp; Score Progress ({{ (singles_count or 1) + (doubles_count or 2) }} Rubbers)</span>
+                </h4>
+                <span style="font-size: 0.8rem; color: var(--text-muted); background: var(--bg-card); padding: 0.25rem 0.65rem; border-radius: 9999px; border: 1px solid var(--border-color);">
+                    {{ singles_count or 1 }} Singles &amp; {{ doubles_count or 2 }} Doubles per tie
+                </span>
+            </div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1.25rem; margin-bottom: 1.5rem;">
+                {% for r_num in ko_sorted_rounds %}
+                    {% set ko_r_label %}
+                        {% if r_num == ko_total_rounds %}Final
+                        {% elif r_num == ko_total_rounds - 1 %}Semi-Final
+                        {% elif r_num == ko_total_rounds - 2 %}Quarter-Final
+                        {% elif r_num == ko_total_rounds - 3 %}Round of 16
+                        {% else %}Round {{ r_num }}
+                        {% endif %}
+                    {% endset %}
+                    {% for fixture in rounds[r_num] %}
+                        {% if fixture.sub_matches and fixture.sub_matches|length > 0 %}
+                            {% set tie_label = '3rd Place' if fixture.bracket_type == 'third_place' else (ko_r_label|trim) %}
+                            {{ render_team_tie_card(fixture, tie_label) }}
+                        {% endif %}
+                    {% endfor %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
         {% endif %}
     </div>
     {% if can_score and rounds and rounds.get(1) %}
@@ -1738,227 +2005,7 @@
             </div>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
                 {% for fixture in group_info.matches %}
-                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem; display: flex; flex-direction: column; justify-content: flex-start; box-shadow: var(--shadow-sm);" id="fixture-{{ fixture.id }}">
-                    <!-- Tie Card Header (2 Clean, Non-Wrapping Rows) -->
-                    <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 0.85rem; display: flex; flex-direction: column; gap: 0.5rem;">
-                        <!-- Header Row 1: Title, Round & Status Badges (Lineup & Match) -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-                            <div style="display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0;">
-                                <span style="font-weight: 800; font-size: 0.82rem; color: var(--text-primary); background: var(--bg-tertiary); padding: 0.2rem 0.55rem; border-radius: 6px; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap;">
-                                    Tie #{{ fixture.match_number }}
-                                </span>
-                                <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); white-space: nowrap;">
-                                    Round {{ fixture.round }}
-                                </span>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 0.45rem;">
-                                {% set ns_lineup = namespace(complete=true) %}
-                                {% for sub_m in fixture.sub_matches %}
-                                    {% if (sub_m.rubber_type or '').startswith('singles') and (not sub_m.p1_player1_id or not sub_m.p2_player1_id) %}
-                                        {% set ns_lineup.complete = false %}
-                                    {% elif not (sub_m.rubber_type or '').startswith('singles') and (not sub_m.p1_player1_id or not sub_m.p1_player2_id or not sub_m.p2_player1_id or not sub_m.p2_player2_id) %}
-                                        {% set ns_lineup.complete = false %}
-                                    {% endif %}
-                                {% endfor %}
-                                {% if ns_lineup.complete and fixture.sub_matches %}
-                                    <span style="background: rgba(5, 150, 105, 0.14); color: #065F46; border: 1px solid rgba(5, 150, 105, 0.35); padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                        <svg class="icon icon-xs"><use href="#icon-check"></use></svg> Lineup Allotted
-                                    </span>
-                                {% else %}
-                                    <span style="background: rgba(201, 165, 92, 0.18); color: #7A5F1E; border: 1px solid rgba(122, 95, 30, 0.35); padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 600; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                        <svg class="icon icon-xs"><use href="#icon-clock"></use></svg> Lineup Pending
-                                    </span>
-                                {% endif %}
-
-                                {% set status_pill_style = 'background: rgba(5, 150, 105, 0.14); color: #065F46; border: 1px solid rgba(5, 150, 105, 0.35);' if fixture.status == 'completed' else ('background: rgba(234, 179, 8, 0.18); color: #854D0E; border: 1px solid rgba(202, 138, 4, 0.45);' if fixture.status == 'in_progress' else 'background: rgba(220, 38, 38, 0.12); color: #991B1B; border: 1px solid rgba(220, 38, 38, 0.35);') %}
-                                <span class="status-badge status-{{ fixture.status }}" style="font-size: 0.72rem; padding: 0.2rem 0.55rem; border-radius: 9999px; text-transform: capitalize; font-weight: 600; white-space: nowrap; flex-shrink: 0; {{ status_pill_style }}">
-                                    {{ fixture.status.replace('_', ' ').title() }}
-                                </span>
-                            </div>
-                        </div>
-
-                        <!-- Header Row 2: Schedule (Date/Time/Court) & Admin Allot Button -->
-                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.75rem; flex-wrap: wrap;">
-                            {% set tie_time = fixture.scheduled_time or (fixture.sub_matches[0].scheduled_time if fixture.sub_matches and fixture.sub_matches[0].scheduled_time else none) %}
-                            {% set tie_court = fixture.court_name or (fixture.sub_matches[0].court_name if fixture.sub_matches and fixture.sub_matches[0].court_name else none) %}
-                            {% if tie_time %}
-                                <span style="background: rgba(15, 61, 46, 0.08); color: var(--accent-primary-text); border: 1px solid rgba(15, 61, 46, 0.25); padding: 3px 9px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;" title="Scheduled: {{ tie_time | ist('%d %b %Y, %H:%M') }}{% if tie_court %} • {{ tie_court }}{% endif %}">
-                                    <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> {{ tie_time | ist('%d %b, %H:%M') }}{% if tie_court %} &bull; {{ tie_court }}{% endif %}
-                                </span>
-                            {% else %}
-                                <span style="background: var(--bg-card); color: var(--text-muted); border: 1px solid var(--border-color); padding: 3px 9px; border-radius: 6px; font-weight: 500; white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: 0.25rem;">
-                                    <svg class="icon icon-xs"><use href="#icon-calendar"></use></svg> Schedule Pending
-                                </span>
-                            {% endif %}
-
-                            {% if can_score and fixture.participant1 and fixture.participant2 %}
-                            <button type="button" 
-                                id="btn-allot-lineup-{{ fixture.id }}"
-                                class="btn btn-secondary btn-small" 
-                                style="font-size: 0.72rem; padding: 0.25rem 0.6rem; border-radius: var(--radius-sm); display: inline-flex; align-items: center; gap: 0.25rem; white-space: nowrap; flex-shrink: 0;"
-                                data-fixture-id="{{ fixture.id }}"
-                                data-t1-name="{{ fixture.participant1.name|escape }}"
-                                data-t2-name="{{ fixture.participant2.name|escape }}"
-                                data-t1-id="{{ fixture.participant1_id }}"
-                                data-t2-id="{{ fixture.participant2_id }}"
-                                onclick="event.stopPropagation(); openLineupModal({{ fixture.id }}, '{{ fixture.participant1.name|escape }}', '{{ fixture.participant2.name|escape }}', {{ fixture.participant1_id }}, {{ fixture.participant2_id }})">
-                                <svg class="icon icon-xs"><use href="#icon-edit"></use></svg> Allot Lineup
-                            </button>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- Team Scoreboard Strip (Unwrapped Names + VS Divider + Dynamic Clinch Target) -->
-                    {% set total_rubbers_count = fixture.sub_matches|length or 3 %}
-                    {% set tie_target_clinch = (((category.total_games or 7) * total_rubbers_count) // 2) + 1 %}
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; margin-bottom: 0.9rem; background: var(--bg-tertiary); border: 1px solid var(--border-color); padding: 0.65rem 0.75rem; border-radius: var(--radius-md); min-height: 52px;">
-                        <div style="flex: 1; text-align: left; min-width: 0;">
-                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant1_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant1.display_name_with_captain if fixture.participant1 else 'TBD' }}">
-                                {% if fixture.winner_id == fixture.participant1_id %}<span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>{% endif %}
-                                <span>{{ fixture.participant1.display_name_with_captain if fixture.participant1 else 'TBD' }}</span>
-                            </div>
-                        </div>
-                        
-                        <div style="flex-shrink: 0; padding: 0 0.35rem; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 0.2rem;">
-                            <span style="font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; color: #78350F; background: rgba(201,165,92,0.25); padding: 1px 6px; border-radius: 9999px;">VS</span>
-                            <div style="background: var(--bg-card); border: 1px solid var(--border-color); padding: 0.15rem 0.55rem; border-radius: 9999px; font-size: 1.05rem; font-weight: 800; color: var(--accent-primary); font-family: monospace; letter-spacing: 0.04em; white-space: nowrap;" class="tabular-nums">
-                                {{ fixture.score1 or 0 }} – {{ fixture.score2 or 0 }}
-                            </div>
-                        </div>
-
-                        <div style="flex: 1; text-align: right; min-width: 0;">
-                            <div style="font-weight: 750; font-size: 0.95rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; color: {% if fixture.winner_id == fixture.participant2_id %}var(--primary){% else %}var(--text-primary){% endif %}; white-space: normal; word-break: break-word;" title="{{ fixture.participant2.display_name_with_captain if fixture.participant2 else 'TBD' }}">
-                                <span>{{ fixture.participant2.display_name_with_captain if fixture.participant2 else 'TBD' }}</span>
-                                {% if fixture.winner_id == fixture.participant2_id %}<span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>{% endif %}
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Rubbers List (Fair Play Locked for Public until Admin Saves Captain Lineups) -->
-                    {% if (not is_admin_viewer) and (not ns_lineup.complete or not fixture.sub_matches) %}
-                    <div style="background: rgba(15, 61, 46, 0.06); border: 1px dashed rgba(15, 61, 46, 0.28); border-radius: var(--radius-md); padding: 0.9rem 1rem; font-size: 0.82rem; color: #0F3D2E;">
-                        <div style="font-weight: 750; margin-bottom: 0.2rem;">🔒 Tie Lineups Pending Captain Nomination</div>
-                        <div style="color: var(--text-secondary);">Team Captains submit nomination slips to the organizer beforehand. Matchups and live scoring appear here once Admin enters the official lineups.</div>
-                    </div>
-                    {% else %}
-                    <div style="display: flex; flex-direction: column; gap: 0.55rem;">
-                        {% set is_tie_clinched = ((fixture.score1|int if fixture.score1 else 0) >= tie_target_clinch or (fixture.score2|int if fixture.score2 else 0) >= tie_target_clinch) %}
-                        {% for r in fixture.sub_matches | sort(attribute='rubber_number') %}
-                        {% set is_dead_rubber = is_tie_clinched and r.status != 'completed' %}
-                        
-                        {% set s1 = '-' %}
-                        {% set s2 = '-' %}
-                        {% if r.score1 %}
-                            {% set clean_s = r.score1.split('(')[0].strip() %}
-                            {% if '-' in clean_s %}
-                                {% set parts = clean_s.split('-') %}
-                                {% set s1 = parts[0].strip() %}
-                                {% set s2 = parts[1].strip() %}
-                            {% elif clean_s.isdigit() %}
-                                {% set s1 = clean_s %}
-                                {% set s2 = r.score2 if r.score2 is not none else '-' %}
-                            {% else %}
-                                {% set s1 = r.score1 %}
-                                {% set s2 = r.score2 if r.score2 is not none else '-' %}
-                            {% endif %}
-                        {% endif %}
-
-                        <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.65rem 0.85rem; display: flex; flex-direction: column; gap: 0.4rem; {% if is_dead_rubber %}opacity: 0.55;{% endif %}">
-                            <!-- Rubber Header Bar: Type on Left, Schedule on Right -->
-                            <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; padding-bottom: 0.3rem; border-bottom: 1px solid var(--border-color);">
-                                <span style="font-weight: 750; color: var(--accent-secondary-text); text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.3rem;">
-                                    {% if r.rubber_type == 'singles' %}Singles (R{{ r.rubber_number or 1 }})
-                                    {% elif (r.rubber_type or '').startswith('singles_') %}Singles {{ r.rubber_type.replace('singles_', '') }} (R{{ r.rubber_number }})
-                                    {% elif (r.rubber_type or '').startswith('doubles_') %}Doubles {{ r.rubber_type.replace('doubles_', '') }} (R{{ r.rubber_number }})
-                                    {% else %}Rubber {{ r.rubber_number }}
-                                    {% endif %}
-                                    {% if is_dead_rubber %}
-                                    <span style="font-size: 0.65rem; background: var(--bg-tertiary); color: var(--text-muted); padding: 1px 5px; border-radius: 4px; margin-left: 4px;">Dead Rubber (Tie Clinched)</span>
-                                    {% endif %}
-                                </span>
-                                <div style="display: inline-flex; align-items: center; gap: 0.35rem; color: var(--text-muted); font-size: 0.72rem; white-space: nowrap; flex-shrink: 0;">
-                                    {% if r.scheduled_time %}
-                                        <span style="color: var(--accent-primary-text); font-weight: 600; display: inline-flex; align-items: center; gap: 0.2rem;"><svg class="icon icon-xs"><use href="#icon-clock"></use></svg> {{ r.scheduled_time | ist('%H:%M') }}</span>
-                                    {% endif %}
-                                    {% if r.court_name %}
-                                        <span>&bull; {{ r.court_name }}</span>
-                                    {% endif %}
-                                </div>
-                            </div>
-
-                            <!-- Matchup & Score Rows (Unwrapped Names + VS Divider) -->
-                            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.65rem;">
-                                <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25rem;">
-                                    <!-- Team 1 Player(s) -->
-                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 20px;">
-                                        <div style="display: flex; align-items: center; gap: 0.35rem; min-width: 0; flex: 1;">
-                                            {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}
-                                                <span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>
-                                            {% endif %}
-                                            {% if r.p1_player1 %}
-                                                <span style="font-size: 0.82rem; font-weight: {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}700{% else %}500{% endif %}; color: var(--text-primary); white-space: normal; word-break: break-word;">
-                                                    {{ r.p1_player1.name }}{% if r.p1_player2 %} <span style="color: var(--text-muted); font-weight: 400;">/</span> {{ r.p1_player2.name }}{% endif %}
-                                                </span>
-                                            {% else %}
-                                                <span style="color: #7A5F1E; font-style: italic; font-size: 0.76rem;">Nomination Pending</span>
-                                            {% endif %}
-                                        </div>
-                                        <span style="flex-shrink: 0; font-family: monospace; font-size: 0.85rem; font-weight: 750; min-width: 24px; text-align: center; color: {% if r.winner_id and r.participant1_id and r.winner_id == r.participant1_id %}var(--accent-success-text){% elif r.status == 'completed' %}var(--text-secondary){% else %}var(--text-muted){% endif %}; background: var(--bg-secondary); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-color);" class="tabular-nums">
-                                            {{ s1 }}
-                                        </span>
-                                    </div>
-
-                                    <div style="font-size: 0.65rem; font-weight: 800; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase;">vs</div>
-
-                                    <!-- Team 2 Player(s) -->
-                                    <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 20px;">
-                                        <div style="display: flex; align-items: center; gap: 0.35rem; min-width: 0; flex: 1;">
-                                            {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}
-                                                <span style="display: inline-flex; align-items: center; color: var(--accent-secondary); flex-shrink: 0;"><svg class="icon icon-xs"><use href="#icon-trophy"></use></svg></span>
-                                            {% endif %}
-                                            {% if r.p2_player1 %}
-                                                <span style="font-size: 0.82rem; font-weight: {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}700{% else %}500{% endif %}; color: var(--text-primary); white-space: normal; word-break: break-word;">
-                                                    {{ r.p2_player1.name }}{% if r.p2_player2 %} <span style="color: var(--text-muted); font-weight: 400;">/</span> {{ r.p2_player2.name }}{% endif %}
-                                                </span>
-                                            {% else %}
-                                                <span style="color: #7A5F1E; font-style: italic; font-size: 0.76rem;">Nomination Pending</span>
-                                            {% endif %}
-                                        </div>
-                                        <span style="flex-shrink: 0; font-family: monospace; font-size: 0.85rem; font-weight: 750; min-width: 24px; text-align: center; color: {% if r.winner_id and r.participant2_id and r.winner_id == r.participant2_id %}var(--accent-success-text){% elif r.status == 'completed' %}var(--text-secondary){% else %}var(--text-muted){% endif %}; background: var(--bg-secondary); padding: 1px 6px; border-radius: 4px; border: 1px solid var(--border-color);" class="tabular-nums">
-                                            {{ s2 }}
-                                        </span>
-                                    </div>
-                                </div>
-
-                                <!-- Score Modal Trigger Column -->
-                                {% if is_admin_viewer %}
-                                {% set p1_modal_label = (r.p1_player1.name ~ (' / ' ~ r.p1_player2.name if r.p1_player2 else '')) if r.p1_player1 else (fixture.participant1.name if fixture.participant1 else 'P1') %}
-                                {% set p2_modal_label = (r.p2_player1.name ~ (' / ' ~ r.p2_player2.name if r.p2_player2 else '')) if r.p2_player1 else (fixture.participant2.name if fixture.participant2 else 'P2') %}
-                                {% if category.format == 'team_doubles_championship' %}
-                                    {% set tdc_stage_key = 'final' if (fixture.match_stage == 'final' or (fixture.match_type == 'knockout' and fixture.round and fixture.round >= 2)) else ('semifinal' if (fixture.match_stage == 'semifinal' or fixture.match_type == 'knockout') else 'group') %}
-                                    {% set tdc_sc = (tdc_stage_scoring.get(tdc_stage_key) or tdc_stage_scoring.get('group') or {}) if tdc_stage_scoring else {} %}
-                                    {% set tdc_target = r.points_to_win or tdc_sc.get('target', 21) %}
-                                {% endif %}
-                                <div style="flex-shrink: 0; border-left: 1px solid var(--border-color); padding-left: 0.6rem; display: flex; align-items: center;">
-                                    <button type="button"
-                                        class="btn btn-secondary btn-small"
-                                        style="padding: 0.3rem 0.55rem; font-size: 0.74rem; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.25rem;"
-                                        title="Open scoring modal"
-                                        {% if category.format == 'team_doubles_championship' %}
-                                        onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ p1_modal_label|escape }}', {{ r.participant1_id or 'null' }}, '{{ p2_modal_label|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'points', 1, null, {{ tdc_target }}, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'standard')"
-                                        {% else %}
-                                        onclick="openMatchModal({{ r.id }}, '{{ r.status }}', '{{ r.scheduled_time.strftime('%Y-%m-%dT%H:%M') if r.scheduled_time else '' }}', '{{ p1_modal_label|escape }}', {{ r.participant1_id or 'null' }}, '{{ p2_modal_label|escape }}', {{ r.participant2_id or 'null' }}, true, '{{ r.score1 or '' }}', '{{ r.score2 or '' }}', 'games', 1, {{ category.total_games or 7 }}, null, {{ r.winner_id or 'null' }}, {{ r.rubber_number or 'null' }}, 'rubber')"
-                                        {% endif %}>
-                                        <svg class="icon icon-xs"><use href="#icon-edit"></use></svg>
-                                    </button>
-                                </div>
-                                {% endif %}
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-                </div>
+                    {{ render_team_tie_card(fixture) }}
                 {% endfor %}
             </div>
             {% else %}
@@ -3356,6 +3403,27 @@ window.fixtureRubbersLookup = {
                 },
                 {% endfor %}
             ],
+        {% endfor %}
+    {% endfor %}
+{% endif %}
+{% if rounds %}
+    {% for r_num, r_list in rounds.items() %}
+        {% for fixture in r_list %}
+            {% if fixture.sub_matches %}
+            {{ fixture.id }}: [
+                {% for r in fixture.sub_matches | sort(attribute='rubber_number') %}
+                {
+                    id: {{ r.id }},
+                    type: '{{ r.rubber_type }}',
+                    number: {{ r.rubber_number or loop.index }},
+                    p1_1: {{ r.p1_player1_id or 'null' }},
+                    p1_2: {{ r.p1_player2_id or 'null' }},
+                    p2_1: {{ r.p2_player1_id or 'null' }},
+                    p2_2: {{ r.p2_player2_id or 'null' }}
+                },
+                {% endfor %}
+            ],
+            {% endif %}
         {% endfor %}
     {% endfor %}
 {% endif %}

@@ -774,6 +774,45 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         self.assertEqual(manage_resp.status_code, 200)
         self.assertIn("export_tier_roster_pdf", manage_resp.get_data(as_text=True))
 
+        # Non-team category (e.g. Single Elimination) also shows Download Roster PDF and exports Player Roster
+        se_cat = Category(
+            tournament_id=t.id,
+            name="Singles Open",
+            format="single_elimination",
+            status="setup",
+        )
+        db.session.add(se_cat)
+        db.session.flush()
+        se_p = Player(name="Singles Star", gender="Female")
+        db.session.add(se_p)
+        db.session.flush()
+        db.session.add(
+            Participant(
+                tournament_id=t.id,
+                category_id=se_cat.id,
+                player_id=se_p.id,
+                name=se_p.name,
+            )
+        )
+        db.session.commit()
+
+        se_manage_resp = client.get(
+            f"/tournaments/{t.url_slug}/categories/{se_cat.id}/manage"
+        )
+        self.assertEqual(se_manage_resp.status_code, 200)
+        self.assertIn("export_tier_roster_pdf", se_manage_resp.get_data(as_text=True))
+
+        se_pdf_resp = client.get(
+            f"/tournaments/{t.url_slug}/categories/{se_cat.id}/export_tier_roster_pdf"
+        )
+        self.assertEqual(se_pdf_resp.status_code, 200)
+        self.assertEqual(se_pdf_resp.content_type, "application/pdf")
+        se_reader = PdfReader(io.BytesIO(se_pdf_resp.data))
+        se_text = "\n".join(page.extract_text() or "" for page in se_reader.pages)
+        self.assertIn("PLAYER ROSTER", se_text)
+        self.assertIn("SINGLES STAR", se_text)
+        self.assertNotIn("Tier A", se_text)
+
     def test_17_player_names_always_saved_uppercase(self):
         p = Player(name="rahil mehta", gender="Male")
         db.session.add(p)

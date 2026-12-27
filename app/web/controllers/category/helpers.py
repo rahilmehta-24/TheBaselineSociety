@@ -583,6 +583,38 @@ def sync_knockout_advancement(category):
                             tp_m.participant2_id = loser_id
                             updated = True
 
+    is_team_event = bool(category.max_players_per_team and category.max_players_per_team > 1)
+    if is_team_event:
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+
+        for m in knockout_matches:
+            if not (m.participant1_id and m.participant2_id):
+                continue
+            if not m.sub_matches:
+                p1_obj = db.session.get(Participant, m.participant1_id)
+                p2_obj = db.session.get(Participant, m.participant2_id)
+                sub_rubbers_data = GroupStageFormat._build_team_rubbers(
+                    category=category,
+                    group_id=None,
+                    round_num=m.round or 1,
+                    match_number=m.match_number or 1,
+                    p1=p1_obj,
+                    p2=p2_obj,
+                    match_type="knockout",
+                )
+                for s_data in sub_rubbers_data:
+                    s_data["parent_match_id"] = m.id
+                    db.session.add(Match(**s_data, tournament_id=category.tournament_id))
+                updated = True
+            else:
+                for rb in m.sub_matches:
+                    if rb.participant1_id != m.participant1_id:
+                        rb.participant1_id = m.participant1_id
+                        updated = True
+                    if rb.participant2_id != m.participant2_id:
+                        rb.participant2_id = m.participant2_id
+                        updated = True
+
     if updated:
         db.session.commit()
 
