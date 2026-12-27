@@ -473,9 +473,35 @@ class Participant(db.Model):
     def display_name_with_captain(self):
         """Returns 'Team Name - Captain Name' for team participants, or self.name otherwise."""
         if hasattr(self, "team_members") and self.team_members:
-            cap = self.captain_name
-            if cap and cap.lower() not in (self.name or "").lower():
-                return f"{self.name} - {cap}"
+            cap = (self.captain_name or "").strip()
+            raw_name = (self.name or "").strip()
+            if cap and raw_name:
+                import re
+                from difflib import SequenceMatcher
+
+                base = raw_name
+                if " - " in base:
+                    left, right = base.split(" - ", 1)
+                    if SequenceMatcher(None, right.strip().lower(), cap.lower()).ratio() >= 0.75:
+                        base = left.strip()
+
+                cap_words = cap.split()
+                base_words = base.split()
+                if len(base_words) > len(cap_words):
+                    tail = " ".join(base_words[-len(cap_words) :])
+                    if SequenceMatcher(None, tail.lower(), cap.lower()).ratio() >= 0.78:
+                        prefix = " ".join(base_words[: -len(cap_words)]).strip(" -–—")
+                        if prefix:
+                            base = prefix
+
+                if re.fullmatch(r"team\s+\d+", base, flags=re.IGNORECASE):
+                    base = "Team"
+
+                if base.lower() == cap.lower():
+                    return cap
+                return f"{base} - {cap}"
+            if cap and not raw_name:
+                return cap
         return self.name
 
     @property
@@ -488,7 +514,7 @@ class Participant(db.Model):
             )
             player_names = [m.player.name for m in sorted_members if m.player and m.player.name]
             if player_names:
-                return f"{self.name} - {' / '.join(player_names)}"
+                return f"{self.display_name_with_captain} ({' / '.join(player_names)})"
         return self.name
 
     @validates("name", "partner_name")
