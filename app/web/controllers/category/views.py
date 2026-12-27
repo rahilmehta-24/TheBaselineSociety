@@ -439,6 +439,7 @@ def view_category(slug, category_id):
             db.joinedload(Match.participant1),
             db.joinedload(Match.participant2),
             db.joinedload(Match.winner),
+            db.joinedload(Match.sub_matches),
         )
         .filter_by(category_id=category_id)
         .order_by(Match.round, Match.match_number)

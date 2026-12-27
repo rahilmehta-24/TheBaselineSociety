@@ -304,7 +304,18 @@ def report_category_match_result(slug, category_id, match_id):
             match.status = "in_progress"
             db.session.commit()
             flash("Live score updated successfully.", "success")
-            return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category.id)))
+            parent_fixture = (
+                db.session.get(Match, match.parent_match_id) if match.parent_match_id else None
+            )
+            fallback_kwargs = {"slug": slug, "category_id": category.id}
+            anchor = ""
+            if parent_fixture and parent_fixture.match_type == "knockout":
+                if category.has_group_stage or category.format == "group_stage":
+                    fallback_kwargs["tab"] = "knockout"
+                anchor = f"#fixture-{parent_fixture.id}"
+            return redirect(
+                get_safe_return_url(url_for("category.view_category", **fallback_kwargs) + anchor)
+            )
 
         match.winner_id = winner_id
         match.status = "completed"
@@ -437,15 +448,21 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
         flash("Invalid fixture or category.", "error")
         return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
+    fixture_redirect_kwargs = {"slug": slug, "category_id": category_id}
+    if fixture.match_type == "knockout" and (
+        category.has_group_stage or category.format == "group_stage"
+    ):
+        fixture_redirect_kwargs["tab"] = "knockout"
+    fixture_redirect_url = (
+        url_for("category.view_category", **fixture_redirect_kwargs) + f"#fixture-{fixture.id}"
+    )
+
     user = get_current_user()
     try:
         check_fixture_lineup_access(fixture, user)
     except PermissionError as pe:
         flash(str(pe), "error")
-        return redirect(
-            url_for("category.view_category", slug=slug, category_id=category_id)
-            + f"#fixture-{fixture.id}"
-        )
+        return redirect(fixture_redirect_url)
 
     # Determine which team the user can edit
     is_admin = user.role == "superadmin" or tournament.user_id == user.id
@@ -535,17 +552,11 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
                         "Incomplete doubles pair: select both players for each doubles rubber.",
                         "error",
                     )
-                    return redirect(
-                        url_for("category.view_category", slug=slug, category_id=category_id)
-                        + f"#fixture-{fixture.id}"
-                    )
+                    return redirect(fixture_redirect_url)
                 if p_a is not None and p_a == p_b:
                     db.session.rollback()
                     flash("A player cannot be paired with themselves in doubles.", "error")
-                    return redirect(
-                        url_for("category.view_category", slug=slug, category_id=category_id)
-                        + f"#fixture-{fixture.id}"
-                    )
+                    return redirect(fixture_redirect_url)
             for pid in (p_a, p_b) if not is_singles_r else (p_a,):
                 if pid is not None:
                     if pid in side_players:
@@ -553,10 +564,7 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
                         flash(
                             "A player cannot play multiple rubbers in the same team tie.", "error"
                         )
-                        return redirect(
-                            url_for("category.view_category", slug=slug, category_id=category_id)
-                            + f"#fixture-{fixture.id}"
-                        )
+                        return redirect(fixture_redirect_url)
                     side_players.append(pid)
 
     try:
@@ -583,12 +591,7 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
         db.session.rollback()
         flash(f"Error saving lineup: {str(e)}", "error")
 
-    return redirect(
-        get_safe_return_url(
-            url_for("category.view_category", slug=slug, category_id=category_id)
-            + f"#fixture-{fixture.id}"
-        )
-    )
+    return redirect(get_safe_return_url(fixture_redirect_url))
 
 
 @category_bp.route(
@@ -824,10 +827,14 @@ def save_tie_score_progress(slug, category_id, fixture_id):
             return jsonify({"success": False, "error": str(e)}), 400
         flash(f"Failed to save tie score progress: {str(e)}", "error")
 
+    tie_redirect_kwargs = {"slug": slug, "category_id": category_id}
+    if fixture.match_type == "knockout" and (
+        category.has_group_stage or category.format == "group_stage"
+    ):
+        tie_redirect_kwargs["tab"] = "knockout"
     return redirect(
         get_safe_return_url(
-            url_for("category.view_category", slug=slug, category_id=category_id)
-            + f"#fixture-{fixture.id}"
+            url_for("category.view_category", **tie_redirect_kwargs) + f"#fixture-{fixture.id}"
         )
     )
 
