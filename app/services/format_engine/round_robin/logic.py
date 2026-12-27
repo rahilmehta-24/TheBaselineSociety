@@ -4,6 +4,19 @@ from app.services.format_engine.base import TournamentFormat
 from app.domain.models import Group, Match, Participant, db
 
 
+def is_single_group_round_robin(category) -> bool:
+    """Return True for a pure single-group Round Robin (no multi-group or knockout)."""
+    if not category:
+        return False
+    if getattr(category, "format", None) not in ("round_robin", "doubles_round_robin"):
+        return False
+    num_groups = getattr(category, "num_groups", None)
+    if num_groups is not None and num_groups > 1:
+        return False
+    qualifiers = getattr(category, "qualifiers_per_group", None) or 0
+    return qualifiers == 0
+
+
 def _apply_category_scoring_metadata(match_data: dict, category) -> None:
     """Copy category scoring settings onto a Round Robin match payload."""
     if not category:

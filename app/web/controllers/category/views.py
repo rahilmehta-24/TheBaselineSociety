@@ -563,14 +563,25 @@ def view_category(slug, category_id):
                 .all()
             )
             if winners:
+                from app.services.format_engine.round_robin.logic import is_single_group_round_robin
+
+                single_group_rr = is_single_group_round_robin(category)
                 rankings = {
                     "winner": next(
                         (p for p in winners if p.final_rank == 1), winners[0] if winners else None
                     ),
                     "runner_up": next((p for p in winners if p.final_rank == 2), None),
-                    "semi_finalists": [p for p in winners if p.final_rank in (3, 4)],
-                    "quarter_finalists": [p for p in winners if p.final_rank in (5, 6, 7, 8)],
-                    "round_of_16": [
+                    "semi_finalists": [
+                        p
+                        for p in winners
+                        if p.final_rank == 3 or (p.final_rank == 4 and not single_group_rr)
+                    ],
+                    "quarter_finalists": []
+                    if single_group_rr
+                    else [p for p in winners if p.final_rank in (5, 6, 7, 8)],
+                    "round_of_16": []
+                    if single_group_rr
+                    else [
                         p for p in winners if p.final_rank in (9, 10, 11, 12, 13, 14, 15, 16)
                     ],
                     "all_ranked": winners,

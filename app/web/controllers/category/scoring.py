@@ -595,6 +595,122 @@ def allot_fixture_lineup(slug, category_id, fixture_id):
 
 
 @category_bp.route(
+    "/t/<slug>/categories/<int:category_id>/fixtures/<int:fixture_id>/direct_tie_score",
+    methods=["POST"],
+)
+@category_bp.route(
+    "/tournaments/<slug>/categories/<int:category_id>/fixtures/<int:fixture_id>/direct_tie_score",
+    methods=["POST"],
+)
+@login_required
+def direct_tie_score(slug, category_id, fixture_id):
+    """Directly record the overall tie score and winner for a knockout team tie."""
+    tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    category = Category.query.get_or_404(category_id)
+    fixture = Match.query.get_or_404(fixture_id)
+
+    if (
+        fixture.tournament_id != tournament.id
+        or fixture.category_id != category.id
+        or fixture.parent_match_id is not None
+    ):
+        flash("Invalid tie fixture.", "error")
+        return redirect(
+            get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id))
+        )
+
+    check_tournament_access(tournament, min_role="scorer")
+
+    if not fixture.participant1_id or not fixture.participant2_id:
+        flash("Both teams must be assigned before entering a tie score.", "error")
+        return redirect(
+            get_safe_return_url(
+                url_for("category.view_category", slug=slug, category_id=category_id, tab="knockout")
+                + f"#fixture-{fixture.id}"
+            )
+        )
+
+    score1_raw = (request.form.get("score1") or "").strip()
+    score2_raw = (request.form.get("score2") or "").strip()
+    winner_id = request.form.get("winner_id", type=int)
+    outcome_type = (request.form.get("outcome_type") or "normal").strip().lower()
+
+    if outcome_type == "walkover":
+        if winner_id not in (fixture.participant1_id, fixture.participant2_id):
+            flash("Please select the winning team for a walkover.", "error")
+            return redirect(
+                get_safe_return_url(
+                    url_for(
+                        "category.view_category", slug=slug, category_id=category_id, tab="knockout"
+                    )
+                    + f"#fixture-{fixture.id}"
+                )
+            )
+        score1_raw = score1_raw or ("W/O" if winner_id == fixture.participant1_id else "0")
+        score2_raw = score2_raw or ("0" if winner_id == fixture.participant1_id else "W/O")
+    else:
+        if score1_raw == "" or score2_raw == "":
+            flash("Please enter scores for both teams.", "error")
+            return redirect(
+                get_safe_return_url(
+                    url_for(
+                        "category.view_category", slug=slug, category_id=category_id, tab="knockout"
+                    )
+                    + f"#fixture-{fixture.id}"
+                )
+            )
+        if not winner_id and score1_raw.isdigit() and score2_raw.isdigit():
+            s1_int, s2_int = int(score1_raw), int(score2_raw)
+            if s1_int > s2_int:
+                winner_id = fixture.participant1_id
+            elif s2_int > s1_int:
+                winner_id = fixture.participant2_id
+
+        if winner_id not in (fixture.participant1_id, fixture.participant2_id):
+            flash("Please select the winning team for this tie.", "error")
+            return redirect(
+                get_safe_return_url(
+                    url_for(
+                        "category.view_category", slug=slug, category_id=category_id, tab="knockout"
+                    )
+                    + f"#fixture-{fixture.id}"
+                )
+            )
+
+    try:
+        fixture.score1 = score1_raw
+        fixture.score2 = score2_raw
+        fixture.winner_id = winner_id
+        fixture.status = "completed"
+        fixture.completed_at = now_utc()
+        db.session.commit()
+
+        fmt = get_format(category.format)
+        if fmt:
+            fmt.advance_match(fixture, category, winner_id)
+            sync_knockout_advancement(category)
+            if category.status == "completed":
+                fmt.calculate_final_rankings(category)
+        db.session.commit()
+
+        flash("Knockout tie score saved and winner advanced!", "success")
+    except Exception as e:
+        db.session.rollback()
+        flash(f"Failed to save tie score: {str(e)}", "error")
+
+    fallback_kwargs = {"slug": slug, "category_id": category_id}
+    if fixture.match_type == "knockout" and (
+        category.has_group_stage or category.format == "group_stage"
+    ):
+        fallback_kwargs["tab"] = "knockout"
+    return redirect(
+        get_safe_return_url(
+            url_for("category.view_category", **fallback_kwargs) + f"#fixture-{fixture.id}"
+        )
+    )
+
+
+@category_bp.route(
     "/t/<slug>/categories/<int:category_id>/ties/<int:fixture_id>/save-score-progress",
     methods=["POST"],
 )

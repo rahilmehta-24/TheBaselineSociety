@@ -161,7 +161,7 @@
             {% endif %}
             {% if div.semi_finalists %}
             <tr>
-                <td class="tier-label tier-semifinalist">Semi-Finalists</td>
+                <td class="tier-label tier-semifinalist">{{ 'Semi-Finalist' if div.semi_finalists|length == 1 else 'Semi-Finalists' }}</td>
                 <td class="tier-semifinalist">
                     {% for sf in div.semi_finalists %}
                     <div style="padding: 1px 0;"><span class="player-name">{{ sf }}</span></div>

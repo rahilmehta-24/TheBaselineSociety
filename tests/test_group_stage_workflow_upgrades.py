@@ -1213,6 +1213,7 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         self.assertIn("Knockout Ties — Lineups &amp; Score Progress", html)
         self.assertIn(f'id="fixture-{sf1_id}"', html)
         self.assertIn(f'id="btn-allot-lineup-{sf1_id}"', html)
+        self.assertIn(f'id="btn-direct-tie-score-{sf1_id}"', html)
         self.assertIn(f"{sf1_id}: [", html)
 
         # Allot lineup on SF1 knockout tie
@@ -1272,4 +1273,24 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         self.assertEqual(resp_final.status_code, 200)
         final_html = resp_final.data.decode("utf-8")
         self.assertIn(f'id="btn-allot-lineup-{final_id}"', final_html)
+        self.assertIn(f'id="btn-direct-tie-score-{final_id}"', final_html)
         self.assertIn(f"{final_id}: [", final_html)
+
+        # Directly enter tie score on Final knockout tie
+        with self.app.app_context():
+            f_obj = Match.query.get(final_id)
+            f_p1 = f_obj.participant1_id
+        dts_resp = self.client.post(
+            f"/tournaments/{self.slug}/categories/{cat_id}/fixtures/{final_id}/direct_tie_score",
+            data={"score1": "12", "score2": "9", "winner_id": f_p1, "outcome_type": "normal"},
+            follow_redirects=False,
+        )
+        self.assertEqual(dts_resp.status_code, 302)
+        self.assertIn("tab=knockout", dts_resp.headers["Location"])
+        self.assertIn(f"#fixture-{final_id}", dts_resp.headers["Location"])
+        with self.app.app_context():
+            f_updated = Match.query.get(final_id)
+            self.assertEqual(f_updated.score1, "12")
+            self.assertEqual(f_updated.score2, "9")
+            self.assertEqual(f_updated.winner_id, f_p1)
+            self.assertEqual(f_updated.status, "completed")

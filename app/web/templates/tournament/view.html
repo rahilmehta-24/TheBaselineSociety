@@ -405,9 +405,10 @@
                 </thead>
                 <tbody>
                     {% for category in (sorted_categories if sorted_categories is defined else tournament.categories) %}
-                    {% set completed_matches = category.matches|selectattr('status', 'equalto', 'completed')|list|length %}
-                    {% set total_matches = category.matches|length %}
-                    {% set progress = (completed_matches / total_matches * 100)|int if total_matches > 0 else 0 %}
+                    {% set cm_info = category_match_counts.get(category.id, {}) if category_match_counts is defined else {} %}
+                    {% set completed_matches = cm_info.get('completed', 0) %}
+                    {% set total_matches = cm_info.get('total', 0) %}
+                    {% set progress = cm_info.get('progress', 0) %}
                     {% set fmt_group = 'knockout' if category.format in ['single_elimination', 'doubles_elimination', 'double_elimination'] else ('round_robin' if category.format in ['round_robin', 'doubles_round_robin'] else ('group_stage' if category.format == 'group_stage' else 'other')) %}
                     {% set is_dt = '1' if category.format in ['group_stage', 'team_doubles_championship'] else '0' %}
                     <tr class="category-list-row" data-status="{{ category.status }}" data-format-group="{{ fmt_group }}" data-is-doubles-team="{{ is_dt }}">
@@ -499,16 +500,16 @@
                     <div>
                         <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.25rem;">Matches</div>
                         <div style="font-size: 1.5rem; font-weight: bold; color: var(--text-primary);">
-                            {% set completed_matches = category.matches|selectattr('status', 'equalto',
-                            'completed')|list|length %}
-                            {% set total_matches = category.matches|length %}
+                            {% set cm_info = category_match_counts.get(category.id, {}) if category_match_counts is defined else {} %}
+                            {% set completed_matches = cm_info.get('completed', 0) %}
+                            {% set total_matches = cm_info.get('total', 0) %}
                             {{ completed_matches }}/{{ total_matches }}
                         </div>
                     </div>
                 </div>
 
                 <!-- Progress Bar -->
-                {% set progress = (completed_matches / total_matches * 100)|int if total_matches > 0 else 0 %}
+                {% set progress = cm_info.get('progress', 0) %}
                 <div style="margin: 1rem 0;">
                     <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;" class="tabular-nums">
                         <span style="font-size: 0.75rem; color: var(--text-muted);">Progress</span>
@@ -732,14 +733,15 @@
                     </div>
                     {% endif %}
 
+                    {% set is_single_group_rr = category.format in ['round_robin', 'doubles_round_robin'] and (not category.num_groups or category.num_groups == 1) and not (category.qualifiers_per_group and category.qualifiers_per_group > 0) %}
                     {% set sf1 = category.participants | selectattr('final_rank', 'equalto', 3) | list %}
-                    {% set sf2 = category.participants | selectattr('final_rank', 'equalto', 4) | list %}
+                    {% set sf2 = [] if is_single_group_rr else (category.participants | selectattr('final_rank', 'equalto', 4) | list) %}
                     {% set sf_combined = sf1 + sf2 %}
                     {% if sf_combined %}
                     <div style="padding: 0.75rem 1.1rem; background: rgba(181, 89, 58, 0.08); border-left: 3px solid #B5593A; border-bottom: 1px solid var(--border-color);">
                         <div style="font-weight: 700; font-size: 0.78rem; color: var(--accent-tertiary-text); margin-bottom: 0.35rem; display: inline-flex; align-items: center; gap: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">
                             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-award"></use></svg>
-                            <span>Semi-Finalists</span>
+                            <span>{{ 'Semi-Finalist' if sf_combined|length == 1 else 'Semi-Finalists' }}</span>
                         </div>
                         {% for sf in sf_combined[:2] %}
                         <div style="color: var(--text-primary); font-weight: 500; padding: 0.15rem 0;">{{ sf.display_name_with_players }}</div>

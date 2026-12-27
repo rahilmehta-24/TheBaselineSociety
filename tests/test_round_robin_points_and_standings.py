@@ -369,7 +369,7 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         self.assertEqual(recs[players[0].id].round_reached, "Winner")
         self.assertEqual(recs[players[1].id].round_reached, "Runner-Up")
         self.assertEqual(recs[players[2].id].round_reached, "Semi-Final")
-        self.assertEqual(recs[players[3].id].round_reached, "Semi-Final")
+        self.assertEqual(recs[players[3].id].round_reached, "Group Stage")
 
     def test_round_robin_first_to_11_allows_11_10_even_with_legacy_margin_2(self):
         Match.query.delete()
@@ -771,6 +771,100 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         )
         db.session.refresh(p3)
         self.assertIsNone(p3.withdrawal_status)
+
+    def test_single_group_round_robin_3rd_place_tie_uses_head_to_head(self):
+        """In a single-group RR, a 2-way tie on points for 3rd resolves via H2H -> sole Semi-Finalist."""
+        from app.domain.models import Player, PlayerTournamentRecord
+        from app.services.format_engine.round_robin.logic import RoundRobinFormat
+        from app.services.leaderboard import assign_leaderboard_points
+        from app.web.controllers.export import get_category_winners
+
+        tourn = Tournament(name="RR 3rd Tie Cup", url_slug="rr-3rd-tie-cup", status="in_progress")
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Singles RR Tiebreak",
+            format="round_robin",
+            scoring_format="points",
+            points_to_win=15,
+            num_groups=1,
+            qualifiers_per_group=0,
+            status="completed",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        players = [Player(name=f"TieP{i}", gender="Male") for i in range(1, 5)]
+        db.session.add_all(players)
+        db.session.flush()
+
+        parts = [
+            Participant(
+                tournament_id=tourn.id,
+                category_id=cat.id,
+                player_id=pl.id,
+                name=pl.name,
+            )
+            for pl in players
+        ]
+        db.session.add_all(parts)
+        db.session.flush()
+
+        # P1: 15+15+15 = 45 pts (1st)
+        # P2: 10+15+15 = 40 pts (2nd)
+        # P3: 5+5+10 = 20 pts, lost to P4 H2H -> 4th
+        # P4: 3+2+15 = 20 pts, beat P3 H2H -> 3rd (sole Semi-Finalist)
+        results = [
+            (parts[0], parts[1], parts[0], "15", "10"),
+            (parts[0], parts[2], parts[0], "15", "5"),
+            (parts[0], parts[3], parts[0], "15", "3"),
+            (parts[1], parts[2], parts[1], "15", "5"),
+            (parts[1], parts[3], parts[1], "15", "2"),
+            (parts[2], parts[3], parts[3], "10", "15"),
+        ]
+        for idx, (p_a, p_b, win_p, s1, s2) in enumerate(results, start=1):
+            db.session.add(
+                Match(
+                    tournament_id=tourn.id,
+                    category_id=cat.id,
+                    round=1,
+                    match_number=idx,
+                    match_type="round_robin",
+                    participant1_id=p_a.id,
+                    participant2_id=p_b.id,
+                    winner_id=win_p.id,
+                    score1=s1,
+                    score2=s2,
+                    scoring_format="points",
+                    status="completed",
+                )
+            )
+        db.session.commit()
+
+        RoundRobinFormat.calculate_final_rankings(cat)
+        for p in parts:
+            db.session.refresh(p)
+
+        self.assertEqual(parts[0].final_rank, 1)
+        self.assertEqual(parts[1].final_rank, 2)
+        self.assertEqual(parts[3].final_rank, 3)  # H2H winner takes 3rd
+        self.assertEqual(parts[2].final_rank, 4)  # H2H loser takes 4th
+
+        winners = get_category_winners(cat)
+        self.assertEqual([w["place"] for w in winners], ["1st", "2nd", "3rd"])
+        self.assertIn("TIEP4", winners[2]["name"])
+
+        assign_leaderboard_points(cat)
+        recs = {
+            r.player_id: r
+            for r in PlayerTournamentRecord.query.filter(
+                PlayerTournamentRecord.tournament_name.contains(cat.name)
+            ).all()
+        }
+        self.assertEqual(recs[players[3].id].round_reached, "Semi-Final")
+        self.assertEqual(recs[players[2].id].round_reached, "Group Stage")
 
 
 if __name__ == "__main__":
