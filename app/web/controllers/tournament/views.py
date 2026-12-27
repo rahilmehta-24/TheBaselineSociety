@@ -379,15 +379,42 @@ def view_tournament(slug):
             grand_finals.append(match)
 
     def _is_bye_match(m):
+        if getattr(m, "is_bye", False):
+            return True
         s1 = (m.score1 or "").strip().lower()
         s2 = (m.score2 or "").strip().lower()
         if s1 == "bye" or s2 == "bye":
             return True
         return bool(
             (m.round or 1) == 1
-            and m.status == "completed"
             and (not m.participant1_id or not m.participant2_id)
+            and (m.status == "completed" or m.match_type == "knockout")
         )
+
+    withdrawn_pids_by_cat = {
+        cat.id: {p.id for p in cat.participants if getattr(p, "withdrawal_status", None)}
+        for cat in tournament.categories
+    }
+
+    def _is_active_top_level_match(m, cat_obj):
+        if getattr(m, "parent_match_id", None) is not None:
+            return False
+        if _is_bye_match(m):
+            return False
+        if m.status != "completed":
+            w_ids = withdrawn_pids_by_cat.get(m.category_id, set())
+            if m.participant1_id in w_ids or m.participant2_id in w_ids:
+                return False
+            if cat_obj and cat_obj.status == "completed":
+                return False
+        return True
+
+    def compute_category_match_counts(cat_obj):
+        top_matches = [m for m in cat_obj.matches if _is_active_top_level_match(m, cat_obj)]
+        completed = sum(1 for m in top_matches if m.status == "completed")
+        total = len(top_matches)
+        progress = int((completed / total) * 100) if total > 0 else 0
+        return {"completed": completed, "total": total, "progress": progress}
 
     def _parse_match_games(score_str):
         if not score_str:
@@ -650,7 +677,10 @@ def view_tournament(slug):
     ko_played = 0
     analytics_matches = []
     for match in matches:
-        if not match.category_id or _is_bye_match(match):
+        if not match.category_id:
+            continue
+        cat_obj = cat_by_id.get(match.category_id)
+        if not _is_active_top_level_match(match, cat_obj):
             continue
         if analytics_cat and match.category_id != analytics_cat:
             continue
@@ -1074,11 +1104,15 @@ def view_tournament(slug):
         tournament.categories,
         key=lambda c: (-len(c.participants), c.id),
     )
+    category_match_counts = {
+        c.id: compute_category_match_counts(c) for c in tournament.categories
+    }
 
     return render_template(
         "tournament/view.html",
         tournament=tournament,
         sorted_categories=sorted_categories,
+        category_match_counts=category_match_counts,
         participants=participants,
         matches=matches,
         rounds=rounds,

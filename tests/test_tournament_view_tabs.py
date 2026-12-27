@@ -330,6 +330,147 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         self.assertEqual(client.get(f"/tournaments/{t2.url_slug}/manage").status_code, 200)
         self.assertEqual(client.get(f"/tournaments/{t1.url_slug}/manage").status_code, 403)
 
+    def test_dynamic_match_counts_exclude_withdrawals_and_rubbers(self):
+        """Verify completed RR with withdrawals shows 6/6 (100%) and GS+KO counts ties, not rubbers."""
+        from app.domain.models import Player
+
+        owner = User(username="mc_owner", email="mc_owner@example.com", role="admin")
+        owner.set_password("SecurePass123!")
+        db.session.add(owner)
+        db.session.flush()
+
+        tourn = Tournament(
+            name="Match Count Cup",
+            url_slug="match-count-cup",
+            user_id=owner.id,
+            status="in_progress",
+        )
+        db.session.add(tourn)
+        db.session.flush()
+
+        # 1. Completed Round Robin with 6 players, 6 played, 9 unplayed due to 2 withdrawals
+        rr_cat = Category(
+            tournament_id=tourn.id,
+            name="U10 Girls RR",
+            format="round_robin",
+            status="completed",
+        )
+        db.session.add(rr_cat)
+        db.session.flush()
+
+        rr_parts = []
+        for idx in range(6):
+            pl = Player(name=f"RR Girl {idx + 1}", gender="Female")
+            db.session.add(pl)
+            db.session.flush()
+            p = Participant(
+                tournament_id=tourn.id,
+                category_id=rr_cat.id,
+                player_id=pl.id,
+                name=pl.name,
+                withdrawal_status="withdrawn" if idx >= 4 else None,
+            )
+            db.session.add(p)
+            rr_parts.append(p)
+        db.session.flush()
+
+        # 6 completed matches among first 4 players, 9 pending involving withdrawn players
+        m_num = 0
+        for i in range(6):
+            for j in range(i + 1, 6):
+                m_num += 1
+                is_active_pair = i < 4 and j < 4
+                db.session.add(
+                    Match(
+                        tournament_id=tourn.id,
+                        category_id=rr_cat.id,
+                        round=1,
+                        match_number=m_num,
+                        match_type="round_robin",
+                        participant1_id=rr_parts[i].id,
+                        participant2_id=rr_parts[j].id,
+                        winner_id=rr_parts[i].id if is_active_pair else None,
+                        score1="11" if is_active_pair else None,
+                        score2="5" if is_active_pair else None,
+                        status="completed" if is_active_pair else "pending",
+                    )
+                )
+
+        # 2. Group Stage + Knockout: 6 group ties + 3 knockout ties = 9 ties (with 3 rubbers each)
+        gs_cat = Category(
+            tournament_id=tourn.id,
+            name="Team League GS+KO",
+            format="group_stage",
+            has_group_stage=True,
+            max_players_per_team=5,
+            num_groups=2,
+            qualifiers_per_group=2,
+            status="in_progress",
+        )
+        db.session.add(gs_cat)
+        db.session.flush()
+
+        gs_teams = []
+        for idx in range(4):
+            tm = Participant(
+                tournament_id=tourn.id,
+                category_id=gs_cat.id,
+                name=f"Team {idx + 1}",
+            )
+            db.session.add(tm)
+            gs_teams.append(tm)
+        db.session.flush()
+
+        # 6 group ties + 3 knockout ties, each with 3 child rubbers
+        for idx in range(9):
+            is_ko = idx >= 6
+            parent = Match(
+                tournament_id=tourn.id,
+                category_id=gs_cat.id,
+                round=1 if idx < 8 else 2,
+                match_number=idx + 1,
+                match_type="knockout" if is_ko else "group_stage",
+                participant1_id=gs_teams[0].id,
+                participant2_id=gs_teams[1].id,
+                winner_id=gs_teams[0].id if idx < 6 else None,
+                score1="2" if idx < 6 else None,
+                score2="1" if idx < 6 else None,
+                status="completed" if idx < 6 else "pending",
+            )
+            db.session.add(parent)
+            db.session.flush()
+            for r_num in range(1, 4):
+                db.session.add(
+                    Match(
+                        tournament_id=tourn.id,
+                        category_id=gs_cat.id,
+                        parent_match_id=parent.id,
+                        round=parent.round,
+                        match_number=parent.match_number,
+                        rubber_number=r_num,
+                        rubber_type="singles" if r_num == 1 else f"doubles_{r_num - 1}",
+                        match_type="rubber",
+                        participant1_id=gs_teams[0].id,
+                        participant2_id=gs_teams[1].id,
+                        status="completed" if idx < 6 else "pending",
+                    )
+                )
+        db.session.commit()
+
+        client = self.app.test_client()
+        resp = client.get(f"/tournaments/{tourn.url_slug}")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        # RR completed with withdrawals shows 6/6 and 100%, not 6/15 (40%)
+        self.assertIn("6/6", html)
+        self.assertIn("100%", html)
+        self.assertNotIn("6/15", html)
+
+        # GS+KO shows 6/9 (ties across group + knockout), NOT 24/36 (multiplied by rubbers)
+        self.assertIn("6/9", html)
+        self.assertNotIn("/36", html)
+
 
 if __name__ == "__main__":
     unittest.main()
