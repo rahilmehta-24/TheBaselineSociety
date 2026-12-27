@@ -539,7 +539,7 @@
         {% if rankings.semi_finalists %}
         <div class="semi-finalists-section">
             <h3 class="semi-finalists-title" style="display: flex; align-items: center; justify-content: center; gap: 0.4rem;">
-                <svg class="icon icon-sm" style="color: var(--accent-secondary);"><use href="#icon-award"></use></svg> Semi-Finalists (3rd–4th)
+                <svg class="icon icon-sm" style="color: var(--accent-secondary);"><use href="#icon-award"></use></svg> {{ 'Semi-Finalist (3rd)' if rankings.semi_finalists|length == 1 else 'Semi-Finalists (3rd–4th)' }}
             </h3>
             <div class="semi-finalists-grid">
                 {% for sf in rankings.semi_finalists %}

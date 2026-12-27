@@ -77,14 +77,23 @@ def get_category_winners(category):
         if category.format == "group_stage":
             return []
         else:
-            standings = category.get_standings()
+            from app.services.format_engine.round_robin.logic import (
+                RoundRobinFormat,
+                is_single_group_round_robin,
+            )
+
+            single_group_rr = is_single_group_round_robin(category)
+            standings = [
+                s["participant"]
+                for s in RoundRobinFormat.calculate_final_rankings(category, commit=False)
+            ]
             if len(standings) > 0:
                 winners.append({"place": "1st", "name": standings[0].display_name_with_players})
             if len(standings) > 1:
                 winners.append({"place": "2nd", "name": standings[1].display_name_with_players})
             if len(standings) > 2:
                 winners.append({"place": "3rd", "name": standings[2].display_name_with_players})
-            if len(standings) > 3:
+            if len(standings) > 3 and not single_group_rr:
                 winners.append({"place": "4th", "name": standings[3].display_name_with_players})
     else:
         matches = Match.query.filter_by(category_id=category.id).all()
@@ -677,15 +686,18 @@ def export_results_pdf(slug):
         flash("No completed divisions available to export.", "warning")
         return redirect(url_for("tournament.view_tournament", slug=slug) + "#results")
 
+    from app.services.format_engine.round_robin.logic import is_single_group_round_robin
+
     divisions = []
     for cat in completed_cats:
+        single_group_rr = is_single_group_round_robin(cat)
         champ = next((p for p in cat.participants if p.final_rank == 1), None)
         runner_up = next((p for p in cat.participants if p.final_rank == 2), None)
         sf_list = [
             p.display_name_with_players
             for p in cat.participants
-            if p.final_rank in (3, 4)
-        ][:2]
+            if p.final_rank == 3 or (p.final_rank == 4 and not single_group_rr)
+        ][: 1 if single_group_rr else 2]
         fmt_obj = TOURNAMENT_FORMATS.get(cat.format)
         fmt_label = (
             fmt_obj.get("name")

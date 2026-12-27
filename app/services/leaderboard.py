@@ -159,11 +159,14 @@ def assign_leaderboard_points(category, commit: bool = True):
                     max_ko_round - highest_r
                 )
         elif category.format in ("round_robin", "doubles_round_robin"):
+            from app.services.format_engine.round_robin.logic import is_single_group_round_robin
+
+            single_group_rr = is_single_group_round_robin(category)
             if rank == 1:
                 round_reached, base_pts = "Winner", 650
             elif rank == 2:
                 round_reached, base_pts = "Runner-Up", 400
-            elif rank in (3, 4):
+            elif rank == 3 or (rank == 4 and not single_group_rr):
                 round_reached, base_pts = "Semi-Final", 250
             else:
                 round_reached = f"Group Stage ({g_wins}W)" if g_wins > 0 else "Group Stage"

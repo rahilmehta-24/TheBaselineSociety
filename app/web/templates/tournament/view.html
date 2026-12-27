@@ -733,14 +733,15 @@
                     </div>
                     {% endif %}
 
+                    {% set is_single_group_rr = category.format in ['round_robin', 'doubles_round_robin'] and (not category.num_groups or category.num_groups == 1) and not (category.qualifiers_per_group and category.qualifiers_per_group > 0) %}
                     {% set sf1 = category.participants | selectattr('final_rank', 'equalto', 3) | list %}
-                    {% set sf2 = category.participants | selectattr('final_rank', 'equalto', 4) | list %}
+                    {% set sf2 = [] if is_single_group_rr else (category.participants | selectattr('final_rank', 'equalto', 4) | list) %}
                     {% set sf_combined = sf1 + sf2 %}
                     {% if sf_combined %}
                     <div style="padding: 0.75rem 1.1rem; background: rgba(181, 89, 58, 0.08); border-left: 3px solid #B5593A; border-bottom: 1px solid var(--border-color);">
                         <div style="font-weight: 700; font-size: 0.78rem; color: var(--accent-tertiary-text); margin-bottom: 0.35rem; display: inline-flex; align-items: center; gap: 0.35rem; text-transform: uppercase; letter-spacing: 0.05em;">
                             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-award"></use></svg>
-                            <span>Semi-Finalists</span>
+                            <span>{{ 'Semi-Finalist' if sf_combined|length == 1 else 'Semi-Finalists' }}</span>
                         </div>
                         {% for sf in sf_combined[:2] %}
                         <div style="color: var(--text-primary); font-weight: 500; padding: 0.15rem 0;">{{ sf.display_name_with_players }}</div>
