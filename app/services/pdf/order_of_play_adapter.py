@@ -157,12 +157,20 @@ class OrderOfPlayExportAdapter:
                         r_p1_name = (
                             " & ".join(p.name for p in r_p1)
                             if r_p1
-                            else (match_obj.participant1.name if match_obj.participant1 else "TBD")
+                            else (
+                                match_obj.participant1.display_name_with_captain
+                                if match_obj.participant1
+                                else "TBD"
+                            )
                         )
                         r_p2_name = (
                             " & ".join(p.name for p in r_p2)
                             if r_p2
-                            else (match_obj.participant2.name if match_obj.participant2 else "TBD")
+                            else (
+                                match_obj.participant2.display_name_with_captain
+                                if match_obj.participant2
+                                else "TBD"
+                            )
                         )
                         r_score = cls.format_match_score(sub)
                         r_w1 = bool(

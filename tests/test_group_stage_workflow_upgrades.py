@@ -1214,6 +1214,7 @@ class GroupStageWorkflowUpgradesTestCase(unittest.TestCase):
         self.assertIn(f'id="fixture-{sf1_id}"', html)
         self.assertIn(f'id="btn-allot-lineup-{sf1_id}"', html)
         self.assertIn(f'id="btn-direct-tie-score-{sf1_id}"', html)
+        self.assertIn("T1 - T1_P1", html)
         self.assertIn(f"{sf1_id}: [", html)
 
         # Allot lineup on SF1 knockout tie

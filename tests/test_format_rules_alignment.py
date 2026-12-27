@@ -369,6 +369,20 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
         db.session.commit()
 
         self.assertEqual(team_part.captain_name, "ROHAN BOPANNA")
+        self.assertEqual(team_part.display_name_with_captain, "BASELINE WARRIORS - ROHAN BOPANNA")
+
+        team_part.name = "Team 4 ROHAN BOPANNA"
+        self.assertEqual(team_part.display_name_with_captain, "Team - ROHAN BOPANNA")
+
+        team_part.name = "Team 6 ROHAN BOPANA"
+        self.assertEqual(team_part.display_name_with_captain, "Team - ROHAN BOPANNA")
+
+        team_part.name = "Team ROHAN BOPANNA"
+        self.assertEqual(team_part.display_name_with_captain, "Team - ROHAN BOPANNA")
+        self.assertEqual(
+            team_part.display_name_with_players,
+            "Team - ROHAN BOPANNA (ROHAN BOPANNA / MATTHEW EBDEN)",
+        )
 
     def test_round_robin_standings_and_tiebreak_label(self):
         """Verify Round Robin get_standings returns full stats and tiebreak labels."""

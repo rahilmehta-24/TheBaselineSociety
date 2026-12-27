@@ -602,7 +602,7 @@ class DrawExportAdapter:
                     "rank": idx,
                     "name": cls.format_participant_name(p, player_cache=player_cache)
                     if not is_team_league
-                    else (p.name or "TBD"),
+                    else (p.display_name_with_captain or p.name or "TBD"),
                     "roster": ", ".join(roster_names),
                     "players": roster_names,
                     "wins": p.group_wins or 0,
@@ -620,7 +620,7 @@ class DrawExportAdapter:
         team_columns = []
         for p in draw_ordered_parts:
             display_name = (
-                (p.name or "TBD")
+                (p.display_name_with_captain or p.name or "TBD")
                 if is_team_league
                 else cls.format_participant_name(p, player_cache=player_cache)
             )
@@ -658,12 +658,12 @@ class DrawExportAdapter:
         fixture_rows = []
         for m in sorted(matches, key=lambda x: (x.round or 0, x.match_number or 0, x.id)):
             p1_name = (
-                (m.participant1.name or "TBD")
+                (m.participant1.display_name_with_captain or m.participant1.name or "TBD")
                 if is_team_league and m.participant1
                 else cls.format_participant_name(m.participant1, player_cache=player_cache)
             )
             p2_name = (
-                (m.participant2.name or "TBD")
+                (m.participant2.display_name_with_captain or m.participant2.name or "TBD")
                 if is_team_league and m.participant2
                 else cls.format_participant_name(m.participant2, player_cache=player_cache)
             )

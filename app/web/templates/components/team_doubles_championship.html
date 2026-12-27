@@ -84,7 +84,7 @@
     {% for team in category.participants %}
     <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem; background: var(--bg-secondary);">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-        <strong>{{ team.name }}</strong>
+        <strong>{{ team.display_name_with_captain }}</strong>
         <span style="font-size: 0.74rem; font-weight: 700; padding: 2px 8px; border-radius: 9999px; background: {% if team.dummy_active %}rgba(201,165,92,0.2){% else %}rgba(16,185,129,0.14){% endif %}; color: {% if team.dummy_active %}#7A5F1E{% else %}#047857{% endif %};">
           {{ 'Dummy Active (No Chit)' if team.dummy_active else '3 Real (Chit Active)' }}
         </span>
