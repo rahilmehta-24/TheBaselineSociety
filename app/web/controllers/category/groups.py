@@ -28,6 +28,7 @@ from app.web.controllers.category import category_bp
 from app.web.controllers.category.helpers import (
     _extract_category_scoring_config,
     _sync_category_groups,
+    get_safe_return_url,
 )
 
 
@@ -898,32 +899,35 @@ def regenerate_single_elim_draw(slug, category_id):
 @login_required
 @role_required("admin", "superadmin")
 def doubles_pair_entries(slug, category_id):
-    """Admin Pair Builder for Single Elimination Doubles when singular entries are allowed."""
+    """Admin Pair Builder for Doubles categories when singular entries are allowed."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)
     category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
 
-    if (
-        category.format not in ("single_elimination", "doubles_elimination")
-        or not category.is_doubles
+    redirect_target = get_safe_return_url(
+        url_for("category.view_category", slug=slug, category_id=category_id)
+    )
+
+    if not (
+        category.is_doubles or category.format in ("doubles_elimination", "doubles_round_robin")
     ):
-        flash("Admin pairing is only supported for Single Elimination Doubles categories.", "error")
-        return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+        flash("Admin pairing is only supported for Doubles categories.", "error")
+        return redirect(redirect_target)
 
     action = request.form.get("action")
     if action == "pair_selected":
         raw_ids = request.form.getlist("participant_ids")
         if len(raw_ids) != 2:
             flash("Select exactly 2 unpaired players to create a doubles pair.", "error")
-            return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+            return redirect(redirect_target)
         try:
             id1, id2 = int(raw_ids[0]), int(raw_ids[1])
         except ValueError:
             flash("Invalid participant selection.", "error")
-            return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+            return redirect(redirect_target)
         if id1 == id2:
             flash("Cannot pair a player with themselves.", "error")
-            return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+            return redirect(redirect_target)
 
         p1 = Participant.query.filter_by(id=id1, category_id=category.id).first()
         p2 = Participant.query.filter_by(id=id2, category_id=category.id).first()
@@ -931,7 +935,7 @@ def doubles_pair_entries(slug, category_id):
             flash(
                 "Both selected entries must be unpaired singular players in this category.", "error"
             )
-            return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+            return redirect(redirect_target)
 
         p1.partner_name = p2.name
         p1.player2_id = p2.player_id
@@ -940,7 +944,7 @@ def doubles_pair_entries(slug, category_id):
             action_type="DOUBLES_PAIR_CREATED",
             target_id=category.id,
             target_name=f"{tournament.name} - {category.name}",
-            reason="Admin paired two singular entries for Single Elimination Doubles",
+            reason="Admin paired two singular entries for Doubles",
             details={"player1": p1.name, "player2": p2.name, "category_id": category.id},
         )
         db.session.commit()
@@ -967,11 +971,16 @@ def doubles_pair_entries(slug, category_id):
         pid = request.form.get("participant_id", type=int)
         p1 = Participant.query.filter_by(id=pid, category_id=category.id).first()
         if p1 and (p1.partner_name or p1.player2_id):
+            from app.domain.models import Player
+
+            pl2 = db.session.get(Player, p1.player2_id) if p1.player2_id else None
             p2 = Participant(
                 tournament_id=tournament.id,
                 category_id=category.id,
-                name=p1.partner_name or "Partner",
+                name=(p1.partner_name or (pl2.name if pl2 else "Partner")).strip().upper(),
                 player_id=p1.player2_id,
+                mobile=pl2.contact_number if pl2 else None,
+                dob=pl2.dob if pl2 else None,
             )
             p1.partner_name = None
             p1.player2_id = None
@@ -979,7 +988,7 @@ def doubles_pair_entries(slug, category_id):
             db.session.commit()
             flash(f"Unpaired {p1.name} and {p2.name}.", "info")
 
-    return redirect(url_for("category.view_category", slug=slug, category_id=category_id))
+    return redirect(redirect_target)
 
 
 @category_bp.route(

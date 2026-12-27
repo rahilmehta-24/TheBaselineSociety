@@ -1516,84 +1516,8 @@
     {% include "components/group_structure_recommender.html" %}
     {% endif %}
 
-    {% if not is_export and is_admin_viewer and category.format in ['single_elimination', 'doubles_elimination'] and category.is_doubles %}
-    {% set unpaired_singles = [] %}
-    {% set formed_pairs = [] %}
-    {% for p in category.participants %}
-        {% if p.partner_name or p.player2_id %}
-            {% set _ = formed_pairs.append(p) %}
-        {% else %}
-            {% set _ = unpaired_singles.append(p) %}
-        {% endif %}
-    {% endfor %}
-    {% if (not category.require_partner_on_registration) or (unpaired_singles|length > 0) %}
-    <div class="card" style="margin-bottom: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.25rem 1.5rem; box-shadow: var(--shadow-sm);">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem;">
-            <div>
-                <h3 style="margin: 0; font-family: var(--font-display); font-size: 1.35rem; color: var(--accent-primary);">Doubles Pair Builder (Single Elimination)</h3>
-                <p style="margin: 0.2rem 0 0; font-size: 0.85rem; color: var(--text-secondary);">
-                    {% if unpaired_singles|length > 0 %}
-                    <strong>{{ unpaired_singles|length }} unpaired singular player(s)</strong> remaining. Pair all players before generating the Single Elimination draw.
-                    {% else %}
-                    All {{ formed_pairs|length }} doubles pair(s) are formed and ready for the draw.
-                    {% endif %}
-                </p>
-            </div>
-            {% if unpaired_singles|length >= 2 %}
-            <form method="POST" action="{{ url_for('category.doubles_pair_entries', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
-                <input type="hidden" name="action" value="auto_pair">
-                <button type="submit" class="btn btn-secondary btn-sm">Auto-Pair Remaining</button>
-            </form>
-            {% endif %}
-        </div>
-
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
-            <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.9rem; background: var(--bg-secondary);">
-                <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.6rem;">
-                    Unpaired Singular Entries ({{ unpaired_singles|length }})
-                </div>
-                {% if unpaired_singles %}
-                <form method="POST" action="{{ url_for('category.doubles_pair_entries', slug=tournament.url_slug, category_id=category.id) }}">
-                    <input type="hidden" name="action" value="pair_selected">
-                    <div style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 220px; overflow: auto; margin-bottom: 0.75rem;">
-                        {% for up in unpaired_singles %}
-                        <label style="display: flex; align-items: center; gap: 8px; padding: 0.45rem 0.65rem; border-radius: 6px; background: var(--bg-card); border: 1px solid var(--border-color); cursor: pointer; font-size: 0.86rem;">
-                            <input type="checkbox" name="participant_ids" value="{{ up.id }}" style="accent-color: var(--accent-primary);">
-                            <span><strong>{{ up.name }}</strong></span>
-                        </label>
-                        {% endfor %}
-                    </div>
-                    <button type="submit" class="btn btn-primary btn-sm">Pair Selected (2 Players)</button>
-                </form>
-                {% else %}
-                <div style="font-size: 0.84rem; color: var(--text-muted);">No unpaired singular players.</div>
-                {% endif %}
-            </div>
-
-            <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.9rem; background: var(--bg-secondary);">
-                <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted); margin-bottom: 0.6rem;">
-                    Formed Doubles Pairs ({{ formed_pairs|length }})
-                </div>
-                {% if formed_pairs %}
-                <div style="display: flex; flex-direction: column; gap: 0.4rem; max-height: 240px; overflow: auto;">
-                    {% for fp in formed_pairs %}
-                    <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0.45rem 0.65rem; border-radius: 6px; background: var(--bg-card); border: 1px solid var(--border-color); font-size: 0.86rem;">
-                        <span><strong>{{ fp.name }}</strong> <span style="color: var(--text-muted);">/</span> <strong>{{ fp.partner_name or 'Partner' }}</strong></span>
-                        <form method="POST" action="{{ url_for('category.doubles_pair_entries', slug=tournament.url_slug, category_id=category.id) }}" style="margin: 0;">
-                            <input type="hidden" name="action" value="unpair">
-                            <input type="hidden" name="participant_id" value="{{ fp.id }}">
-                            <button type="submit" class="btn btn-secondary btn-sm" style="padding: 2px 8px; font-size: 0.75rem;">Unpair</button>
-                        </form>
-                    </div>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div style="font-size: 0.84rem; color: var(--text-muted);">No doubles pairs formed yet.</div>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-    {% endif %}
+    {% if not is_export and is_admin_viewer and category.is_doubles %}
+    {% include "components/doubles_pair_builder.html" %}
     {% endif %}
 
     {% include "components/team_doubles_championship.html" %}

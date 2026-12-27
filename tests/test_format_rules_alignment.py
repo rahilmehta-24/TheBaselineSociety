@@ -620,3 +620,89 @@ class FormatRulesAlignmentTestCase(unittest.TestCase):
         self.assertEqual(
             Registration.query.filter_by(tournament_id=t.id, category_id=c1.id).count(), 2
         )
+
+    def test_doubles_manage_pair_players_tab_and_return_to(self):
+        """Verify Doubles categories with individual entries show Pair Players tab in manage.html and preserve return_to."""
+        from app.domain.models import Participant, Player, User
+
+        admin = User(username="dbl_pair_admin", email="dbl_pair@test.com", role="admin")
+        admin.set_password("password123")
+        db.session.add(admin)
+        db.session.flush()
+
+        t = Tournament(
+            user_id=admin.id,
+            name="Doubles Pair Cup",
+            url_slug="doubles-pair-cup",
+            status="setup",
+        )
+        db.session.add(t)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=t.id,
+            name="Women's Doubles",
+            format="doubles_elimination",
+            require_partner_on_registration=False,
+            status="setup",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        p1_u = Player(name="Player One", gender="Female")
+        p2_u = Player(name="Player Two", gender="Female")
+        db.session.add_all([p1_u, p2_u])
+        db.session.flush()
+
+        part1 = Participant(
+            tournament_id=t.id, category_id=cat.id, player_id=p1_u.id, name=p1_u.name
+        )
+        part2 = Participant(
+            tournament_id=t.id, category_id=cat.id, player_id=p2_u.id, name=p2_u.name
+        )
+        db.session.add_all([part1, part2])
+        db.session.commit()
+
+        client = self.app.test_client()
+        with client.session_transaction() as sess:
+            sess["user_id"] = admin.id
+            sess["role"] = "admin"
+
+        manage_url = f"/tournaments/{t.url_slug}/categories/{cat.id}/manage"
+        res = client.get(manage_url)
+        self.assertEqual(res.status_code, 200)
+        html = res.get_data(as_text=True)
+        self.assertIn('id="tabBtnPairing"', html)
+        self.assertIn("Pair Players (2)", html)
+        self.assertIn('id="tabContentPairing"', html)
+        self.assertIn("Doubles Pair Builder", html)
+
+        pair_res = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/doubles-pair",
+            data={
+                "action": "pair_selected",
+                "participant_ids": [str(part1.id), str(part2.id)],
+                "return_to": manage_url,
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(pair_res.status_code, 302)
+        self.assertTrue(pair_res.headers["Location"].endswith(manage_url))
+
+        db.session.refresh(part1)
+        self.assertEqual(part1.partner_name, "PLAYER TWO")
+        self.assertEqual(part1.player2_id, p2_u.id)
+        self.assertEqual(Participant.query.filter_by(category_id=cat.id).count(), 1)
+
+        # Unpair restores second participant
+        unpair_res = client.post(
+            f"/tournaments/{t.url_slug}/categories/{cat.id}/doubles-pair",
+            data={
+                "action": "unpair",
+                "participant_id": str(part1.id),
+                "return_to": manage_url,
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(unpair_res.status_code, 302)
+        self.assertEqual(Participant.query.filter_by(category_id=cat.id).count(), 2)

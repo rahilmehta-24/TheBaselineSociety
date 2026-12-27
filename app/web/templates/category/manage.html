@@ -117,6 +117,16 @@
     {% include "components/team_league_wizard.html" %}
     {% endif %}
 
+    {% set ns_dbl = namespace(unpaired=0) %}
+    {% if category.is_doubles %}
+        {% for p in category.participants %}
+            {% if not p.partner_name and not p.player2_id %}
+                {% set ns_dbl.unpaired = ns_dbl.unpaired + 1 %}
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+    {% set show_doubles_pairing_tab = category.is_doubles and (not category.require_partner_on_registration or ns_dbl.unpaired > 0) %}
+
     <!-- Navigation Tabs: Players & Seeding VS Rules & Format -->
     <div style="display: flex; gap: 0.5rem; margin-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; flex-wrap: wrap;">
         <button type="button" id="tabBtnPlayers" onclick="switchCategoryTab('players')" style="padding: 0.55rem 1.25rem; font-size: 0.9rem; font-weight: 600; border: none; background: var(--accent-primary); color: white; border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 0.4rem;">
@@ -127,6 +137,12 @@
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-settings"></use></svg>
             <span>Division Rules &amp; Format</span>
         </button>
+        {% if show_doubles_pairing_tab %}
+        <button type="button" id="tabBtnPairing" onclick="switchCategoryTab('pairing')" style="padding: 0.55rem 1.25rem; font-size: 0.9rem; font-weight: 600; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-secondary); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s; display: inline-flex; align-items: center; gap: 0.4rem;">
+            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-users"></use></svg>
+            <span>Pair Players{% if ns_dbl.unpaired > 0 %} ({{ ns_dbl.unpaired }}){% endif %}</span>
+        </button>
+        {% endif %}
         {% if category.format == 'group_stage' or (category.max_players_per_team and category.max_players_per_team > 1) %}
         <a href="{{ url_for('category.team_draft_view', slug=tournament.url_slug, category_id=category.id) }}" style="padding: 0.55rem 1.25rem; font-size: 0.9rem; font-weight: 700; border: 1px solid rgba(122, 95, 30, 0.4); background: rgba(201, 165, 92, 0.18); color: var(--accent-secondary-text); border-radius: var(--radius-md); text-decoration: none; display: inline-flex; align-items: center; gap: 0.4rem; transition: all 0.15s;">
             <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-grid"></use></svg>
@@ -366,6 +382,12 @@
     </div>
 
     <!-- TAB 2: COMBINED STEP 1 (RULES & TEAM SIZE, GROUP STRUCTURE, TEAM SWAPS & TIMINGS) -->
+    {% if show_doubles_pairing_tab %}
+    <div id="tabContentPairing" style="display: none;">
+        {% include "components/doubles_pair_builder.html" %}
+    </div>
+    {% endif %}
+
     <div id="tabContentRules" style="display: none;">
         <div class="card" style="background: var(--bg-card); border-radius: var(--radius-lg); padding: 1.75rem; border: 1px solid var(--border-color); max-width: 960px; margin: 0 auto;">
             <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border-color); padding-bottom: 0.65rem;">
@@ -1334,34 +1356,19 @@
     }
 
     function switchCategoryTab(tab) {
-        const tabBtnPlayers = document.getElementById('tabBtnPlayers');
-        const tabBtnRules = document.getElementById('tabBtnRules');
-        const tabContentPlayers = document.getElementById('tabContentPlayers');
-        const tabContentRules = document.getElementById('tabContentRules');
-
-        if (tab === 'players') {
-            tabBtnPlayers.style.background = 'var(--accent-primary)';
-            tabBtnPlayers.style.color = 'white';
-            tabBtnPlayers.style.border = 'none';
-
-            tabBtnRules.style.background = 'var(--bg-secondary)';
-            tabBtnRules.style.color = 'var(--text-secondary)';
-            tabBtnRules.style.border = '1px solid var(--border-color)';
-
-            tabContentPlayers.style.display = 'block';
-            tabContentRules.style.display = 'none';
-        } else {
-            tabBtnRules.style.background = 'var(--accent-primary)';
-            tabBtnRules.style.color = 'white';
-            tabBtnRules.style.border = 'none';
-
-            tabBtnPlayers.style.background = 'var(--bg-secondary)';
-            tabBtnPlayers.style.color = 'var(--text-secondary)';
-            tabBtnPlayers.style.border = '1px solid var(--border-color)';
-
-            tabContentRules.style.display = 'block';
-            tabContentPlayers.style.display = 'none';
-        }
+        const tabs = [
+            { key: 'players', btn: document.getElementById('tabBtnPlayers'), pane: document.getElementById('tabContentPlayers') },
+            { key: 'rules', btn: document.getElementById('tabBtnRules'), pane: document.getElementById('tabContentRules') },
+            { key: 'pairing', btn: document.getElementById('tabBtnPairing'), pane: document.getElementById('tabContentPairing') },
+        ];
+        tabs.forEach(item => {
+            if (!item.btn || !item.pane) return;
+            const active = item.key === tab;
+            item.btn.style.background = active ? 'var(--accent-primary)' : 'var(--bg-secondary)';
+            item.btn.style.color = active ? 'white' : 'var(--text-secondary)';
+            item.btn.style.border = active ? 'none' : '1px solid var(--border-color)';
+            item.pane.style.display = active ? 'block' : 'none';
+        });
         try {
             sessionStorage.setItem('manageActiveTab_{{ category.id }}', tab);
         } catch (e) {}
@@ -1608,6 +1615,11 @@
             switchCategoryTab('players');
             document.getElementById('participants')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             return true;
+        } else if (hash === '#pairing') {
+            if (document.getElementById('tabBtnPairing')) {
+                switchCategoryTab('pairing');
+                return true;
+            }
         } else if (hash === '#rules' || hash === '#rules_tab' || hash === '#structure_tab' || hash === '#timings_tab' || hash === '#rr_groups_card') {
             switchCategoryTab('rules');
             if (hash === '#structure_tab' || hash === '#rr_groups_card') switchStep1SubTab('structure_tab');
@@ -1623,7 +1635,7 @@
         try {
             const savedTab = sessionStorage.getItem('manageActiveTab_{{ category.id }}');
             const savedSubTab = sessionStorage.getItem('manageActiveSubTab_{{ category.id }}');
-            if (savedTab === 'rules' || savedTab === 'players') {
+            if (savedTab === 'rules' || savedTab === 'players' || (savedTab === 'pairing' && document.getElementById('tabBtnPairing'))) {
                 switchCategoryTab(savedTab);
             }
             if (savedSubTab && ['rules_tab', 'structure_tab', 'timings_tab'].includes(savedSubTab)) {
@@ -1726,6 +1738,14 @@
         }
         restoreManageTabState();
         onManageCatDateChange();
+        document.querySelectorAll('form[method="POST"], form[method="post"]').forEach(function(f) {
+            if (f.dataset.manageReturnBound) return;
+            f.dataset.manageReturnBound = '1';
+            f.addEventListener('submit', function() {
+                const ri = f.querySelector('.js-return-to-input');
+                if (ri) ri.value = window.location.pathname + window.location.search;
+            });
+        });
     }
 
     document.addEventListener('DOMContentLoaded', initManageCategoryPage);
