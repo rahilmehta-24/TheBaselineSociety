@@ -381,7 +381,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
             db.session.add_all(
                 [
                     AcademyMember(
-                        academy_id=acad.id, user_id=head_coach.id, role="head_coach", membership_status="ACTIVE"
+                        academy_id=acad.id, user_id=head_coach.id, role="manager", membership_status="ACTIVE"
                     ),
                     AcademyMember(
                         academy_id=acad.id, user_id=coach.id, role="coach", membership_status="ACTIVE"

@@ -19,9 +19,9 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from app import create_app, db
-from app.domain.constants import ACADEMY_ROLE_MEMBER
-from app.domain.models import (
+from app import create_app, db  # noqa: E402
+from app.domain.constants import ACADEMY_ROLE_MEMBER  # noqa: E402
+from app.domain.models import (  # noqa: E402
     Academy,
     AcademyMember,
     AuditLog,
@@ -30,13 +30,13 @@ from app.domain.models import (
     User,
     calculate_age_from_dob,
 )
-from app.domain.models.academy import normalize_academy_name
-from app.services.academy_service import (
+from app.domain.models.academy import normalize_academy_name  # noqa: E402
+from app.services.academy_service import (  # noqa: E402
     escape_csv_cell,
     get_user_active_academy_membership,
     has_valid_guardian_consent,
 )
-from app.services.utils.time_utils import now_utc
+from app.services.utils.time_utils import now_utc  # noqa: E402
 
 INDEPENDENT_LABELS = {"", "independent", "independent / unaffiliated", "none", "n/a", "na"}
 

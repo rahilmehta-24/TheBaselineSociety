@@ -17,7 +17,6 @@ from app.core.security import (
 )
 from app.domain.models import (
     Academy,
-    AcademyMember,
     Category,
     Participant,
     Player,

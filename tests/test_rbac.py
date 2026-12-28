@@ -537,6 +537,7 @@ class RbacSecurityTestCase(unittest.TestCase):
                 name="Elite Tennis Academy",
                 url_slug="elite-tennis-academy",
                 owner_id=self.organizer_id,
+                status="ACTIVE",
             )
             db.session.add(academy)
             db.session.commit()

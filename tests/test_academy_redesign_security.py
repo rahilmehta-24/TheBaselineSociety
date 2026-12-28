@@ -3,7 +3,6 @@ Comprehensive security, RBAC, batch, guardian consent, and registration tests
 for the redesigned Academies module.
 """
 
-import io
 import unittest
 from datetime import date, timedelta
 
@@ -16,19 +15,15 @@ from app.domain.constants import (
     ACADEMY_ROLE_MEMBER,
     ACADEMY_ROLE_OWNER,
     PERM_ACADEMY_MANAGERS_APPOINT,
-    PERM_ACADEMY_MEMBERS_MANAGE,
     PERM_ACADEMY_OWNERSHIP_TRANSFER,
     PERM_TOURNAMENT_CREATE,
 )
 from app.domain.models import (
     Academy,
-    AcademyBatch,
     AcademyMember,
     AuditLog,
-    Category,
     GuardianConsent,
     Player,
-    Registration,
     Tournament,
     User,
 )
@@ -46,9 +41,6 @@ from app.services.academy_service import (
     remove_academy_member,
     resolve_registration_academy_choice,
     respond_to_academy_invitation,
-    review_academy_application,
-    review_pending_membership,
-    submit_academy_application,
     transfer_academy_ownership,
     transfer_user_academy_membership,
     update_academy_member_hierarchy,

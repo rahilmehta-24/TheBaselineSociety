@@ -14,8 +14,8 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from app import create_app, db
-from app.domain.models import AcademyMember, AuditLog, Player, Tournament, TournamentStaff, User
+from app import create_app, db  # noqa: E402
+from app.domain.models import AcademyMember, AuditLog, Player, Tournament, TournamentStaff, User  # noqa: E402
 
 
 def collect_admin_audit_report():
