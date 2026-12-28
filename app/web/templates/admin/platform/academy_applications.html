@@ -1,226 +1,195 @@
 {% extends "base.html" %}
 
-{% block title %}Academy Verification Console - Platform Administration{% endblock %}
+{% block title %}Platform Academy Console - The Baseline Society{% endblock %}
 
 {% block content %}
-<div class="container" style="max-width: 1180px; margin: 1.5rem auto 3rem; padding: 0 1rem;">
-    <!-- Header Banner -->
-    <div style="background: var(--gradient-court); color: #FFFFFF; border-radius: var(--radius-lg); padding: 1.5rem 2rem; border-bottom: 3px solid var(--accent-secondary); box-shadow: var(--shadow-md); margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-            <span style="font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-secondary); font-weight: 700;">Platform Governance</span>
-            <h1 style="margin: 0.2rem 0 0.25rem; font-family: var(--font-display); font-size: 1.95rem; font-weight: 600; color: #FFFFFF; display: flex; align-items: center; gap: 0.5rem;">
-                <svg class="tp-icon" style="color: var(--accent-secondary);"><use href="#icon-shield"></use></svg>
-                <span>Academy Verification Console</span>
-            </h1>
-            <p style="margin: 0; color: rgba(255,255,255,0.85); font-size: 0.9rem;">
-                Approve facility applications or create verified academies directly as Superadmin.
-            </p>
-        </div>
-
-        <div style="display: flex; gap: 0.55rem; flex-wrap: wrap; align-items: center;">
-            {% if is_superadmin %}
-            <button type="button" onclick="openPlatformCreateModal()" class="btn" style="background: var(--accent-secondary); color: #0B2B20; font-weight: 700; border: none; padding: 0.55rem 1.05rem; border-radius: var(--radius-md); cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem;">
-                <svg class="tp-icon tp-icon-xs"><use href="#icon-plus"></use></svg>
-                <span>Create Academy Directly</span>
-            </button>
-            {% endif %}
-            <a href="{{ url_for('academy.index') }}" class="btn" style="background: rgba(255,255,255,0.14); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35); padding: 0.55rem 0.95rem; border-radius: var(--radius-md); text-decoration: none; font-weight: 600;">
-                View Directory
-            </a>
-        </div>
+<div class="acad-page">
+  <div class="acad-container">
+    <div class="acad-hero" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+      <div>
+        <span style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-secondary); font-weight: 700;">Platform Governance</span>
+        <h1 class="acad-title" style="font-size: 2rem; margin-top: 0.15rem;">Platform Academy Console</h1>
+        <p class="acad-muted" style="margin: 4px 0 0; font-size: 0.92rem;">
+          {% if is_superadmin %}
+            Review applications, verify unverified academies, and merge duplicates.
+          {% else %}
+            Read-only support view of academy verification applications.
+          {% endif %}
+        </p>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <a href="{{ url_for('academy.index') }}" class="acad-btn-outline">Academy directory</a>
+        {% if is_superadmin %}
+          <button type="button" onclick="openCreateModal()" class="acad-btn-primary">Create academy</button>
+        {% endif %}
+      </div>
     </div>
 
-    <!-- Filter Pills -->
-    <div style="display: flex; gap: 0.45rem; margin-bottom: 1.25rem; flex-wrap: wrap;">
-        <a href="{{ url_for('auth.platform_academy_applications') }}" class="btn {{ 'btn-primary' if not status_filter else 'btn-secondary' }}" style="text-decoration: none; padding: 0.4rem 0.9rem; font-size: 0.84rem;">All</a>
-        <a href="{{ url_for('auth.platform_academy_applications', status='PENDING') }}" class="btn {{ 'btn-primary' if status_filter == 'PENDING' else 'btn-secondary' }}" style="text-decoration: none; padding: 0.4rem 0.9rem; font-size: 0.84rem;">Pending</a>
-        <a href="{{ url_for('auth.platform_academy_applications', status='APPROVED') }}" class="btn {{ 'btn-primary' if status_filter == 'APPROVED' else 'btn-secondary' }}" style="text-decoration: none; padding: 0.4rem 0.9rem; font-size: 0.84rem;">Approved</a>
-        <a href="{{ url_for('auth.platform_academy_applications', status='REJECTED') }}" class="btn {{ 'btn-primary' if status_filter == 'REJECTED' else 'btn-secondary' }}" style="text-decoration: none; padding: 0.4rem 0.9rem; font-size: 0.84rem;">Rejected</a>
+    <!-- Tabs: Applications, Unverified academies, Duplicate merges -->
+    <div class="acad-tabs">
+      <a href="{{ url_for('auth.platform_academy_applications', tab='applications') }}" class="acad-tab {% if active_tab == 'applications' %}active{% endif %}">
+        Applications ({{ applications|length }})
+      </a>
+      <a href="{{ url_for('auth.platform_academy_applications', tab='unverified') }}" class="acad-tab {% if active_tab == 'unverified' %}active{% endif %}">
+        Unverified academies ({{ unverified_academies|length }})
+      </a>
+      <a href="{{ url_for('auth.platform_academy_applications', tab='duplicates') }}" class="acad-tab {% if active_tab == 'duplicates' %}active{% endif %}">
+        Duplicate merges ({{ duplicate_groups|length }})
+      </a>
     </div>
 
-    {% if not applications %}
-    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 3rem 1.5rem; text-align: center;">
-        <h3 style="margin: 0 0 0.4rem; font-family: var(--font-display); font-size: 1.5rem;">No Applications Found</h3>
-        <p style="margin: 0; color: var(--text-muted);">There are currently no academy verification applications matching this filter.</p>
-    </div>
-    {% else %}
-    <div style="display: flex; flex-direction: column; gap: 1rem;">
-        {% for app in applications %}
-        <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-left: 4px solid {{ 'var(--accent-secondary)' if app.status == 'PENDING' else ('var(--accent-success)' if app.status == 'APPROVED' else 'var(--accent-danger)') }}; border-radius: var(--radius-lg); padding: 1.35rem; box-shadow: var(--shadow-sm);">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.65rem;">
-                <div>
-                    <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-primary);">{{ app.name }}</h3>
-                    <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.2rem;">
-                        Submitted by <strong>{{ app.applicant.full_name or app.applicant.username if app.applicant else 'Unknown' }}</strong>
-                        ({{ app.applicant.email if app.applicant else '' }}) on {{ app.created_at|ist('%Y-%m-%d %H:%M') }}
-                    </div>
+    <!-- TAB 1: APPLICATIONS -->
+    {% if active_tab == 'applications' %}
+      {% if applications %}
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          {% for app in applications %}
+            <div class="acad-card" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px;">
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                  <strong style="font-size: 1.1rem;">{{ app.name }}</strong>
+                  <span class="acad-badge {% if app.status == 'APPROVED' %}acad-badge-active{% elif app.status == 'PENDING' %}acad-badge-warn{% endif %}">{{ app.status }}</span>
                 </div>
-                <div>
-                    {% if app.status == 'PENDING' %}
-                        <span style="background: rgba(201, 165, 92, 0.2); color: #7A5F1E; border: 1px solid var(--accent-secondary); font-size: 0.74rem; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: 9999px;">PENDING REVIEW</span>
-                    {% elif app.status == 'APPROVED' %}
-                        <span style="background: rgba(4, 120, 87, 0.12); color: #065F46; border: 1px solid rgba(4, 120, 87, 0.35); font-size: 0.74rem; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: 9999px;">APPROVED &amp; ACTIVE</span>
-                    {% else %}
-                        <span style="background: rgba(154, 72, 44, 0.12); color: #991B1B; border: 1px solid rgba(154, 72, 44, 0.35); font-size: 0.74rem; font-weight: 700; padding: 0.25rem 0.7rem; border-radius: 9999px;">REJECTED</span>
-                    {% endif %}
+                <div class="acad-muted" style="font-size: 0.88rem;">
+                  Applicant: {{ app.applicant.full_name or app.applicant.username if app.applicant else 'User' }} &bull; {{ app.contact_email }}
                 </div>
-            </div>
+                {% if app.city or app.sports_offered %}
+                  <div class="acad-muted" style="font-size: 0.85rem; margin-top: 4px;">
+                    {{ app.city or 'City TBA' }} &bull; {{ app.sports_offered or 'Multi-sport' }}
+                  </div>
+                {% endif %}
+                {% if app.rejection_reason %}
+                  <div style="color: #991b1b; font-size: 0.85rem; margin-top: 6px;">
+                    <strong>Decline reason:</strong> {{ app.rejection_reason }}
+                  </div>
+                {% endif %}
+              </div>
 
-            <p style="font-size: 0.88rem; color: var(--text-secondary); margin: 0 0 0.85rem;">{{ app.description or 'No description provided.' }}</p>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.75rem 1rem; font-size: 0.82rem; color: var(--text-secondary); margin-bottom: 0.85rem;">
-                <div><strong>Email:</strong> {{ app.contact_email }}</div>
-                <div><strong>Phone:</strong> {{ app.contact_phone or '—' }}</div>
-                <div><strong>Location:</strong> {{ [app.city, app.state, app.country] | select | join(', ') or '—' }}</div>
-                <div><strong>Sports:</strong> {{ app.sports_offered or '—' }}</div>
-            </div>
-
-            {% if app.status == 'REJECTED' and app.rejection_reason %}
-            <div style="background: rgba(154, 72, 44, 0.08); border: 1px solid rgba(154, 72, 44, 0.25); border-radius: var(--radius-sm); padding: 0.65rem 0.9rem; font-size: 0.84rem; color: #991B1B; margin-bottom: 0.5rem;">
-                <strong>Rejection Reason:</strong> {{ app.rejection_reason }}
-            </div>
-            {% endif %}
-
-            {% if is_superadmin and app.status == 'PENDING' %}
-            <div style="display: flex; justify-content: flex-end; gap: 0.65rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color);">
-                <form method="POST" action="{{ url_for('auth.platform_review_academy_application', app_id=app.id) }}">
+              {% if is_superadmin and app.status == 'PENDING' %}
+                <div style="display: flex; gap: 8px;">
+                  <form method="POST" action="{{ url_for('auth.platform_review_academy_application', app_id=app.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="decision" value="APPROVED">
-                    <button type="submit" class="btn btn-primary" onclick="return confirm('Approve and activate {{ app.name }}?');">
-                        <svg class="tp-icon tp-icon-xs"><use href="#icon-check"></use></svg>
-                        <span>Approve &amp; Activate</span>
-                    </button>
-                </form>
-
-                <button type="button" onclick="openRejectAppModal({{ app.id }}, {{ app.name|tojson }})" class="btn btn-secondary" style="color: var(--accent-danger); border-color: rgba(154, 72, 44, 0.4);">
-                    Reject...
-                </button>
+                    <button type="submit" class="acad-btn-primary">Approve</button>
+                  </form>
+                  <button type="button" class="acad-btn-outline" onclick="openRejectModal({{ app.id }}, '{{ app.name|e }}')">Decline</button>
+                </div>
+              {% endif %}
             </div>
-            {% elif not is_superadmin and app.status == 'PENDING' %}
-            <div style="text-align: right; font-size: 0.8rem; color: var(--text-muted); padding-top: 0.5rem; border-top: 1px solid var(--border-color);">
-                Support accounts have read-only access. Superadmin verification is required.
-            </div>
-            {% endif %}
+          {% endfor %}
         </div>
-        {% endfor %}
-    </div>
+      {% else %}
+        <div class="acad-card" style="text-align: center; padding: 32px 20px;">
+          <p class="acad-muted" style="margin: 0;">No academy applications found.</p>
+        </div>
+      {% endif %}
     {% endif %}
+
+    <!-- TAB 2: UNVERIFIED ACADEMIES -->
+    {% if active_tab == 'unverified' %}
+      {% if unverified_academies %}
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          {% for acad in unverified_academies %}
+            <div class="acad-card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+              <div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <strong>{{ acad.name }}</strong>
+                  <span class="acad-badge acad-badge-warn">UNVERIFIED</span>
+                </div>
+                <div class="acad-muted" style="font-size: 0.86rem; margin-top: 4px;">
+                  {{ acad.city or 'City TBA' }} &bull; {{ acad.sports_offered or 'Multi-sport' }}
+                </div>
+              </div>
+              {% if is_superadmin %}
+                <form method="POST" action="{{ url_for('auth.platform_verify_unverified_academy', academy_id=acad.id) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="acad-btn-primary">Verify academy</button>
+                </form>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="acad-card" style="text-align: center; padding: 32px 20px;">
+          <p class="acad-muted" style="margin: 0;">No unverified academies pending review.</p>
+        </div>
+      {% endif %}
+    {% endif %}
+
+    <!-- TAB 3: DUPLICATE MERGES -->
+    {% if active_tab == 'duplicates' %}
+      {% if is_superadmin %}
+        <form method="POST" action="{{ url_for('auth.platform_merge_academies') }}" class="acad-card" style="margin-bottom: 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div>
+            <label for="mergeSource" class="acad-label">Source (Duplicate to merge)</label>
+            <select id="mergeSource" name="source_academy_id" class="acad-input" required>
+              {% for a in all_academies %}
+                <option value="{{ a.id }}">{{ a.name }} ({{ a.status }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label for="mergeTarget" class="acad-label">Target (Keep this academy)</label>
+            <select id="mergeTarget" name="target_academy_id" class="acad-input" required>
+              {% for a in all_academies %}
+                <option value="{{ a.id }}">{{ a.name }} ({{ a.status }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <button type="submit" class="acad-btn-primary">Merge academies</button>
+          </div>
+        </form>
+      {% endif %}
+
+      {% if duplicate_groups %}
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          {% for grp in duplicate_groups %}
+            <div class="acad-card">
+              <strong>Potential duplicates ({{ grp|length }})</strong>
+              <ul style="margin: 8px 0 0; padding-left: 18px;" class="acad-muted">
+                {% for a in grp %}
+                  <li>{{ a.name }} &mdash; {{ a.city or 'No city' }} ({{ a.status }}, ID #{{ a.id }})</li>
+                {% endfor %}
+              </ul>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <div class="acad-card" style="text-align: center; padding: 32px 20px;">
+          <p class="acad-muted" style="margin: 0;">No automatic duplicate name groups detected.</p>
+        </div>
+      {% endif %}
+    {% endif %}
+  </div>
 </div>
 
 {% if is_superadmin %}
-<!-- Reject Modal -->
-<div id="rejectAppModal" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.62); z-index: 1200; align-items: center; justify-content: center; padding: 1rem;">
-    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); max-width: 480px; width: 100%; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,0.3);">
-        <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
-            <h3 id="rejectModalTitle" style="margin: 0; font-size: 1.05rem; font-weight: 700;">Decline Application</h3>
-            <button type="button" onclick="closeRejectAppModal()" style="background: none; border: none; font-size: 1.35rem; cursor: pointer; color: var(--text-muted);">&times;</button>
-        </div>
-        <form id="rejectModalForm" method="POST" action="" style="padding: 1.25rem; display: flex; flex-direction: column; gap: 0.9rem;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="decision" value="REJECTED">
-            <label class="form-label">Reason for Rejection *</label>
-            <textarea name="rejection_reason" class="form-input" rows="3" required placeholder="Specify why this facility cannot be approved right now..."></textarea>
-            <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
-                <button type="button" onclick="closeRejectAppModal()" class="btn btn-secondary">Cancel</button>
-                <button type="submit" class="btn" style="background: var(--accent-danger); color: #FFFFFF; border: none; padding: 0.5rem 1rem; border-radius: var(--radius-md); font-weight: 600; cursor: pointer;">Confirm Rejection</button>
-            </div>
-        </form>
-    </div>
+<div id="rejectModal" style="display: none; position: fixed; inset: 0; background: rgba(20, 33, 28, 0.55); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
+  <div class="acad-card" style="max-width: 440px; width: 100%;">
+    <h2 id="rejectModalTitle" class="acad-title" style="font-size: 1.2rem; margin-bottom: 10px;">Decline Application</h2>
+    <form id="rejectModalForm" method="POST" action="" style="display: flex; flex-direction: column; gap: 12px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="decision" value="REJECTED">
+      <div>
+        <label for="rejectReasonInput" class="acad-label">Rejection Reason *</label>
+        <textarea id="rejectReasonInput" name="rejection_reason" class="acad-input" rows="3" required></textarea>
+      </div>
+      <div style="display: flex; justify-content: flex-end; gap: 8px;">
+        <button type="button" onclick="document.getElementById('rejectModal').style.display='none'" class="acad-btn-outline">Cancel</button>
+        <button type="submit" class="acad-btn-primary">Confirm decline</button>
+      </div>
+    </form>
+  </div>
 </div>
-
-<!-- Direct Create Academy Modal -->
-<div id="platformCreateAcademyModal" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.62); z-index: 1200; align-items: center; justify-content: center; padding: 1rem; overflow-y: auto;">
-    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); max-width: 620px; width: 100%; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,0.3);">
-        <div style="background: var(--gradient-court); color: #FFFFFF; padding: 1.2rem 1.5rem; border-bottom: 3px solid var(--accent-secondary); display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="margin: 0; font-family: var(--font-display); font-size: 1.45rem; color: #FFFFFF;">Superadmin: Create &amp; Activate Academy</h3>
-            <button type="button" onclick="closePlatformCreateModal()" style="background: none; border: none; color: #FFFFFF; font-size: 1.5rem; cursor: pointer;">&times;</button>
-        </div>
-        <form method="POST" action="{{ url_for('auth.platform_create_academy') }}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 0.9rem;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="next" value="hub">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                <div>
-                    <label class="form-label">Academy Name *</label>
-                    <input type="text" name="name" class="form-input" required minlength="3" placeholder="e.g. Royal Tennis Academy">
-                </div>
-                <div>
-                    <label class="form-label">Sports Offered</label>
-                    <input type="text" name="sports_offered" class="form-input" value="Tennis">
-                </div>
-            </div>
-            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem;">
-                <div>
-                    <label class="form-label">City</label>
-                    <input type="text" name="city" class="form-input" placeholder="City">
-                </div>
-                <div>
-                    <label class="form-label">State</label>
-                    <input type="text" name="state" class="form-input" placeholder="State">
-                </div>
-                <div>
-                    <label class="form-label">Country</label>
-                    <input type="text" name="country" class="form-input" value="India">
-                </div>
-            </div>
-            <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 0.85rem 1rem;">
-                <div style="font-weight: 700; font-size: 0.86rem; color: var(--text-primary); margin-bottom: 0.25rem;">Assign Head Coach / Academy Lead</div>
-                <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.6rem;">Enter Head Coach Name, 10-digit Contact Number, and/or Email. Leave all blank only to assign your account.</div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-                    <div>
-                        <label class="form-label">Head Coach Full Name</label>
-                        <input type="text" name="head_coach_name" class="form-input" placeholder="e.g. Rajesh Sharma">
-                    </div>
-                    <div>
-                        <label class="form-label">Head Coach Contact Number (10 digits)</label>
-                        <input type="tel" name="head_coach_phone" class="form-input" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="9876543210" oninput="formatTenDigitPhone(this)">
-                    </div>
-                    <div>
-                        <label class="form-label">Head Coach Email (Optional)</label>
-                        <input type="email" name="head_coach_email" class="form-input" placeholder="coach@academy.com">
-                    </div>
-                    <div>
-                        <label class="form-label">Lead Role</label>
-                        <select name="owner_role" class="form-input">
-                            <option value="head_coach" selected>Head Coach (Owner)</option>
-                            <option value="owner">Owner</option>
-                            <option value="admin">Academy Admin</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-            <div>
-                <label class="form-label">Description</label>
-                <textarea name="description" class="form-input" rows="2"></textarea>
-            </div>
-            <div style="display: flex; justify-content: flex-end; gap: 0.65rem;">
-                <button type="button" onclick="closePlatformCreateModal()" class="btn btn-secondary">Cancel</button>
-                <button type="submit" class="btn btn-primary">Create &amp; Activate</button>
-            </div>
-        </form>
-    </div>
-</div>
-
 <script>
-function formatTenDigitPhone(input) {
-    if (!input) return;
-    var digits = (input.value || '').replace(/\D/g, '');
-    if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
-    if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
-    input.value = digits.slice(0, 10);
+function openRejectModal(appId, name) {
+  document.getElementById('rejectModalTitle').textContent = 'Decline: ' + name;
+  document.getElementById('rejectModalForm').action = '/admin/platform/academies/applications/' + appId + '/review';
+  document.getElementById('rejectModal').style.display = 'flex';
 }
-function openRejectAppModal(appId, appName) {
-    document.getElementById('rejectModalTitle').textContent = 'Decline Application: ' + appName;
-    document.getElementById('rejectModalForm').action = '/admin/platform/academies/applications/' + appId + '/review';
-    document.getElementById('rejectAppModal').style.display = 'flex';
-}
-function closeRejectAppModal() {
-    document.getElementById('rejectAppModal').style.display = 'none';
-}
-function openPlatformCreateModal() {
-    document.getElementById('platformCreateAcademyModal').style.display = 'flex';
-}
-function closePlatformCreateModal() {
-    document.getElementById('platformCreateAcademyModal').style.display = 'none';
+function openCreateModal() {
+  window.location.href = '{{ url_for("academy.index") }}';
 }
 </script>
 {% endif %}

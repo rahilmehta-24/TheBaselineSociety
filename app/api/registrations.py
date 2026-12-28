@@ -246,6 +246,31 @@ def register_for_tournament(slug):
     ).first()
     academy_snapshot_id = active_mem.academy_id if active_mem else None
 
+    from app.services.academy_service import resolve_registration_academy_choice
+
+    academy_choice = str(data.get("academy_choice") or data.get("academy_id") or "").strip()
+    other_academy_name = (data.get("other_academy_name") or "").strip()
+    other_academy_city = (data.get("other_academy_city") or "").strip()
+    guardian_data = data.get("guardian_data")
+
+    try:
+        resolved_snapshot_id, resolved_academy_name, offer_transfer = (
+            resolve_registration_academy_choice(
+                user_id=current_user_id,
+                player=player,
+                tournament=tournament,
+                academy_choice=academy_choice,
+                other_academy_name=other_academy_name,
+                other_academy_city=other_academy_city,
+                guardian_data=guardian_data,
+            )
+        )
+    except ValueError as e:
+        return jsonify({"success": False, "message": str(e)}), 400
+
+    if resolved_snapshot_id is not None:
+        academy_snapshot_id = resolved_snapshot_id
+
     registration = Registration(
         tournament_id=tournament.id,
         category_id=category.id,
@@ -277,6 +302,9 @@ def register_for_tournament(slug):
             "success": True,
             "message": "Registration submitted successfully",
             "registration": registration_schema.dump(registration),
+            "offer_transfer": offer_transfer,
+            "selected_academy_id": resolved_snapshot_id,
+            "selected_academy_name": resolved_academy_name,
         }
     ), 201
 

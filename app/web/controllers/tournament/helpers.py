@@ -45,8 +45,13 @@ def _resolve_academy_context(academy_id_raw, current_u):
         return None
     if not (
         current_u.role == "superadmin"
-        or acad.owner_id == current_u.id
-        or has_permission(current_u, PERM_ACADEMY_MEMBERS_MANAGE, scope={"academy": acad})
+        or (
+            acad.status == "ACTIVE"
+            and (
+                acad.owner_id == current_u.id
+                or has_permission(current_u, PERM_ACADEMY_MEMBERS_MANAGE, scope={"academy": acad})
+            )
+        )
     ):
         abort(403)
     return acad
@@ -63,7 +68,7 @@ def _get_hostable_academies(current_u):
         for m in AcademyMember.query.filter_by(
             user_id=current_u.id, membership_status="ACTIVE"
         ).all()
-        if m.role in ("owner", "admin", "head_coach")
+        if m.role in ("owner", "manager")
     }
     return (
         Academy.query.filter(

@@ -110,18 +110,29 @@ PLATFORM_ROLES: Tuple[str, ...] = (
 
 # 2. Academy Roles
 ACADEMY_ROLE_OWNER = "owner"
-ACADEMY_ROLE_ADMIN = "admin"
-ACADEMY_ROLE_HEAD_COACH = "head_coach"
+ACADEMY_ROLE_MANAGER = "manager"
 ACADEMY_ROLE_COACH = "coach"
 ACADEMY_ROLE_MEMBER = "member"
 
 ACADEMY_ROLES: Tuple[str, ...] = (
     ACADEMY_ROLE_OWNER,
-    ACADEMY_ROLE_ADMIN,
-    ACADEMY_ROLE_HEAD_COACH,
+    ACADEMY_ROLE_MANAGER,
     ACADEMY_ROLE_COACH,
     ACADEMY_ROLE_MEMBER,
 )
+
+ACADEMY_ROLE_RANK = {
+    ACADEMY_ROLE_MEMBER: 1,
+    ACADEMY_ROLE_COACH: 2,
+    ACADEMY_ROLE_MANAGER: 3,
+    ACADEMY_ROLE_OWNER: 4,
+}
+PLATFORM_SUPERADMIN_RANK = 5
+
+# Academy Batch Operating Hours (6:00 AM - 9:00 PM, 1h or 2h slots)
+ACADEMY_BATCH_OPEN_HOUR = 6
+ACADEMY_BATCH_CLOSE_HOUR = 21
+ACADEMY_BATCH_ALLOWED_DURATIONS_MIN: Tuple[int, ...] = (60, 120)
 
 # 3. Tournament Roles
 TOURNAMENT_ROLE_OWNER = "owner"
@@ -157,6 +168,11 @@ PERM_ACADEMY_MANAGE = "academy.manage"
 PERM_ACADEMY_MEMBERS_VIEW = "academy.members.view"
 PERM_ACADEMY_MEMBERS_MANAGE = "academy.members.manage"
 PERM_ACADEMY_COACHES_ASSIGN = "academy.coaches.assign"
+PERM_ACADEMY_PROFILE_EDIT = "academy.profile.edit"
+PERM_ACADEMY_NOTICES_MANAGE = "academy.notices.manage"
+PERM_ACADEMY_OWNERSHIP_TRANSFER = "academy.ownership.transfer"
+PERM_ACADEMY_MANAGERS_APPOINT = "academy.managers.appoint"
+PERM_ACADEMY_ROSTER_PII_VIEW = "academy.roster.pii.view"
 
 PERM_TOURNAMENT_CREATE = "tournament.create"
 PERM_TOURNAMENT_VIEW = "tournament.view"

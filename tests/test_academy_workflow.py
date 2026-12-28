@@ -136,11 +136,11 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         self.assertEqual(acad.owner_id, coach_lead.id)
 
         db.session.refresh(coach_lead)
-        self.assertEqual(coach_lead.role, "admin")  # Organizer parity preserved
+        self.assertEqual(coach_lead.role, "user")  # Never mutates user.role
 
         mem = AcademyMember.query.filter_by(academy_id=acad.id, user_id=coach_lead.id).first()
         self.assertIsNotNone(mem)
-        self.assertEqual(mem.role, "head_coach")
+        self.assertEqual(mem.role, "manager")
         self.assertTrue(
             has_permission(coach_lead, PERM_ACADEMY_MEMBERS_MANAGE, scope={"academy": acad})
         )
@@ -174,9 +174,12 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         hc_user = db.session.get(User, acad2.owner_id)
         self.assertEqual(hc_user.full_name, "Suresh Patel")
         self.assertEqual(hc_user.phone_number, "9825011223")
-        self.assertEqual(hc_user.role, "admin")
+        self.assertEqual(hc_user.role, "user")
+        self.assertTrue(
+            has_permission(hc_user, PERM_TOURNAMENT_CREATE, scope={"academy": acad2})
+        )
         self.assertIn("Suresh Patel", res_name_phone.get_data(as_text=True))
-        self.assertIn("9825011223", res_name_phone.get_data(as_text=True))
+        self.assertEqual(acad2.contact_phone, "9825011223")
 
     def test_02_open_application_approval_grants_organizer_tournament_parity(self):
         """Any logged-in user can apply; after Superadmin approval they gain tournament creation rights."""
@@ -193,8 +196,10 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         _, acad = review_academy_application(app_rec.id, superadmin, "APPROVED")
         db.session.refresh(applicant)
         self.assertEqual(acad.status, "ACTIVE")
-        self.assertEqual(applicant.role, "admin")
-        self.assertTrue(has_permission(applicant, PERM_TOURNAMENT_CREATE))
+        self.assertEqual(applicant.role, "user")
+        self.assertTrue(
+            has_permission(applicant, PERM_TOURNAMENT_CREATE, scope={"academy": acad})
+        )
 
     def test_03_onboarding_with_dob_auto_age_gender_and_coaching_hierarchy(self):
         """Head Coach can onboard Coaches and Players with DOB (auto-age), Gender, and Coach links."""
@@ -235,17 +240,28 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
                 "assigned_coach_id": str(coach_mem.user_id),
                 "contact_number": "9825011223",
                 "email": "aarav.junior@test.com",
+                "guardian_name": "Parent Mehta",
+                "guardian_relationship": "Father",
+                "guardian_phone": "9825011220",
             },
             follow_redirects=True,
         )
         self.assertEqual(res.status_code, 200)
-        html = res.get_data(as_text=True)
-        self.assertIn("AARAV MEHTA", html)
-        expected_age = calculate_age_from_dob(date(2012, 6, 15))
-        self.assertIn(f"{expected_age} yrs", html)
-
+        from app.domain.models import GuardianConsent
         p_aarav = Player.query.filter_by(name="AARAV MEHTA").first()
         self.assertIsNotNone(p_aarav)
+        consent = GuardianConsent.query.filter_by(player_id=p_aarav.id).first()
+        self.assertIsNotNone(consent)
+        from app.services.utils.time_utils import now_utc
+        consent.consented_at = now_utc()
+        aarav_mem_pending = AcademyMember.query.filter_by(
+            academy_id=acad.id, user_id=p_aarav.user_id
+        ).first()
+        aarav_mem_pending.membership_status = "ACTIVE"
+        db.session.commit()
+        html = self.client.get(f"/academies/{acad.url_slug}/members").get_data(as_text=True)
+        self.assertIn("Aarav Mehta", html)
+        self.assertIn("2012-06-15", html)
         self.assertEqual(p_aarav.dob, date(2012, 6, 15))
         self.assertEqual(p_aarav.gender, "Male")
         self.assertEqual(p_aarav.coach, "Ananya Rao")
@@ -273,15 +289,23 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         db.session.refresh(aarav_mem)
         self.assertEqual(aarav_mem.membership_status, "REMOVED")
 
-        # Extended CSV bulk import with DOB, Gender, Role & Coach Email
+        # Extended CSV bulk import with preview -> confirm and guardian details for minor
         csv_payload = (
-            "Name,Email,Mobile,DOB,Gender,Role,Coach Email\n"
-            "Heer Shah,heer@test.com,9898011223,2015-02-11,Female,member,ananya.coach@test.com\n"
+            "Name,Email,Mobile,DOB,Gender,Role,Coach Email,Guardian Name,Guardian Rel,Guardian Contact\n"
+            "Heer Shah,heer@test.com,9898011223,2015-02-11,Female,member,ananya.coach@test.com,Meera Shah,Mother,9898011220\n"
         ).encode("utf-8")
+        res_preview = self.client.post(
+            f"/academies/{acad.url_slug}/members",
+            data={"action": "csv_preview", "csv_file": (io.BytesIO(csv_payload), "squad.csv")},
+            content_type="multipart/form-data",
+            follow_redirects=True,
+        )
+        self.assertEqual(res_preview.status_code, 200)
+        self.assertIn("CSV Import Preview", res_preview.get_data(as_text=True))
+
         res_csv = self.client.post(
             f"/academies/{acad.url_slug}/members",
-            data={"action": "upload_csv", "csv_file": (io.BytesIO(csv_payload), "squad.csv")},
-            content_type="multipart/form-data",
+            data={"action": "csv_confirm"},
             follow_redirects=True,
         )
         self.assertEqual(res_csv.status_code, 200)
@@ -314,6 +338,8 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
             email="kid@test.com",
             role="member",
         )
+        from app.services.academy_service import respond_to_academy_invitation
+        respond_to_academy_invitation(acad.id, acad_member.id, accept=True)
         db.session.commit()
 
         self._login("hc_vikram")
@@ -627,14 +653,14 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
                     "csrf_token": token_match_3.group(1),
                     "action": "quick_onboard",
                     "full_name": "Rohan Verma",
-                    "dob": "2011-04-05",
+                    "dob": "1998-04-05",
                     "gender": "Male",
                     "role": "member",
                 },
                 follow_redirects=True,
             )
             self.assertEqual(res_onboard.status_code, 200)
-            self.assertIn("Rohan Verma", res_onboard.get_data(as_text=True))
+            self.assertIn("ROHAN VERMA", res_onboard.get_data(as_text=True).upper())
 
             with csrf_app.app_context():
                 db.session.remove()
