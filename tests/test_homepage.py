@@ -212,3 +212,34 @@ class HomepageTestCase(unittest.TestCase):
         self.assertIn("Center Court", html)
         self.assertNotIn("Secret Academy Cup", html)
         self.assertNotIn("Hidden Court", html)
+
+    def test_homepage_excludes_completed_tournament_from_live_and_results(self):
+        t_done, cat_done, dp1, dp2 = self._create_tournament_with_players(
+            name="Finished Grand Cup", slug="finished-grand-cup"
+        )
+        t_done.status = "completed"
+        m_done = Match(
+            tournament_id=t_done.id,
+            category_id=cat_done.id,
+            round=1,
+            match_number=1,
+            participant1_id=dp1.id,
+            participant2_id=dp2.id,
+            winner_id=dp1.id,
+            score1="6-1, 6-2",
+            score2="1-6, 2-6",
+            status="completed",
+            court_name="Completed Court 9",
+        )
+        db.session.add(m_done)
+        db.session.flush()
+
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        html = resp.get_data(as_text=True)
+
+        # Completed tournament's matches must not appear in Court Activity Live & Results
+        self.assertNotIn("Completed Court 9", html)
+        self.assertNotIn("6-1, 6-2", html)
+        self.assertIn("No live or upcoming fixtures scheduled right now", html)
+        self.assertIn("No completed match results recorded yet", html)

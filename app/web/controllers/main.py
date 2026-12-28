@@ -53,20 +53,25 @@ def index():
     """Homepage with tournament registry, live/recent matches, leaderboard snapshot, and formats."""
     visible_query = _get_visible_tournaments_query()
     tournaments = visible_query.order_by(Tournament.created_at.desc()).limit(10).all()
-    visible_tournament_ids = [t_id for (t_id,) in visible_query.with_entities(Tournament.id).all()]
+    active_court_tournament_ids = [
+        t_id
+        for (t_id,) in visible_query.filter(Tournament.status != "completed")
+        .with_entities(Tournament.id)
+        .all()
+    ]
 
     live_matches = []
     upcoming_matches = []
     recent_matches = []
 
-    if visible_tournament_ids:
+    if active_court_tournament_ids:
         base_match_query = Match.query.options(
             joinedload(Match.tournament),
             joinedload(Match.category),
             joinedload(Match.participant1),
             joinedload(Match.participant2),
         ).filter(
-            Match.tournament_id.in_(visible_tournament_ids),
+            Match.tournament_id.in_(active_court_tournament_ids),
             Match.is_bye.is_(False),
             Match.parent_match_id.is_(None),
             Match.participant1_id.isnot(None),
