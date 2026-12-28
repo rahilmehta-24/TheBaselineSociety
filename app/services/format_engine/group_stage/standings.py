@@ -335,14 +335,18 @@ class GroupStageStandingsMixin:
         target_bracket = cls.compute_target_bracket_size(direct_count)
         extra_needed = max(0, target_bracket - direct_count)
 
-        is_tdc = bool(category and category.format == "team_doubles_championship")
+        prioritize_pts = bool(
+            category
+            and category.format
+            in ("team_doubles_championship", "round_robin", "doubles_round_robin")
+        )
         candidates_sorted = sorted(
             non_qualifiers,
             key=lambda p: cls._cross_group_sort_key(
                 p,
                 is_uneven_groups=is_uneven,
                 include_group_rank=True,
-                prioritize_points=is_tdc,
+                prioritize_points=prioritize_pts,
             ),
             reverse=True,
         )

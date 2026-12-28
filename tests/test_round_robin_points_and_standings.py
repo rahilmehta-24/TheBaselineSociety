@@ -866,6 +866,132 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         self.assertEqual(recs[players[3].id].round_reached, "Semi-Final")
         self.assertEqual(recs[players[2].id].round_reached, "Group Stage")
 
+    def test_multi_group_round_robin_with_knockout_podium_and_qualifiers(self):
+        """Multi-group RR+KO qualifies by highest points and keeps KO Winner, Runner-Up, and 2 SFs."""
+        from app.domain.models import Player
+        from app.services.format_engine.group_stage.logic import GroupStageFormat
+        from app.services.format_engine.round_robin.logic import RoundRobinFormat
+        from app.web.controllers.export import get_category_winners
+
+        tourn = Tournament(name="Multi RR KO Cup", url_slug="multi-rr-ko-cup", status="in_progress")
+        db.session.add(tourn)
+        db.session.flush()
+
+        cat = Category(
+            tournament_id=tourn.id,
+            name="Multi RR KO",
+            format="round_robin",
+            scoring_format="points",
+            points_to_win=15,
+            num_groups=2,
+            qualifiers_per_group=2,
+            status="in_progress",
+        )
+        db.session.add(cat)
+        db.session.flush()
+
+        g1 = Group(category_id=cat.id, name="Group A")
+        g2 = Group(category_id=cat.id, name="Group B")
+        db.session.add_all([g1, g2])
+        db.session.flush()
+
+        parts = []
+        for idx, grp in enumerate([g1, g1, g1, g2, g2, g2], start=1):
+            pl = Player(name=f"MRR P{idx}", gender="Male")
+            db.session.add(pl)
+            db.session.flush()
+            p = Participant(
+                tournament_id=tourn.id,
+                category_id=cat.id,
+                group_id=grp.id,
+                player_id=pl.id,
+                name=pl.name,
+            )
+            db.session.add(p)
+            parts.append(p)
+        db.session.flush()
+
+        # Group A: P1(15+15=30), P2(10+15=25), P3(10+5=15)
+        # Group B: P4(15+15=30), P5(10+15=25), P6(10+5=15)
+        rr_results = [
+            (g1, parts[0], parts[1], parts[0], "15", "10"),
+            (g1, parts[0], parts[2], parts[0], "15", "10"),
+            (g1, parts[1], parts[2], parts[1], "15", "5"),
+            (g2, parts[3], parts[4], parts[3], "15", "10"),
+            (g2, parts[3], parts[5], parts[3], "15", "10"),
+            (g2, parts[4], parts[5], parts[4], "15", "5"),
+        ]
+        for idx, (grp, pa, pb, win_p, s1, s2) in enumerate(rr_results, start=1):
+            db.session.add(
+                Match(
+                    tournament_id=tourn.id,
+                    category_id=cat.id,
+                    group_id=grp.id,
+                    round=1,
+                    match_number=idx,
+                    match_type="round_robin",
+                    participant1_id=pa.id,
+                    participant2_id=pb.id,
+                    winner_id=win_p.id,
+                    score1=s1,
+                    score2=s2,
+                    scoring_format="points",
+                    status="completed",
+                )
+            )
+        db.session.commit()
+
+        ko_dicts = GroupStageFormat.generate_knockout_from_groups(cat)
+        for kd in ko_dicts:
+            db.session.add(Match(**kd, tournament_id=tourn.id))
+        db.session.commit()
+
+        # Complete Semifinals so #2 seeds (parts[1], parts[4]) upset #1 seeds (parts[0], parts[3])
+        sf_matches = Match.query.filter_by(
+            category_id=cat.id, match_type="knockout", round=1
+        ).order_by(Match.match_number).all()
+        self.assertEqual(len(sf_matches), 2)
+        for sf in sf_matches:
+            # Upsets: lower-ranked group runner-up (B2=parts[4], A2=parts[1]) wins
+            upset_winner = (
+                sf.participant2_id
+                if sf.participant1_id in (parts[0].id, parts[3].id)
+                else sf.participant1_id
+            )
+            sf.score1, sf.score2 = ("10", "15") if upset_winner == sf.participant2_id else ("15", "10")
+            sf.winner_id = upset_winner
+            sf.status = "completed"
+            RoundRobinFormat.advance_match(sf, cat, upset_winner)
+
+        final_m = Match.query.filter_by(
+            category_id=cat.id, match_type="knockout", round=2
+        ).first()
+        final_m.score1, final_m.score2 = "15", "12"
+        final_m.winner_id = final_m.participant1_id
+        final_m.status = "completed"
+        cat.status = "completed"
+        db.session.commit()
+        RoundRobinFormat.advance_match(final_m, cat, final_m.winner_id)
+
+        # Calling calculate_final_rankings (e.g. Finish Category) must NOT overwrite KO podium with group points
+        RoundRobinFormat.calculate_final_rankings(cat)
+        for p in parts:
+            db.session.refresh(p)
+
+        self.assertEqual(db.session.get(Participant, final_m.winner_id).final_rank, 1)
+        runner_up_id = (
+            final_m.participant2_id
+            if final_m.winner_id == final_m.participant1_id
+            else final_m.participant1_id
+        )
+        self.assertEqual(db.session.get(Participant, runner_up_id).final_rank, 2)
+        # Both SF losers (parts[0], parts[3]) have final_rank == 3 (2 Semi-Finalists)
+        self.assertEqual(parts[0].final_rank, 3)
+        self.assertEqual(parts[3].final_rank, 3)
+
+        winners = get_category_winners(cat)
+        self.assertEqual([w["place"] for w in winners], ["1st", "2nd", "3rd", "3rd"])
+
 
 if __name__ == "__main__":
     unittest.main()
