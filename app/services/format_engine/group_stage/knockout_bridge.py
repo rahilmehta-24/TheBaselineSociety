@@ -136,12 +136,18 @@ class GroupStageKnockoutMixin:
             qualified.extend(selected_lls)
 
         # Unified Leaderboard Seeding across ALL qualifiers
+        prioritize_pts = bool(
+            category
+            and category.format
+            in ("team_doubles_championship", "round_robin", "doubles_round_robin")
+        )
         unified_ranked = sorted(
             qualified,
             key=lambda p: cls._cross_group_sort_key(
                 p,
                 is_uneven_groups=is_uneven,
                 include_group_rank=False,
+                prioritize_points=prioritize_pts,
             ),
             reverse=True,
         )

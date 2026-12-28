@@ -523,6 +523,25 @@ class RoundRobinFormat(TournamentFormat):
         if not participants:
             return []
 
+        has_ko = bool(
+            (getattr(category, "qualifiers_per_group", 0) or 0) > 0
+            and Match.query.filter_by(
+                category_id=category.id,
+                match_type="knockout",
+                parent_match_id=None,
+            ).first()
+            is not None
+        )
+        if has_ko:
+            if commit:
+                from app.services.format_engine.single_elimination.logic import (
+                    SingleEliminationFormat,
+                )
+
+                SingleEliminationFormat.calculate_final_rankings(category)
+                db.session.commit()
+            return []
+
         matches = Match.query.filter(
             Match.category_id == category.id, Match.parent_match_id.is_(None)
         ).all()

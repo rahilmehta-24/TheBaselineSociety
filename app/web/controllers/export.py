@@ -74,8 +74,35 @@ def get_category_winners(category):
         return winners
 
     if category.format in ["round_robin", "doubles_round_robin", "group_stage"]:
+        has_ko = bool(
+            (getattr(category, "qualifiers_per_group", 0) or 0) > 0
+            and Match.query.filter_by(
+                category_id=category.id,
+                match_type="knockout",
+                parent_match_id=None,
+            ).first()
+            is not None
+        )
         if category.format == "group_stage":
             return []
+        elif has_ko:
+            ranked = (
+                Participant.query.filter(
+                    Participant.category_id == category.id,
+                    Participant.final_rank.isnot(None),
+                )
+                .order_by(Participant.final_rank.asc(), Participant.id.asc())
+                .all()
+            )
+            champ = next((p for p in ranked if p.final_rank == 1), None)
+            runner_up = next((p for p in ranked if p.final_rank == 2), None)
+            sfs = [p for p in ranked if p.final_rank in (3, 4)][:2]
+            if champ:
+                winners.append({"place": "1st", "name": champ.display_name_with_players})
+            if runner_up:
+                winners.append({"place": "2nd", "name": runner_up.display_name_with_players})
+            for sf in sfs:
+                winners.append({"place": "3rd", "name": sf.display_name_with_players})
         else:
             from app.services.format_engine.round_robin.logic import (
                 RoundRobinFormat,
