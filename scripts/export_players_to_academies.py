@@ -215,21 +215,23 @@ def export_players_to_academies(apply: bool = False) -> dict:
         )
 
     if apply:
-        db.session.add(
-            AuditLog(
-                user_id=0,
-                action_type="PLAYERS_EXPORTED_TO_ACADEMIES",
-                target_id=0,
-                target_name="All Academies",
-                reason="Bulk player-to-academy export/backfill",
-                explanation=(
-                    f"linked_active={summary['linked_active']}, "
-                    f"created_pending={summary['created_pending']}, "
-                    f"skipped_unverified={summary['skipped_unverified']}, "
-                    f"skipped_existing={summary['skipped_existing']}"
-                ),
+        actor = User.query.filter_by(role="superadmin").first() or User.query.first()
+        if actor:
+            db.session.add(
+                AuditLog(
+                    user_id=actor.id,
+                    action_type="PLAYERS_EXPORTED_TO_ACADEMIES",
+                    target_id=0,
+                    target_name="All Academies",
+                    reason="Bulk player-to-academy export/backfill",
+                    explanation=(
+                        f"linked_active={summary['linked_active']}, "
+                        f"created_pending={summary['created_pending']}, "
+                        f"skipped_unverified={summary['skipped_unverified']}, "
+                        f"skipped_existing={summary['skipped_existing']}"
+                    ),
+                )
             )
-        )
         db.session.commit()
 
     return summary
