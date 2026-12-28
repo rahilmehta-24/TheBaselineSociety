@@ -73,11 +73,11 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap">
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap"
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
         rel="stylesheet" media="print" onload="this.media='all'">
     <noscript>
-        <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     </noscript>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=4.6">
     <!-- Turbo.js for instant page navigation with Subresource Integrity -->
@@ -88,6 +88,158 @@
             referrerpolicy="no-referrer"></script>
     {% block extra_css %}{% endblock %}
     <style>
+        /* Academies Heritage Website-Aligned Utilities */
+        .acad-page {
+            background: transparent;
+            color: var(--text-primary);
+            padding: 1.5rem 1rem 3rem;
+        }
+        .acad-container {
+            max-width: 1180px;
+            margin: 0 auto;
+        }
+        .acad-hero {
+            background: var(--gradient-court);
+            color: #FFFFFF;
+            border-radius: var(--radius-lg);
+            padding: 1.75rem 2rem;
+            border-bottom: 3px solid var(--accent-secondary);
+            box-shadow: var(--shadow-md);
+            margin-bottom: 1.5rem;
+        }
+        .acad-title {
+            font-family: var(--font-display);
+            color: var(--text-primary);
+            margin: 0;
+            font-weight: 600;
+        }
+        .acad-hero .acad-title { color: #FFFFFF; }
+        .acad-muted { color: var(--text-muted); }
+        .acad-hero .acad-muted { color: rgba(255, 255, 255, 0.85); }
+        .acad-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 1.25rem;
+            box-shadow: var(--shadow-sm);
+        }
+        .acad-btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            min-height: 42px;
+            padding: 0 1.1rem;
+            border-radius: var(--radius-md);
+            background: var(--accent-primary);
+            color: #FDFBF6;
+            border: 1px solid var(--accent-primary);
+            font-weight: 600;
+            font-size: 0.9rem;
+            text-decoration: none;
+            cursor: pointer;
+            transition: opacity 0.15s ease;
+        }
+        .acad-btn-primary:hover { opacity: 0.92; color: #FDFBF6; }
+        .acad-hero .acad-btn-primary {
+            background: var(--accent-secondary);
+            border-color: var(--accent-secondary);
+            color: #0B2B20;
+            font-weight: 700;
+        }
+        .acad-btn-outline {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            min-height: 42px;
+            padding: 0 1rem;
+            border-radius: var(--radius-md);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            font-weight: 600;
+            font-size: 0.88rem;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .acad-btn-outline:hover { border-color: var(--accent-primary); color: var(--accent-primary); }
+        .acad-hero .acad-btn-outline {
+            background: rgba(255, 255, 255, 0.14);
+            color: #FFFFFF;
+            border-color: rgba(255, 255, 255, 0.35);
+        }
+        .acad-input {
+            width: 100%;
+            min-height: 42px;
+            padding: 0.55rem 0.75rem;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-primary);
+            font-size: 0.9rem;
+            box-sizing: border-box;
+        }
+        .acad-label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            margin-bottom: 0.35rem;
+        }
+        .acad-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+            margin-bottom: 1.25rem;
+        }
+        .acad-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            min-height: 40px;
+            padding: 0 1rem;
+            border-radius: var(--radius-md);
+            border: 1px solid var(--border-color);
+            background: var(--bg-card);
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 0.88rem;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .acad-tab.active {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+            color: #FDFBF6;
+        }
+        .acad-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+        .acad-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 0.2rem 0.65rem;
+            border-radius: 9999px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            border: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+        }
+        .acad-badge-active {
+            background: rgba(4, 120, 87, 0.12);
+            border-color: rgba(4, 120, 87, 0.3);
+            color: #065F46;
+        }
+        .acad-badge-warn {
+            background: rgba(201, 165, 92, 0.18);
+            border-color: var(--accent-secondary);
+            color: #7A5F1E;
+        }
         @keyframes flashMatchUpdate {
             0% {
                 background-color: rgba(201, 165, 92, 0.16) !important;

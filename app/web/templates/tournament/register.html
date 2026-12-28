@@ -611,44 +611,83 @@
             </div>
             {% endif %}
 
-            <!-- ACADEMY / CLUB AFFILIATION -->
-            <div
-                style="margin-top: 1.25rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 1rem;">
-                <label for="academy_choice_select" class="form-label"
-                    style="font-size: 0.85rem; margin-bottom: 0.35rem; display: block; color: var(--text-primary); font-weight: 700;">
-                    Academy / Club Affiliation *
-                </label>
+            <!-- YOUR ACADEMY PICKER -->
+            <div class="acad-card" style="margin-top: 1.25rem; border-left: 4px solid var(--accent-primary);">
+                <h3 class="acad-title" style="font-size: 1.15rem; margin: 0 0 6px;">Your academy</h3>
+                <p class="acad-muted" style="margin: 0 0 12px; font-size: 0.85rem;">
+                    If you are not on the roster, the academy gets an approval request; registration is not delayed.
+                </p>
 
                 {% if tournament.academy_id and tournament.is_internal and tournament.academy %}
                 <input type="hidden" name="academy_choice" value="{{ tournament.academy_id }}">
-                <input type="text" class="form-input" value="{{ tournament.academy.name }}" readonly
-                    style="width: 100%; background: rgba(15, 61, 46, 0.06); font-weight: 700; color: var(--accent-primary); cursor: not-allowed;">
-                <small
-                    style="display: block; margin-top: 0.3rem; color: var(--accent-success); font-size: 0.78rem; font-weight: 600;">
-                    Defaulted automatically for this internal tournament hosted by {{ tournament.academy.name }}.
-                </small>
+                <label for="internalAcademyName" class="acad-label">Host Academy</label>
+                <input id="internalAcademyName" type="text" class="acad-input" value="{{ tournament.academy.name }}" readonly>
                 {% else %}
-                <select name="academy_choice" id="academy_choice_select" class="form-input" required
-                    style="width: 100%; background: var(--bg-card);" onchange="toggleOtherAcademyInput(this.value)">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 10px;">
+                    <div>
+                        <label for="pickerSearchName" class="acad-label">Search by name or city</label>
+                        <input type="text" id="pickerSearchName" class="acad-input" placeholder="Search academy or city..." oninput="filterAcademyPicker(this.value)">
+                    </div>
+                </div>
+
+                <label for="academy_choice_select" class="acad-label">Select matching academy *</label>
+                <select name="academy_choice" id="academy_choice_select" class="acad-input" required onchange="toggleOtherAcademyInput(this.value)">
                     <option value="" selected>-- Select Academy --</option>
                     {% for acad in registered_academies %}
-                    <option value="{{ acad.id }}">
-                        {{ acad.name }}{% if acad.city %} ({{ acad.city }}){% endif %}
+                    <option value="{{ acad.id }}" data-name="{{ acad.name|lower }}" data-city="{{ (acad.city or '')|lower }}">
+                        {{ acad.name }}{% if acad.city %} ({{ acad.city }}){% endif %}{% if acad.status == 'UNVERIFIED' %} [Unverified]{% endif %}
                     </option>
                     {% endfor %}
-                    <option value="independent">Independent / No Academy</option>
-                    <option value="other">Other (Enter Academy / Club Name)</option>
+                    <option value="other">Add a new academy</option>
+                    <option value="independent">Independent</option>
                 </select>
 
-                <div id="other_academy_wrap" style="display: none; margin-top: 0.75rem;">
-                    <label for="other_academy_name_input" class="form-label"
-                        style="font-size: 0.82rem; margin-bottom: 0.25rem; display: block; color: var(--text-secondary); font-weight: 600;">
-                        Enter Academy / Club Name *
-                    </label>
-                    <input type="text" name="other_academy_name" id="other_academy_name_input" class="form-input"
-                        maxlength="100" placeholder="Enter your academy or club name"
-                        style="width: 100%; background: var(--bg-card);">
+                <div id="other_academy_wrap" style="display: none; margin-top: 12px; padding: 12px; border: 1px solid #d5ddd9; border-radius: 8px; background: #f3f6f4;">
+                    <div id="closeMatchesBox" style="display: none; margin-bottom: 10px; font-size: 0.84rem; color: #4c5b55;"></div>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+                        <div>
+                            <label for="other_academy_name_input" class="acad-label">New Academy Name *</label>
+                            <input type="text" name="other_academy_name" id="other_academy_name_input" class="acad-input" maxlength="100" placeholder="Academy name" oninput="lookupCloseAcademyMatches(this.value)">
+                        </div>
+                        <div>
+                            <label for="other_academy_city_input" class="acad-label">City</label>
+                            <input type="text" name="other_academy_city" id="other_academy_city_input" class="acad-input" maxlength="100" placeholder="City">
+                        </div>
+                    </div>
                 </div>
+
+                <div style="margin-top: 12px; display: flex; justify-content: flex-end;">
+                    <button type="button" class="acad-btn-primary" onclick="document.getElementById('payment_summary').scrollIntoView({behavior: 'smooth'})">Continue</button>
+                </div>
+                <script>
+                function filterAcademyPicker(query) {
+                    var sel = document.getElementById('academy_choice_select');
+                    if (!sel) return;
+                    var q = (query || '').trim().toLowerCase();
+                    for (var i = 0; i < sel.options.length; i++) {
+                        var opt = sel.options[i];
+                        if (!opt.value || opt.value === 'other' || opt.value === 'independent') { opt.hidden = false; continue; }
+                        var n = opt.getAttribute('data-name') || '';
+                        var c = opt.getAttribute('data-city') || '';
+                        opt.hidden = q && n.indexOf(q) === -1 && c.indexOf(q) === -1;
+                    }
+                }
+                function lookupCloseAcademyMatches(name) {
+                    var box = document.getElementById('closeMatchesBox');
+                    if (!box) return;
+                    if (!name || name.trim().length < 2) { box.style.display = 'none'; return; }
+                    fetch('/api/academies/search?q=' + encodeURIComponent(name.trim()))
+                        .then(function(r) { return r.json(); })
+                        .then(function(items) {
+                            if (Array.isArray(items) && items.length > 0) {
+                                box.innerHTML = '<strong>Close matches found:</strong> ' + items.slice(0, 3).map(function(x) { return x.name + (x.city ? ' (' + x.city + ')' : ''); }).join(', ');
+                                box.style.display = 'block';
+                            } else {
+                                box.style.display = 'none';
+                            }
+                        }).catch(function() { box.style.display = 'none'; });
+                }
+                </script>
                 {% endif %}
             </div>
         </div>

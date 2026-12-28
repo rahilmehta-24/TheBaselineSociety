@@ -184,7 +184,7 @@ def check_academy_access(academy, require_admin=False):
     ).first()
     if not membership:
         abort(403)
-    if require_admin and membership.role not in ("owner", "admin", "head_coach"):
+    if require_admin and membership.role not in ("owner", "manager"):
         abort(403)
     return True
 

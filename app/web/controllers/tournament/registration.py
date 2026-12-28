@@ -17,7 +17,6 @@ from app.core.security import (
 )
 from app.domain.models import (
     Academy,
-    AcademyMember,
     Category,
     Participant,
     Player,
@@ -626,49 +625,53 @@ def register_for_tournament(slug):
             )
             return redirect(url_for("tournament.register_for_tournament", slug=slug))
 
-        # Resolve player's Academy affiliation for this tournament entry
+        # Resolve player's Academy affiliation for this tournament entry (Section 4 rules)
         academy_choice = (request.form.get("academy_choice") or "").strip()
         other_academy_name = (request.form.get("other_academy_name") or "").strip()
+        other_academy_city = (request.form.get("other_academy_city") or "").strip()
 
-        active_mem = (
-            AcademyMember.query.filter_by(user_id=current_u_id, membership_status="ACTIVE").first()
-            if current_u
-            else None
-        )
-        resolved_snapshot_id = active_mem.academy_id if active_mem else None
-        resolved_academy_name = None
-
-        if tournament.academy_id and getattr(tournament, "is_internal", False):
-            # Internal academy tournaments default to their host academy
-            resolved_snapshot_id = tournament.academy_id
-            resolved_academy_name = tournament.academy.name if tournament.academy else None
-        elif "academy_choice" in request.form and not academy_choice:
+        if (
+            not (tournament.academy_id and getattr(tournament, "is_internal", False))
+            and "academy_choice" in request.form
+            and not academy_choice
+        ):
             flash("Please select your Academy / Club affiliation.", "error")
             return redirect(url_for("tournament.register_for_tournament", slug=slug))
-        elif academy_choice:
-            if academy_choice == "other":
-                if not other_academy_name or len(other_academy_name) < 2:
-                    flash("Please enter your academy or club name.", "error")
-                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
-                resolved_snapshot_id = None
-                resolved_academy_name = other_academy_name[:100]
-            elif academy_choice == "independent":
-                resolved_snapshot_id = None
-                resolved_academy_name = "Independent"
-            else:
-                try:
-                    chosen_acad = Academy.query.filter_by(
-                        id=int(academy_choice), status="ACTIVE"
-                    ).first()
-                except (ValueError, TypeError):
-                    chosen_acad = None
-                if chosen_acad:
-                    resolved_snapshot_id = chosen_acad.id
-                    resolved_academy_name = chosen_acad.name
-        elif tournament.academy_id and not resolved_snapshot_id:
-            # Public tournament launched inside an academy defaults to that academy when unaffiliated
-            resolved_snapshot_id = tournament.academy_id
-            resolved_academy_name = tournament.academy.name if tournament.academy else None
+
+        guardian_data = None
+        if request.form.get("guardian_name"):
+            guardian_data = {
+                "guardian_name": request.form.get("guardian_name", ""),
+                "guardian_relationship": request.form.get("guardian_relationship", "Parent"),
+                "guardian_phone": request.form.get("guardian_phone"),
+                "guardian_email": request.form.get("guardian_email"),
+                "method": request.form.get("consent_method", "link"),
+            }
+
+        from app.services.academy_service import resolve_registration_academy_choice
+
+        try:
+            resolved_snapshot_id, resolved_academy_name, offer_transfer = (
+                resolve_registration_academy_choice(
+                    user_id=current_u_id,
+                    player=new_player,
+                    tournament=tournament,
+                    academy_choice=academy_choice,
+                    other_academy_name=other_academy_name,
+                    other_academy_city=other_academy_city,
+                    guardian_data=guardian_data,
+                )
+            )
+        except ValueError as e:
+            flash(str(e), "error")
+            return redirect(url_for("tournament.register_for_tournament", slug=slug))
+
+        if offer_transfer and resolved_academy_name:
+            flash(
+                f"Registered! Note: You remain active in your current academy. "
+                f"To switch to {resolved_academy_name}, use the Transfer Membership option on its hub.",
+                "info",
+            )
 
         if resolved_academy_name and new_player:
             new_player.academy = resolved_academy_name

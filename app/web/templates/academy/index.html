@@ -3,222 +3,217 @@
 {% block title %}Academies - The Baseline Society{% endblock %}
 
 {% block content %}
-<div class="container" style="max-width: 1180px; margin: 1.5rem auto 3rem; padding: 0 1rem;">
-    <!-- Heritage Page Header -->
-    <div style="background: var(--gradient-court); color: #FFFFFF; border-radius: var(--radius-lg); padding: 1.75rem 2rem; border-bottom: 3px solid var(--accent-secondary); box-shadow: var(--shadow-md); margin-bottom: 1.75rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
-        <div>
-            <span style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-secondary); font-weight: 700;">The Baseline Society</span>
-            <h1 style="margin: 0.2rem 0 0.3rem; color: #FFFFFF; font-family: var(--font-display); font-size: 2rem; font-weight: 600; display: flex; align-items: center; gap: 0.55rem;">
-                <svg class="tp-icon" style="color: var(--accent-secondary);"><use href="#icon-landmark"></use></svg>
-                <span>Verified Academies</span>
-            </h1>
-            <p style="margin: 0; color: rgba(255, 255, 255, 0.85); font-size: 0.92rem;">
-                Authorized sports academies, coaching hierarchies, and sanctioned tournament hosts.
-            </p>
-        </div>
+<div class="acad-page">
+  <div class="acad-container">
+    <!-- Heritage Header -->
+    <div class="acad-hero" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+      <div>
+        <span style="font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-secondary); font-weight: 700;">The Baseline Society</span>
+        <h1 class="acad-title" style="font-size: 2rem; margin-top: 0.2rem;">Academies</h1>
+        <p class="acad-muted" style="margin: 0.25rem 0 0; font-size: 0.94rem;">
+          Verified training academies, coaching batches, and sanctioned tournament hosts.
+        </p>
+      </div>
 
-        <div style="display: flex; align-items: center; gap: 0.65rem; flex-wrap: wrap;">
-            {% if is_superadmin %}
-                <button type="button" onclick="openDirectAcademyModal()" class="btn" style="background: var(--accent-secondary); color: #0B2B20; font-weight: 700; border: none; padding: 0.6rem 1.1rem; border-radius: var(--radius-md); cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem;">
-                    <svg class="tp-icon tp-icon-xs"><use href="#icon-plus"></use></svg>
-                    <span>Create Academy Directly</span>
-                </button>
-                <a href="{{ url_for('auth.platform_academy_applications') }}" class="btn" style="background: rgba(255,255,255,0.14); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.35); padding: 0.58rem 1rem; border-radius: var(--radius-md); text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 0.4rem;">
-                    <svg class="tp-icon tp-icon-xs"><use href="#icon-shield"></use></svg>
-                    <span>Verification Queue</span>
-                </a>
-            {% endif %}
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+        {% if is_superadmin %}
+          <button type="button" onclick="openDirectAcademyModal()" class="acad-btn-outline">
+            Create academy
+          </button>
+          <a href="{{ url_for('auth.platform_academy_applications') }}" class="acad-btn-outline">
+            Verification queue
+          </a>
+        {% endif %}
 
-            {% if g.current_user %}
-                {% if user_application %}
-                    <a href="{{ url_for('academy.application_status') }}" class="btn" style="background: #FFFFFF; color: var(--accent-primary); font-weight: 700; padding: 0.58rem 1.05rem; border-radius: var(--radius-md); text-decoration: none; display: inline-flex; align-items: center; gap: 0.45rem;">
-                        <svg class="tp-icon tp-icon-xs"><use href="#icon-file-text"></use></svg>
-                        <span>Application Status</span>
-                        {% if user_application.status == 'PENDING' %}
-                            <span style="background: var(--accent-secondary); color: #0B2B20; font-size: 0.7rem; padding: 0.1rem 0.45rem; border-radius: 9999px; font-weight: 700;">Pending</span>
-                        {% endif %}
-                    </a>
-                {% else %}
-                    <a href="{{ url_for('academy.apply') }}" class="btn" style="background: #FFFFFF; color: var(--accent-primary); font-weight: 700; padding: 0.58rem 1.05rem; border-radius: var(--radius-md); text-decoration: none; display: inline-flex; align-items: center; gap: 0.45rem;">
-                        <svg class="tp-icon tp-icon-xs"><use href="#icon-shield"></use></svg>
-                        <span>Apply for Academy Verification</span>
-                    </a>
-                {% endif %}
-            {% else %}
-                <a href="{{ url_for('auth.login', next=url_for('academy.apply')) }}" class="btn" style="background: #FFFFFF; color: var(--accent-primary); font-weight: 700; padding: 0.58rem 1.05rem; border-radius: var(--radius-md); text-decoration: none;">
-                    Log in to Apply
-                </a>
-            {% endif %}
-        </div>
+        {% if g.current_user %}
+          {% if user_application %}
+            <a href="{{ url_for('academy.application_status') }}" class="acad-btn-primary">
+              Application status
+            </a>
+          {% else %}
+            <a href="{{ url_for('academy.apply') }}" class="acad-btn-primary">
+              Apply for verification
+            </a>
+          {% endif %}
+        {% else %}
+          <a href="{{ url_for('auth.login', next=url_for('academy.apply')) }}" class="acad-btn-primary">
+            Log in to apply
+          </a>
+        {% endif %}
+      </div>
     </div>
 
-    {% if academies %}
-    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1.25rem;">
-        {% for academy in academies %}
-        {% set stats = academy_stats.get(academy.id, {}) %}
-        <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 1.35rem; display: flex; flex-direction: column; justify-content: space-between; box-shadow: var(--shadow-sm);">
+    <!-- Pending Invitations Banner -->
+    {% if pending_invitations %}
+      <div class="acad-card" style="margin-bottom: 20px; border-left: 4px solid #0f5c46;">
+        <h2 class="acad-title" style="font-size: 1.05rem; margin-bottom: 10px;">Academy Invitations</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          {% for inv in pending_invitations %}
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <div>
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.65rem;">
-                    <div>
-                        <h3 style="margin: 0; font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; color: var(--text-primary); line-height: 1.25;">{{ academy.name }}</h3>
-                        {% if academy.city or academy.state or academy.country %}
-                        <div style="font-size: 0.82rem; color: var(--text-muted); margin-top: 0.25rem;">
-                            {{ [academy.city, academy.state, academy.country] | select | join(', ') }}
-                        </div>
-                        {% endif %}
-                    </div>
-                    <span style="display: inline-flex; align-items: center; gap: 0.25rem; background: rgba(4, 120, 87, 0.12); color: #065F46; border: 1px solid rgba(4, 120, 87, 0.3); font-size: 0.72rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 9999px; white-space: nowrap;">
-                        <svg class="tp-icon tp-icon-xs"><use href="#icon-check-circle"></use></svg> Verified
-                    </span>
-                </div>
+              <strong>{{ inv.academy.name if inv.academy else 'Academy' }}</strong>
+              <span class="acad-muted" style="font-size: 0.88rem;">
+                invited you as {{ 'Player' if inv.role == 'member' else inv.role|title }}
+              </span>
+            </div>
+            {% if inv.academy %}
+            <div style="display: flex; gap: 8px;">
+              <form method="POST" action="{{ url_for('academy.respond_invitation', slug=inv.academy.url_slug) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="decision" value="accept">
+                <button type="submit" class="acad-btn-primary">Accept</button>
+              </form>
+              <form method="POST" action="{{ url_for('academy.respond_invitation', slug=inv.academy.url_slug) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="decision" value="decline">
+                <button type="submit" class="acad-btn-outline">Decline</button>
+              </form>
+            </div>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    {% endif %}
 
-                <p style="font-size: 0.88rem; color: var(--text-secondary); line-height: 1.5; margin: 0 0 1rem;">
-                    {{ academy.description[:135] if academy.description else 'Active sports coaching and sanctioned tournament facility.' }}{% if academy.description and academy.description|length > 135 %}...{% endif %}
-                </p>
+    <!-- Search & City Filter -->
+    <form method="GET" action="{{ url_for('academy.index') }}" class="acad-card" style="margin-bottom: 20px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; align-items: end;">
+        <div>
+          <label for="acadSearchInput" class="acad-label">Search by name</label>
+          <input id="acadSearchInput" type="text" name="q" value="{{ q }}" class="acad-input" placeholder="e.g. Baseline Tennis Academy">
+        </div>
+        <div>
+          <label for="acadCitySelect" class="acad-label">Filter by city</label>
+          <select id="acadCitySelect" name="city" class="acad-input">
+            <option value="">All cities</option>
+            {% for c in distinct_cities %}
+              <option value="{{ c }}" {% if city_filter and city_filter.lower() == c.lower() %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button type="submit" class="acad-btn-primary">Search</button>
+          {% if q or city_filter %}
+            <a href="{{ url_for('academy.index') }}" class="acad-btn-outline">Reset</a>
+          {% endif %}
+        </div>
+      </div>
+    </form>
 
-                <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.65rem 0.85rem; margin-bottom: 1rem; font-size: 0.8rem; color: var(--text-secondary); display: flex; flex-direction: column; gap: 0.25rem;">
-                    <div><strong>Head Coach / Lead:</strong> {{ stats.get('head_coach_name', 'Academy Lead') }}</div>
-                    <div style="display: flex; justify-content: space-between;">
-                        <span><strong>Squad:</strong> {{ stats.get('member_count', 0) }} members</span>
-                        <span><strong>Events:</strong> {{ stats.get('tournament_count', 0) }}</span>
-                    </div>
-                </div>
+    <!-- Loading / Error Placeholder -->
+    <div id="acadDirectoryLoading" class="acad-card" style="display: none; text-align: center; margin-bottom: 20px;">
+      <span class="acad-muted">Loading academies...</span>
+    </div>
+
+    <!-- Compact Academy Cards -->
+    {% if academies %}
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px;">
+        {% for academy in academies %}
+          <div class="acad-card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 14px;">
+            <div>
+              <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px;">
+                <h2 class="acad-title" style="font-size: 1.15rem;">{{ academy.name }}</h2>
+                {% if academy.status == 'ACTIVE' %}
+                  <span class="acad-badge acad-badge-active">Verified</span>
+                {% else %}
+                  <span class="acad-badge acad-badge-warn">Unverified</span>
+                {% endif %}
+              </div>
+              <div class="acad-muted" style="font-size: 0.88rem; margin-bottom: 4px;">
+                <strong>City:</strong> {{ academy.city or 'Not specified' }}
+              </div>
+              <div class="acad-muted" style="font-size: 0.88rem;">
+                <strong>Sport:</strong> {{ academy.sports_offered or 'Multi-sport' }}
+              </div>
             </div>
 
-            <a href="{{ url_for('academy.dashboard', slug=academy.url_slug) }}" class="btn btn-primary" style="width: 100%; justify-content: center; text-decoration: none;">
-                View Academy
-            </a>
-        </div>
+            <div>
+              {% if academy.status == 'ACTIVE' %}
+                <a href="{{ url_for('academy.dashboard', slug=academy.url_slug) }}" class="acad-btn-outline" style="width: 100%; box-sizing: border-box;">
+                  View academy
+                </a>
+              {% else %}
+                <a href="{{ url_for('academy.apply', claim_id=academy.id) }}" class="acad-btn-outline" style="width: 100%; box-sizing: border-box;">
+                  Claim this academy
+                </a>
+              {% endif %}
+            </div>
+          </div>
         {% endfor %}
-    </div>
+      </div>
     {% else %}
-    <div class="card" style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 3rem 1.5rem; text-align: center;">
-        <div style="color: var(--text-muted); opacity: 0.5; margin-bottom: 0.85rem;">
-            <svg class="tp-icon" style="width: 48px; height: 48px;"><use href="#icon-landmark"></use></svg>
-        </div>
-        <h3 style="margin: 0 0 0.4rem; font-family: var(--font-display); font-size: 1.5rem;">No Active Academies Found</h3>
-        <p style="color: var(--text-secondary); max-width: 480px; margin: 0 auto 1.25rem;">Register your sports academy to organize coaching squads and host sanctioned or internal tournaments.</p>
-        {% if is_superadmin %}
-            <button type="button" onclick="openDirectAcademyModal()" class="btn btn-primary">
-                <svg class="tp-icon tp-icon-xs"><use href="#icon-plus"></use></svg> Create First Academy
-            </button>
-        {% elif g.current_user %}
-            <a href="{{ url_for('academy.apply') }}" class="btn btn-primary" style="text-decoration: none;">
-                Apply for Academy Verification
-            </a>
+      <div class="acad-card" style="text-align: center; padding: 36px 20px;">
+        <h2 class="acad-title" style="font-size: 1.35rem; margin-bottom: 6px;">No Academies Found</h2>
+        <p class="acad-muted" style="margin: 0 0 16px;">
+          {% if q or city_filter %}
+            No academies matched your search criteria. Try clearing the filters.
+          {% else %}
+            No academies have been listed yet.
+          {% endif %}
+        </p>
+        {% if q or city_filter %}
+          <a href="{{ url_for('academy.index') }}" class="acad-btn-outline">Clear filters</a>
         {% endif %}
-    </div>
+      </div>
     {% endif %}
+  </div>
 </div>
 
 {% if is_superadmin %}
-<!-- Superadmin Instant Academy Creation Modal -->
-<div id="directAcademyModal" style="display: none; position: fixed; inset: 0; background: rgba(11, 43, 32, 0.62); z-index: 1200; align-items: center; justify-content: center; padding: 1rem; overflow-y: auto;">
-    <div style="background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); max-width: 640px; width: 100%; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,0.3);">
-        <div style="background: var(--gradient-court); color: #FFFFFF; padding: 1.25rem 1.5rem; border-bottom: 3px solid var(--accent-secondary); display: flex; justify-content: space-between; align-items: center;">
-            <div>
-                <span style="font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-secondary); font-weight: 700;">Platform Governance</span>
-                <h3 style="margin: 0.15rem 0 0; font-family: var(--font-display); font-size: 1.45rem; color: #FFFFFF;">Create &amp; Activate Academy</h3>
-            </div>
-            <button type="button" onclick="closeDirectAcademyModal()" style="background: none; border: none; color: #FFFFFF; font-size: 1.5rem; cursor: pointer; line-height: 1;">&times;</button>
-        </div>
-
-        <form method="POST" action="{{ url_for('auth.platform_create_academy') }}" style="padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="next" value="hub">
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem;">
-                <div>
-                    <label class="form-label">Academy Name *</label>
-                    <input type="text" name="name" class="form-input" required minlength="3" maxlength="150" placeholder="e.g. Royal Tennis Academy">
-                </div>
-                <div>
-                    <label class="form-label">Sports Offered</label>
-                    <input type="text" name="sports_offered" class="form-input" value="Tennis" placeholder="e.g. Tennis, Badminton">
-                </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem;">
-                <div>
-                    <label class="form-label">City</label>
-                    <input type="text" name="city" class="form-input" placeholder="City">
-                </div>
-                <div>
-                    <label class="form-label">State</label>
-                    <input type="text" name="state" class="form-input" placeholder="State">
-                </div>
-                <div>
-                    <label class="form-label">Country</label>
-                    <input type="text" name="country" class="form-input" value="India" placeholder="Country">
-                </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.85rem;">
-                <div>
-                    <label class="form-label">Official Contact Email</label>
-                    <input type="email" name="contact_email" class="form-input" placeholder="contact@academy.com">
-                </div>
-                <div>
-                    <label class="form-label">Contact Phone (10 digits)</label>
-                    <input type="tel" name="contact_phone" class="form-input" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="9825011223" oninput="formatTenDigitPhone(this)">
-                </div>
-            </div>
-
-            <div style="background: var(--bg-secondary); border: 1px solid var(--border-color); border-left: 4px solid var(--accent-primary); border-radius: var(--radius-md); padding: 0.9rem 1rem;">
-                <div style="font-weight: 700; font-size: 0.88rem; color: var(--text-primary); margin-bottom: 0.25rem;">Assign Head Coach / Academy Lead</div>
-                <div style="font-size: 0.76rem; color: var(--text-muted); margin-bottom: 0.65rem;">Enter Head Coach Full Name, 10-digit Contact Number, and/or Email. Leave all blank only to assign your account.</div>
-                <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem;">
-                    <div>
-                        <label class="form-label" style="font-size: 0.8rem;">Head Coach Full Name</label>
-                        <input type="text" name="head_coach_name" class="form-input" placeholder="e.g. Rajesh Sharma">
-                    </div>
-                    <div>
-                        <label class="form-label" style="font-size: 0.8rem;">Head Coach Contact Number (10 digits)</label>
-                        <input type="tel" name="head_coach_phone" class="form-input" inputmode="numeric" maxlength="10" pattern="[0-9]{10}" placeholder="9876543210" oninput="formatTenDigitPhone(this)">
-                    </div>
-                    <div>
-                        <label class="form-label" style="font-size: 0.8rem;">Head Coach Email (Optional)</label>
-                        <input type="email" name="head_coach_email" class="form-input" placeholder="coach@academy.com">
-                    </div>
-                    <div>
-                        <label class="form-label" style="font-size: 0.8rem;">Lead Role</label>
-                        <select name="owner_role" class="form-input">
-                            <option value="head_coach" selected>Head Coach (Owner)</option>
-                            <option value="owner">Owner</option>
-                            <option value="admin">Academy Admin</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
-
-            <div>
-                <label class="form-label">Description</label>
-                <textarea name="description" class="form-input" rows="2" placeholder="Facilities, court surface, coaching programs..."></textarea>
-            </div>
-
-            <div style="display: flex; justify-content: flex-end; gap: 0.65rem; padding-top: 0.5rem; border-top: 1px solid var(--border-color);">
-                <button type="button" onclick="closeDirectAcademyModal()" class="btn btn-secondary">Cancel</button>
-                <button type="submit" class="btn btn-primary">Create &amp; Activate Academy</button>
-            </div>
-        </form>
+<div id="directAcademyModal" style="display: none; position: fixed; inset: 0; background: rgba(20, 33, 28, 0.55); z-index: 9999; align-items: center; justify-content: center; padding: 16px;">
+  <div class="acad-card" style="max-width: 560px; width: 100%; max-height: 90vh; overflow-y: auto;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+      <h2 class="acad-title" style="font-size: 1.25rem;">Create Academy</h2>
+      <button type="button" onclick="closeDirectAcademyModal()" class="acad-btn-outline" style="min-height: 36px; padding: 0 12px;">Close</button>
     </div>
+    <form method="POST" action="{{ url_for('auth.platform_create_academy') }}" style="display: flex; flex-direction: column; gap: 12px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next" value="directory">
+      <div>
+        <label for="dirAcadName" class="acad-label">Academy Name *</label>
+        <input id="dirAcadName" type="text" name="name" class="acad-input" required minlength="3">
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+        <div>
+          <label for="dirAcadCity" class="acad-label">City</label>
+          <input id="dirAcadCity" type="text" name="city" class="acad-input">
+        </div>
+        <div>
+          <label for="dirAcadSport" class="acad-label">Sport</label>
+          <input id="dirAcadSport" type="text" name="sports_offered" class="acad-input" value="Tennis">
+        </div>
+      </div>
+      <div>
+        <label for="dirOwnerEmail" class="acad-label">Owner / Lead Email (optional)</label>
+        <input id="dirOwnerEmail" type="email" name="head_coach_email" class="acad-input">
+      </div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;">
+        <div>
+          <label for="dirOwnerName" class="acad-label">Owner Name</label>
+          <input id="dirOwnerName" type="text" name="head_coach_name" class="acad-input">
+        </div>
+        <div>
+          <label for="dirOwnerPhone" class="acad-label">Owner Phone (10 digits)</label>
+          <input id="dirOwnerPhone" type="tel" name="head_coach_phone" class="acad-input" maxlength="10">
+        </div>
+      </div>
+      <input type="hidden" name="owner_role" value="owner">
+      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+        <button type="button" onclick="closeDirectAcademyModal()" class="acad-btn-outline">Cancel</button>
+        <button type="submit" class="acad-btn-primary">Create &amp; Activate</button>
+      </div>
+    </form>
+  </div>
 </div>
-
 <script>
-function formatTenDigitPhone(input) {
-    if (!input) return;
-    var digits = (input.value || '').replace(/\D/g, '');
-    if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
-    if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
-    input.value = digits.slice(0, 10);
-}
 function openDirectAcademyModal() {
-    var modal = document.getElementById('directAcademyModal');
-    if (modal) modal.style.display = 'flex';
+  var m = document.getElementById('directAcademyModal');
+  if (m) m.style.display = 'flex';
 }
 function closeDirectAcademyModal() {
-    var modal = document.getElementById('directAcademyModal');
-    if (modal) modal.style.display = 'none';
+  var m = document.getElementById('directAcademyModal');
+  if (m) m.style.display = 'none';
 }
 </script>
 {% endif %}

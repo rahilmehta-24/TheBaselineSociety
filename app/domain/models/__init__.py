@@ -5,7 +5,9 @@ from app.domain.models.academy import (
     Academy,
     AcademyAnnouncement,
     AcademyApplication,
+    AcademyBatch,
     AcademyMember,
+    GuardianConsent,
 )
 from app.domain.models.finance import (
     AuditLog,
@@ -60,9 +62,11 @@ __all__ = [
     "TeamMember",
     "Registration",
     "Academy",
+    "AcademyBatch",
     "AcademyMember",
     "AcademyApplication",
     "AcademyAnnouncement",
+    "GuardianConsent",
     "TournamentStaffRole",
     "TournamentStaff",
     "DeviceRegistration",

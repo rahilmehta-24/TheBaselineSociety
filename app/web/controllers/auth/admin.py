@@ -218,21 +218,97 @@ def reject_admin_request(user_id):
 @login_required
 @role_required("superadmin", "support")
 def platform_academy_applications():
-    """Platform Console: View and manage academy verification applications."""
-    from app.domain.models import AcademyApplication
+    """Platform Console: Applications, Unverified academies, and Duplicate merges."""
+    from collections import defaultdict
+    from app.domain.models import Academy, AcademyApplication
+
+    active_tab = (request.args.get("tab") or "applications").strip().lower()
+    if active_tab not in ("applications", "unverified", "duplicates"):
+        active_tab = "applications"
 
     status_filter = request.args.get("status")
     query = AcademyApplication.query
     if status_filter:
         query = query.filter_by(status=status_filter.upper())
     applications = query.order_by(AcademyApplication.created_at.desc()).all()
+
+    unverified_academies = (
+        Academy.query.filter_by(status="UNVERIFIED")
+        .order_by(Academy.created_at.desc())
+        .all()
+    )
+
+    all_non_merged = (
+        Academy.query.filter(Academy.status.in_(("ACTIVE", "UNVERIFIED")))
+        .order_by(Academy.name.asc())
+        .all()
+    )
+    grouped_by_norm = defaultdict(list)
+    for acad in all_non_merged:
+        grouped_by_norm[acad.normalized_name or acad.name.lower()].append(acad)
+    duplicate_groups = [grp for grp in grouped_by_norm.values() if len(grp) > 1]
+
     current_user = get_current_user()
     return render_template(
         "admin/platform/academy_applications.html",
         applications=applications,
+        unverified_academies=unverified_academies,
+        duplicate_groups=duplicate_groups,
+        all_academies=all_non_merged,
+        active_tab=active_tab,
         status_filter=status_filter,
         is_superadmin=(current_user.role == "superadmin"),
     )
+
+
+@auth_bp.route("/admin/platform/academies/<int:academy_id>/verify", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def platform_verify_unverified_academy(academy_id):
+    """Platform Superadmin directly verifies an UNVERIFIED academy."""
+    from app.domain.models import Academy, AuditLog
+    from app.services.utils.time_utils import now_utc
+
+    current_user = get_current_user()
+    acad = db.session.get(Academy, academy_id)
+    if not acad or acad.status != "UNVERIFIED":
+        flash("Unverified academy not found.", "error")
+        return redirect(url_for("auth.platform_academy_applications", tab="unverified"))
+
+    acad.status = "ACTIVE"
+    acad.verified_at = now_utc()
+    acad.verified_by_id = current_user.id
+    db.session.add(
+        AuditLog(
+            user_id=current_user.id,
+            action_type="ACADEMY_UNVERIFIED_VERIFIED",
+            target_id=acad.id,
+            target_name=acad.name,
+            reason="Platform Superadmin verified unverified academy",
+            explanation=f"Verified academy '{acad.name}' (#{acad.id})",
+        )
+    )
+    db.session.commit()
+    flash(f"Academy '{acad.name}' is now ACTIVE.", "success")
+    return redirect(url_for("auth.platform_academy_applications", tab="unverified"))
+
+
+@auth_bp.route("/admin/platform/academies/merge", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def platform_merge_academies():
+    """Platform Superadmin merges a duplicate/unverified academy into a target academy."""
+    from app.services.academy_service import merge_academies
+
+    current_user = get_current_user()
+    source_id = request.form.get("source_academy_id", type=int)
+    target_id = request.form.get("target_academy_id", type=int)
+    try:
+        target = merge_academies(source_id, target_id, current_user)
+        flash(f"Merged duplicate academy into '{target.name}'.", "success")
+    except (ValueError, PermissionError) as e:
+        flash(str(e), "error")
+    return redirect(url_for("auth.platform_academy_applications", tab="duplicates"))
 
 
 @auth_bp.route("/admin/platform/academies/applications/<int:app_id>/review", methods=["POST"])
@@ -286,7 +362,7 @@ def platform_create_academy():
     head_coach_email = (request.form.get("head_coach_email") or "").strip()
     head_coach_name = (request.form.get("head_coach_name") or "").strip()
     head_coach_phone = (request.form.get("head_coach_phone") or "").strip()
-    owner_role = (request.form.get("owner_role") or "head_coach").strip()
+    owner_role = (request.form.get("owner_role") or "owner").strip()
 
     try:
         academy = create_academy_directly(

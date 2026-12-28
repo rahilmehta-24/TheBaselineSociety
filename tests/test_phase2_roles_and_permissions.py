@@ -170,7 +170,7 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
                 AcademyMember(
                     academy_id=academy_a.id,
                     user_id=admin_a.id,
-                    role="admin",
+                    role="manager",
                     membership_status="ACTIVE",
                 ),
                 AcademyMember(

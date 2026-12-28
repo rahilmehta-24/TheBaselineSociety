@@ -20,10 +20,22 @@ from app.domain.models import (
 from app.domain.constants import (
     PLATFORM_ROLE_SUPERADMIN,
     PLATFORM_ROLE_SUPPORT,
+    PLATFORM_SUPERADMIN_RANK,
+    ACADEMY_ROLE_OWNER,
+    ACADEMY_ROLE_MANAGER,
+    ACADEMY_ROLE_COACH,
+    ACADEMY_ROLE_MEMBER,
+    ACADEMY_ROLE_RANK,
     PERM_PLATFORM_ACADEMIES_VIEW,
     PERM_PLATFORM_USERS_VIEW,
     PERM_ACADEMY_VIEW,
+    PERM_ACADEMY_MANAGE,
     PERM_ACADEMY_MEMBERS_VIEW,
+    PERM_ACADEMY_MEMBERS_MANAGE,
+    PERM_ACADEMY_COACHES_ASSIGN,
+    PERM_ACADEMY_PROFILE_EDIT,
+    PERM_ACADEMY_NOTICES_MANAGE,
+    PERM_ACADEMY_ROSTER_PII_VIEW,
     PERM_TOURNAMENT_CREATE,
     PERM_TOURNAMENT_VIEW,
     PERM_TOURNAMENT_DRAW_MANAGE,
@@ -67,11 +79,30 @@ def has_permission(
         # Standard users and academy roles have 0 platform permissions
         return False
 
-    # 4. Tournament Creation: Superadmin, Academy Owner/Head Coach/Admin, or organizer
+    # 4. Tournament Creation: Superadmin, or scoped Academy Owner/Manager, or legacy admin
     if permission == PERM_TOURNAMENT_CREATE:
+        academy_id = scope.get("academy_id")
+        academy = scope.get("academy")
+        if not academy and academy_id:
+            academy = db.session.get(Academy, academy_id)
+
+        if academy is not None or academy_id is not None:
+            if not academy or academy.status != "ACTIVE":
+                return False
+            if academy.owner_id == user.id:
+                return True
+            membership = AcademyMember.query.filter_by(
+                academy_id=academy.id,
+                user_id=user.id,
+                membership_status="ACTIVE",
+            ).first()
+            return bool(
+                membership and membership.role in (ACADEMY_ROLE_OWNER, ACADEMY_ROLE_MANAGER)
+            )
+
         if user.role in ("admin", "superadmin"):
             return True
-        # Check if user owns or leads an active academy
+        # Check if user owns or manages an active academy
         academy = Academy.query.filter_by(owner_id=user.id, status="ACTIVE").first()
         if academy:
             return True
@@ -81,13 +112,11 @@ def has_permission(
                 AcademyMember.user_id == user.id,
                 AcademyMember.membership_status == "ACTIVE",
                 Academy.status == "ACTIVE",
-                AcademyMember.role.in_(("owner", "admin", "head_coach")),
+                AcademyMember.role.in_((ACADEMY_ROLE_OWNER, ACADEMY_ROLE_MANAGER)),
             )
             .first()
         )
-        if membership:
-            return True
-        return False
+        return bool(membership)
 
     # 5. Academy Scope Evaluation
     if permission.startswith("academy."):
@@ -97,7 +126,6 @@ def has_permission(
             academy = db.session.get(Academy, academy_id)
 
         if not academy:
-            # If no specific academy scope provided, check if user has role in ANY academy
             if permission in (PERM_ACADEMY_MEMBERS_VIEW, PERM_ACADEMY_VIEW):
                 return True
             return False
@@ -111,15 +139,25 @@ def has_permission(
         if not membership or getattr(membership, "membership_status", "ACTIVE") != "ACTIVE":
             return False
 
-        if membership.role in ("owner", "admin", "head_coach"):
+        if membership.role == ACADEMY_ROLE_OWNER:
             return True
 
-        if membership.role == "coach":
-            if permission in (PERM_ACADEMY_MEMBERS_VIEW, PERM_ACADEMY_VIEW):
-                return True
-            return False
+        if membership.role == ACADEMY_ROLE_MANAGER:
+            return permission in (
+                PERM_ACADEMY_VIEW,
+                PERM_ACADEMY_MEMBERS_VIEW,
+                PERM_ACADEMY_MEMBERS_MANAGE,
+                PERM_ACADEMY_COACHES_ASSIGN,
+                PERM_ACADEMY_PROFILE_EDIT,
+                PERM_ACADEMY_NOTICES_MANAGE,
+                PERM_ACADEMY_ROSTER_PII_VIEW,
+                PERM_ACADEMY_MANAGE,
+            )
 
-        if membership.role == "member":
+        if membership.role == ACADEMY_ROLE_COACH:
+            return permission in (PERM_ACADEMY_MEMBERS_VIEW, PERM_ACADEMY_VIEW)
+
+        if membership.role == ACADEMY_ROLE_MEMBER:
             return permission in (PERM_ACADEMY_MEMBERS_VIEW, PERM_ACADEMY_VIEW)
 
         return False
@@ -270,13 +308,75 @@ def can_user_export_pdfs(user: Optional[User], tournament: Optional[Tournament] 
                 .first()
             )
             if member and (member.role or "").lower() in (
-                "owner",
-                "admin",
-                "head_coach",
-                "coach",
+                ACADEMY_ROLE_OWNER,
+                ACADEMY_ROLE_MANAGER,
+                ACADEMY_ROLE_COACH,
             ):
                 return True
 
+    return False
+
+
+def get_academy_role_rank(user: Optional[User], academy: Optional[Academy]) -> int:
+    """Returns numeric rank (0-5) of user within the given academy."""
+    if not user:
+        return 0
+    if user.role == PLATFORM_ROLE_SUPERADMIN:
+        return PLATFORM_SUPERADMIN_RANK
+    if not academy:
+        return 0
+    if academy.owner_id == user.id:
+        return ACADEMY_ROLE_RANK[ACADEMY_ROLE_OWNER]
+    membership = AcademyMember.query.filter_by(
+        academy_id=academy.id, user_id=user.id, membership_status="ACTIVE"
+    ).first()
+    if not membership:
+        return 0
+    return ACADEMY_ROLE_RANK.get((membership.role or "").lower(), 0)
+
+
+def can_assign_or_edit_role(
+    acting_user: Optional[User],
+    academy: Optional[Academy],
+    target_role: str,
+    target_member: Optional[AcademyMember] = None,
+) -> bool:
+    """Enforces that users can only assign, edit, or remove roles strictly below their own rank."""
+    actor_rank = get_academy_role_rank(acting_user, academy)
+    if actor_rank >= PLATFORM_SUPERADMIN_RANK:
+        return True
+    target_rank = ACADEMY_ROLE_RANK.get((target_role or "").strip().lower(), 99)
+    if actor_rank <= target_rank:
+        return False
+    if target_member is not None:
+        existing_rank = ACADEMY_ROLE_RANK.get((target_member.role or "").strip().lower(), 99)
+        if academy and target_member.user_id == academy.owner_id:
+            existing_rank = max(existing_rank, ACADEMY_ROLE_RANK[ACADEMY_ROLE_OWNER])
+        if actor_rank <= existing_rank:
+            return False
+    return True
+
+
+def can_view_member_pii(
+    acting_user: Optional[User],
+    academy: Optional[Academy],
+    target_member: AcademyMember,
+) -> bool:
+    """
+    Controls phone & DOB visibility:
+    - Owner, Manager, Superadmin: all members
+    - Coach: assigned players + own record
+    - Player (member): own record only
+    """
+    if not acting_user or not target_member:
+        return False
+    if target_member.user_id == acting_user.id:
+        return True
+    rank = get_academy_role_rank(acting_user, academy)
+    if rank >= ACADEMY_ROLE_RANK[ACADEMY_ROLE_MANAGER]:
+        return True
+    if rank == ACADEMY_ROLE_RANK[ACADEMY_ROLE_COACH]:
+        return target_member.assigned_coach_id == acting_user.id
     return False
 
 
