@@ -31,6 +31,7 @@ from app.domain.models.tournament import (
     TournamentSettings,
 )
 from app.domain.models.user import (
+    AccountLinkRequest,
     Player,
     PlayerCategoryTier,
     PlayerTournamentRecord,
@@ -38,6 +39,7 @@ from app.domain.models.user import (
     Registration,
     TeamMember,
     User,
+    UserSession,
     calculate_age_from_dob,
     determine_age_category,
     estimate_dob_from_age,
@@ -55,6 +57,8 @@ __all__ = [
     "MatchScoreRevision",
     "User",
     "RefreshToken",
+    "UserSession",
+    "AccountLinkRequest",
     "Player",
     "calculate_age_from_dob",
     "estimate_dob_from_age",

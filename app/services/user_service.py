@@ -18,6 +18,7 @@ from app.domain.models import (
     Academy,
     AcademyMember,
     UserNotificationPreferences,
+    UserSession,
 )
 
 # Standard Notification Messages (Exact String Specifications)
@@ -912,9 +913,12 @@ def reset_password_with_token(
 
 
 def revoke_user_sessions(user: User, commit: bool = True) -> None:
-    """Increment token_version and revoke all refresh tokens for the user."""
+    """Increment token_version and revoke all refresh tokens and individual sessions for the user."""
     user.token_version = (user.token_version or 1) + 1
     RefreshToken.query.filter_by(user_id=user.id, is_revoked=False).update(
+        {"is_revoked": True}, synchronize_session=False
+    )
+    UserSession.query.filter_by(user_id=user.id, is_revoked=False).update(
         {"is_revoked": True}, synchronize_session=False
     )
     if commit:

@@ -143,6 +143,7 @@ export default function LoginScreen() {
           res.data.access_token,
           res.data.refresh_token || res.data.access_token
         );
+        Alert.alert('Authenticated', 'Two-factor authentication verified.');
       } else {
         Alert.alert('Verification Failed', res.data?.message || 'Invalid 2FA code.');
       }

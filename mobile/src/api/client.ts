@@ -70,6 +70,37 @@ apiClient.interceptors.request.use(async (config) => {
   return config;
 }, (error) => Promise.reject(error));
 
+// Shared in-flight refresh promise to prevent parallel 401s from reusing the same refresh token
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessTokenOnce(): Promise<string | null> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  refreshPromise = (async () => {
+    const refreshToken = await getRefreshToken();
+    if (!refreshToken) {
+      return null;
+    }
+    const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, {
+      headers: { Authorization: `Bearer ${refreshToken}` },
+    });
+    if (res.data?.access_token) {
+      await setAccessToken(res.data.access_token);
+      if (res.data?.refresh_token) {
+        await setRefreshToken(res.data.refresh_token);
+      }
+      return res.data.access_token as string;
+    }
+    return null;
+  })().finally(() => {
+    refreshPromise = null;
+  });
+
+  return refreshPromise;
+}
+
 // Response Interceptor: Handle Refresh Rotation & Concurrency Conflicts
 apiClient.interceptors.response.use(
   (response) => response,
@@ -81,7 +112,7 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // Unauthorized (HTTP 401) -> Attempt refresh token rotation (user mode only)
+    // Unauthorized (HTTP 401) -> Attempt deduplicated refresh token rotation (user mode only)
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       const authMode = await getAuthMode();
       if (authMode === 'court') {
@@ -89,20 +120,10 @@ apiClient.interceptors.response.use(
       }
       originalRequest._retry = true;
       try {
-        const refreshToken = await getRefreshToken();
-        if (refreshToken) {
-          const res = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, {
-            headers: { Authorization: `Bearer ${refreshToken}` },
-          });
-
-          if (res.data?.access_token) {
-            await setAccessToken(res.data.access_token);
-            if (res.data?.refresh_token) {
-              await setRefreshToken(res.data.refresh_token);
-            }
-            originalRequest.headers.Authorization = `Bearer ${res.data.access_token}`;
-            return apiClient(originalRequest);
-          }
+        const newAccessToken = await refreshAccessTokenOnce();
+        if (newAccessToken) {
+          originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+          return apiClient(originalRequest);
         }
       } catch (refreshErr: any) {
         const status = refreshErr?.response?.status;

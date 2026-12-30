@@ -82,6 +82,7 @@ class Config:
         os.environ.get("MAIL_CONFIRMATION_EMAIL") or "thebaselinesociety.app@gmail.com"
     )
     MAIL_SUPPRESS_SEND = _parse_bool_env("MAIL_SUPPRESS_SEND", False)
+    ENFORCE_PRIVILEGED_2FA = _parse_bool_env("ENFORCE_PRIVILEGED_2FA", False)
     SUPERADMIN_EMAIL = os.environ.get("SUPERADMIN_EMAIL") or "rahilmehta.ict19@gmail.com"
     BASE_URL = (
         os.environ.get("BASE_URL")

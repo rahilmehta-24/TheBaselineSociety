@@ -45,11 +45,12 @@ def upgrade():
         op.create_index("ix_refresh_tokens_jti", "refresh_tokens", ["jti"], unique=True)
         op.create_index("ix_refresh_tokens_family_id", "refresh_tokens", ["family_id"])
 
-    # Backfill existing ACTIVE users so they are not locked out when email verification is enforced
+    # Only backfill superadmin or users with an explicit email_verified_at timestamp
     op.execute(
         sa.text(
             "UPDATE users SET is_email_verified = TRUE "
-            "WHERE account_status = 'ACTIVE' AND (is_email_verified IS FALSE OR is_email_verified IS NULL)"
+            "WHERE (role = 'superadmin' OR email_verified_at IS NOT NULL) "
+            "AND (is_email_verified IS FALSE OR is_email_verified IS NULL)"
         )
     )
 

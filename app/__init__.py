@@ -37,6 +37,9 @@ def create_app(config_class=Config):
     def is_token_revoked(_header, payload):
         if payload.get("pending_2fa"):
             return True
+        if payload.get("setup_2fa_only"):
+            if request.endpoint not in ("api.api_setup_2fa", "api.api_enable_2fa"):
+                return True
         if "court_pin_staff_id" in payload:
             return request.endpoint not in (
                 "api.report_match",
@@ -45,7 +48,8 @@ def create_app(config_class=Config):
                 "api.live_scores",
             )
 
-        from app.domain.models import User
+        from app.domain.models import User, UserSession
+        from app.services.utils.time_utils import now_utc
 
         identity = str(payload["sub"])
         if not identity.isdigit():
@@ -61,6 +65,11 @@ def create_app(config_class=Config):
         tok_tv = payload.get("tv")
         if (tok_tv is not None and tok_tv != user_tv) or (user_tv > 1 and tok_tv != user_tv):
             return True
+        sid = payload.get("sid")
+        if sid:
+            sess_row = UserSession.query.filter_by(session_id=sid, user_id=user.id).first()
+            if not sess_row or sess_row.is_revoked or sess_row.expires_at < now_utc():
+                return True
         return False
 
     # Ensure instance and upload folders exist

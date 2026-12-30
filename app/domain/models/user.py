@@ -120,6 +120,39 @@ class RefreshToken(db.Model):
     created_at = db.Column(db.DateTime, default=now_utc, nullable=False)
 
 
+class UserSession(db.Model):
+    """Tracks individual web sessions and API access tokens for per-device logout."""
+
+    __tablename__ = "user_sessions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    session_id = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    is_revoked = db.Column(db.Boolean, default=False, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=now_utc, nullable=False)
+
+
+class AccountLinkRequest(db.Model):
+    """Pending confirmation token for linking/merging a secondary user account."""
+
+    __tablename__ = "account_link_requests"
+
+    id = db.Column(db.Integer, primary_key=True)
+    primary_user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    secondary_user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token = db.Column(db.String(100), unique=True, nullable=False, index=True)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    consumed_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=now_utc, nullable=False)
+
+
 class Player(db.Model):
     __tablename__ = "players"
 

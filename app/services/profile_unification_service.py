@@ -17,8 +17,8 @@ from app.domain.models import (
     User,
     db,
 )
+from app.services.utils.time_utils import now_utc
 from app.services.utils.validation import (
-    blank_to_none,
     collapse_spaces,
     normalize_email,
     normalize_username,
@@ -272,13 +272,13 @@ def claim_guest_player_for_user(user: User, source_player_id: int) -> Tuple[bool
     return True, f"Unified guest history from '{source.name}' into your profile."
 
 
-def link_secondary_user_account(
-    primary_user: User, identifier: str, password: str
-) -> Tuple[bool, str]:
-    """Verify credentials of a secondary User account (same role) and unify its Player records."""
-    ident = blank_to_none(identifier)
+def _validate_link_target(
+    primary_user: User, identifier: str, password: str, totp_code: str | None = None
+):
+    """Validate target account credentials, role parity, and 2FA before linking."""
+    ident = (identifier or "").strip()
     if not ident or not password:
-        return False, "Please provide both the secondary account's username/email and password."
+        return None, "Please provide both the secondary account's username/email and password."
 
     norm_email = normalize_email(ident)
     norm_uname = normalize_username(ident)
@@ -290,24 +290,35 @@ def link_secondary_user_account(
     ).first()
 
     if not secondary:
-        return False, "No matching account found."
+        return None, "No matching account found."
 
     if secondary.id == primary_user.id:
-        return False, "You cannot link your currently signed-in account to itself."
+        return None, "You cannot link your currently signed-in account to itself."
 
     if secondary.account_status != "ACTIVE":
-        return False, "That account is no longer active."
+        return None, "That account is no longer active."
 
     if not secondary.check_password(password):
-        return False, "Incorrect password for the account you are trying to link."
+        return None, "Incorrect password for the account you are trying to link."
+
+    if secondary.is_2fa_enabled:
+        from app.services.two_factor_service import verify_2fa_challenge
+
+        if not totp_code or not verify_2fa_challenge(secondary, totp_code):
+            return None, "Valid 2FA code from the target account is required."
 
     # Keep different roles separate (and never merge admin/superadmin accounts)
     if secondary.role != primary_user.role or secondary.role in ("admin", "superadmin"):
         return (
-            False,
+            None,
             "Accounts with different roles or administrative privileges must remain separate.",
         )
 
+    return secondary, None
+
+
+def _execute_account_merge(primary_user: User, secondary: User) -> tuple[bool, str]:
+    """Perform the actual profile/registration merge and deactivate the secondary user."""
     primary_player = (
         Player.query.filter_by(user_id=primary_user.id).order_by(Player.id.asc()).first()
     )
@@ -328,7 +339,9 @@ def link_secondary_user_account(
         reg.user_id = primary_user.id
 
     secondary.account_status = "DEACTIVATED"
-    secondary.token_version = (secondary.token_version or 1) + 1
+    from app.services.user_service import revoke_user_sessions
+
+    revoke_user_sessions(secondary, commit=False)
     db.session.add(
         AuditLog(
             user_id=primary_user.id,
@@ -344,3 +357,81 @@ def link_secondary_user_account(
     )
     db.session.commit()
     return True, f"Successfully unified account '{secondary.username}' into your profile."
+
+
+def request_account_link(
+    primary_user: User, identifier: str, password: str, totp_code: str | None = None
+) -> tuple[bool, str]:
+    """Validate credentials + 2FA, create a pending link token, and email secondary.email."""
+    import secrets
+    from datetime import timedelta
+    from app.domain.models import AccountLinkRequest
+
+    secondary, err = _validate_link_target(primary_user, identifier, password, totp_code=totp_code)
+    if err:
+        return False, err
+
+    token = secrets.token_urlsafe(32)
+    req = AccountLinkRequest(
+        primary_user_id=primary_user.id,
+        secondary_user_id=secondary.id,
+        token=token,
+        expires_at=now_utc() + timedelta(hours=1),
+    )
+    db.session.add(req)
+    db.session.commit()
+
+    try:
+        from flask import current_app
+        from app.services.email_service import _get_base_url, send_account_link_confirmation_email
+
+        base_url = _get_base_url() if current_app else ""
+        confirm_url = (
+            f"{base_url}/profile/confirm-link/{token}"
+            if base_url
+            else f"/profile/confirm-link/{token}"
+        )
+        send_account_link_confirmation_email(secondary, primary_user, confirm_url)
+    except Exception:
+        pass
+
+    return (
+        True,
+        f"Confirmation email sent to {secondary.email}. Click the link in that email to complete the account merge.",
+    )
+
+
+def confirm_account_link(token: str) -> tuple[bool, str]:
+    """Complete a pending account link request after email confirmation."""
+    from app.domain.models import AccountLinkRequest
+
+    cleaned = (token or "").strip()
+    if not cleaned:
+        return False, "Invalid account link confirmation token."
+
+    req = AccountLinkRequest.query.filter_by(token=cleaned).first()
+    if not req or req.consumed_at is not None or req.expires_at < now_utc():
+        return False, "This account link confirmation link has expired or already been used."
+
+    primary_user = db.session.get(User, req.primary_user_id)
+    secondary = db.session.get(User, req.secondary_user_id)
+    if (
+        not primary_user
+        or not secondary
+        or primary_user.account_status != "ACTIVE"
+        or secondary.account_status != "ACTIVE"
+    ):
+        return False, "One of the accounts is no longer active."
+
+    req.consumed_at = now_utc()
+    return _execute_account_merge(primary_user, secondary)
+
+
+def link_secondary_user_account(
+    primary_user: User, identifier: str, password: str, totp_code: str | None = None
+) -> tuple[bool, str]:
+    """Verify secondary user credentials (and 2FA if enabled) and unify accounts."""
+    secondary, err = _validate_link_target(primary_user, identifier, password, totp_code=totp_code)
+    if err:
+        return False, err
+    return _execute_account_merge(primary_user, secondary)

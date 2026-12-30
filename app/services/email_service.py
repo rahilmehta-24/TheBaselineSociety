@@ -489,3 +489,38 @@ def send_verification_email(user, verify_url: str) -> bool:
         text_body=text_body,
         async_send=True,
     )
+
+
+def send_account_link_confirmation_email(secondary_user, primary_user, confirm_url: str) -> bool:
+    """Send an account-link confirmation email to the secondary account's email address."""
+    if not secondary_user or not getattr(secondary_user, "email", None):
+        return False
+
+    sec_name = getattr(secondary_user, "full_name", None) or secondary_user.username
+    prim_name = getattr(primary_user, "username", "another account")
+    subject = "Confirm Account Merge — The Baseline Society"
+    html_body = (
+        "<div style='font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0B2B20;'>"
+        "<h2 style='margin-bottom:12px;'>Confirm Account Link Request</h2>"
+        f"<p>Hi {sec_name},</p>"
+        f"<p>A request was made to link and merge this account into <strong>{prim_name}</strong> "
+        "on <strong>The Baseline Society</strong>. Confirming will transfer your player profiles and deactivate this login.</p>"
+        f"<p style='margin:24px 0;'><a href='{confirm_url}' "
+        "style='display:inline-block;padding:12px 22px;background:#0F3D2E;color:#FDFBF6;text-decoration:none;border-radius:8px;font-weight:600;'>"
+        "Confirm Account Link</a></p>"
+        "<p style='font-size:13px;color:#4A6358;'>This link expires in 1 hour. If you did not request this, change your password immediately and ignore this email.</p>"
+        "</div>"
+    )
+    text_body = (
+        f"Hi {sec_name},\n\n"
+        f"Confirm linking your Baseline Society account into {prim_name} using this link (expires in 1 hour):\n"
+        f"{confirm_url}\n\n"
+        "If you did not request this, ignore this email and change your password immediately.\n"
+    )
+    return send_email(
+        to_email=secondary_user.email,
+        subject=subject,
+        html_body=html_body,
+        text_body=text_body,
+        async_send=True,
+    )
