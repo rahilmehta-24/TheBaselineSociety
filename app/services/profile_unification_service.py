@@ -167,7 +167,9 @@ def unify_player_into_target(
 
     # 5. TeamMember (deduplicate per team)
     for tm in TeamMember.query.filter_by(player_id=source.id).all():
-        existing = TeamMember.query.filter_by(team_id=tm.team_id, player_id=target.id).first()
+        existing = TeamMember.query.filter_by(
+            participant_id=tm.participant_id, player_id=target.id
+        ).first()
         if existing:
             db.session.delete(tm)
         else:

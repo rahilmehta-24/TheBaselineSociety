@@ -6,7 +6,6 @@ from app.domain.models import User, Player, UserNotificationPreferences, AuditLo
 from app.services.user_service import (
     register_user,
     MSG_REGISTRATION_CLEAN_WORKSPACE,
-    MSG_REGISTRATION_EXISTING_DATA,
     MSG_REGISTRATION_INIT_FAILED,
 )
 from app.services.utils.rate_limiter import reset_rate_limit
@@ -39,10 +38,10 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         self.app_context = self.app.app_context()
         self.app_context.push()
         self.client = self.app.test_client()
-        reset_rate_limit("api_login_127.0.0.1")
-        reset_rate_limit("api_register_127.0.0.1")
-        reset_rate_limit("web_login_127.0.0.1")
-        reset_rate_limit("web_register_127.0.0.1")
+        from app.services.utils import rate_limiter
+
+        with rate_limiter._lock:
+            rate_limiter._attempts.clear()
         db.create_all()
 
     def tearDown(self):
@@ -54,10 +53,10 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         for u in User.query.all():
             db.session.delete(u)
         db.session.commit()
-        reset_rate_limit("api_login_127.0.0.1")
-        reset_rate_limit("api_register_127.0.0.1")
-        reset_rate_limit("web_login_127.0.0.1")
-        reset_rate_limit("web_register_127.0.0.1")
+        from app.services.utils import rate_limiter
+
+        with rate_limiter._lock:
+            rate_limiter._attempts.clear()
         self.app_context.pop()
 
     # -------------------------------------------------------------
@@ -425,7 +424,6 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
     def test_13_rate_limiting_enforcement(self):
         """Test sliding-window rate limiting on login endpoint."""
-        from app.services.utils.rate_limiter import reset_rate_limit
 
         reset_rate_limit("api_login_127.0.0.1")
 

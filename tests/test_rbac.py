@@ -49,6 +49,10 @@ class RbacSecurityTestCase(unittest.TestCase):
             os.remove(cls.db_path)
 
     def setUp(self):
+        from app.services.utils import rate_limiter
+
+        with rate_limiter._lock:
+            rate_limiter._attempts.clear()
         with self.app.app_context():
             db.session.rollback()
             TournamentStaff.query.delete()

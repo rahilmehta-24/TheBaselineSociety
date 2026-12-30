@@ -50,6 +50,10 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             os.remove(cls.db_path)
 
     def setUp(self):
+        from app.services.utils import rate_limiter
+
+        with rate_limiter._lock:
+            rate_limiter._attempts.clear()
         db.session.rollback()
         self.client = self.app.test_client()
         ParticipantImportBatch.query.delete()

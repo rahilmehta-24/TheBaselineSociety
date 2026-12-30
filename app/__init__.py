@@ -19,6 +19,11 @@ def create_app(config_class=Config):
     app = Flask(__name__, template_folder="web/templates", static_folder="web/static")
     app.config.from_object(config_class)
     validate_production_config(app)
+    if app.config.get("TESTING"):
+        from app.services.utils import rate_limiter
+
+        with rate_limiter._lock:
+            rate_limiter._attempts.clear()
 
     # Initialize extensions
     db.init_app(app)
