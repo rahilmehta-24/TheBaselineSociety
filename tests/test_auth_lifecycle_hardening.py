@@ -440,3 +440,29 @@ class AuthLifecycleHardeningTestCase(unittest.TestCase):
         )
         self.assertEqual(en_res.status_code, 200)
         self.assertIn("access_token", en_res.get_json())
+
+    def test_13_web_2fa_verify_shows_authenticated_and_redirects_to_homepage(self):
+        u = self._create_verified_user("web2fa", "web2fa@test.com", "StrongPass123!", role="organizer")
+        secret = pyotp.random_base32()
+        u.totp_secret = secret
+        u.is_2fa_enabled = True
+        db.session.commit()
+
+        login_res = self.client.post(
+            "/login",
+            data={"username": "web2fa", "password": "StrongPass123!"},
+            follow_redirects=False,
+        )
+        self.assertEqual(login_res.status_code, 302)
+        self.assertIn("/2fa/verify", login_res.location)
+
+        verify_res = self.client.post(
+            "/2fa/verify",
+            data={"code": pyotp.TOTP(secret).now()},
+            follow_redirects=False,
+        )
+        self.assertEqual(verify_res.status_code, 302)
+        self.assertTrue(verify_res.location.endswith("/"))
+
+        home_html = self.client.get("/", follow_redirects=True).get_data(as_text=True)
+        self.assertIn("Authenticated", home_html)

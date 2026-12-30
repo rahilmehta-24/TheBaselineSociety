@@ -606,10 +606,10 @@ def verify_2fa():
         from app.services.user_service import ensure_user_profile
 
         ensure_user_profile(user.id)
-        flash(f"Welcome back, {user.username}!", "success")
+        flash("Authenticated", "success")
         if next_url and next_url.startswith("/") and not next_url.startswith("//"):
             return redirect(next_url)
-        return redirect(url_for("player.dashboard"))
+        return redirect(url_for("main.index"))
 
     return render_template("auth/verify_2fa.html")
 
