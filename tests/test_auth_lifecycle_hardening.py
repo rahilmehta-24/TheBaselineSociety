@@ -98,24 +98,48 @@ class AuthLifecycleHardeningTestCase(unittest.TestCase):
         self.assertEqual(replay_res.status_code, 302)
         self.assertIn("/login", replay_res.location)
 
-        # API login + logout revokes JWT and refresh token
-        api_login = self.client.post(
+        # API login + ordinary logout revokes ONLY current token, leaving second device active
+        api_login_1 = self.client.post(
             "/api/v1/auth/login", json={"username": "bob", "password": "StrongPass123!"}
         ).get_json()
-        access_tok = api_login["access_token"]
-        refresh_tok = api_login["refresh_token"]
+        api_login_2 = self.client.post(
+            "/api/v1/auth/login", json={"username": "bob", "password": "StrongPass123!"}
+        ).get_json()
+        access_1 = api_login_1["access_token"]
+        access_2 = api_login_2["access_token"]
+        refresh_1 = api_login_1["refresh_token"]
 
         api_logout = self.client.post(
-            "/api/v1/auth/logout", headers={"Authorization": f"Bearer {access_tok}"}
+            "/api/v1/auth/logout",
+            json={"refresh_token": refresh_1},
+            headers={"Authorization": f"Bearer {access_1}"},
         )
         self.assertEqual(api_logout.status_code, 200)
 
         self.assertEqual(
-            self.client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {access_tok}"}).status_code,
+            self.client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {access_1}"}).status_code,
             401,
         )
+        # Second device remains signed in after ordinary logout of device 1
         self.assertEqual(
-            self.client.post("/api/v1/auth/refresh", headers={"Authorization": f"Bearer {refresh_tok}"}).status_code,
+            self.client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {access_2}"}).status_code,
+            200,
+        )
+
+        # Logout everywhere revokes second device too
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/auth/logout-everywhere", headers={"Authorization": f"Bearer {access_2}"}
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {access_2}"}).status_code,
+            401,
+        )
+        # Logged-out refresh token is also rejected
+        self.assertEqual(
+            self.client.post("/api/v1/auth/refresh", headers={"Authorization": f"Bearer {refresh_1}"}).status_code,
             401,
         )
 
@@ -240,15 +264,32 @@ class AuthLifecycleHardeningTestCase(unittest.TestCase):
             "/api/v1/auth/2fa/setup", headers={"Authorization": f"Bearer {tok}"}
         ).get_json()
         secret = setup_res["secret"]
+        setup_token = setup_res["setup_token"]
+        self.assertTrue(setup_res["qr_svg_data_uri"].startswith("data:image/svg+xml;base64,"))
         code = pyotp.TOTP(secret).now()
 
         en_res = self.client.post(
             "/api/v1/auth/2fa/enable",
-            json={"code": code},
+            json={"code": code, "setup_token": setup_token},
             headers={"Authorization": f"Bearer {tok}"},
         )
         self.assertEqual(en_res.status_code, 200)
         backup_code = en_res.get_json()["backup_codes"][0]
+
+        # Calling /2fa/setup while 2FA is enabled must NOT disable or overwrite it
+        re_setup = self.client.post(
+            "/api/v1/auth/2fa/setup", headers={"Authorization": f"Bearer {tok}"}
+        )
+        self.assertEqual(re_setup.status_code, 400)
+        self.assertTrue(User.query.filter_by(username="org2fa").first().is_2fa_enabled)
+
+        # Calling /2fa/disable with password alone (no code) must fail
+        dis_no_code = self.client.post(
+            "/api/v1/auth/2fa/disable",
+            json={"password": "StrongPass123!"},
+            headers={"Authorization": f"Bearer {tok}"},
+        )
+        self.assertEqual(dis_no_code.status_code, 400)
 
         # Login now requires 2FA
         login_res = self.client.post(
@@ -270,3 +311,132 @@ class AuthLifecycleHardeningTestCase(unittest.TestCase):
         )
         self.assertEqual(v_res.status_code, 200)
         self.assertIn("access_token", v_res.get_json())
+
+    def test_09_2fa_verify_rate_limited_and_not_reset_by_password_login(self):
+        u = self._create_verified_user("brute2fa", "brute2fa@test.com", "StrongPass123!", role="organizer")
+        secret = pyotp.random_base32()
+        u.totp_secret = secret
+        u.is_2fa_enabled = True
+        db.session.commit()
+
+        login_res = self.client.post(
+            "/api/v1/auth/login", json={"username": "brute2fa", "password": "StrongPass123!"}
+        ).get_json()
+        tok = login_res["two_factor_token"]
+
+        for _ in range(5):
+            r = self.client.post(
+                "/api/v1/auth/2fa/verify", json={"two_factor_token": tok, "code": "000000"}
+            )
+            self.assertEqual(r.status_code, 401)
+
+        # Re-doing password login must NOT reset the 2FA verify rate limit
+        login_res_2 = self.client.post(
+            "/api/v1/auth/login", json={"username": "brute2fa", "password": "StrongPass123!"}
+        ).get_json()
+        tok2 = login_res_2["two_factor_token"]
+        r_blocked = self.client.post(
+            "/api/v1/auth/2fa/verify", json={"two_factor_token": tok2, "code": "000000"}
+        )
+        self.assertEqual(r_blocked.status_code, 429)
+
+    def test_10_account_linking_requires_2fa_and_email_confirmation_and_rate_limits(self):
+        from app.domain.models import AccountLinkRequest
+
+        self._create_verified_user("primary_u", "primary_u@test.com", "PrimaryPass123!")
+        sec = self._create_verified_user("sec_u", "sec_u@test.com", "SecondaryPass123!")
+        sec_secret = pyotp.random_base32()
+        sec.totp_secret = sec_secret
+        sec.is_2fa_enabled = True
+        db.session.commit()
+
+        self.client.post("/login", data={"username": "primary_u", "password": "PrimaryPass123!"})
+
+        # Missing 2FA code for 2FA-protected secondary account must fail
+        res_no_2fa = self.client.post(
+            "/profile/link-account",
+            data={"identifier": "sec_u", "password": "SecondaryPass123!"},
+        )
+        self.assertEqual(res_no_2fa.status_code, 302)
+        db.session.refresh(sec)
+        self.assertEqual(sec.account_status, "ACTIVE")
+
+        # Valid password + 2FA creates confirmation request without immediately deactivating sec
+        with patch("app.services.email_service.send_account_link_confirmation_email") as mock_mail:
+            res_req = self.client.post(
+                "/profile/link-account",
+                data={
+                    "identifier": "sec_u",
+                    "password": "SecondaryPass123!",
+                    "totp_code": pyotp.TOTP(sec_secret).now(),
+                },
+            )
+            self.assertEqual(res_req.status_code, 302)
+            mock_mail.assert_called_once()
+
+        db.session.refresh(sec)
+        self.assertEqual(sec.account_status, "ACTIVE")
+        link_req = AccountLinkRequest.query.filter_by(secondary_user_id=sec.id).first()
+        self.assertIsNotNone(link_req)
+
+        # Confirming via token completes merge and deactivates secondary
+        confirm_res = self.client.get(f"/profile/confirm-link/{link_req.token}")
+        self.assertEqual(confirm_res.status_code, 302)
+        db.session.refresh(sec)
+        self.assertEqual(sec.account_status, "DEACTIVATED")
+
+        # Rate limit blocks >5 link attempts
+        for _ in range(3):
+            self.client.post("/profile/link-account", data={"identifier": "sec_u", "password": "bad"})
+        res_rl = self.client.post("/profile/link-account", data={"identifier": "sec_u", "password": "bad"})
+        self.assertEqual(res_rl.status_code, 429)
+
+    def test_11_cross_ip_failed_logins_do_not_lock_out_legitimate_user(self):
+        self._create_verified_user("victim_u", "victim_u@test.com", "StrongPass123!")
+
+        # Attacker on IP 1.2.3.4 fails 10 times -> IP 1.2.3.4 gets 429
+        for _ in range(10):
+            self.client.post(
+                "/api/v1/auth/login",
+                json={"username": "victim_u", "password": "WrongPassword!"},
+                environ_base={"REMOTE_ADDR": "1.2.3.4"},
+            )
+
+        # Real user on another IP (5.6.7.8) can still log in cleanly!
+        ok_res = self.client.post(
+            "/api/v1/auth/login",
+            json={"username": "victim_u", "password": "StrongPass123!"},
+            environ_base={"REMOTE_ADDR": "5.6.7.8"},
+        )
+        self.assertEqual(ok_res.status_code, 200)
+        self.assertIn("access_token", ok_res.get_json())
+
+    def test_12_enforce_privileged_2fa_when_enabled(self):
+        self._create_verified_user("priv_org2", "priv_org2@test.com", "StrongPass123!", role="organizer")
+        self.app.config["ENFORCE_PRIVILEGED_2FA"] = True
+
+        res = self.client.post(
+            "/api/v1/auth/login", json={"username": "priv_org2", "password": "StrongPass123!"}
+        )
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertTrue(data["requires_2fa_setup"])
+        setup_only_tok = data["two_factor_setup_token"]
+
+        # Scoped setup token cannot access normal endpoints
+        self.assertEqual(
+            self.client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {setup_only_tok}"}).status_code,
+            401,
+        )
+
+        # Can complete 2FA setup & enable to receive full tokens
+        s_res = self.client.post(
+            "/api/v1/auth/2fa/setup", headers={"Authorization": f"Bearer {setup_only_tok}"}
+        ).get_json()
+        en_res = self.client.post(
+            "/api/v1/auth/2fa/enable",
+            json={"code": pyotp.TOTP(s_res["secret"]).now(), "setup_token": s_res["setup_token"]},
+            headers={"Authorization": f"Bearer {setup_only_tok}"},
+        )
+        self.assertEqual(en_res.status_code, 200)
+        self.assertIn("access_token", en_res.get_json())

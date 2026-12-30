@@ -5,10 +5,36 @@ import logging
 import os
 from datetime import timedelta
 from functools import wraps
-from flask import abort, flash, g, redirect, session, url_for
+import uuid
+from flask import abort, flash, g, redirect, request, session, url_for
 
-from app.domain.models import AcademyMember, TournamentStaff, User, db
+from app.domain.models import AcademyMember, TournamentStaff, User, UserSession, db
 from app.services.rbac_service import is_team_captain
+
+
+def create_user_session(user: User, expires_seconds: int = 86400 * 7) -> str:
+    """Create a per-session DB record for individual session revocation on logout."""
+    sid = uuid.uuid4().hex
+    db.session.add(
+        UserSession(
+            user_id=user.id,
+            session_id=sid,
+            is_revoked=False,
+            expires_at=now_utc() + timedelta(seconds=expires_seconds),
+        )
+    )
+    db.session.commit()
+    return sid
+
+
+def revoke_single_session(session_id: str | None) -> None:
+    """Revoke a single web or API session without affecting other devices."""
+    if not session_id:
+        return
+    row = UserSession.query.filter_by(session_id=session_id, is_revoked=False).first()
+    if row:
+        row.is_revoked = True
+        db.session.commit()
 
 
 def get_current_user():
@@ -32,6 +58,13 @@ def get_current_user():
             session.clear()
             g.current_user = None
             return None
+        sid = session.get("sid")
+        if sid:
+            sess_row = UserSession.query.filter_by(session_id=sid, user_id=user.id).first()
+            if not sess_row or sess_row.is_revoked or sess_row.expires_at < now_utc():
+                session.clear()
+                g.current_user = None
+                return None
         return user
     return None
 
@@ -42,6 +75,12 @@ def login_required(f):
         if not get_current_user():
             flash("Please log in first to access this page.", "warning")
             return redirect(url_for("auth.login"))
+        if session.get("setup_2fa_required") and request.endpoint not in (
+            "auth.setup_2fa",
+            "auth.logout",
+        ):
+            flash("Please complete Two-Factor Authentication setup to continue.", "warning")
+            return redirect(url_for("auth.setup_2fa"))
         return f(*args, **kwargs)
 
     return decorated_function

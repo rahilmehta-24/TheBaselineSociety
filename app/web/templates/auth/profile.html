@@ -126,6 +126,10 @@
                 <label for="link_password" style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Secondary Account Password</label>
                 <input type="password" id="link_password" name="password" class="form-input" required placeholder="Verify password to unify">
             </div>
+            <div class="form-group" style="margin: 0;">
+                <label for="link_totp_code" style="display: block; font-size: 0.85rem; margin-bottom: 0.3rem;">Secondary Account 2FA Code (if enabled)</label>
+                <input type="text" id="link_totp_code" name="totp_code" class="form-input" autocomplete="one-time-code" placeholder="6-digit code or backup code">
+            </div>
             <button type="submit" class="btn btn-secondary" style="padding: 0.6rem 1rem; font-weight: 600;">
                 Verify &amp; Unify Account
             </button>
@@ -161,9 +165,10 @@
                     <div style="font-size: 0.85rem; color: var(--text-muted);">Protect your account with a TOTP authenticator app.</div>
                 </div>
                 {% if user.is_2fa_enabled %}
-                <form action="{{ url_for('auth.disable_2fa') }}" method="POST" style="display: flex; gap: 0.5rem; align-items: center;">
+                <form action="{{ url_for('auth.disable_2fa') }}" method="POST" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
-                    <input type="password" name="password" class="form-input" placeholder="Password" required style="width: 140px; padding: 0.4rem 0.6rem; font-size: 0.85rem;">
+                    <input type="password" name="password" class="form-input" placeholder="Password" required style="width: 130px; padding: 0.4rem 0.6rem; font-size: 0.85rem;">
+                    <input type="text" name="code" class="form-input" placeholder="2FA Code" required autocomplete="one-time-code" style="width: 110px; padding: 0.4rem 0.6rem; font-size: 0.85rem;">
                     <button type="submit" class="btn btn-secondary" style="white-space: nowrap; font-weight: 600;">Disable 2FA</button>
                 </form>
                 {% else %}

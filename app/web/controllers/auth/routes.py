@@ -1,9 +1,15 @@
 """User authentication, registration, profile, and court PIN routes."""
 
 from app.services.utils.time_utils import now_utc
-from flask import flash, g, redirect, render_template, request, session, url_for
+from flask import current_app, flash, g, redirect, render_template, request, session, url_for
 
-from app.core.security import get_current_user, login_required, role_required
+from app.core.security import (
+    create_user_session,
+    get_current_user,
+    login_required,
+    revoke_single_session,
+    role_required,
+)
 from app.domain.models import Player, Tournament, TournamentStaff, User, db
 from app.services.utils.validation import (
     normalize_gender,
@@ -26,9 +32,12 @@ def login():
         return redirect(url_for("player.dashboard"))
 
     if request.method == "POST":
+        import time
+        from app.services.two_factor_service import PRIVILEGED_2FA_ROLES
         from app.services.utils.rate_limiter import (
             check_rate_limit,
             get_client_ip,
+            record_account_failure,
             reset_rate_limit,
         )
 
@@ -46,12 +55,12 @@ def login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password") or ""
 
-        ident_key = f"login_ident_{username.lower()}" if username else None
-        if ident_key:
-            acct_allowed, acct_retry = check_rate_limit(ident_key, max_requests=10, window_seconds=300)
+        ip_acct_key = f"login_ip_acct_{client_ip}_{username.lower()}" if username else None
+        if ip_acct_key:
+            acct_allowed, acct_retry = check_rate_limit(ip_acct_key, max_requests=10, window_seconds=300)
             if not acct_allowed:
                 flash(
-                    f"Too many login attempts for this account. Please wait {acct_retry} seconds before trying again.",
+                    f"Too many login attempts for this account from your IP. Please wait {acct_retry} seconds before trying again.",
                     "error",
                 )
                 return render_template("auth/login.html")
@@ -66,17 +75,6 @@ def login():
             if username
             else None
         )
-
-        if user:
-            uid_allowed, uid_retry = check_rate_limit(
-                f"login_acct_{user.id}", max_requests=10, window_seconds=300
-            )
-            if not uid_allowed:
-                flash(
-                    f"Too many login attempts for this account. Please wait {uid_retry} seconds before trying again.",
-                    "error",
-                )
-                return render_template("auth/login.html")
 
         if user and (
             user.role == "deleted"
@@ -99,9 +97,9 @@ def login():
                 )
                 return render_template("auth/login.html", show_resend_verification=True), 403
 
-            if ident_key:
-                reset_rate_limit(ident_key)
-            reset_rate_limit(f"login_acct_{user.id}")
+            if ip_acct_key:
+                reset_rate_limit(ip_acct_key)
+            reset_rate_limit(f"login_fail_acct_{user.id}")
 
             next_url = request.args.get("next") or request.form.get("next")
             if user.is_2fa_enabled:
@@ -117,6 +115,7 @@ def login():
             session.clear()
             session["user_id"] = user.id
             session["token_version"] = user.token_version or 1
+            session["sid"] = create_user_session(user)
             session.permanent = True
             g.current_user = user
 
@@ -125,12 +124,25 @@ def login():
 
             ensure_user_profile(user.id)
 
+            if (
+                current_app.config.get("ENFORCE_PRIVILEGED_2FA")
+                and user.role in PRIVILEGED_2FA_ROLES
+                and not user.is_2fa_enabled
+            ):
+                session["setup_2fa_required"] = True
+                flash("Two-Factor Authentication setup is required for your role.", "warning")
+                return redirect(url_for("auth.setup_2fa"))
+
             flash(f"Welcome back, {user.username}!", "success")
             if next_url and next_url.startswith("/") and not next_url.startswith("//"):
                 return redirect(next_url)
             # Redirect authenticated user to their own profile dashboard
             return redirect(url_for("player.dashboard"))
         else:
+            if user:
+                delay = record_account_failure(f"login_fail_acct_{user.id}")
+                if delay > 0 and not current_app.config.get("TESTING"):
+                    time.sleep(delay)
             flash("Invalid username or password.", "error")
 
     return render_template("auth/login.html")
@@ -466,11 +478,7 @@ def reset_password(token):
 
 @auth_bp.route("/logout", methods=["POST"])
 def logout():
-    user = get_current_user()
-    if user:
-        from app.services.user_service import revoke_user_sessions
-
-        revoke_user_sessions(user)
+    revoke_single_session(session.get("sid"))
     session.clear()
     g.current_user = None
     flash("You have been logged out.", "info")
@@ -558,6 +566,27 @@ def verify_2fa():
         return redirect(url_for("auth.login"))
 
     if request.method == "POST":
+        from app.services.utils.rate_limiter import check_rate_limit, get_client_ip, reset_rate_limit
+
+        client_ip = get_client_ip()
+        ip_ok, ip_retry = check_rate_limit(
+            f"2fa_verify_ip_{client_ip}", max_requests=15, window_seconds=300
+        )
+        if not ip_ok:
+            flash(f"Too many 2FA attempts. Please wait {ip_retry} seconds.", "error")
+            return render_template("auth/verify_2fa.html"), 429
+
+        user_ok, user_retry = check_rate_limit(
+            f"2fa_verify_user_{user.id}", max_requests=5, window_seconds=300
+        )
+        if not user_ok:
+            session.clear()
+            flash(
+                f"Too many failed 2FA attempts. Please wait {user_retry} seconds and sign in again.",
+                "error",
+            )
+            return redirect(url_for("auth.login"))
+
         code = request.form.get("code", "").strip()
         from app.services.two_factor_service import verify_2fa_challenge
 
@@ -565,10 +594,12 @@ def verify_2fa():
             flash("Invalid authentication or backup code.", "error")
             return render_template("auth/verify_2fa.html"), 401
 
+        reset_rate_limit(f"2fa_verify_user_{user.id}")
         next_url = session.get("pending_2fa_next")
         session.clear()
         session["user_id"] = user.id
         session["token_version"] = user.token_version or 1
+        session["sid"] = create_user_session(user)
         session.permanent = True
         g.current_user = user
 
@@ -587,21 +618,37 @@ def verify_2fa():
 @login_required
 def setup_2fa():
     user = get_current_user()
+    if user.is_2fa_enabled:
+        flash(
+            "Two-factor authentication is already enabled. Disable it with your password and current code first.",
+            "warning",
+        )
+        return redirect(url_for("auth.profile"))
+
     from app.services.two_factor_service import (
         generate_backup_codes,
         generate_totp_secret,
+        get_totp_qr_data_uri,
         get_totp_uri,
         verify_totp_code,
     )
 
     if request.method == "POST":
         code = request.form.get("code", "").strip()
-        secret = session.get("pending_2fa_secret") or user.totp_secret
+        secret = session.get("pending_2fa_secret")
+        if not secret:
+            flash("2FA setup session expired. Please try again.", "error")
+            return redirect(url_for("auth.setup_2fa"))
+
         if not verify_totp_code(secret, code):
             flash("Invalid 6-digit code. Please check your authenticator app and try again.", "error")
-            otpauth_uri = get_totp_uri(user, secret) if secret else ""
+            otpauth_uri = get_totp_uri(user, secret)
             return render_template(
-                "auth/setup_2fa.html", secret=secret, otpauth_uri=otpauth_uri, backup_codes=None
+                "auth/setup_2fa.html",
+                secret=secret,
+                otpauth_uri=otpauth_uri,
+                qr_data_uri=get_totp_qr_data_uri(otpauth_uri),
+                backup_codes=None,
             ), 400
 
         plain_codes, hashed_json = generate_backup_codes()
@@ -610,16 +657,25 @@ def setup_2fa():
         user.two_factor_backup_codes = hashed_json
         db.session.commit()
         session.pop("pending_2fa_secret", None)
+        session.pop("setup_2fa_required", None)
         flash("Two-factor authentication is now enabled! Save your backup codes.", "success")
         return render_template(
-            "auth/setup_2fa.html", secret=secret, otpauth_uri="", backup_codes=plain_codes
+            "auth/setup_2fa.html",
+            secret=secret,
+            otpauth_uri="",
+            qr_data_uri="",
+            backup_codes=plain_codes,
         )
 
     secret = generate_totp_secret()
     session["pending_2fa_secret"] = secret
     otpauth_uri = get_totp_uri(user, secret)
     return render_template(
-        "auth/setup_2fa.html", secret=secret, otpauth_uri=otpauth_uri, backup_codes=None
+        "auth/setup_2fa.html",
+        secret=secret,
+        otpauth_uri=otpauth_uri,
+        qr_data_uri=get_totp_qr_data_uri(otpauth_uri),
+        backup_codes=None,
     )
 
 
@@ -627,9 +683,20 @@ def setup_2fa():
 @login_required
 def disable_2fa():
     user = get_current_user()
+    if not user.is_2fa_enabled:
+        flash("Two-factor authentication is not enabled.", "info")
+        return redirect(url_for("auth.profile"))
+
     password = request.form.get("password") or ""
+    code = request.form.get("code", "").strip()
     if not user.check_password(password):
         flash("Incorrect password. Two-factor authentication was not disabled.", "error")
+        return redirect(url_for("auth.profile"))
+
+    from app.services.two_factor_service import verify_2fa_challenge
+
+    if not code or not verify_2fa_challenge(user, code):
+        flash("Invalid 2FA code. Two-factor authentication was not disabled.", "error")
         return redirect(url_for("auth.profile"))
 
     user.is_2fa_enabled = False
@@ -752,13 +819,41 @@ def claim_guest_player():
 @auth_bp.route("/profile/link-account", methods=["POST"])
 @login_required
 def link_account():
+    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
+
     user = get_current_user()
+    client_ip = get_client_ip()
+    user_ok, user_retry = check_rate_limit(
+        f"link_acct_user_{user.id}", max_requests=5, window_seconds=300
+    )
+    if not user_ok:
+        flash(f"Too many account link attempts. Please wait {user_retry} seconds.", "error")
+        return redirect(url_for("auth.profile")), 429
+
+    ip_ok, ip_retry = check_rate_limit(
+        f"link_acct_ip_{client_ip}", max_requests=10, window_seconds=300
+    )
+    if not ip_ok:
+        flash(f"Too many account link attempts. Please wait {ip_retry} seconds.", "error")
+        return redirect(url_for("auth.profile")), 429
+
     identifier = request.form.get("identifier", "")
     password = request.form.get("password", "")
+    totp_code = request.form.get("totp_code", "")
 
-    from app.services.profile_unification_service import link_secondary_user_account
+    from app.services.profile_unification_service import request_account_link
 
-    ok, msg = link_secondary_user_account(user, identifier, password)
+    ok, msg = request_account_link(user, identifier, password, totp_code=totp_code or None)
+    flash(msg, "success" if ok else "error")
+    return redirect(url_for("auth.profile"))
+
+
+@auth_bp.route("/profile/confirm-link/<token>")
+@login_required
+def confirm_link_account(token):
+    from app.services.profile_unification_service import confirm_account_link
+
+    ok, msg = confirm_account_link(token)
     flash(msg, "success" if ok else "error")
     return redirect(url_for("auth.profile"))
 

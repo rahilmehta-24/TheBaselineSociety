@@ -21,6 +21,7 @@ from app.domain.models import (
     TournamentStaff,
     User,
     UserNotificationPreferences,
+    UserSession,
     db,
 )
 from app.domain.schemas import notification_preferences_schema, notifications_schema
@@ -54,16 +55,25 @@ def _optional_str(data: dict, key: str):
 
 
 def _issue_token_pair(user: User, family_id: str | None = None):
-    """Issue a new access + refresh token pair and persist the refresh token JTI."""
+    """Issue a new access + refresh token pair and persist session + refresh token JTI."""
     tv = user.token_version or 1
     fam = family_id or uuid.uuid4().hex
     jti = uuid.uuid4().hex
+    sid = uuid.uuid4().hex
 
-    access_token = create_access_token(identity=str(user.id), additional_claims={"tv": tv})
+    access_token = create_access_token(
+        identity=str(user.id), additional_claims={"tv": tv, "sid": sid}
+    )
     refresh_token = create_refresh_token(
         identity=str(user.id),
         additional_claims={"tv": tv, "jti": jti, "fam": fam},
     )
+
+    access_expires = current_app.config.get("JWT_ACCESS_TOKEN_EXPIRES", 3600)
+    if isinstance(access_expires, (int, float)):
+        sess_expires_at = now_utc() + timedelta(seconds=float(access_expires))
+    else:
+        sess_expires_at = now_utc() + access_expires
 
     expires_delta = current_app.config.get("JWT_REFRESH_TOKEN_EXPIRES", 30 * 86400)
     if isinstance(expires_delta, (int, float)):
@@ -71,6 +81,14 @@ def _issue_token_pair(user: User, family_id: str | None = None):
     else:
         expires_at = now_utc() + expires_delta
 
+    db.session.add(
+        UserSession(
+            user_id=user.id,
+            session_id=sid,
+            is_revoked=False,
+            expires_at=sess_expires_at,
+        )
+    )
     db.session.add(
         RefreshToken(
             user_id=user.id,
@@ -102,7 +120,14 @@ def _user_payload(user: User) -> dict:
 
 @api_bp.route("/auth/login", methods=["POST"])
 def login():
-    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip, reset_rate_limit
+    import time
+    from app.services.two_factor_service import PRIVILEGED_2FA_ROLES
+    from app.services.utils.rate_limiter import (
+        check_rate_limit,
+        get_client_ip,
+        record_account_failure,
+        reset_rate_limit,
+    )
 
     client_ip = get_client_ip()
     allowed, retry_after = check_rate_limit(
@@ -127,13 +152,13 @@ def login():
             {"success": False, "message": "Username and password must be non-empty strings"}
         ), 400
 
-    ident_key = f"login_ident_{username.lower()}"
-    acct_allowed, acct_retry = check_rate_limit(ident_key, max_requests=10, window_seconds=300)
+    ip_acct_key = f"login_ip_acct_{client_ip}_{username.lower()}"
+    acct_allowed, acct_retry = check_rate_limit(ip_acct_key, max_requests=10, window_seconds=300)
     if not acct_allowed:
         return jsonify(
             {
                 "success": False,
-                "message": f"Too many login attempts for this account. Please wait {acct_retry} seconds before trying again.",
+                "message": f"Too many login attempts for this account from your IP. Please wait {acct_retry} seconds before trying again.",
             }
         ), 429
 
@@ -143,18 +168,6 @@ def login():
             db.func.lower(User.email) == username.lower(),
         )
     ).first()
-
-    if user:
-        uid_allowed, uid_retry = check_rate_limit(
-            f"login_acct_{user.id}", max_requests=10, window_seconds=300
-        )
-        if not uid_allowed:
-            return jsonify(
-                {
-                    "success": False,
-                    "message": f"Too many login attempts for this account. Please wait {uid_retry} seconds before trying again.",
-                }
-            ), 429
 
     if user and (
         user.role == "deleted"
@@ -183,8 +196,8 @@ def login():
                 }
             ), 403
 
-        reset_rate_limit(ident_key)
-        reset_rate_limit(f"login_acct_{user.id}")
+        reset_rate_limit(ip_acct_key)
+        reset_rate_limit(f"login_fail_acct_{user.id}")
 
         if user.is_2fa_enabled:
             two_factor_token = create_access_token(
@@ -201,6 +214,25 @@ def login():
                 }
             ), 200
 
+        if (
+            current_app.config.get("ENFORCE_PRIVILEGED_2FA")
+            and user.role in PRIVILEGED_2FA_ROLES
+            and not user.is_2fa_enabled
+        ):
+            setup_only_token = create_access_token(
+                identity=str(user.id),
+                expires_delta=timedelta(minutes=15),
+                additional_claims={"setup_2fa_only": True, "tv": user.token_version or 1},
+            )
+            return jsonify(
+                {
+                    "success": True,
+                    "requires_2fa_setup": True,
+                    "two_factor_setup_token": setup_only_token,
+                    "message": "Two-factor authentication setup is required for your account role.",
+                }
+            ), 200
+
         from app.services.user_service import ensure_user_profile
 
         ensure_user_profile(user.id)
@@ -214,6 +246,11 @@ def login():
                 "user": _user_payload(user),
             }
         ), 200
+
+    if user:
+        delay = record_account_failure(f"login_fail_acct_{user.id}")
+        if delay > 0 and not current_app.config.get("TESTING"):
+            time.sleep(delay)
 
     return jsonify({"success": False, "message": "Invalid credentials"}), 401
 
@@ -460,10 +497,34 @@ def refresh_token():
 
 
 @api_bp.route("/auth/logout", methods=["POST"])
-@api_bp.route("/auth/logout-everywhere", methods=["POST"])
 @jwt_required()
 def api_logout():
-    """Revoke all active JWTs and refresh tokens for the authenticated user."""
+    """Revoke only the current API session (and optional refresh_token) without signing out other devices."""
+    from app.core.security import revoke_single_session
+
+    claims = get_jwt()
+    revoke_single_session(claims.get("sid"))
+
+    data = request.get_json(silent=True)
+    if isinstance(data, dict) and isinstance(data.get("refresh_token"), str):
+        try:
+            decoded_rt = decode_token(data["refresh_token"])
+            rt_jti = decoded_rt.get("jti")
+            if rt_jti:
+                RefreshToken.query.filter_by(jti=rt_jti).update(
+                    {"is_revoked": True}, synchronize_session=False
+                )
+                db.session.commit()
+        except Exception:
+            pass
+
+    return jsonify({"success": True, "message": "Logged out of current device"}), 200
+
+
+@api_bp.route("/auth/logout-everywhere", methods=["POST"])
+@jwt_required()
+def api_logout_everywhere():
+    """Revoke all active JWTs, sessions, and refresh tokens for the authenticated user."""
     current_user_id = get_jwt_identity()
     user = (
         db.session.get(User, int(current_user_id))
@@ -474,7 +535,7 @@ def api_logout():
         from app.services.user_service import revoke_user_sessions
 
         revoke_user_sessions(user)
-    return jsonify({"success": True, "message": "Logged out and tokens revoked"}), 200
+    return jsonify({"success": True, "message": "Logged out everywhere and all tokens revoked"}), 200
 
 
 @api_bp.route("/auth/change-password", methods=["POST"])
@@ -522,6 +583,17 @@ def api_change_password():
 
 @api_bp.route("/auth/2fa/verify", methods=["POST"])
 def api_verify_2fa():
+    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip, reset_rate_limit
+
+    client_ip = get_client_ip()
+    ip_ok, ip_retry = check_rate_limit(
+        f"2fa_verify_ip_{client_ip}", max_requests=15, window_seconds=300
+    )
+    if not ip_ok:
+        return jsonify(
+            {"success": False, "message": f"Too many 2FA attempts. Wait {ip_retry}s."}
+        ), 429
+
     data = _get_json_dict()
     if data is None:
         return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
@@ -551,10 +623,20 @@ def api_verify_2fa():
     ):
         return jsonify({"success": False, "message": "Session is no longer valid"}), 401
 
+    user_ok, user_retry = check_rate_limit(
+        f"2fa_verify_user_{user.id}", max_requests=5, window_seconds=300
+    )
+    if not user_ok:
+        return jsonify(
+            {"success": False, "message": f"Too many failed 2FA attempts. Wait {user_retry}s."}
+        ), 429
+
     from app.services.two_factor_service import verify_2fa_challenge
 
     if not verify_2fa_challenge(user, code):
         return jsonify({"success": False, "message": "Invalid 2FA verification code"}), 401
+
+    reset_rate_limit(f"2fa_verify_user_{user.id}")
 
     from app.services.user_service import ensure_user_profile
 
@@ -578,17 +660,35 @@ def api_setup_2fa():
     if not user or user.role == "deleted" or user.account_status != "ACTIVE":
         return jsonify({"success": False, "message": "User not found"}), 401
 
-    from app.services.two_factor_service import generate_totp_secret, get_totp_uri
+    if user.is_2fa_enabled:
+        return jsonify(
+            {
+                "success": False,
+                "message": "2FA is already enabled. Disable it with your password and current 2FA code first.",
+            }
+        ), 400
+
+    from app.services.two_factor_service import (
+        generate_totp_secret,
+        get_totp_qr_data_uri,
+        get_totp_uri,
+    )
 
     secret = generate_totp_secret()
-    user.totp_secret = secret
-    user.is_2fa_enabled = False
-    db.session.commit()
+    otpauth_uri = get_totp_uri(user, secret)
+    qr_svg_data_uri = get_totp_qr_data_uri(otpauth_uri)
+    setup_token = create_access_token(
+        identity=str(user.id),
+        expires_delta=timedelta(minutes=10),
+        additional_claims={"totp_setup_secret": secret, "tv": user.token_version or 1},
+    )
     return jsonify(
         {
             "success": True,
             "secret": secret,
-            "otpauth_uri": get_totp_uri(user, secret),
+            "otpauth_uri": otpauth_uri,
+            "qr_svg_data_uri": qr_svg_data_uri,
+            "setup_token": setup_token,
         }
     ), 200
 
@@ -601,27 +701,56 @@ def api_enable_2fa():
     if not user or user.role == "deleted" or user.account_status != "ACTIVE":
         return jsonify({"success": False, "message": "User not found"}), 401
 
+    if user.is_2fa_enabled:
+        return jsonify({"success": False, "message": "2FA is already enabled."}), 400
+
     data = _get_json_dict()
     code = _require_str(data, "code") if data else None
     if not code:
         return jsonify({"success": False, "message": "Verification code is required"}), 400
 
+    secret = None
+    setup_token = _require_str(data, "setup_token") if data else None
+    if setup_token:
+        try:
+            decoded_setup = decode_token(setup_token)
+            if (
+                decoded_setup.get("sub") == str(user.id)
+                and decoded_setup.get("tv") == (user.token_version or 1)
+            ):
+                secret = decoded_setup.get("totp_setup_secret")
+        except Exception:
+            return jsonify({"success": False, "message": "Invalid or expired setup_token"}), 400
+
+    if not secret:
+        return jsonify({"success": False, "message": "Valid setup_token from /2fa/setup is required"}), 400
+
     from app.services.two_factor_service import generate_backup_codes, verify_totp_code
 
-    if not verify_totp_code(user.totp_secret, code):
+    if not verify_totp_code(secret, code):
         return jsonify({"success": False, "message": "Invalid authenticator code"}), 400
 
     plain_codes, hashed_json = generate_backup_codes()
+    user.totp_secret = secret
     user.is_2fa_enabled = True
     user.two_factor_backup_codes = hashed_json
     db.session.commit()
-    return jsonify(
-        {
-            "success": True,
-            "message": "Two-factor authentication enabled.",
-            "backup_codes": plain_codes,
-        }
-    ), 200
+
+    resp = {
+        "success": True,
+        "message": "Two-factor authentication enabled.",
+        "backup_codes": plain_codes,
+    }
+    if get_jwt().get("setup_2fa_only"):
+        from app.services.user_service import ensure_user_profile
+
+        ensure_user_profile(user.id)
+        access_token, refresh_token = _issue_token_pair(user)
+        resp["access_token"] = access_token
+        resp["refresh_token"] = refresh_token
+        resp["user"] = _user_payload(user)
+
+    return jsonify(resp), 200
 
 
 @api_bp.route("/auth/2fa/disable", methods=["POST"])
@@ -632,10 +761,19 @@ def api_disable_2fa():
     if not user or user.role == "deleted" or user.account_status != "ACTIVE":
         return jsonify({"success": False, "message": "User not found"}), 401
 
+    if not user.is_2fa_enabled:
+        return jsonify({"success": False, "message": "Two-factor authentication is not enabled."}), 400
+
     data = _get_json_dict()
     password = data.get("password") if data else None
+    code = _require_str(data, "code") if data else None
     if not isinstance(password, str) or not user.check_password(password):
         return jsonify({"success": False, "message": "Valid password is required"}), 400
+
+    from app.services.two_factor_service import verify_2fa_challenge
+
+    if not code or not verify_2fa_challenge(user, code):
+        return jsonify({"success": False, "message": "Valid current 2FA code is required"}), 400
 
     user.is_2fa_enabled = False
     user.totp_secret = None

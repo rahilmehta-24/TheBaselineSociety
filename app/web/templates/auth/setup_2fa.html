@@ -16,7 +16,12 @@
         </div>
         <a href="{{ url_for('auth.profile') }}" class="btn btn-primary btn-block" style="width: 100%; text-align: center; text-decoration: none;">Done — Return to Profile</a>
         {% else %}
-        <p style="color: var(--text-secondary); margin-bottom: 1rem; font-size: 0.9rem;">Add this secret key to your authenticator app (Google Authenticator, 1Password, Authy):</p>
+        <p style="color: var(--text-secondary); margin-bottom: 1rem; font-size: 0.9rem;">Scan this QR code with your authenticator app (Google Authenticator, 1Password, Authy) or enter the secret key manually:</p>
+        {% if qr_data_uri %}
+        <div style="text-align: center; margin-bottom: 1rem;">
+            <img src="{{ qr_data_uri }}" alt="2FA QR Code" style="width: 190px; height: 190px; background: #ffffff; padding: 10px; border-radius: 10px; border: 1px solid var(--border-color);"/>
+        </div>
+        {% endif %}
         <div style="background: var(--bg-secondary); padding: 0.75rem 1rem; border-radius: 8px; font-family: monospace; word-break: break-all; margin-bottom: 1rem; font-weight: 600;">
             {{ secret }}
         </div>

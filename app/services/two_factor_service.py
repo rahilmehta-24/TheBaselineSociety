@@ -1,10 +1,14 @@
 """Two-Factor Authentication (TOTP + Backup Codes) service for privileged accounts."""
 
+import base64
+import io
 import json
 import secrets
 from typing import List, Optional, Tuple
 
 import pyotp
+import qrcode
+import qrcode.image.svg
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.domain.models import User, db
@@ -22,6 +26,15 @@ def get_totp_uri(user: User, secret: str) -> str:
     """Return an otpauth:// provisioning URI for authenticator apps."""
     label = user.email or user.username
     return pyotp.totp.TOTP(secret).provisioning_uri(name=label, issuer_name=ISSUER_NAME)
+
+
+def get_totp_qr_data_uri(otpauth_uri: str) -> str:
+    """Generate a CSP-safe data:image/svg+xml;base64 QR code for an otpauth:// URI."""
+    img = qrcode.make(otpauth_uri, image_factory=qrcode.image.svg.SvgPathImage)
+    buf = io.BytesIO()
+    img.save(buf)
+    encoded = base64.b64encode(buf.getvalue()).decode("ascii")
+    return f"data:image/svg+xml;base64,{encoded}"
 
 
 def verify_totp_code(secret: Optional[str], code: str) -> bool:

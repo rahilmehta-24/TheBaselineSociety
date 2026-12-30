@@ -107,3 +107,22 @@ def reset_rate_limit(key: str) -> None:
     """Clears rate limit records for a given key upon successful action."""
     with _lock:
         _attempts.pop(key, None)
+
+
+def record_account_failure(key: str, window_seconds: int = 300) -> float:
+    """Record a failed login attempt for an account and return progressive delay in seconds.
+
+    Never returns a hard lockout across all IPs (preventing cross-IP account lockout DoS);
+    instead introduces progressive backoff after 3 failures within the window.
+    """
+    now = time.time()
+    with _lock:
+        _prune_stale_entries(now)
+        cutoff = now - window_seconds
+        timestamps = [t for t in _attempts[key] if t > cutoff]
+        timestamps.append(now)
+        _attempts[key] = timestamps
+        count = len(timestamps)
+    if count <= 3:
+        return 0.0
+    return float(min(8, 2 ** (count - 4)))
