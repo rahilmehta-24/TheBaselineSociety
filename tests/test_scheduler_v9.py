@@ -43,7 +43,7 @@ class SchedulerV9TestCase(unittest.TestCase):
         cls.app_context.push()
         db.create_all()
 
-        cls.admin = User(username="v9_admin", email="v9_admin@test.com", role="admin")
+        cls.admin = User(username="v9_admin", email="v9_admin@test.com", role="admin", is_email_verified=True)
         cls.admin.set_password("pass123")
         db.session.add(cls.admin)
         db.session.commit()

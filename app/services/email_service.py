@@ -66,7 +66,7 @@ def _send_smtp_message(
         mail_password = mail_password.replace(" ", "")
     default_sender = (
         config.get("MAIL_DEFAULT_SENDER")
-        or "The Baseline Society <confirmation@thebaselinesociety.com>"
+        or "The Baseline Society <thebaselinesociety.app@gmail.com>"
     )
     mail_sender = from_sender or default_sender
     suppress_send = config.get("MAIL_SUPPRESS_SEND", False)
@@ -447,6 +447,40 @@ def send_password_reset_email(user, reset_url: str) -> bool:
         "Reset your password for The Baseline Society using the link below (valid for 1 hour):\n"
         f"{reset_url}\n\n"
         "If you did not request this, you can safely ignore this email.\n"
+    )
+    return send_email(
+        to_email=user.email,
+        subject=subject,
+        html_body=html_body,
+        text_body=text_body,
+        async_send=True,
+    )
+
+
+def send_verification_email(user, verify_url: str) -> bool:
+    """Send an email verification link to a newly registered or unverified user."""
+    if not user or not getattr(user, "email", None):
+        return False
+
+    display_name = getattr(user, "full_name", None) or user.username
+    subject = "Verify your email — The Baseline Society"
+    html_body = (
+        "<div style='font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0B2B20;'>"
+        "<h2 style='margin-bottom:12px;'>Verify Your Email Address</h2>"
+        f"<p>Hi {display_name},</p>"
+        "<p>Welcome to <strong>The Baseline Society</strong>! "
+        "Please verify your email address by clicking the button below before signing in.</p>"
+        f"<p style='margin:24px 0;'><a href='{verify_url}' "
+        "style='display:inline-block;padding:12px 22px;background:#0F3D2E;color:#FDFBF6;text-decoration:none;border-radius:8px;font-weight:600;'>"
+        "Verify Email</a></p>"
+        "<p style='font-size:13px;color:#4A6358;'>If you did not create this account, you can safely ignore this email.</p>"
+        "</div>"
+    )
+    text_body = (
+        f"Hi {display_name},\n\n"
+        "Verify your email for The Baseline Society using the link below:\n"
+        f"{verify_url}\n\n"
+        "If you did not create this account, you can safely ignore this email.\n"
     )
     return send_email(
         to_email=user.email,

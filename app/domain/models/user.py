@@ -44,6 +44,9 @@ class User(db.Model):
         db.String(20), default="ACTIVE"
     )  # 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'
     token_version = db.Column(db.Integer, default=1, nullable=False)
+    totp_secret = db.Column(db.String(64), nullable=True)
+    is_2fa_enabled = db.Column(db.Boolean, default=False, nullable=False)
+    two_factor_backup_codes = db.Column(db.Text, nullable=True)
 
     tournaments = db.relationship("Tournament", backref="owner", lazy=True)
     players = db.relationship("Player", backref="owner", lazy=True)
@@ -99,6 +102,22 @@ class User(db.Model):
     def _validate_account_status(self, _key, value):
         cleaned = blank_to_none(value)
         return cleaned.upper() if cleaned else "ACTIVE"
+
+
+class RefreshToken(db.Model):
+    """Tracks issued refresh tokens for rotation and reuse detection."""
+
+    __tablename__ = "refresh_tokens"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    jti = db.Column(db.String(64), unique=True, nullable=False, index=True)
+    family_id = db.Column(db.String(64), nullable=False, index=True)
+    is_revoked = db.Column(db.Boolean, default=False, nullable=False)
+    expires_at = db.Column(db.DateTime, nullable=False)
+    created_at = db.Column(db.DateTime, default=now_utc, nullable=False)
 
 
 class Player(db.Model):

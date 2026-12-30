@@ -273,7 +273,13 @@ def bootstrap_superadmin():
                 )
             password = "adminpassword"
 
-        superadmin = User(username=username, email=superadmin_email, role="superadmin")
+        superadmin = User(
+            username=username,
+            email=superadmin_email,
+            role="superadmin",
+            is_email_verified=True,
+            email_verified_at=now_utc(),
+        )
         superadmin.set_password(password)
         db.session.add(superadmin)
         db.session.commit()

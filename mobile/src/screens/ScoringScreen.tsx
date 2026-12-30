@@ -32,6 +32,9 @@ export default function ScoringScreen() {
   const insets = useSafeAreaInsets();
   const { courtSession, activeRole, loginCourt, logout } = useAuthStore();
   const [pin, setPin] = useState('');
+  const [tournaments, setTournaments] = useState<Array<{ id: number; name: string }>>([]);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<number | null>(null);
+  const [loadingTournaments, setLoadingTournaments] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isUnlocked, setIsUnlocked] = useState(!!courtSession);
   const [currentMatch, setCurrentMatch] = useState<CourtMatch | null>(null);
@@ -100,7 +103,30 @@ export default function ScoringScreen() {
     }
   }, [courtSession, fetchActiveMatch]);
 
+  useEffect(() => {
+    if (!isUnlocked && activeRole !== 'admin' && tournaments.length === 0) {
+      setLoadingTournaments(true);
+      apiClient
+        .get('/tournaments')
+        .then((res) => {
+          const list = res.data?.tournaments || res.data || [];
+          if (Array.isArray(list)) {
+            setTournaments(list);
+            if (list.length > 0 && !selectedTournamentId) {
+              setSelectedTournamentId(list[0].id);
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoadingTournaments(false));
+    }
+  }, [isUnlocked, activeRole, tournaments.length, selectedTournamentId]);
+
   const handleUnlockPin = async () => {
+    if (!selectedTournamentId) {
+      Alert.alert('Tournament Required', 'Please select a tournament first.');
+      return;
+    }
     const cleanPin = pin.trim();
     if (!cleanPin) {
       Alert.alert('Required', 'Please enter your court access PIN.');
@@ -109,7 +135,10 @@ export default function ScoringScreen() {
 
     setLoading(true);
     try {
-      const res = await apiClient.post('/auth/court-login', { pin: cleanPin });
+      const res = await apiClient.post('/auth/court-login', {
+        pin: cleanPin,
+        tournament_id: selectedTournamentId,
+      });
       if (res.data?.success && res.data?.access_token) {
         await loginCourt(
           {
@@ -201,8 +230,47 @@ export default function ScoringScreen() {
           </View>
           <Text style={styles.pinTitle}>COURT SCORING MODE</Text>
           <Text style={styles.pinDesc}>
-            Enter the 4 to 6 digit Tournament Access PIN provided by the tournament director to unlock court scorekeeping.
+            Select a tournament and enter the 4 to 6 digit Tournament Access PIN provided by the tournament director.
           </Text>
+
+          {loadingTournaments ? (
+            <ActivityIndicator color={colors.brandGold} style={{ marginBottom: 12 }} />
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={{ maxHeight: 44, marginBottom: 12 }}
+            >
+              {tournaments.map((t) => {
+                const selected = t.id === selectedTournamentId;
+                return (
+                  <TouchableOpacity
+                    key={t.id}
+                    onPress={() => setSelectedTournamentId(t.id)}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 8,
+                      borderRadius: 8,
+                      marginRight: 8,
+                      borderWidth: 1,
+                      borderColor: selected ? colors.brandGold : colors.borderLight,
+                      backgroundColor: selected ? colors.brandGreenCourt : colors.surfaceCard,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: '600',
+                        color: selected ? '#FFFFFF' : colors.textPrimary,
+                      }}
+                    >
+                      {t.name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          )}
 
           <TextInput
             style={styles.pinInput}

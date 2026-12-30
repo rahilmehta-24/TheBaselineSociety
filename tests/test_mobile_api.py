@@ -69,7 +69,12 @@ class MobileApiTestCase(unittest.TestCase):
             db.session.commit()
 
             # Seed Owner
-            self.owner = User(username="organizer", email="organizer@baseline.local", role="admin")
+            self.owner = User(
+                username="organizer",
+                email="organizer@baseline.local",
+                role="admin",
+                is_email_verified=True,
+            )
             self.owner.set_password("pass123")
             db.session.add(self.owner)
 
@@ -80,13 +85,17 @@ class MobileApiTestCase(unittest.TestCase):
                 role="user",
                 profile_completed=True,
                 completion_percentage=100,
+                is_email_verified=True,
             )
             self.player_user.set_password("pass123")
             db.session.add(self.player_user)
 
             # Seed Official User
             self.official_user = User(
-                username="umpire1", email="umpire1@baseline.local", role="user"
+                username="umpire1",
+                email="umpire1@baseline.local",
+                role="user",
+                is_email_verified=True,
             )
             self.official_user.set_password("pass123")
             db.session.add(self.official_user)
@@ -472,7 +481,9 @@ class MobileApiTestCase(unittest.TestCase):
         token = login_data["access_token"]
 
         res_del = self.client.post(
-            "/api/v1/users/delete_account", headers={"Authorization": f"Bearer {token}"}
+            "/api/v1/users/delete_account",
+            json={"password": "pass123"},
+            headers={"Authorization": f"Bearer {token}"},
         )
         self.assertEqual(res_del.status_code, 200)
         self.assertTrue(res_del.get_json()["success"])

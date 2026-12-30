@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -42,8 +42,34 @@ export default function LoginScreen() {
 
   // Court PIN fields
   const [courtPin, setCourtPin] = useState('');
+  const [tournaments, setTournaments] = useState<Array<{ id: number; name: string; url_slug?: string }>>([]);
+  const [selectedTournamentId, setSelectedTournamentId] = useState<number | null>(null);
+  const [loadingTournaments, setLoadingTournaments] = useState(false);
+
+  // 2FA challenge fields
+  const [twoFactorToken, setTwoFactorToken] = useState<string | null>(null);
+  const [twoFactorCode, setTwoFactorCode] = useState('');
 
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (mode === 'pin' && tournaments.length === 0) {
+      setLoadingTournaments(true);
+      apiClient
+        .get('/tournaments')
+        .then((res) => {
+          const list = res.data?.tournaments || res.data || [];
+          if (Array.isArray(list)) {
+            setTournaments(list);
+            if (list.length > 0 && !selectedTournamentId) {
+              setSelectedTournamentId(list[0].id);
+            }
+          }
+        })
+        .catch(() => {})
+        .finally(() => setLoadingTournaments(false));
+    }
+  }, [mode, tournaments.length, selectedTournamentId]);
 
   // --- SIGN IN HANDLER ---
   const handleLogin = async (overrideUser?: string, overridePass?: string) => {
@@ -62,7 +88,18 @@ export default function LoginScreen() {
         password: passToLogin,
       });
 
-      if (res.data?.success && res.data?.access_token) {
+      if (res.data?.requires_2fa && res.data?.two_factor_token) {
+        setTwoFactorToken(res.data.two_factor_token);
+        return;
+      }
+
+      if (res.data?.success && res.data?.requires_email_verification) {
+        Alert.alert(
+          'Verify Your Email',
+          res.data?.message || 'Registration successful! Please check your email to verify your account before signing in.',
+          [{ text: 'OK', onPress: () => setMode('login') }]
+        );
+      } else if (res.data?.success && res.data?.access_token) {
         await loginUser(
           res.data.user,
           res.data.access_token,
@@ -76,6 +113,41 @@ export default function LoginScreen() {
         err.response?.data?.message ||
         (err.request ? 'Unable to connect to server. Please check your network connection.' : 'Invalid credentials.');
       Alert.alert('Sign In Error', errorMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerify2FA = async () => {
+    if (!twoFactorToken || !twoFactorCode.trim()) {
+      Alert.alert('Required', 'Please enter your 2FA code.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await apiClient.post('/auth/2fa/verify', {
+        two_factor_token: twoFactorToken,
+        code: twoFactorCode.trim(),
+      });
+      if (res.data?.success && res.data?.requires_email_verification) {
+        Alert.alert(
+          'Verify Your Email',
+          res.data?.message || 'Registration successful! Please check your email to verify your account before signing in.',
+          [{ text: 'OK', onPress: () => setMode('login') }]
+        );
+      } else if (res.data?.success && res.data?.access_token) {
+        setTwoFactorToken(null);
+        setTwoFactorCode('');
+        await loginUser(
+          res.data.user,
+          res.data.access_token,
+          res.data.refresh_token || res.data.access_token
+        );
+      } else {
+        Alert.alert('Verification Failed', res.data?.message || 'Invalid 2FA code.');
+      }
+    } catch (err: any) {
+      Alert.alert('2FA Error', err.response?.data?.message || 'Invalid 2FA code.');
     } finally {
       setLoading(false);
     }
@@ -114,7 +186,13 @@ export default function LoginScreen() {
         full_name: trimmedFullName || undefined,
       });
 
-      if (res.data?.success && res.data?.access_token) {
+      if (res.data?.success && res.data?.requires_email_verification) {
+        Alert.alert(
+          'Verify Your Email',
+          res.data?.message || 'Registration successful! Please check your email to verify your account before signing in.',
+          [{ text: 'OK', onPress: () => setMode('login') }]
+        );
+      } else if (res.data?.success && res.data?.access_token) {
         const notifMsg =
           res.data?.message ||
           'Registration successful! Your Baseline Society account and personal workspace have been created.';
@@ -151,6 +229,10 @@ export default function LoginScreen() {
   // --- COURT PIN LOGIN HANDLER ---
   const handleCourtPinLogin = async (overridePin?: string) => {
     const pin = overridePin || courtPin.trim();
+    if (!selectedTournamentId) {
+      Alert.alert('Tournament Required', 'Please select a tournament first.');
+      return;
+    }
     if (!pin) {
       Alert.alert('PIN Required', 'Please enter a 4 to 6 digit Court PIN.');
       return;
@@ -158,8 +240,17 @@ export default function LoginScreen() {
 
     setLoading(true);
     try {
-      const res = await apiClient.post('/auth/court-login', { pin });
-      if (res.data?.success && res.data?.access_token) {
+      const res = await apiClient.post('/auth/court-login', {
+        pin,
+        tournament_id: selectedTournamentId,
+      });
+      if (res.data?.success && res.data?.requires_email_verification) {
+        Alert.alert(
+          'Verify Your Email',
+          res.data?.message || 'Registration successful! Please check your email to verify your account before signing in.',
+          [{ text: 'OK', onPress: () => setMode('login') }]
+        );
+      } else if (res.data?.success && res.data?.access_token) {
         await loginCourt(
           {
             court: res.data.court || 'Court 1',
@@ -246,7 +337,46 @@ export default function LoginScreen() {
         {/* MODE 1: SIGN IN FORM */}
         {mode === 'login' && (
           <View style={styles.formCard}>
-            <Text style={styles.cardHeader}>SIGN IN TO YOUR ACCOUNT</Text>
+            <Text style={styles.cardHeader}>
+              {twoFactorToken ? 'TWO-FACTOR AUTHENTICATION' : 'SIGN IN TO YOUR ACCOUNT'}
+            </Text>
+            {twoFactorToken && (
+              <View>
+                <Text style={styles.courtSub}>
+                  Enter the 6-digit code from your authenticator app or a backup code.
+                </Text>
+                <TextInput
+                  style={styles.pinInput}
+                  placeholder="123456"
+                  placeholderTextColor={colors.textMuted}
+                  value={twoFactorCode}
+                  onChangeText={setTwoFactorCode}
+                  autoCapitalize="characters"
+                />
+                <TouchableOpacity
+                  style={styles.btnPrimary}
+                  onPress={handleVerify2FA}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <ActivityIndicator color={colors.brandGold} />
+                  ) : (
+                    <Text style={styles.btnPrimaryText}>VERIFY 2FA CODE</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.btnBackToLogin}
+                  onPress={() => {
+                    setTwoFactorToken(null);
+                    setTwoFactorCode('');
+                  }}
+                >
+                  <Text style={styles.linkText}>Cancel &amp; Back to Sign In</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {!twoFactorToken && (
+              <>
 
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>USERNAME OR EMAIL</Text>
@@ -307,6 +437,8 @@ export default function LoginScreen() {
                 <Text style={styles.linkTextBold}>Create an Account / Register Now →</Text>
               </Text>
             </TouchableOpacity>
+            </>
+            )}
           </View>
         )}
 
@@ -424,8 +556,46 @@ export default function LoginScreen() {
               <Text style={styles.cardHeader}>COURT SCORING PIN LOGIN</Text>
             </View>
             <Text style={styles.courtSub}>
-              Enter the 4 to 6 digit tournament PIN assigned by the director to unlock court scoring.
+              Select your tournament and enter the 4 to 6 digit PIN assigned by the director to unlock court scoring.
             </Text>
+
+            <View style={styles.inputGroup}>
+              <Text style={styles.inputLabel}>SELECT TOURNAMENT *</Text>
+              {loadingTournaments ? (
+                <ActivityIndicator color={colors.brandGold} style={{ marginVertical: 8 }} />
+              ) : (
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 6 }}>
+                  {tournaments.map((t) => {
+                    const selected = t.id === selectedTournamentId;
+                    return (
+                      <TouchableOpacity
+                        key={t.id}
+                        onPress={() => setSelectedTournamentId(t.id)}
+                        style={{
+                          paddingHorizontal: 12,
+                          paddingVertical: 8,
+                          borderRadius: 8,
+                          marginRight: 8,
+                          borderWidth: 1,
+                          borderColor: selected ? colors.brandGold : colors.borderLight,
+                          backgroundColor: selected ? colors.brandGreenCourt : colors.surfaceCard,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            fontSize: 12,
+                            fontWeight: '600',
+                            color: selected ? '#FFFFFF' : colors.textPrimary,
+                          }}
+                        >
+                          {t.name}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
+            </View>
 
             <TextInput
               style={styles.pinInput}

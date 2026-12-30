@@ -69,35 +69,33 @@ class RbacSecurityTestCase(unittest.TestCase):
 
             # 1. Superadmin
             self.superadmin = User(
-                username="superadmin_user", email="super@test.com", role="superadmin"
-            )
+                username="superadmin_user", email="super@test.com", role="superadmin", is_email_verified=True)
             self.superadmin.set_password("pass123")
             db.session.add(self.superadmin)
 
             # 2. Tournament Owner / Organizer (admin)
-            self.organizer = User(username="tournament_owner", email="owner@test.com", role="admin")
+            self.organizer = User(username="tournament_owner", email="owner@test.com", role="admin", is_email_verified=True)
             self.organizer.set_password("pass123")
             db.session.add(self.organizer)
 
             # 3. Rogue Admin (Attacker from different tournament)
-            self.rogue_admin = User(username="rogue_admin", email="rogue@test.com", role="admin")
+            self.rogue_admin = User(username="rogue_admin", email="rogue@test.com", role="admin", is_email_verified=True)
             self.rogue_admin.set_password("pass123")
             db.session.add(self.rogue_admin)
 
             # 4. Appointed Official (regular user assigned to staff)
             self.official_user = User(
-                username="official_staff", email="official@test.com", role="user"
-            )
+                username="official_staff", email="official@test.com", role="user", is_email_verified=True)
             self.official_user.set_password("pass123")
             db.session.add(self.official_user)
 
             # 5. Playing User (Player in match)
-            self.player_user = User(username="player_roger", email="roger@test.com", role="user")
+            self.player_user = User(username="player_roger", email="roger@test.com", role="user", is_email_verified=True)
             self.player_user.set_password("pass123")
             db.session.add(self.player_user)
 
             # 6. Team Captain User
-            self.captain_user = User(username="captain_rafa", email="captain@test.com", role="user")
+            self.captain_user = User(username="captain_rafa", email="captain@test.com", role="user", is_email_verified=True)
             self.captain_user.set_password("pass123")
             db.session.add(self.captain_user)
 
@@ -191,7 +189,7 @@ class RbacSecurityTestCase(unittest.TestCase):
         self.client = self.app.test_client()
 
     def _login(self, username, password="pass123"):
-        self.client.get("/logout")
+        self.client.post("/logout")
         return self.client.post(
             "/login", data={"username": username, "password": password}, follow_redirects=True
         )

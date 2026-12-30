@@ -1,7 +1,15 @@
 import axios from 'axios';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { getAccessToken, getRefreshToken, setAccessToken, clearAllAuthTokens, getCourtToken } from '../utils/secureStore';
+import {
+  getAccessToken,
+  getRefreshToken,
+  setAccessToken,
+  setRefreshToken,
+  clearAllAuthTokens,
+  getCourtToken,
+  getAuthMode,
+} from '../utils/secureStore';
 
 /**
  * Resolves the backend API base URL dynamically across:
@@ -49,9 +57,13 @@ export const apiClient = axios.create({
   },
 });
 
-// Request Interceptor: Attach JWT or Court PIN token
+// Request Interceptor: Attach JWT or Court PIN token based on active auth mode
 apiClient.interceptors.request.use(async (config) => {
-  const token = (await getAccessToken()) || (await getCourtToken());
+  const authMode = await getAuthMode();
+  const token =
+    authMode === 'court'
+      ? (await getCourtToken()) || (await getAccessToken())
+      : (await getAccessToken()) || (await getCourtToken());
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -69,8 +81,12 @@ apiClient.interceptors.response.use(
       return Promise.reject(error);
     }
 
-    // Unauthorized (HTTP 401) -> Attempt refresh token rotation
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    // Unauthorized (HTTP 401) -> Attempt refresh token rotation (user mode only)
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
+      const authMode = await getAuthMode();
+      if (authMode === 'court') {
+        return Promise.reject(error);
+      }
       originalRequest._retry = true;
       try {
         const refreshToken = await getRefreshToken();
@@ -81,12 +97,18 @@ apiClient.interceptors.response.use(
 
           if (res.data?.access_token) {
             await setAccessToken(res.data.access_token);
+            if (res.data?.refresh_token) {
+              await setRefreshToken(res.data.refresh_token);
+            }
             originalRequest.headers.Authorization = `Bearer ${res.data.access_token}`;
             return apiClient(originalRequest);
           }
         }
-      } catch (refreshErr) {
-        await clearAllAuthTokens();
+      } catch (refreshErr: any) {
+        const status = refreshErr?.response?.status;
+        if (status === 401 || status === 403) {
+          await clearAllAuthTokens();
+        }
       }
     }
 

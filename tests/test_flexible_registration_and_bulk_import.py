@@ -73,8 +73,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             role="admin",
             full_name="Tournament Organizer",
             profile_completed=True,
-            completion_percentage=100,
-        )
+            completion_percentage=100, is_email_verified=True)
         self.organizer.set_password("SecurePass123!")
         db.session.add(self.organizer)
 
@@ -85,8 +84,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             role="user",
             full_name="Player One",
             profile_completed=True,
-            completion_percentage=100,
-        )
+            completion_percentage=100, is_email_verified=True)
         self.player_user.set_password("SecurePass123!")
         db.session.add(self.player_user)
 
@@ -97,8 +95,7 @@ class FlexibleRegistrationAndBulkImportTestCase(unittest.TestCase):
             role="admin",
             full_name="Second Organizer",
             profile_completed=True,
-            completion_percentage=100,
-        )
+            completion_percentage=100, is_email_verified=True)
         self.organizer2.set_password("SecurePass123!")
         db.session.add(self.organizer2)
 

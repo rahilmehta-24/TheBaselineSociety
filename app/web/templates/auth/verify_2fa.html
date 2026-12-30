@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+
+{% block title %}Two-Factor Verification - The Baseline Society{% endblock %}
+
+{% block content %}
+<div class="container auth-form-container" style="max-width: 460px; margin: 0 auto; width: 100%;">
+    <div class="form-section" style="background: var(--bg-card); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-secondary); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 2rem;">
+        <h2 class="form-section-title" style="font-family: var(--font-display); font-weight: 600; text-align: center; margin-bottom: 0.5rem;">Two-Factor Authentication</h2>
+        <p style="text-align: center; color: var(--text-secondary); margin-bottom: 1.5rem; font-size: 0.9rem;">Enter the 6-digit code from your authenticator app or a backup code.</p>
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <div class="form-group">
+                <label for="code" class="form-label">Authentication Code</label>
+                <input type="text" id="code" name="code" class="form-input" required autocomplete="one-time-code" placeholder="123456 or XXXX-XXXX" autofocus>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" style="width: 100%; margin-top: 1rem;">Verify &amp; Sign In</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

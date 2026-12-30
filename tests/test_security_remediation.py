@@ -286,6 +286,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
         client = self.app.test_client()
         res = client.post(
             "/api/v1/users/delete_account",
+            json={"password": "secret123"},
             headers={"Authorization": f"Bearer {token}"},
         )
         self.assertEqual(res.status_code, 200)
@@ -567,6 +568,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
         client = self.app.test_client()
         res_del = client.post(
             "/api/v1/users/delete_account",
+            json={"password": "pw"},
             headers={"Authorization": f"Bearer {tok}"},
         )
         self.assertEqual(res_del.status_code, 200)
@@ -885,6 +887,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
         self.assertEqual(
             client.post(
                 "/api/v1/users/delete_account",
+                json={"password": "pw"},
                 headers={"Authorization": f"Bearer {staff_user_tok}"},
             ).status_code,
             200,
@@ -1025,6 +1028,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
         self.assertEqual(
             client.post(
                 "/api/v1/users/delete_account",
+                json={"password": "pw"},
                 headers={"Authorization": f"Bearer {part_u_tok}"},
             ).status_code,
             200,

@@ -134,8 +134,7 @@ class TraditionalSetsScoringTestCase(unittest.TestCase):
             email="traddir@example.com",
             role="admin",
             full_name="Trad Director",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         admin.set_password("SecurePass123!")
         db.session.add(admin)
         db.session.flush()
@@ -214,8 +213,7 @@ class TraditionalSetsScoringTestCase(unittest.TestCase):
             email="tbhost@example.com",
             role="admin",
             full_name="TB Host",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         admin.set_password("SecurePass123!")
         db.session.add(admin)
         db.session.flush()
@@ -300,8 +298,7 @@ class TraditionalSetsScoringTestCase(unittest.TestCase):
             email="pdftb@example.com",
             role="admin",
             full_name="PDF TB Host",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         admin.set_password("SecurePass123!")
         db.session.add(admin)
         db.session.flush()

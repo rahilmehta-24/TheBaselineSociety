@@ -35,6 +35,8 @@ def create_app(config_class=Config):
 
     @jwt.token_in_blocklist_loader
     def is_token_revoked(_header, payload):
+        if payload.get("pending_2fa"):
+            return True
         if "court_pin_staff_id" in payload:
             return request.endpoint not in (
                 "api.report_match",

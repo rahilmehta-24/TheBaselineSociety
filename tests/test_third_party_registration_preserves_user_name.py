@@ -61,8 +61,7 @@ class ThirdPartyRegistrationPreservesUserNameTestCase(unittest.TestCase):
             email="smewada@gmail.com",
             role="admin",
             full_name=None,
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         self.director.set_password("SecurePass123!")
         db.session.add(self.director)
         db.session.flush()

@@ -29,6 +29,7 @@ def login():
         from app.services.utils.rate_limiter import (
             check_rate_limit,
             get_client_ip,
+            reset_rate_limit,
         )
 
         client_ip = get_client_ip()
@@ -43,12 +44,11 @@ def login():
             return render_template("auth/login.html")
 
         username = request.form.get("username", "").strip()
-        password = request.form.get("password")
+        password = request.form.get("password") or ""
 
-        if username:
-            acct_allowed, acct_retry = check_rate_limit(
-                f"web_login_acct_{username.lower()}", max_requests=10, window_seconds=300
-            )
+        ident_key = f"login_ident_{username.lower()}" if username else None
+        if ident_key:
+            acct_allowed, acct_retry = check_rate_limit(ident_key, max_requests=10, window_seconds=300)
             if not acct_allowed:
                 flash(
                     f"Too many login attempts for this account. Please wait {acct_retry} seconds before trying again.",
@@ -56,12 +56,27 @@ def login():
                 )
                 return render_template("auth/login.html")
 
-        user = User.query.filter(
-            db.or_(
-                db.func.lower(User.username) == username.lower(),
-                db.func.lower(User.email) == username.lower(),
+        user = (
+            User.query.filter(
+                db.or_(
+                    db.func.lower(User.username) == username.lower(),
+                    db.func.lower(User.email) == username.lower(),
+                )
+            ).first()
+            if username
+            else None
+        )
+
+        if user:
+            uid_allowed, uid_retry = check_rate_limit(
+                f"login_acct_{user.id}", max_requests=10, window_seconds=300
             )
-        ).first()
+            if not uid_allowed:
+                flash(
+                    f"Too many login attempts for this account. Please wait {uid_retry} seconds before trying again.",
+                    "error",
+                )
+                return render_template("auth/login.html")
 
         if user and (
             user.role == "deleted"
@@ -73,6 +88,31 @@ def login():
             return redirect(url_for("auth.login"))
 
         if user and user.check_password(password):
+            if user.account_status == "SUSPENDED":
+                flash("This account has been suspended. Please contact support.", "error")
+                return render_template("auth/login.html"), 403
+
+            if not user.is_email_verified:
+                flash(
+                    "Please verify your email address before signing in. Check your inbox or request a new verification link.",
+                    "warning",
+                )
+                return render_template("auth/login.html", show_resend_verification=True), 403
+
+            if ident_key:
+                reset_rate_limit(ident_key)
+            reset_rate_limit(f"login_acct_{user.id}")
+
+            next_url = request.args.get("next") or request.form.get("next")
+            if user.is_2fa_enabled:
+                session.clear()
+                session["pending_2fa_user_id"] = user.id
+                session["pending_2fa_tv"] = user.token_version or 1
+                if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+                    session["pending_2fa_next"] = next_url
+                session.permanent = True
+                return redirect(url_for("auth.verify_2fa"))
+
             # Session fixation protection: clear existing session first
             session.clear()
             session["user_id"] = user.id
@@ -86,7 +126,6 @@ def login():
             ensure_user_profile(user.id)
 
             flash(f"Welcome back, {user.username}!", "success")
-            next_url = request.args.get("next") or request.form.get("next")
             if next_url and next_url.startswith("/") and not next_url.startswith("//"):
                 return redirect(next_url)
             # Redirect authenticated user to their own profile dashboard
@@ -425,12 +464,180 @@ def reset_password(token):
     return render_template("auth/reset_password.html", token=token)
 
 
-@auth_bp.route("/logout")
+@auth_bp.route("/logout", methods=["POST"])
 def logout():
+    user = get_current_user()
+    if user:
+        from app.services.user_service import revoke_user_sessions
+
+        revoke_user_sessions(user)
     session.clear()
     g.current_user = None
     flash("You have been logged out.", "info")
     return redirect(url_for("auth.login"))
+
+
+@auth_bp.route("/logout-everywhere", methods=["POST"])
+@login_required
+def logout_everywhere():
+    user = get_current_user()
+    if user:
+        from app.services.user_service import revoke_user_sessions
+
+        revoke_user_sessions(user)
+    session.clear()
+    g.current_user = None
+    flash("All active sessions have been signed out.", "info")
+    return redirect(url_for("auth.login"))
+
+
+@auth_bp.route("/resend-verification", methods=["GET", "POST"])
+def resend_verification():
+    if request.method == "POST":
+        from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
+
+        client_ip = get_client_ip()
+        allowed, retry_after = check_rate_limit(
+            f"web_resend_verify_{client_ip}", max_requests=5, window_seconds=300
+        )
+        if not allowed:
+            flash(f"Too many requests. Please wait {retry_after} seconds.", "error")
+            return render_template("auth/resend_verification.html")
+
+        identifier = request.form.get("identifier", "").strip()
+        from app.services.user_service import resend_verification_email
+
+        res = resend_verification_email(identifier)
+        flash(res.get("message", "Verification email sent if account is unverified."), "info")
+        return redirect(url_for("auth.login"))
+
+    return render_template("auth/resend_verification.html")
+
+
+@auth_bp.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    user = get_current_user()
+    if request.method == "POST":
+        current_pw = request.form.get("current_password") or ""
+        new_pw = request.form.get("new_password") or ""
+        confirm_pw = request.form.get("password_confirm")
+
+        from app.services.user_service import change_user_password
+
+        res = change_user_password(user, current_pw, new_pw, confirm_pw)
+        if not res.get("success"):
+            flash(res.get("message", "Could not update password."), "error")
+            return render_template("auth/change_password.html"), 400
+
+        # Keep current browser session active while invalidating all other sessions
+        session["token_version"] = user.token_version
+        flash("Password updated! All other sessions have been signed out.", "success")
+        return redirect(url_for("auth.profile"))
+
+    return render_template("auth/change_password.html")
+
+
+@auth_bp.route("/2fa/verify", methods=["GET", "POST"])
+def verify_2fa():
+    pending_uid = session.get("pending_2fa_user_id")
+    pending_tv = session.get("pending_2fa_tv")
+    if not pending_uid:
+        return redirect(url_for("auth.login"))
+
+    user = db.session.get(User, pending_uid)
+    if (
+        not user
+        or user.role == "deleted"
+        or user.account_status != "ACTIVE"
+        or not user.is_2fa_enabled
+        or pending_tv != (user.token_version or 1)
+    ):
+        session.clear()
+        flash("Your login session expired. Please sign in again.", "warning")
+        return redirect(url_for("auth.login"))
+
+    if request.method == "POST":
+        code = request.form.get("code", "").strip()
+        from app.services.two_factor_service import verify_2fa_challenge
+
+        if not verify_2fa_challenge(user, code):
+            flash("Invalid authentication or backup code.", "error")
+            return render_template("auth/verify_2fa.html"), 401
+
+        next_url = session.get("pending_2fa_next")
+        session.clear()
+        session["user_id"] = user.id
+        session["token_version"] = user.token_version or 1
+        session.permanent = True
+        g.current_user = user
+
+        from app.services.user_service import ensure_user_profile
+
+        ensure_user_profile(user.id)
+        flash(f"Welcome back, {user.username}!", "success")
+        if next_url and next_url.startswith("/") and not next_url.startswith("//"):
+            return redirect(next_url)
+        return redirect(url_for("player.dashboard"))
+
+    return render_template("auth/verify_2fa.html")
+
+
+@auth_bp.route("/2fa/setup", methods=["GET", "POST"])
+@login_required
+def setup_2fa():
+    user = get_current_user()
+    from app.services.two_factor_service import (
+        generate_backup_codes,
+        generate_totp_secret,
+        get_totp_uri,
+        verify_totp_code,
+    )
+
+    if request.method == "POST":
+        code = request.form.get("code", "").strip()
+        secret = session.get("pending_2fa_secret") or user.totp_secret
+        if not verify_totp_code(secret, code):
+            flash("Invalid 6-digit code. Please check your authenticator app and try again.", "error")
+            otpauth_uri = get_totp_uri(user, secret) if secret else ""
+            return render_template(
+                "auth/setup_2fa.html", secret=secret, otpauth_uri=otpauth_uri, backup_codes=None
+            ), 400
+
+        plain_codes, hashed_json = generate_backup_codes()
+        user.totp_secret = secret
+        user.is_2fa_enabled = True
+        user.two_factor_backup_codes = hashed_json
+        db.session.commit()
+        session.pop("pending_2fa_secret", None)
+        flash("Two-factor authentication is now enabled! Save your backup codes.", "success")
+        return render_template(
+            "auth/setup_2fa.html", secret=secret, otpauth_uri="", backup_codes=plain_codes
+        )
+
+    secret = generate_totp_secret()
+    session["pending_2fa_secret"] = secret
+    otpauth_uri = get_totp_uri(user, secret)
+    return render_template(
+        "auth/setup_2fa.html", secret=secret, otpauth_uri=otpauth_uri, backup_codes=None
+    )
+
+
+@auth_bp.route("/2fa/disable", methods=["POST"])
+@login_required
+def disable_2fa():
+    user = get_current_user()
+    password = request.form.get("password") or ""
+    if not user.check_password(password):
+        flash("Incorrect password. Two-factor authentication was not disabled.", "error")
+        return redirect(url_for("auth.profile"))
+
+    user.is_2fa_enabled = False
+    user.totp_secret = None
+    user.two_factor_backup_codes = None
+    db.session.commit()
+    flash("Two-factor authentication has been disabled.", "info")
+    return redirect(url_for("auth.profile"))
 
 
 def _safe_referrer_or(fallback_url: str) -> str:

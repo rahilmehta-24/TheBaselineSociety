@@ -70,8 +70,7 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
             email="rrhost@example.com",
             role="admin",
             full_name="RR Host",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         admin.set_password("SecurePass123!")
         db.session.add(admin)
         db.session.flush()
@@ -258,7 +257,7 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         from app.services.leaderboard import assign_leaderboard_points
         from app.web.controllers.category.helpers import start_single_category
 
-        user = User(username="rr1g_host", email="rr1g@example.com", role="admin")
+        user = User(username="rr1g_host", email="rr1g@example.com", role="admin", is_email_verified=True)
         user.set_password("SecurePass123!")
         db.session.add(user)
         db.session.flush()
@@ -380,7 +379,7 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         User.query.delete()
         db.session.commit()
 
-        admin = User(username="rr11_admin", email="rr11_admin@example.com", role="admin")
+        admin = User(username="rr11_admin", email="rr11_admin@example.com", role="admin", is_email_verified=True)
         admin.set_password("Secret123!")
         db.session.add(admin)
         db.session.flush()
@@ -459,7 +458,7 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         User.query.delete()
         db.session.commit()
 
-        admin = User(username="grid_wo_admin", email="grid_wo_admin@example.com", role="admin")
+        admin = User(username="grid_wo_admin", email="grid_wo_admin@example.com", role="admin", is_email_verified=True)
         admin.set_password("Secret123!")
         db.session.add(admin)
         db.session.flush()
@@ -659,7 +658,7 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
         User.query.delete()
         db.session.commit()
 
-        admin = User(username="wd_admin", email="wd_admin@example.com", role="admin")
+        admin = User(username="wd_admin", email="wd_admin@example.com", role="admin", is_email_verified=True)
         admin.set_password("Secret123!")
         db.session.add(admin)
         db.session.flush()

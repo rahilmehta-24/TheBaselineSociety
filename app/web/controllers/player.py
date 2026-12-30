@@ -312,6 +312,11 @@ def delete_account():
     if not user:
         return redirect(url_for("auth.login"))
 
+    password = request.form.get("password") or request.form.get("current_password") or ""
+    if not user.check_password(password):
+        flash("Incorrect password. Account deletion requires your current password.", "error")
+        return redirect(url_for("player.dashboard"))
+
     # Soft delete and free up the email so they can register again
     import secrets
     import time

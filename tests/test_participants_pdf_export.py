@@ -65,12 +65,12 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
             db.session.commit()
 
             # Create Organizer (Admin)
-            self.organizer = User(username="tournament_admin", email="admin@test.com", role="admin")
+            self.organizer = User(username="tournament_admin", email="admin@test.com", role="admin", is_email_verified=True)
             self.organizer.set_password("adminpass")
             db.session.add(self.organizer)
 
             # Create Another User
-            self.other_user = User(username="other_admin", email="other@test.com", role="admin")
+            self.other_user = User(username="other_admin", email="other@test.com", role="admin", is_email_verified=True)
             self.other_user.set_password("otherpass")
             db.session.add(self.other_user)
 
@@ -244,7 +244,7 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
         self.client = self.app.test_client()
 
     def login_organizer(self):
-        self.client.get("/logout")
+        self.client.post("/logout")
         return self.client.post(
             "/login",
             data={"username": "tournament_admin", "password": "adminpass"},
@@ -252,7 +252,7 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
         )
 
     def login_other_user(self):
-        self.client.get("/logout")
+        self.client.post("/logout")
         return self.client.post(
             "/login",
             data={"username": "other_admin", "password": "otherpass"},
@@ -333,7 +333,7 @@ class ParticipantsPdfExportTestCase(unittest.TestCase):
 
     def test_06_unauthenticated_user_access(self):
         """Unauthenticated user is redirected to login."""
-        self.client.get("/logout")
+        self.client.post("/logout")
         response = self.client.get(f"/tournaments/{self.tournament_slug}/participants/export_pdf")
         self.assertEqual(response.status_code, 302)
         self.assertIn("/login", response.headers.get("Location", ""))

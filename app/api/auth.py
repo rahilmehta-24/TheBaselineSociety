@@ -1,29 +1,108 @@
 import secrets
-from app.services.utils.time_utils import now_utc
-from flask import request, jsonify
+import uuid
+from datetime import datetime, timedelta
+
+from flask import current_app, jsonify, request
 from flask_jwt_extended import (
     create_access_token,
     create_refresh_token,
-    jwt_required,
+    decode_token,
+    get_jwt,
     get_jwt_identity,
+    jwt_required,
 )
-from datetime import datetime
+
 from . import api_bp
 from app.domain.models import (
-    User,
-    db,
-    Tournament,
-    TournamentStaff,
     DeviceRegistration,
     InAppNotification,
+    RefreshToken,
+    Tournament,
+    TournamentStaff,
+    User,
     UserNotificationPreferences,
+    db,
 )
-from app.domain.schemas import notifications_schema, notification_preferences_schema
+from app.domain.schemas import notification_preferences_schema, notifications_schema
+from app.services.utils.time_utils import now_utc
+
+
+def _get_json_dict():
+    """Safely parse JSON body and ensure it is a dict."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return None
+    return data
+
+
+def _require_str(data: dict, key: str):
+    """Return stripped non-empty string if present and str, else None."""
+    val = data.get(key)
+    if not isinstance(val, str):
+        return None
+    cleaned = val.strip()
+    return cleaned if cleaned else None
+
+
+def _optional_str(data: dict, key: str):
+    """Return (True, str_or_None) if valid optional string, or (False, None) if wrong type."""
+    if key not in data or data[key] is None:
+        return True, None
+    if not isinstance(data[key], str):
+        return False, None
+    return True, data[key]
+
+
+def _issue_token_pair(user: User, family_id: str | None = None):
+    """Issue a new access + refresh token pair and persist the refresh token JTI."""
+    tv = user.token_version or 1
+    fam = family_id or uuid.uuid4().hex
+    jti = uuid.uuid4().hex
+
+    access_token = create_access_token(identity=str(user.id), additional_claims={"tv": tv})
+    refresh_token = create_refresh_token(
+        identity=str(user.id),
+        additional_claims={"tv": tv, "jti": jti, "fam": fam},
+    )
+
+    expires_delta = current_app.config.get("JWT_REFRESH_TOKEN_EXPIRES", 30 * 86400)
+    if isinstance(expires_delta, (int, float)):
+        expires_at = now_utc() + timedelta(seconds=float(expires_delta))
+    else:
+        expires_at = now_utc() + expires_delta
+
+    db.session.add(
+        RefreshToken(
+            user_id=user.id,
+            jti=jti,
+            family_id=fam,
+            is_revoked=False,
+            expires_at=expires_at,
+        )
+    )
+    db.session.commit()
+    return access_token, refresh_token
+
+
+def _user_payload(user: User) -> dict:
+    return {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "role": user.role,
+        "full_name": user.full_name,
+        "registration_intent": user.registration_intent,
+        "completion_percentage": user.completion_percentage,
+        "profile_completed": user.profile_completed,
+        "is_email_verified": user.is_email_verified,
+        "is_2fa_enabled": bool(user.is_2fa_enabled),
+        "account_status": user.account_status,
+    }
 
 
 @api_bp.route("/auth/login", methods=["POST"])
 def login():
-    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
+    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip, reset_rate_limit
 
     client_ip = get_client_ip()
     allowed, retry_after = check_rate_limit(
@@ -37,14 +116,19 @@ def login():
             }
         ), 429
 
-    data = request.get_json()
-    if not data or not data.get("username") or not data.get("password"):
-        return jsonify({"success": False, "message": "Missing username or password"}), 400
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
 
-    username = str(data["username"]).strip()
-    acct_allowed, acct_retry = check_rate_limit(
-        f"api_login_acct_{username.lower()}", max_requests=10, window_seconds=300
-    )
+    username = _require_str(data, "username")
+    raw_password = data.get("password")
+    if not username or not isinstance(raw_password, str) or not raw_password:
+        return jsonify(
+            {"success": False, "message": "Username and password must be non-empty strings"}
+        ), 400
+
+    ident_key = f"login_ident_{username.lower()}"
+    acct_allowed, acct_retry = check_rate_limit(ident_key, max_requests=10, window_seconds=300)
     if not acct_allowed:
         return jsonify(
             {
@@ -60,6 +144,18 @@ def login():
         )
     ).first()
 
+    if user:
+        uid_allowed, uid_retry = check_rate_limit(
+            f"login_acct_{user.id}", max_requests=10, window_seconds=300
+        )
+        if not uid_allowed:
+            return jsonify(
+                {
+                    "success": False,
+                    "message": f"Too many login attempts for this account. Please wait {uid_retry} seconds before trying again.",
+                }
+            ), 429
+
     if user and (
         user.role == "deleted"
         or user.account_status == "DEACTIVATED"
@@ -68,31 +164,54 @@ def login():
     ):
         return jsonify({"success": False, "message": "Invalid credentials"}), 401
 
-    if user and user.check_password(data["password"]):
+    if user and user.check_password(raw_password):
+        if user.account_status == "SUSPENDED":
+            return jsonify(
+                {
+                    "success": False,
+                    "error_code": "ACCOUNT_SUSPENDED",
+                    "message": "This account has been suspended. Please contact support.",
+                }
+            ), 403
+
+        if not user.is_email_verified:
+            return jsonify(
+                {
+                    "success": False,
+                    "error_code": "EMAIL_NOT_VERIFIED",
+                    "message": "Please verify your email address before signing in.",
+                }
+            ), 403
+
+        reset_rate_limit(ident_key)
+        reset_rate_limit(f"login_acct_{user.id}")
+
+        if user.is_2fa_enabled:
+            two_factor_token = create_access_token(
+                identity=str(user.id),
+                expires_delta=timedelta(minutes=5),
+                additional_claims={"pending_2fa": True, "tv": user.token_version or 1},
+            )
+            return jsonify(
+                {
+                    "success": True,
+                    "requires_2fa": True,
+                    "two_factor_token": two_factor_token,
+                    "message": "Two-factor authentication code required.",
+                }
+            ), 200
+
         from app.services.user_service import ensure_user_profile
 
         ensure_user_profile(user.id)
 
-        tv_claims = {"tv": user.token_version or 1}
-        access_token = create_access_token(identity=str(user.id), additional_claims=tv_claims)
-        refresh_token = create_refresh_token(identity=str(user.id), additional_claims=tv_claims)
+        access_token, refresh_token = _issue_token_pair(user)
         return jsonify(
             {
                 "success": True,
                 "access_token": access_token,
                 "refresh_token": refresh_token,
-                "user": {
-                    "id": user.id,
-                    "username": user.username,
-                    "email": user.email,
-                    "role": user.role,
-                    "full_name": user.full_name,
-                    "registration_intent": user.registration_intent,
-                    "completion_percentage": user.completion_percentage,
-                    "profile_completed": user.profile_completed,
-                    "is_email_verified": user.is_email_verified,
-                    "account_status": user.account_status,
-                },
+                "user": _user_payload(user),
             }
         ), 200
 
@@ -115,19 +234,37 @@ def register():
             }
         ), 429
 
-    data = request.get_json()
-    if not data or not data.get("username") or not data.get("password") or not data.get("email"):
-        return jsonify({"success": False, "message": "Missing required fields"}), 400
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
+
+    username = _require_str(data, "username")
+    email = _require_str(data, "email")
+    password = data.get("password")
+    if not username or not email or not isinstance(password, str) or not password:
+        return jsonify({"success": False, "message": "Missing or invalid required fields"}), 400
+
+    for opt_key in (
+        "password_confirm",
+        "full_name",
+        "name",
+        "registration_intent",
+        "gender",
+        "contact_number",
+    ):
+        ok_type, _ = _optional_str(data, opt_key)
+        if not ok_type:
+            return jsonify({"success": False, "message": f"Field '{opt_key}' must be a string"}), 400
 
     from app.services.user_service import register_user
 
     result = register_user(
-        username=data["username"],
-        email=data["email"],
-        password=data["password"],
+        username=username,
+        email=email,
+        password=password,
         password_confirm=data.get("password_confirm"),
         full_name=data.get("full_name") or data.get("name"),
-        registration_intent=data.get("registration_intent", "user"),
+        registration_intent=data.get("registration_intent") or "user",
         gender=data.get("gender"),
         contact_number=data.get("contact_number"),
     )
@@ -137,31 +274,16 @@ def register():
 
     reset_rate_limit(f"api_register_{client_ip}")
     user = result.user
-    tv_claims = {"tv": user.token_version or 1}
-    access_token = create_access_token(identity=str(user.id), additional_claims=tv_claims)
-    refresh_token = create_refresh_token(identity=str(user.id), additional_claims=tv_claims)
     return jsonify(
         {
             "success": True,
-            "message": result.message,
+            "requires_email_verification": True,
+            "message": "Registration successful! Please check your email to verify your account before signing in.",
             "category": result.category,
             "is_clean": result.is_clean,
             "has_existing_data": result.has_existing_data,
             "verification_failed": result.verification_failed,
-            "access_token": access_token,
-            "refresh_token": refresh_token,
-            "user": {
-                "id": user.id,
-                "username": user.username,
-                "email": user.email,
-                "role": user.role,
-                "full_name": user.full_name,
-                "registration_intent": user.registration_intent,
-                "completion_percentage": user.completion_percentage,
-                "profile_completed": user.profile_completed,
-                "is_email_verified": user.is_email_verified,
-                "account_status": user.account_status,
-            },
+            "user": _user_payload(user),
         }
     ), 201
 
@@ -211,24 +333,60 @@ def complete_profile():
 
 @api_bp.route("/auth/verify-email", methods=["POST"])
 def verify_email():
-    data = request.get_json() or {}
-    token = data.get("token") or request.args.get("token")
-    if not token:
+    data = request.get_json(silent=True)
+    if data is not None and not isinstance(data, dict):
+        return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
+    data = data or {}
+    raw_token = data.get("token") if "token" in data else request.args.get("token")
+    if not isinstance(raw_token, str) or not raw_token.strip():
         return jsonify({"success": False, "message": "Verification token required"}), 400
 
     from app.services.user_service import verify_user_email
 
-    res = verify_user_email(token)
+    res = verify_user_email(raw_token.strip())
     status_code = 200 if res.get("success") else res.get("status_code", 400)
     return jsonify({"success": bool(res.get("success")), "message": res.get("message", "")}), status_code
 
 
+@api_bp.route("/auth/resend-verification", methods=["POST"])
+def resend_verification():
+    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
+
+    client_ip = get_client_ip()
+    allowed, retry_after = check_rate_limit(
+        f"api_resend_verify_{client_ip}", max_requests=5, window_seconds=300
+    )
+    if not allowed:
+        return jsonify(
+            {
+                "success": False,
+                "message": f"Too many requests. Please wait {retry_after} seconds.",
+            }
+        ), 429
+
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
+
+    identifier = _require_str(data, "email") or _require_str(data, "username")
+    if not identifier:
+        return jsonify({"success": False, "message": "Email or username is required"}), 400
+
+    from app.services.user_service import resend_verification_email
+
+    res = resend_verification_email(identifier)
+    return jsonify({"success": True, "message": res.get("message", "")}), 200
+
+
 @api_bp.route("/auth/forgot-password", methods=["POST"])
 def forgot_password():
-    data = request.get_json() or {}
-    email = data.get("email", "").strip()
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
+
+    email = _require_str(data, "email")
     if not email:
-        return jsonify({"success": False, "message": "Email is required"}), 400
+        return jsonify({"success": False, "message": "Email must be a non-empty string"}), 400
 
     from app.services.user_service import request_password_reset
 
@@ -238,12 +396,19 @@ def forgot_password():
 
 @api_bp.route("/auth/reset-password", methods=["POST"])
 def reset_password():
-    data = request.get_json() or {}
-    token = data.get("token")
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
+
+    token = _require_str(data, "token")
     password = data.get("password")
-    password_confirm = data.get("password_confirm")
-    if not token or not password:
-        return jsonify({"success": False, "message": "Token and new password are required"}), 400
+    ok_confirm, password_confirm = _optional_str(data, "password_confirm")
+    if not token or not isinstance(password, str) or not password:
+        return jsonify(
+            {"success": False, "message": "Token and new password must be non-empty strings"}
+        ), 400
+    if not ok_confirm:
+        return jsonify({"success": False, "message": "password_confirm must be a string"}), 400
 
     from app.services.user_service import reset_password_with_token
 
@@ -261,13 +426,222 @@ def refresh_token():
         if current_user_id and str(current_user_id).isdigit()
         else None
     )
-    if not user or user.role == "deleted" or user.account_status == "DEACTIVATED":
+    if not user or user.role == "deleted" or user.account_status in ("DEACTIVATED", "SUSPENDED"):
+        return jsonify({"success": False, "message": "User not found or inactive"}), 401
+
+    claims = get_jwt()
+    jti = claims.get("jti")
+    family_id = claims.get("fam")
+
+    if jti:
+        stored = RefreshToken.query.filter_by(jti=jti, user_id=user.id).first()
+        if not stored:
+            return jsonify({"success": False, "message": "Refresh token unrecognized"}), 401
+        if stored.is_revoked:
+            # Reuse detected! Revoke entire token family and bump token_version
+            from app.services.user_service import revoke_user_sessions
+
+            if family_id:
+                RefreshToken.query.filter_by(family_id=family_id).update(
+                    {"is_revoked": True}, synchronize_session=False
+                )
+            revoke_user_sessions(user)
+            return jsonify({"success": False, "message": "Refresh token reuse detected"}), 401
+        stored.is_revoked = True
+
+    new_access_token, new_refresh_token = _issue_token_pair(user, family_id=family_id)
+    return jsonify(
+        {
+            "success": True,
+            "access_token": new_access_token,
+            "refresh_token": new_refresh_token,
+        }
+    ), 200
+
+
+@api_bp.route("/auth/logout", methods=["POST"])
+@api_bp.route("/auth/logout-everywhere", methods=["POST"])
+@jwt_required()
+def api_logout():
+    """Revoke all active JWTs and refresh tokens for the authenticated user."""
+    current_user_id = get_jwt_identity()
+    user = (
+        db.session.get(User, int(current_user_id))
+        if current_user_id and str(current_user_id).isdigit()
+        else None
+    )
+    if user:
+        from app.services.user_service import revoke_user_sessions
+
+        revoke_user_sessions(user)
+    return jsonify({"success": True, "message": "Logged out and tokens revoked"}), 200
+
+
+@api_bp.route("/auth/change-password", methods=["POST"])
+@jwt_required()
+def api_change_password():
+    current_user_id = get_jwt_identity()
+    user = (
+        db.session.get(User, int(current_user_id))
+        if current_user_id and str(current_user_id).isdigit()
+        else None
+    )
+    if not user or user.role == "deleted" or user.account_status in ("DEACTIVATED", "SUSPENDED"):
+        return jsonify({"success": False, "message": "User not found or inactive"}), 401
+
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
+
+    current_pw = data.get("current_password")
+    new_pw = data.get("new_password")
+    ok_confirm, confirm_pw = _optional_str(data, "password_confirm")
+    if not isinstance(current_pw, str) or not isinstance(new_pw, str):
+        return jsonify(
+            {"success": False, "message": "current_password and new_password must be strings"}
+        ), 400
+    if not ok_confirm:
+        return jsonify({"success": False, "message": "password_confirm must be a string"}), 400
+
+    from app.services.user_service import change_user_password
+
+    res = change_user_password(user, current_pw, new_pw, confirm_pw)
+    if not res.get("success"):
+        return jsonify({"success": False, "message": res.get("message")}), res.get("status_code", 400)
+
+    access_token, refresh_token = _issue_token_pair(user)
+    return jsonify(
+        {
+            "success": True,
+            "message": res["message"],
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+        }
+    ), 200
+
+
+@api_bp.route("/auth/2fa/verify", methods=["POST"])
+def api_verify_2fa():
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
+
+    raw_token = _require_str(data, "two_factor_token")
+    code = _require_str(data, "code")
+    if not raw_token or not code:
+        return jsonify(
+            {"success": False, "message": "two_factor_token and code are required"}
+        ), 400
+
+    try:
+        decoded = decode_token(raw_token)
+    except Exception:
+        return jsonify({"success": False, "message": "Invalid or expired 2FA token"}), 401
+
+    if not decoded.get("pending_2fa"):
+        return jsonify({"success": False, "message": "Invalid 2FA token"}), 401
+
+    uid = decoded.get("sub")
+    user = db.session.get(User, int(uid)) if uid and str(uid).isdigit() else None
+    if (
+        not user
+        or user.role == "deleted"
+        or user.account_status in ("DEACTIVATED", "SUSPENDED")
+        or (decoded.get("tv") != (user.token_version or 1))
+    ):
+        return jsonify({"success": False, "message": "Session is no longer valid"}), 401
+
+    from app.services.two_factor_service import verify_2fa_challenge
+
+    if not verify_2fa_challenge(user, code):
+        return jsonify({"success": False, "message": "Invalid 2FA verification code"}), 401
+
+    from app.services.user_service import ensure_user_profile
+
+    ensure_user_profile(user.id)
+    access_token, refresh_token = _issue_token_pair(user)
+    return jsonify(
+        {
+            "success": True,
+            "access_token": access_token,
+            "refresh_token": refresh_token,
+            "user": _user_payload(user),
+        }
+    ), 200
+
+
+@api_bp.route("/auth/2fa/setup", methods=["POST"])
+@jwt_required()
+def api_setup_2fa():
+    current_user_id = get_jwt_identity()
+    user = db.session.get(User, int(current_user_id)) if str(current_user_id).isdigit() else None
+    if not user or user.role == "deleted" or user.account_status != "ACTIVE":
         return jsonify({"success": False, "message": "User not found"}), 401
 
-    new_access_token = create_access_token(
-        identity=str(user.id), additional_claims={"tv": user.token_version or 1}
-    )
-    return jsonify({"success": True, "access_token": new_access_token}), 200
+    from app.services.two_factor_service import generate_totp_secret, get_totp_uri
+
+    secret = generate_totp_secret()
+    user.totp_secret = secret
+    user.is_2fa_enabled = False
+    db.session.commit()
+    return jsonify(
+        {
+            "success": True,
+            "secret": secret,
+            "otpauth_uri": get_totp_uri(user, secret),
+        }
+    ), 200
+
+
+@api_bp.route("/auth/2fa/enable", methods=["POST"])
+@jwt_required()
+def api_enable_2fa():
+    current_user_id = get_jwt_identity()
+    user = db.session.get(User, int(current_user_id)) if str(current_user_id).isdigit() else None
+    if not user or user.role == "deleted" or user.account_status != "ACTIVE":
+        return jsonify({"success": False, "message": "User not found"}), 401
+
+    data = _get_json_dict()
+    code = _require_str(data, "code") if data else None
+    if not code:
+        return jsonify({"success": False, "message": "Verification code is required"}), 400
+
+    from app.services.two_factor_service import generate_backup_codes, verify_totp_code
+
+    if not verify_totp_code(user.totp_secret, code):
+        return jsonify({"success": False, "message": "Invalid authenticator code"}), 400
+
+    plain_codes, hashed_json = generate_backup_codes()
+    user.is_2fa_enabled = True
+    user.two_factor_backup_codes = hashed_json
+    db.session.commit()
+    return jsonify(
+        {
+            "success": True,
+            "message": "Two-factor authentication enabled.",
+            "backup_codes": plain_codes,
+        }
+    ), 200
+
+
+@api_bp.route("/auth/2fa/disable", methods=["POST"])
+@jwt_required()
+def api_disable_2fa():
+    current_user_id = get_jwt_identity()
+    user = db.session.get(User, int(current_user_id)) if str(current_user_id).isdigit() else None
+    if not user or user.role == "deleted" or user.account_status != "ACTIVE":
+        return jsonify({"success": False, "message": "User not found"}), 401
+
+    data = _get_json_dict()
+    password = data.get("password") if data else None
+    if not isinstance(password, str) or not user.check_password(password):
+        return jsonify({"success": False, "message": "Valid password is required"}), 400
+
+    user.is_2fa_enabled = False
+    user.totp_secret = None
+    user.two_factor_backup_codes = None
+    db.session.commit()
+    return jsonify({"success": True, "message": "Two-factor authentication disabled."}), 200
 
 
 @api_bp.route("/auth/court-login", methods=["POST"])
@@ -287,9 +661,12 @@ def court_login():
             }
         ), 429
 
-    data = request.get_json() or {}
-    pin = str(data.get("pin", "")).strip()
-    slug = data.get("slug")
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"success": False, "message": "Request body must be a JSON object"}), 400
+    raw_pin = data.get("pin", "")
+    pin = str(raw_pin).strip() if isinstance(raw_pin, (str, int)) and not isinstance(raw_pin, bool) else ""
+    slug = data.get("slug") if isinstance(data.get("slug"), str) else None
     tournament_id = data.get("tournament_id")
 
     if not pin or not pin.isdigit():
@@ -361,7 +738,7 @@ def get_current_user_profile():
         if current_user_id and str(current_user_id).isdigit()
         else None
     )
-    if not user or user.role == "deleted" or user.account_status == "DEACTIVATED":
+    if not user or user.role == "deleted" or user.account_status in ("DEACTIVATED", "SUSPENDED"):
         return jsonify({"success": False, "message": "User not found"}), 401
 
     # Ensure profile exists for authenticated user (self-healing if missing)
@@ -638,7 +1015,7 @@ def activate_organizer():
         if current_user_id and str(current_user_id).isdigit()
         else None
     )
-    if not user or user.role == "deleted" or user.account_status == "DEACTIVATED":
+    if not user or user.role == "deleted" or user.account_status in ("DEACTIVATED", "SUSPENDED"):
         return jsonify({"success": False, "message": "User not found"}), 401
 
     data = request.get_json() or {}
@@ -711,8 +1088,20 @@ def delete_account():
         if current_user_id and str(current_user_id).isdigit()
         else None
     )
-    if not user or user.role == "deleted" or user.account_status == "DEACTIVATED":
+    if not user or user.role == "deleted" or user.account_status in ("DEACTIVATED", "SUSPENDED"):
         return jsonify({"success": False, "message": "User not found"}), 401
+
+    data = _get_json_dict()
+    if data is None:
+        return jsonify({"success": False, "message": "Password confirmation is required"}), 400
+    password = data.get("password") or data.get("current_password")
+    if not isinstance(password, str) or not password or not user.check_password(password):
+        return jsonify(
+            {
+                "success": False,
+                "message": "Valid current password is required to delete your account.",
+            }
+        ), 403
 
     # Scrub push device registrations and notifications
     DeviceRegistration.query.filter_by(user_id=user.id).delete()
@@ -774,6 +1163,9 @@ def delete_account():
     user.is_email_verified = False
     user.password_reset_token = None
     user.password_reset_expires_at = None
+    from app.services.user_service import revoke_user_sessions
+
+    revoke_user_sessions(user, commit=False)
 
     # Preserve historic/FK-linked records by anonymizing & soft-deleting when any exist
     has_linked_records = any(

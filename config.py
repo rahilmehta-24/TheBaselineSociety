@@ -76,10 +76,10 @@ class Config:
     MAIL_PASSWORD = os.environ.get("MAIL_PASSWORD")
     MAIL_DEFAULT_SENDER = (
         os.environ.get("MAIL_DEFAULT_SENDER")
-        or "The Baseline Society <confirmation@thebaselinesociety.com>"
+        or "The Baseline Society <thebaselinesociety.app@gmail.com>"
     )
     MAIL_CONFIRMATION_EMAIL = (
-        os.environ.get("MAIL_CONFIRMATION_EMAIL") or "confirmation@thebaselinesociety.com"
+        os.environ.get("MAIL_CONFIRMATION_EMAIL") or "thebaselinesociety.app@gmail.com"
     )
     MAIL_SUPPRESS_SEND = _parse_bool_env("MAIL_SUPPRESS_SEND", False)
     SUPERADMIN_EMAIL = os.environ.get("SUPERADMIN_EMAIL") or "rahilmehta.ict19@gmail.com"
@@ -97,6 +97,7 @@ class DevelopmentConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     WTF_CSRF_ENABLED = False
+    MAIL_SUPPRESS_SEND = True
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     SQLALCHEMY_ENGINE_OPTIONS = {}
 

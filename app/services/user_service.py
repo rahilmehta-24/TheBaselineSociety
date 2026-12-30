@@ -11,6 +11,7 @@ from app import db
 from app.domain.models import (
     User,
     Player,
+    RefreshToken,
     Tournament,
     Registration,
     TournamentStaff,
@@ -149,7 +150,13 @@ def admin_create_user(
 
     try:
         # Step 1: Create the User record
-        user = User(username=username, email=email, role=role)
+        user = User(
+            username=username,
+            email=email,
+            role=role,
+            is_email_verified=True,
+            email_verified_at=now_utc(),
+        )
         user.set_password(password)
         db.session.add(user)
         # Flush to obtain database-generated user.id
@@ -378,9 +385,24 @@ def register_user(
         validate_username,
     )
 
-    username = (username or "").strip()
-    email = (email or "").strip().lower()
-    intent = (registration_intent or "user").strip().lower()
+    if not isinstance(username, str) or not isinstance(email, str) or not isinstance(password, str):
+        return UserCreationResult(
+            success=False,
+            message="Username, email, and password must be strings.",
+            category="error",
+            status_code=400,
+        )
+    if password_confirm is not None and not isinstance(password_confirm, str):
+        return UserCreationResult(
+            success=False,
+            message="Password confirmation must be a string.",
+            category="error",
+            status_code=400,
+        )
+
+    username = username.strip()
+    email = email.strip().lower()
+    intent = (registration_intent if isinstance(registration_intent, str) else "user").strip().lower()
     if intent not in ("user", "player"):
         intent = "user"
 
@@ -559,6 +581,21 @@ def register_user(
         reloaded_user = db.session.get(User, actual_user_id)
         if not reloaded_user:
             raise ValueError("User persistence verification failed")
+
+        # Dispatch verification email (non-fatal if SMTP is unavailable in dev/test)
+        try:
+            from flask import current_app
+            from app.services.email_service import _get_base_url, send_verification_email
+
+            base_url = _get_base_url() if current_app else ""
+            verify_url = (
+                f"{base_url}/verify-email/{user.email_verification_token}"
+                if base_url
+                else f"/verify-email/{user.email_verification_token}"
+            )
+            send_verification_email(user, verify_url)
+        except Exception:
+            pass
 
         if has_existing_data:
             return UserCreationResult(
@@ -864,7 +901,7 @@ def reset_password_with_token(
     user.set_password(new_password)
     user.password_reset_token = None
     user.password_reset_expires_at = None
-    user.token_version = (user.token_version or 1) + 1
+    revoke_user_sessions(user, commit=False)
     db.session.commit()
 
     return {
@@ -872,3 +909,103 @@ def reset_password_with_token(
         "message": "Password has been reset successfully. Please log in.",
         "user": user,
     }
+
+
+def revoke_user_sessions(user: User, commit: bool = True) -> None:
+    """Increment token_version and revoke all refresh tokens for the user."""
+    user.token_version = (user.token_version or 1) + 1
+    RefreshToken.query.filter_by(user_id=user.id, is_revoked=False).update(
+        {"is_revoked": True}, synchronize_session=False
+    )
+    if commit:
+        db.session.commit()
+
+
+def resend_verification_email(identifier: str) -> Dict[str, Any]:
+    """Generate a fresh verification token and resend verification email if unverified."""
+    import secrets
+
+    generic_msg = (
+        "If an unverified account exists for that email or username, "
+        "a verification link has been sent."
+    )
+    cleaned = (identifier or "").strip().lower()
+    if not cleaned:
+        return {"success": False, "message": "Email or username is required.", "status_code": 400}
+
+    user = User.query.filter(
+        db.or_(
+            db.func.lower(User.email) == cleaned,
+            db.func.lower(User.username) == cleaned,
+        )
+    ).first()
+
+    if (
+        not user
+        or user.role == "deleted"
+        or user.account_status != "ACTIVE"
+        or user.is_email_verified
+    ):
+        return {"success": True, "message": generic_msg}
+
+    user.email_verification_token = secrets.token_urlsafe(32)
+    db.session.commit()
+
+    try:
+        from flask import current_app
+        from app.services.email_service import _get_base_url, send_verification_email
+
+        base_url = _get_base_url() if current_app else ""
+        verify_url = (
+            f"{base_url}/verify-email/{user.email_verification_token}"
+            if base_url
+            else f"/verify-email/{user.email_verification_token}"
+        )
+        send_verification_email(user, verify_url)
+    except Exception:
+        pass
+
+    return {"success": True, "message": generic_msg}
+
+
+def change_user_password(
+    user: User,
+    current_password: str,
+    new_password: str,
+    password_confirm: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Verify current password, validate and set new password, and revoke existing sessions."""
+    from app.services.utils.validation import validate_password
+
+    if not current_password or not isinstance(current_password, str):
+        return {"success": False, "message": "Current password is required.", "status_code": 400}
+
+    if not user.check_password(current_password):
+        return {"success": False, "message": "Current password is incorrect.", "status_code": 400}
+
+    if not new_password or not isinstance(new_password, str):
+        return {"success": False, "message": "New password is required.", "status_code": 400}
+
+    if password_confirm is not None and new_password != password_confirm:
+        return {"success": False, "message": "New passwords do not match.", "status_code": 400}
+
+    if new_password == current_password:
+        return {
+            "success": False,
+            "message": "New password must be different from your current password.",
+            "status_code": 400,
+        }
+
+    ok, msg = validate_password(new_password, min_length=8)
+    if not ok:
+        return {
+            "success": False,
+            "message": msg or "Password does not meet complexity requirements.",
+            "status_code": 400,
+        }
+
+    user.set_password(new_password)
+    revoke_user_sessions(user, commit=False)
+    db.session.commit()
+
+    return {"success": True, "message": "Password updated successfully.", "user": user}

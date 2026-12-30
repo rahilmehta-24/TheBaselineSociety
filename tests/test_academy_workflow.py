@@ -85,7 +85,7 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         return u
 
     def _login(self, username):
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         return self.client.post(
             "/login",
             data={"username": username, "password": "Password123!"},
@@ -406,7 +406,7 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
 
     def test_05_public_registration_academy_dropdown_and_other_textbox(self):
         """Public tournament lists registered active academies + Other textbox which saves custom academy name."""
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         superadmin = self._create_user("sa_pubreg", "sa_pubreg@test.com", role="superadmin")
         acad1 = create_academy_directly(
             superadmin, {"name": "Starlight Tennis Club", "city": "Goa"}
@@ -570,7 +570,7 @@ class AcademyEcosystemWorkflowTestCase(unittest.TestCase):
         self.assertIn('<option value="" selected>-- Select Academy --</option>', reg_html)
 
         # Even anonymous visitor on /academies/<slug> sees the public tournament under that academy
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         acad_html = self.client.get(f"/academies/{acad.url_slug}").get_data(as_text=True)
         self.assertIn("The Blossom Cup Synced", acad_html)
         self.assertIn("SiDarth", acad_html)

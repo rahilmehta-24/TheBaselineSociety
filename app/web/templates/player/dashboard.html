@@ -352,6 +352,11 @@
                     Deleting your account is permanent. You will immediately lose access to your dashboard, and you will not be able to log back in. Your match history and tournament records will remain in the database for historical maintenance, marked as 'Deleted'.
                 </p>
                 <form action="{{ url_for('player.delete_account') }}" method="POST" onsubmit="return confirm('Are you absolutely sure you want to delete your account? This action cannot be undone.');">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+                    <div class="form-group" style="max-width: 320px; margin-bottom: 1rem;">
+                        <label for="delete_account_password" class="form-label" style="font-size: 0.85rem; font-weight: 600;">Confirm Current Password</label>
+                        <input type="password" id="delete_account_password" name="password" class="form-input" required autocomplete="current-password" placeholder="Enter your password to confirm">
+                    </div>
                     <button type="submit" class="btn btn-danger">Permanently Delete Account</button>
                 </form>
             </div>

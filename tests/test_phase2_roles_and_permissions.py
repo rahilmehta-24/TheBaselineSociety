@@ -89,8 +89,7 @@ class Phase2RolesAndPermissionsTestCase(unittest.TestCase):
             email=email,
             role=role,
             profile_completed=True,
-            completion_percentage=100,
-        )
+            completion_percentage=100, is_email_verified=True)
         u.set_password(password)
         db.session.add(u)
         db.session.flush()
