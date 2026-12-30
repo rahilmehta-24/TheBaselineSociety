@@ -213,9 +213,14 @@ def register_for_tournament(slug):
             ):
                 flash(f"Registration for category '{cat.name}' is closed.", "error")
                 return redirect(url_for("tournament.register_for_tournament", slug=slug))
-            if cat.max_participants and len(cat.participants) >= cat.max_participants:
-                flash(f"Category '{cat.name}' has reached its participant capacity.", "error")
-                return redirect(url_for("tournament.register_for_tournament", slug=slug))
+            if cat.max_participants:
+                current_parts = Participant.query.filter_by(category_id=cat.id).count()
+                pending_regs = Registration.query.filter_by(
+                    category_id=cat.id, status="pending"
+                ).count()
+                if (current_parts + pending_regs) >= cat.max_participants:
+                    flash(f"Category '{cat.name}' has reached its participant capacity.", "error")
+                    return redirect(url_for("tournament.register_for_tournament", slug=slug))
 
         # Calculate total fee (entry fee is per person; doubles teams pay per-person fee * 2)
         total_due = sum(

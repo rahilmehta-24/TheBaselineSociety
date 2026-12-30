@@ -99,7 +99,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
         headers = {"Authorization": f"Bearer {token_admin2}", "Content-Type": "application/json"}
         res = client.post(
             f"/api/v1/matches/{self.match_id}/report",
-            json={"action_type": "live_score", "score1": "4", "score2": "2"},
+            json={"action_type": "live_score", "score1": "4", "score2": "2", "lock_version": 1},
             headers=headers,
         )
         self.assertEqual(res.status_code, 403)
@@ -114,7 +114,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
         headers = {"Authorization": f"Bearer {token_admin1}", "Content-Type": "application/json"}
         res = client.post(
             f"/api/v1/matches/{self.match_id}/report",
-            json={"action_type": "live_score", "score1": "4", "score2": "2"},
+            json={"action_type": "live_score", "score1": "4", "score2": "2", "lock_version": 1},
             headers=headers,
         )
         self.assertEqual(res.status_code, 200)
@@ -486,6 +486,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
                 "score1": "6",
                 "score2": "2",
                 "winner_id": p1_id,
+                "lock_version": 1,
             },
         )
         self.assertEqual(res_complete.status_code, 200)
@@ -498,6 +499,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
                 "score1": "6",
                 "score2": "4",
                 "winner_id": p1_id,
+                "lock_version": 2,
             },
         )
         self.assertEqual(res_revise.status_code, 200)
@@ -810,11 +812,15 @@ class SecurityRemediationTestCase(unittest.TestCase):
         )
 
         # PIN token allowed on report_match when staff.user_id is not in match
+        with self.app.app_context():
+            m = db.session.get(Match, self.match_id)
+            m.court_name = "Court 1"
+            db.session.commit()
         self.assertEqual(
             client.post(
                 f"/api/v1/matches/{self.match_id}/report",
                 headers={"Authorization": f"Bearer {pin_tok}"},
-                json={"action_type": "live_score", "score1": "2", "score2": "1"},
+                json={"action_type": "live_score", "score1": "2", "score2": "1", "lock_version": 1},
             ).status_code,
             200,
         )
@@ -828,7 +834,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
             client.post(
                 f"/api/v1/matches/{self.match_id}/report",
                 headers={"Authorization": f"Bearer {pin_tok}"},
-                json={"action_type": "live_score", "score1": "3", "score2": "1"},
+                json={"action_type": "live_score", "score1": "3", "score2": "1", "lock_version": 2},
             ).status_code,
             403,
         )
@@ -1093,7 +1099,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
             client.post(
                 f"/api/v1/matches/{self.match_id}/report",
                 headers={"Authorization": f"Bearer {pin_tok}"},
-                json={"action_type": "complete_match", "score1": "6", "score2": "1", "winner_id": p1_id},
+                json={"action_type": "complete_match", "score1": "6", "score2": "1", "winner_id": p1_id, "lock_version": 1},
             ).status_code,
             200,
         )
@@ -1101,7 +1107,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
             client.post(
                 f"/api/v1/matches/{self.match_id}/report",
                 headers={"Authorization": f"Bearer {pin_tok}"},
-                json={"action_type": "pending"},
+                json={"action_type": "pending", "lock_version": 2},
             ).status_code,
             409,
         )
@@ -1109,7 +1115,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
             client.post(
                 f"/api/v1/matches/{self.match_id}/report",
                 headers={"Authorization": f"Bearer {pin_tok}"},
-                json={"action_type": "live_score", "score1": "6", "score2": "2"},
+                json={"action_type": "live_score", "score1": "6", "score2": "2", "lock_version": 2},
             ).status_code,
             409,
         )
@@ -1117,7 +1123,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
             client.post(
                 f"/api/v1/matches/{self.match_id}/report",
                 headers={"Authorization": f"Bearer {pin_tok}"},
-                json={"action_type": "complete_match", "score1": "6", "score2": "3", "winner_id": p1_id},
+                json={"action_type": "complete_match", "score1": "6", "score2": "3", "winner_id": p1_id, "lock_version": 2},
             ).status_code,
             200,
         )
@@ -1276,7 +1282,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
             client.post(
                 f"/api/v1/matches/{self.match_id}/report",
                 headers={"Authorization": f"Bearer {admin_tok}"},
-                json={"action_type": "complete_match", "score1": "6", "score2": "2", "winner_id": pt1_id},
+                json={"action_type": "complete_match", "score1": "6", "score2": "2", "winner_id": pt1_id, "lock_version": 1},
             ).status_code,
             200,
         )
@@ -1284,7 +1290,7 @@ class SecurityRemediationTestCase(unittest.TestCase):
             client.post(
                 f"/api/v1/matches/{self.match_id}/report",
                 headers={"Authorization": f"Bearer {admin_tok}"},
-                json={"action_type": "complete_match", "score1": "2", "score2": "6", "winner_id": pt2_id},
+                json={"action_type": "complete_match", "score1": "2", "score2": "6", "winner_id": pt2_id, "lock_version": 2},
             ).status_code,
             200,
         )

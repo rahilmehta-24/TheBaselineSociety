@@ -383,7 +383,7 @@ def toggle_match_status(match_id):
 
 @tournament_bp.route("/match/<int:match_id>/schedule", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def schedule_match(match_id):
     """Set the scheduled time/court for a match with full conflict and boundary validation."""
     import json
@@ -604,11 +604,17 @@ def schedule_match(match_id):
 @tournament_bp.route("/tournaments/<slug>/schedule")
 def court_schedule(slug):
     """Public Court Schedule — shows all scheduled matches across all courts."""
+    from app.core.security import has_tournament_access
     from app.services.utils.scheduler import get_order_of_play
 
+    t_check = Tournament.query.filter_by(url_slug=slug).first_or_404()
     filter_date = parse_date_safe(request.args.get("date"))
 
-    data = get_order_of_play(slug, filter_date=filter_date)
+    data = get_order_of_play(
+        slug,
+        filter_date=filter_date,
+        include_unpublished=has_tournament_access(t_check, min_role="scorer"),
+    )
     selected_court = request.args.get("court", None)
     session_filter = request.args.get("session", "all")
     if session_filter not in ("all", "day", "evening"):
@@ -803,10 +809,16 @@ def order_of_play(slug):
             )
 
     # Parse optional date filter
+    from app.core.security import has_tournament_access
+
     date_param = request.args.get("date")
     filter_date = parse_date_safe(date_param)
 
-    data = get_order_of_play(slug, filter_date=filter_date)
+    data = get_order_of_play(
+        slug,
+        filter_date=filter_date,
+        include_unpublished=has_tournament_access(tournament, min_role="scorer"),
+    )
     selected_court = request.args.get("court", None)
     session_filter = request.args.get("session", "all")
     if session_filter not in ("all", "day", "evening"):

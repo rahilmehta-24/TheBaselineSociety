@@ -98,6 +98,7 @@ class TestingConfig(Config):
     TESTING = True
     WTF_CSRF_ENABLED = False
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
+    SQLALCHEMY_ENGINE_OPTIONS = {}
 
 
 class ProductionConfig(Config):
@@ -117,14 +118,26 @@ def get_config(env: str | None = None) -> type[Config]:
     return CONFIG_MAP.get(target, Config)
 
 
+def _is_placeholder_secret(val: str | None) -> bool:
+    if not val or len(val) < 32:
+        return True
+    lowered = val.lower()
+    return any(
+        marker in lowered
+        for marker in ("dev-secret", "change-in-production", "placeholder", "uat-secret", "replace-me")
+    )
+
+
 def validate_production_config(app) -> None:
-    """Fail closed in strict production environments if default secrets are still active."""
+    """Fail closed in deployed environments if default/placeholder secrets are active."""
     app_env = (os.environ.get("APP_ENV") or os.environ.get("FLASK_ENV") or "").strip().lower()
-    is_prod = app_env == "production" or bool(os.environ.get("VERCEL"))
-    if not is_prod or app.config.get("TESTING"):
+    is_deployed = app_env in ("production", "staging", "uat") or bool(os.environ.get("VERCEL"))
+    if not is_deployed or app.config.get("TESTING"):
         return
 
-    if app.config.get("SECRET_KEY") == _DEV_SECRET_KEY:
-        raise RuntimeError("Refusing to start in production with default SECRET_KEY.")
-    if app.config.get("JWT_SECRET_KEY") == _DEV_JWT_SECRET_KEY:
-        raise RuntimeError("Refusing to start in production with default JWT_SECRET_KEY.")
+    secret_key = app.config.get("SECRET_KEY")
+    jwt_secret = app.config.get("JWT_SECRET_KEY")
+    if secret_key == _DEV_SECRET_KEY or _is_placeholder_secret(secret_key):
+        raise RuntimeError("Refusing to start in deployed environment with weak/placeholder SECRET_KEY.")
+    if jwt_secret == _DEV_JWT_SECRET_KEY or _is_placeholder_secret(jwt_secret):
+        raise RuntimeError("Refusing to start in deployed environment with weak/placeholder JWT_SECRET_KEY.")

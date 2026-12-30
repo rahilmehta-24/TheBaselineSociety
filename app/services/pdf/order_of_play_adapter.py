@@ -72,7 +72,9 @@ class OrderOfPlayExportAdapter:
         """
         Produce a presentation structure for the Order of Play PDF.
         """
-        raw_oop = get_order_of_play(tournament.url_slug, filter_date=filter_date)
+        raw_oop = get_order_of_play(
+            tournament.url_slug, filter_date=filter_date, include_unpublished=True
+        )
 
         active_date = raw_oop.get("active_date")
         if isinstance(active_date, str):

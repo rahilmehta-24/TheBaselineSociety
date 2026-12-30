@@ -505,7 +505,7 @@ class TeamDoublesChampionshipTestCase(unittest.TestCase):
         # 3. Modal report endpoint also accepts points format and updates parent fixture + leaderboard points
         rep_resp = client.post(
             f"/tournaments/{t.url_slug}/categories/{cat.id}/match/{rubber.id}/report",
-            data={
+            data={"lock_version": 1, 
                 "status": "completed",
                 "scoring_format": "points",
                 "points_to_win": "15",

@@ -105,7 +105,7 @@ def view_leaderboard():
 
 @leaderboard_bp.route("/add_player", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def add_player():
     name = request.form.get("name")
     gender = request.form.get("gender")
@@ -128,7 +128,7 @@ def add_player():
 
 @leaderboard_bp.route("/add_points/<int:player_id>", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def add_points(player_id):
     player = Player.query.get_or_404(player_id)
     check_player_ownership(player)
@@ -194,7 +194,7 @@ def reset_leaderboard():
 
 @leaderboard_bp.route("/player/<int:player_id>/edit", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def edit_player(player_id):
     player = Player.query.get_or_404(player_id)
     check_player_ownership(player)
@@ -210,7 +210,7 @@ def edit_player(player_id):
 
 @leaderboard_bp.route("/player/<int:player_id>/delete", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def delete_player(player_id):
     player = Player.query.get_or_404(player_id)
     check_player_ownership(player)
@@ -302,7 +302,7 @@ def export_leaderboard():
 
 @leaderboard_bp.route("/recalculate", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def recalculate_points():
     from app.services.leaderboard import recalculate_all_leaderboard_points
 

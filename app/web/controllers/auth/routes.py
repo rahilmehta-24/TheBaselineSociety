@@ -29,7 +29,6 @@ def login():
         from app.services.utils.rate_limiter import (
             check_rate_limit,
             get_client_ip,
-            reset_rate_limit,
         )
 
         client_ip = get_client_ip()
@@ -46,8 +45,22 @@ def login():
         username = request.form.get("username", "").strip()
         password = request.form.get("password")
 
+        if username:
+            acct_allowed, acct_retry = check_rate_limit(
+                f"web_login_acct_{username.lower()}", max_requests=10, window_seconds=300
+            )
+            if not acct_allowed:
+                flash(
+                    f"Too many login attempts for this account. Please wait {acct_retry} seconds before trying again.",
+                    "error",
+                )
+                return render_template("auth/login.html")
+
         user = User.query.filter(
-            db.or_(User.username.ilike(username), User.email.ilike(username))
+            db.or_(
+                db.func.lower(User.username) == username.lower(),
+                db.func.lower(User.email) == username.lower(),
+            )
         ).first()
 
         if user and (
@@ -60,10 +73,10 @@ def login():
             return redirect(url_for("auth.login"))
 
         if user and user.check_password(password):
-            reset_rate_limit(f"web_login_{client_ip}")
             # Session fixation protection: clear existing session first
             session.clear()
             session["user_id"] = user.id
+            session["token_version"] = user.token_version or 1
             session.permanent = True
             g.current_user = user
 
@@ -447,8 +460,9 @@ def activate_organizer():
         flash("You must agree to the Tournament Organizer Fair Play & Security terms.", "error")
         return redirect(_safe_referrer_or(url_for("player.dashboard")))
 
-    # Update role to admin/organizer
-    user.role = "admin"
+    # Update role to organizer (never self-promote to admin)
+    if user.role not in ("organizer", "admin", "superadmin"):
+        user.role = "organizer"
     user.admin_requested = False
 
     player = Player.query.filter_by(user_id=user.id).first()

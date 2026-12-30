@@ -99,7 +99,7 @@ def dashboard():
 
         # 2. Squad team memberships (Team League events: Vice-Captains, Tiers B-E, squad members)
         team_memberships = TeamMember.query.filter_by(player_id=p.id).all()
-        team_participant_ids = [tm.team_id for tm in team_memberships if tm.team_id]
+        team_participant_ids = [tm.participant_id for tm in team_memberships if tm.participant_id]
         team_participants = (
             Participant.query.filter(Participant.id.in_(team_participant_ids)).all()
             if team_participant_ids
@@ -113,7 +113,7 @@ def dashboard():
         # Compile assigned teams for squad visibility
         assigned_teams = []
         for tm in team_memberships:
-            team = tm.team
+            team = tm.participant
             if team:
                 assigned_teams.append(
                     {
@@ -318,6 +318,7 @@ def delete_account():
 
     user.role = "deleted"
     user.account_status = "DEACTIVATED"
+    user.token_version = (user.token_version or 1) + 1
     user.set_password(secrets.token_urlsafe(32))
     user.full_name = None
     user.phone_number = None

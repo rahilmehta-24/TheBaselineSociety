@@ -26,7 +26,7 @@ from app.web.controllers.category.helpers import _collect_draft_pool, _sync_cate
 
 @category_bp.route("/tournaments/<slug>/categories/<int:category_id>/draft", methods=["GET"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def team_draft_view(slug, category_id):
     """
     Main Draft Board for Team League categories:
@@ -172,7 +172,7 @@ def team_draft_view(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/tiers/assign", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def assign_player_tiers(slug, category_id):
     """
     Save or update player skill tier assignments (A, B, C, D, E).
@@ -271,7 +271,7 @@ def assign_player_tiers(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/teams/auto-create", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def auto_create_teams_endpoint(slug, category_id):
     """
     Mode B: 1-Click Random Auto-Fill Team Creation.
@@ -313,7 +313,7 @@ def auto_create_teams_endpoint(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/teams/save-progress", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def save_team_draft_progress(slug, category_id):
     """Save in-progress Manual Chit draft slots (global or per-team card, incomplete slots allowed)."""
     import json
@@ -408,7 +408,7 @@ def save_team_draft_progress(slug, category_id):
     methods=["POST"],
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def rename_team(slug, category_id, participant_id):
     """Rename a formed team participant and sync draft_progress if present."""
     import json
@@ -456,7 +456,7 @@ def rename_team(slug, category_id, participant_id):
     "/tournaments/<slug>/categories/<int:category_id>/teams/create-manual", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def create_manual_teams(slug, category_id):
     """
     Mode A: Manual Paper Chit Draw selection.
@@ -666,7 +666,7 @@ def create_manual_teams(slug, category_id):
 
 @category_bp.route("/tournaments/<slug>/categories/<int:category_id>/teams/reset", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def reset_teams(slug, category_id):
     """Reset teams and allow re-drafting before matches start."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()

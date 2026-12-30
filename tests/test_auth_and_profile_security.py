@@ -6,7 +6,6 @@ from app.domain.models import User, Player, UserNotificationPreferences, AuditLo
 from app.services.user_service import (
     register_user,
     MSG_REGISTRATION_CLEAN_WORKSPACE,
-    MSG_REGISTRATION_EXISTING_DATA,
     MSG_REGISTRATION_INIT_FAILED,
 )
 from app.services.utils.rate_limiter import reset_rate_limit
@@ -39,10 +38,10 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         self.app_context = self.app.app_context()
         self.app_context.push()
         self.client = self.app.test_client()
-        reset_rate_limit("api_login_127.0.0.1")
-        reset_rate_limit("api_register_127.0.0.1")
-        reset_rate_limit("web_login_127.0.0.1")
-        reset_rate_limit("web_register_127.0.0.1")
+        from app.services.utils import rate_limiter
+
+        with rate_limiter._lock:
+            rate_limiter._attempts.clear()
         db.create_all()
 
     def tearDown(self):
@@ -54,10 +53,10 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         for u in User.query.all():
             db.session.delete(u)
         db.session.commit()
-        reset_rate_limit("api_login_127.0.0.1")
-        reset_rate_limit("api_register_127.0.0.1")
-        reset_rate_limit("web_login_127.0.0.1")
-        reset_rate_limit("web_register_127.0.0.1")
+        from app.services.utils import rate_limiter
+
+        with rate_limiter._lock:
+            rate_limiter._attempts.clear()
         self.app_context.pop()
 
     # -------------------------------------------------------------
@@ -96,7 +95,9 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         self.assertIsNotNone(prefs)
 
     def test_02_register_user_with_existing_unassigned_data(self):
-        """Register user whose email matches an unassigned player: preserves records."""
+        """Registering with an existing unassigned player's email does NOT link until email is verified."""
+        from app.services.user_service import verify_user_email
+
         # Pre-seed an unassigned player profile
         legacy_player = Player(
             name="Bob Jones",
@@ -119,16 +120,22 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
             full_name="Bob Jones",
         )
         self.assertTrue(res.success)
-        self.assertEqual(res.message, MSG_REGISTRATION_EXISTING_DATA)
-        self.assertTrue(res.has_existing_data)
-        self.assertFalse(res.is_clean)
+        self.assertEqual(res.message, MSG_REGISTRATION_CLEAN_WORKSPACE)
+        self.assertFalse(res.has_existing_data)
+        self.assertTrue(res.is_clean)
 
-        # Verify profile was linked and existing stats preserved
+        # Before email verification, legacy_player must remain unowned
         user = User.query.filter_by(username="player_bob").first()
         self.assertIsNotNone(user)
-        self.assertEqual(legacy_player.user_id, user.id)
-        self.assertEqual(legacy_player.registration_no, "TP-LEGACY-001")
-        self.assertEqual(legacy_player.matches_played, 12)
+        db.session.refresh(legacy_player)
+        self.assertIsNone(legacy_player.user_id)
+
+        # After email verification, legacy_player is unified/linked to user's player
+        v_res = verify_user_email(user.email_verification_token)
+        self.assertTrue(v_res["success"])
+        user_player = Player.query.filter_by(user_id=user.id).first()
+        self.assertIsNotNone(user_player)
+        self.assertEqual(user_player.matches_played, 12)
 
     def test_03_registration_validation_and_duplicate_prevention(self):
         """Test mandatory validation, weak passwords, password confirmation, duplicate email/username."""
@@ -374,11 +381,11 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         self.assertEqual(act_res.status_code, 200)
         data = act_res.get_json()
         self.assertTrue(data["success"])
-        self.assertEqual(data["user"]["role"], "admin")
+        self.assertEqual(data["user"]["role"], "organizer")
 
         # Verify database record
         reloaded = db.session.get(User, uid)
-        self.assertEqual(reloaded.role, "admin")
+        self.assertEqual(reloaded.role, "organizer")
         player = Player.query.filter_by(user_id=uid).first()
         self.assertEqual(player.academy, "Metro Lawn Tennis Club")
 
@@ -404,7 +411,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         self.assertIn("/tournaments/new", post_res.headers.get("Location", ""))
 
         reloaded = db.session.get(User, uid)
-        self.assertEqual(reloaded.role, "admin")
+        self.assertEqual(reloaded.role, "organizer")
 
     def test_12_security_headers_present(self):
         """Test that HTTP security headers are injected into responses."""
@@ -417,7 +424,6 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
     def test_13_rate_limiting_enforcement(self):
         """Test sliding-window rate limiting on login endpoint."""
-        from app.services.utils.rate_limiter import reset_rate_limit
 
         reset_rate_limit("api_login_127.0.0.1")
 

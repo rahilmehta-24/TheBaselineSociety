@@ -157,9 +157,9 @@ def create_tournament_api():
     if not user or user.role == "deleted" or user.account_status in ("DEACTIVATED", "SUSPENDED"):
         return jsonify({"success": False, "message": "User not authenticated"}), 401
 
-    # If regular player is hosting, promote to admin role
-    if user.role not in ("admin", "superadmin"):
-        user.role = "admin"
+    # If regular player is hosting, promote to organizer role (never admin)
+    if user.role not in ("organizer", "admin", "superadmin"):
+        user.role = "organizer"
         db.session.add(user)
 
     data = request.get_json() or {}
@@ -305,9 +305,15 @@ def create_tournament_api():
 @api_bp.route("/tournaments/<slug>", methods=["GET"])
 def get_tournament_by_slug(slug):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
-    if not can_view_tournament_api(tournament):
+    viewer = _get_optional_api_user()
+    if not can_view_tournament_api(tournament, user=viewer):
         return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
-    return jsonify({"success": True, "tournament": tournament_schema.dump(tournament)}), 200
+    payload = tournament_schema.dump(tournament)
+    if viewer:
+        payload["payment_upi_id"] = tournament.payment_upi_id
+        if viewer.role == "superadmin" or tournament.user_id == viewer.id:
+            payload["user_id"] = tournament.user_id
+    return jsonify({"success": True, "tournament": payload}), 200
 
 
 @api_bp.route("/tournaments/<slug>/categories/<int:category_id>", methods=["GET"])
@@ -316,6 +322,8 @@ def get_category_details(slug, category_id):
     if not can_view_tournament_api(tournament):
         return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
     category = Category.query.filter_by(id=category_id, tournament_id=tournament.id).first_or_404()
+    if not can_view_category_draw_api(category):
+        return jsonify({"success": False, "message": "Forbidden: Draw is not published yet"}), 403
     return jsonify({"success": True, "category": category_schema.dump(category)}), 200
 
 
@@ -330,7 +338,21 @@ def get_order_of_play_api(slug):
         return jsonify({"success": False, "message": "Forbidden: Tournament is private or unpublished"}), 403
     filter_date = parse_date_safe(request.args.get("date"))
 
-    oop_data = get_order_of_play(slug, filter_date=filter_date)
+    viewer = _get_optional_api_user()
+    can_see_unpublished = _pin_can_view(tournament_check) or bool(
+        viewer
+        and (
+            viewer.role == "superadmin"
+            or tournament_check.user_id == viewer.id
+            or TournamentStaff.query.filter_by(
+                tournament_id=tournament_check.id, user_id=viewer.id
+            ).first()
+            is not None
+        )
+    )
+    oop_data = get_order_of_play(
+        slug, filter_date=filter_date, include_unpublished=can_see_unpublished
+    )
     tournament = oop_data.get("tournament")
     courts_dict = oop_data.get("courts", {})
 

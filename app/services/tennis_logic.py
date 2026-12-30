@@ -657,3 +657,93 @@ def validate_points_score(
         winner_id = actual_winner_id
 
     return str(p1_score), str(p2_score), winner_id
+
+
+def _parse_api_score_tokens(score_str: str) -> list[int]:
+    """Parse API score string like '6, 6' or '6(7) 4' into per-set primary integer scores."""
+    import re as _re
+
+    raw = (score_str or "").strip()
+    if not raw:
+        return []
+    tokens = [t.strip() for t in _re.split(r"[\s,]+", raw) if t.strip()]
+    parsed: list[int] = []
+    for tok in tokens:
+        m = _re.fullmatch(r"(\d{1,3})(?:\(\d{1,2}\))?", tok)
+        if not m:
+            raise ValueError(f"Invalid score token: '{tok}'")
+        parsed.append(int(m.group(1)))
+    return parsed
+
+
+def validate_api_match_scores(
+    match,
+    score1: str | None,
+    score2: str | None,
+    winner_id: int | None,
+    action_type: str,
+    outcome_type: str = "normal",
+) -> None:
+    """Validate API score1/score2 against match scoring format and winner_id."""
+    if action_type == "pending":
+        return
+
+    s1 = (score1 or "").strip()
+    s2 = (score2 or "").strip()
+    special_outcomes = ("walkover", "retired")
+    is_special = outcome_type in special_outcomes or s1.upper() in ("W/O", "RET") or s2.upper() in ("W/O", "RET")
+
+    if action_type == "live_score":
+        if not is_special:
+            if s1:
+                _parse_api_score_tokens(s1)
+            if s2:
+                _parse_api_score_tokens(s2)
+        return
+
+    # complete_match
+    if is_special:
+        return
+
+    if not s1 or not s2:
+        raise ValueError("Both score1 and score2 are required to complete a match.")
+
+    t1 = _parse_api_score_tokens(s1)
+    t2 = _parse_api_score_tokens(s2)
+    if len(t1) != len(t2) or not t1:
+        raise ValueError("score1 and score2 must have the same number of set/point entries.")
+
+    category = getattr(match, "category", None)
+    scoring_format = getattr(match, "scoring_format", None) or (getattr(category, "scoring_format", None) if category else None) or "games"
+    cat_format = getattr(category, "format", None) if category else None
+    is_points = scoring_format == "points" or (
+        cat_format in ("round_robin", "doubles_round_robin", "team_doubles_championship")
+        and scoring_format not in ("games", "traditional_sets")
+    )
+
+    if is_points:
+        if len(t1) != 1:
+            raise ValueError("Points-based matches expect a single numeric score per side.")
+        if t1[0] == t2[0]:
+            raise ValueError("Completed match scores cannot be tied.")
+        expected_winner = match.participant1_id if t1[0] > t2[0] else match.participant2_id
+        if winner_id != expected_winner:
+            raise ValueError("winner_id does not match the reported scores.")
+        return
+
+    p1_sets = 0
+    p2_sets = 0
+    for g1, g2 in zip(t1, t2):
+        if g1 == g2:
+            raise ValueError("A completed set cannot end in a tie.")
+        if g1 > g2:
+            p1_sets += 1
+        else:
+            p2_sets += 1
+
+    if p1_sets == p2_sets:
+        raise ValueError("Completed match cannot have equal sets won by both players.")
+
+    expected_winner = match.participant1_id if p1_sets > p2_sets else match.participant2_id
+    if winner_id != expected_winner:
+        raise ValueError("winner_id does not match the reported set scores.")

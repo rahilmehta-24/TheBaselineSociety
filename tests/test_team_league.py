@@ -1152,7 +1152,7 @@ class TeamLeagueTestCase(unittest.TestCase):
         db.session.commit()
 
         # Call get_order_of_play
-        oop_data = get_order_of_play(tourn.url_slug, filter_date=date(2026, 12, 1))
+        oop_data = get_order_of_play(tourn.url_slug, filter_date=date(2026, 12, 1), include_unpublished=True)
         courts = oop_data["courts"]
         self.assertIn("Court 1", courts)
 
@@ -1281,7 +1281,7 @@ class TeamLeagueTestCase(unittest.TestCase):
             # 1. Invalid summation (4-1, sum 5 != 7) -> should fail
             res = client.post(
                 report_url,
-                data={
+                data={"lock_version": 1, 
                     "action": "complete_match",
                     "set1_p1": "4",
                     "set1_p2": "1",
@@ -1295,6 +1295,7 @@ class TeamLeagueTestCase(unittest.TestCase):
             res = client.post(
                 report_url,
                 data={
+                    "lock_version": 1,
                     "action": "complete_match",
                     "set1_p1": "6",
                     "set1_p2": "1",
@@ -1318,6 +1319,7 @@ class TeamLeagueTestCase(unittest.TestCase):
             res = client.post(
                 report_url,
                 data={
+                    "lock_version": r.lock_version,
                     "action": "complete_match",
                     "set1_p1": "3",
                     "set1_p2": "3",
@@ -1343,6 +1345,7 @@ class TeamLeagueTestCase(unittest.TestCase):
             res = client.post(
                 report_url,
                 data={
+                    "lock_version": r.lock_version,
                     "action": "complete_match",
                     "set1_p1": "4",
                     "set1_p2": "3",

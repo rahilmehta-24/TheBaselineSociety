@@ -207,7 +207,7 @@ class GlobalTimingRulesTestCase(unittest.TestCase):
         db.session.add_all([m_afternoon, m_evening])
         db.session.commit()
 
-        oop = get_order_of_play(t.url_slug, filter_date=date(2026, 12, 20))
+        oop = get_order_of_play(t.url_slug, filter_date=date(2026, 12, 20), include_unpublished=True)
         self.assertEqual(oop["evening_session_start"], "16:00")
         rows = oop["courts"]["Court 1"]
         sessions_by_num = {r["match_number"]: r["session"] for r in rows}

@@ -323,7 +323,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             # Group stage 4-3 single-set score must be REJECTED for Single Elimination Best-of-3
             res_bad = client.post(
                 f"/tournaments/{self.slug}/categories/{cat_games.id}/match/{m_games.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "action": "complete_match",
                     "scoring_format": "games",
                     "num_sets": "3",
@@ -340,7 +340,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             # Standard Best-of-3 tennis score (6-4, 6-3) must SUCCEED
             res_ok = client.post(
                 f"/tournaments/{self.slug}/categories/{cat_games.id}/match/{m_games.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "action": "complete_match",
                     "scoring_format": "games",
                     "num_sets": "3",
@@ -362,7 +362,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             # Points scoring (11-7) must SUCCEED for points single elimination
             res_pts = client.post(
                 f"/tournaments/{self.slug}/categories/{cat_points.id}/match/{m_points.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "action": "complete_match",
                     "scoring_format": "points",
                     "points_to_win": "11",
@@ -414,7 +414,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             self._login(client)
             res = client.post(
                 f"/t/{self.slug}/match/{m_rr.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "action": "complete_match",
                     "scoring_format": "games",
                     "num_sets": "3",
@@ -586,7 +586,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             # 1. Games Walkover: P2 withdraws -> P1 wins W/O
             res = client.post(
                 f"/tournaments/{self.slug}/categories/{cat_games.id}/match/{m_wo.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "action": "complete_match",
                     "scoring_format": "games",
                     "outcome_type": "walkover",
@@ -605,7 +605,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             # 2. Games Mid-match Retirement: P3 retires at 4-6, 1-2 -> P4 wins RET
             res = client.post(
                 f"/tournaments/{self.slug}/categories/{cat_games.id}/match/{m_ret.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "action": "complete_match",
                     "scoring_format": "games",
                     "outcome_type": "retired",
@@ -628,7 +628,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             # 3. Points Walkover: B1 withdraws -> B2 wins W/O
             res = client.post(
                 f"/tournaments/{self.slug}/categories/{cat_points.id}/match/{m_pts_wo.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "action": "complete_match",
                     "scoring_format": "points",
                     "outcome_type": "walkover",
@@ -646,7 +646,7 @@ class FormatScoringIsolationTestCase(unittest.TestCase):
             # 4. Points Mid-match Retirement: B4 retires at 7-5 -> B3 wins RET
             res = client.post(
                 f"/tournaments/{self.slug}/categories/{cat_points.id}/match/{m_pts_ret.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "action": "complete_match",
                     "scoring_format": "points",
                     "outcome_type": "retired",

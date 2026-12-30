@@ -40,6 +40,10 @@ class DrawPdfExportTestCase(unittest.TestCase):
             os.remove(cls.db_path)
 
     def setUp(self):
+        from app.services.utils import rate_limiter
+
+        with rate_limiter._lock:
+            rate_limiter._attempts.clear()
         with self.app.app_context():
             Match.query.delete()
             Participant.query.delete()
@@ -477,6 +481,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
     # -------------------------------------------------------------
     def test_17_regression_matches_csv_export(self):
         cat_id = self._create_single_elim_category(8, "CSV Regression Test")
+        self._login("organizer1")
         res = self.client.get(
             f"/tournaments/{self.tournament_slug}/category/{cat_id}/export_matches_csv"
         )

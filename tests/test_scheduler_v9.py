@@ -537,7 +537,7 @@ class SchedulerV9TestCase(unittest.TestCase):
         )
         db.session.add(m1)
         db.session.commit()
-        data = get_order_of_play(t.url_slug)
+        data = get_order_of_play(t.url_slug, include_unpublished=True)
         db.session.refresh(m1)
         self.assertIsNone(m1.scheduled_time)
         self.assertEqual(data["unscheduled_count"], 1)
@@ -623,6 +623,7 @@ class SchedulerV9TestCase(unittest.TestCase):
             scheduled_time=datetime(2026, 7, 10, 12, 0),
             court_name="Court 1",
         )
+        cat.draw_published = True
         db.session.add_all([r1, r2])
         db.session.commit()
         allowed, reason = check_match_progression_allowed(r2)
@@ -664,6 +665,7 @@ class SchedulerV9TestCase(unittest.TestCase):
             scheduled_time=datetime(2026, 7, 10, 12, 0),
             court_name="Court 1",
         )
+        cat.draw_published = True
         db.session.add_all([r1, r2])
         db.session.commit()
         allowed, reason = check_match_progression_allowed(r2)
@@ -867,6 +869,7 @@ class SchedulerV9TestCase(unittest.TestCase):
             match_number=2,
             match_type="team_rubber",
         )
+        cat.draw_published = True
         db.session.add_all([r1, r2])
         db.session.commit()
         auto_schedule_tournament(t.id)
@@ -975,7 +978,7 @@ class SchedulerV9TestCase(unittest.TestCase):
         )
         db.session.add_all([m_day, m_eve])
         db.session.commit()
-        data = get_order_of_play(t.url_slug)
+        data = get_order_of_play(t.url_slug, include_unpublished=True)
         self.assertEqual(data["day_session_count"], 1)
         self.assertEqual(data["evening_session_count"], 1)
 
@@ -1138,6 +1141,7 @@ class SchedulerV9TestCase(unittest.TestCase):
             scheduled_time=datetime(2026, 7, 10, 12, 0),
             court_name="Court 1",
         )
+        cat.draw_published = True
         db.session.add_all([r1, r2])
         db.session.commit()
         with self.app.test_client() as client:
@@ -1378,7 +1382,7 @@ class SchedulerV9TestCase(unittest.TestCase):
         self.assertEqual(res["scheduled"], 1)
         self.assertTrue(any("Unconfigured Singles" in w for w in res.get("opt_warnings", [])))
 
-        oop = get_order_of_play(t.url_slug)
+        oop = get_order_of_play(t.url_slug, include_unpublished=True)
         cat_names_in_oop = {m["category_name"] for m in oop["timeline_matches"]}
         self.assertEqual(cat_names_in_oop, {"Configured Singles"})
 

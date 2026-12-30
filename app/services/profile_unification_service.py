@@ -167,7 +167,9 @@ def unify_player_into_target(
 
     # 5. TeamMember (deduplicate per team)
     for tm in TeamMember.query.filter_by(player_id=source.id).all():
-        existing = TeamMember.query.filter_by(team_id=tm.team_id, player_id=target.id).first()
+        existing = TeamMember.query.filter_by(
+            participant_id=tm.participant_id, player_id=target.id
+        ).first()
         if existing:
             db.session.delete(tm)
         else:
@@ -205,6 +207,12 @@ def unify_player_into_target(
     ):
         if not getattr(target, attr, None) and getattr(source, attr, None):
             setattr(target, attr, getattr(source, attr))
+
+    # Merge cumulative match stats if target is a fresh/empty shell or accumulating history
+    target.matches_played = (target.matches_played or 0) + (source.matches_played or 0)
+    target.matches_won = (target.matches_won or 0) + (source.matches_won or 0)
+    target.matches_lost = (target.matches_lost or 0) + (source.matches_lost or 0)
+    target.total_points = (target.total_points or 0.0) + (source.total_points or 0.0)
 
     audit = AuditLog(
         user_id=actor_user_id,
@@ -320,6 +328,7 @@ def link_secondary_user_account(
         reg.user_id = primary_user.id
 
     secondary.account_status = "DEACTIVATED"
+    secondary.token_version = (secondary.token_version or 1) + 1
     db.session.add(
         AuditLog(
             user_id=primary_user.id,
