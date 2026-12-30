@@ -89,6 +89,7 @@ class TournamentSchema(SQLAlchemyAutoSchema):
     class Meta:
         model = Tournament
         include_fk = True
+        exclude = ("payment_upi_id", "user_id")
 
     categories = fields.List(
         fields.Nested(

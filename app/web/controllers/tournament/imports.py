@@ -26,7 +26,7 @@ from app.web.controllers.tournament import tournament_bp
 @tournament_bp.route("/tournaments/<slug>/import/template", methods=["GET"])
 @tournament_bp.route("/t/<slug>/import/template", methods=["GET"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def download_csv_template(slug):
     """Download the official participant bulk import CSV template."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -47,7 +47,7 @@ def download_csv_template(slug):
 @tournament_bp.route("/tournaments/<slug>/import/upload", methods=["POST"])
 @tournament_bp.route("/t/<slug>/import/upload", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def upload_csv_preview(slug):
     """Upload CSV file, perform validation, and return preview/results."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -125,7 +125,7 @@ def upload_csv_preview(slug):
 @tournament_bp.route("/tournaments/<slug>/import/confirm", methods=["POST"])
 @tournament_bp.route("/t/<slug>/import/confirm", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def confirm_csv_import(slug):
     """Execute import of valid rows for a pending batch."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -184,7 +184,7 @@ def confirm_csv_import(slug):
 @tournament_bp.route("/tournaments/<slug>/import/<int:batch_id>/errors", methods=["GET"])
 @tournament_bp.route("/t/<slug>/import/<int:batch_id>/errors", methods=["GET"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def download_import_errors(slug, batch_id):
     """Download CSV error report for an import batch with injection protection."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -209,7 +209,7 @@ def download_import_errors(slug, batch_id):
 @tournament_bp.route("/tournaments/<slug>/import/history", methods=["GET"])
 @tournament_bp.route("/t/<slug>/import/history", methods=["GET"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def get_import_history(slug):
     """Retrieve import history for this tournament."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()

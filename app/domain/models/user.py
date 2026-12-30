@@ -43,6 +43,7 @@ class User(db.Model):
     account_status = db.Column(
         db.String(20), default="ACTIVE"
     )  # 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'
+    token_version = db.Column(db.Integer, default=1, nullable=False)
 
     tournaments = db.relationship("Tournament", backref="owner", lazy=True)
     players = db.relationship("Player", backref="owner", lazy=True)

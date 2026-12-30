@@ -4,9 +4,11 @@ from app.services.utils.time_utils import now_utc
 from flask import flash, jsonify, redirect, request, url_for
 
 from app.core.security import (
+    check_court_pin_match_scope,
     check_fixture_lineup_access,
     check_tournament_access,
     check_tournament_ownership,
+    get_court_pin_session,
     get_current_user,
     login_required,
     role_required,
@@ -15,6 +17,7 @@ from app.domain.models import (
     Category,
     Match,
     Tournament,
+    TournamentStaff,
     db,
 )
 from app.services.format_engine import get_format
@@ -52,24 +55,48 @@ def report_category_match_result(slug, category_id, match_id):
         )
         return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
-    # 1. Anti-Conflict of Interest Check
+    # 1. Anti-Conflict of Interest & Court PIN Scope Check
     current_u = get_current_user()
+    pin_data = get_court_pin_session(tournament)
+    if pin_data and (
+        not current_u
+        or (
+            current_u.role != "superadmin"
+            and tournament.user_id != current_u.id
+            and not TournamentStaff.query.filter_by(
+                tournament_id=tournament.id, user_id=current_u.id
+            ).first()
+        )
+    ):
+        pin_staff = db.session.get(TournamentStaff, pin_data.get("staff_id"))
+        if not check_court_pin_match_scope(match, pin_staff):
+            flash("Forbidden: Your Court PIN is restricted to its assigned court.", "error")
+            return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
+
     try:
         check_scoring_conflict_of_interest(match, current_u)
     except PermissionError as pe:
         flash(str(pe), "error")
         return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
 
-    # 2. Optimistic Concurrency Locking Check
+    # 2. Optimistic Concurrency Locking Check (atomic conditional update)
     client_lock_version = request.form.get("lock_version", type=int)
-    if client_lock_version and match.lock_version and match.lock_version != client_lock_version:
+    if client_lock_version is None:
+        flash("Missing match lock_version. Please refresh the page and try again.", "warning")
+        return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
+
+    updated_rows = (
+        Match.query.filter(Match.id == match.id, Match.lock_version == client_lock_version)
+        .update({"lock_version": client_lock_version + 1}, synchronize_session=False)
+    )
+    if updated_rows == 0:
+        db.session.rollback()
         flash(
             "Conflict detected: This match was recently updated by another official. Please review the updated score.",
             "warning",
         )
         return redirect(get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id)))
-
-    match.lock_version = (match.lock_version or 1) + 1
+    db.session.refresh(match)
 
     if category.status == "upcoming":
         category.status = "in_progress"
@@ -317,6 +344,25 @@ def report_category_match_result(slug, category_id, match_id):
                 get_safe_return_url(url_for("category.view_category", **fallback_kwargs) + anchor)
             )
 
+        fmt = get_format(category.format)
+        if (
+            is_score_correction
+            and old_state
+            and old_state.get("winner_id") != winner_id
+            and fmt
+            and hasattr(fmt, "has_completed_downstream_matches")
+            and fmt.has_completed_downstream_matches(match, category, winner_id)
+            and not request.form.get("confirm_downstream_reset")
+        ):
+            db.session.rollback()
+            flash(
+                "Confirmation required: Changing the winner of this match will reset completed downstream matches.",
+                "warning",
+            )
+            return redirect(
+                get_safe_return_url(url_for("category.view_category", slug=slug, category_id=category_id))
+            )
+
         match.winner_id = winner_id
         match.status = "completed"
         completed_dt = now_utc()
@@ -327,16 +373,26 @@ def report_category_match_result(slug, category_id, match_id):
             match.actual_duration_minutes = max(
                 int((match.actual_end_time - start_naive).total_seconds() // 60), 0
             )
-        db.session.commit()
 
         from app.services.leaderboard import update_live_player_stats
 
         if not is_score_correction:
-            update_live_player_stats(match)
+            update_live_player_stats(match, commit=False)
+        elif old_state and old_state.get("winner_id") and old_state["winner_id"] != winner_id:
+            from app.domain.models import Participant, Player
 
-        # Stats will be recalculated at the end
+            prev_w = old_state["winner_id"]
+            for part_id, won_delta, lost_delta in ((prev_w, -1, 1), (winner_id, 1, -1)):
+                part = db.session.get(Participant, part_id)
+                if not part:
+                    continue
+                for pid in (part.player_id, part.player2_id):
+                    if pid:
+                        pl = db.session.get(Player, pid)
+                        if pl:
+                            pl.matches_won = max(0, (pl.matches_won or 0) + won_delta)
+                            pl.matches_lost = max(0, (pl.matches_lost or 0) + lost_delta)
 
-        fmt = get_format(category.format)
         if fmt:
             fmt.advance_match(match, category, winner_id)
             sync_knockout_advancement(category)
@@ -957,7 +1013,7 @@ def save_tie_score_progress(slug, category_id, fixture_id):
 
 @category_bp.route("/tournaments/<slug>/categories/<int:category_id>/update_grid", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def update_grid_scores(slug, category_id):
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
     check_tournament_ownership(tournament)

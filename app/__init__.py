@@ -44,11 +44,17 @@ def create_app(config_class=Config):
         if not identity.isdigit():
             return True
         user = db.session.get(User, int(identity))
-        return (
+        if (
             user is None
             or user.role == "deleted"
             or user.account_status in ("DEACTIVATED", "SUSPENDED")
-        )
+        ):
+            return True
+        user_tv = user.token_version or 1
+        tok_tv = payload.get("tv")
+        if (tok_tv is not None and tok_tv != user_tv) or (user_tv > 1 and tok_tv != user_tv):
+            return True
+        return False
 
     # Ensure instance and upload folders exist
     _ensure_runtime_directories(app)

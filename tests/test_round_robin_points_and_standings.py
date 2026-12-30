@@ -370,7 +370,7 @@ class RoundRobinPointsAndStandingsTestCase(unittest.TestCase):
 
         resp = client.post(
             f"/t/{tourn.url_slug}/categories/{cat.id}/match/{m.id}/report",
-            data={
+            data={"lock_version": 1, 
                 "action": "complete_match",
                 "scoring_format": "points",
                 "points_to_win": "11",

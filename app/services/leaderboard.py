@@ -279,35 +279,42 @@ def recalculate_all_leaderboard_points() -> dict[str, int]:
     }
 
 
-def update_live_player_stats(match):
-    """
-    Called when a match completes to instantly update the global player's
-    matches won/lost stats and award points for the win.
-    """
-    for participant_id in [match.participant1_id, match.participant2_id]:
+def _adjust_live_player_stats(match, delta: int, commit: bool = True) -> None:
+    """Apply +1 (complete) or -1 (reverse) to players' matches_played / won / lost."""
+    if not match or not match.winner_id:
+        return
+    for participant_id in (match.participant1_id, match.participant2_id):
         if not participant_id:
             continue
-
         participant = db.session.get(Participant, participant_id)
-        if participant:
-            player_ids = []
-            if participant.player_id:
-                player_ids.append(participant.player_id)
-            if participant.player2_id:
-                player_ids.append(participant.player2_id)
+        if not participant:
+            continue
+        player_ids = [pid for pid in (participant.player_id, participant.player2_id) if pid]
+        for p_id in player_ids:
+            player = db.session.get(Player, p_id)
+            if not player:
+                continue
+            player.matches_played = max(0, (player.matches_played or 0) + delta)
+            if participant.id == match.winner_id:
+                player.matches_won = max(0, (player.matches_won or 0) + delta)
+            else:
+                player.matches_lost = max(0, (player.matches_lost or 0) + delta)
+            db.session.add(player)
+    if commit:
+        db.session.commit()
 
-            for p_id in player_ids:
-                player = db.session.get(Player, p_id)
-                if player:
-                    player.matches_played += 1
-                    if participant.id == match.winner_id:
-                        player.matches_won += 1
-                    else:
-                        player.matches_lost += 1
 
-                    db.session.add(player)
+def update_live_player_stats(match, commit: bool = True):
+    """
+    Called when a match completes to instantly update the global player's
+    matches won/lost stats.
+    """
+    _adjust_live_player_stats(match, delta=1, commit=commit)
 
-    db.session.commit()
+
+def reverse_live_player_stats(match, commit: bool = False):
+    """Reverse live player stats when a completed match is reset or wiped."""
+    _adjust_live_player_stats(match, delta=-1, commit=commit)
 
 
 def calculate_combined_round_robin_standings(category_id):

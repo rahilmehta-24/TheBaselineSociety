@@ -220,9 +220,24 @@ def application_status():
 @academy_bp.route("/guardian-consent/confirm", methods=["GET", "POST"])
 def confirm_consent():
     """Verifiable parental consent confirmation endpoint (link token or OTP)."""
+    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
+
+    allowed, retry_after = check_rate_limit(
+        f"web_guardian_consent_{get_client_ip()}", max_requests=10, window_seconds=300
+    )
+    if not allowed:
+        flash(
+            f"Too many verification attempts. Please wait {retry_after} seconds before trying again.",
+            "error",
+        )
+        return redirect(url_for("academy.index"))
+
     token = (request.values.get("token") or "").strip()
     if request.method == "POST" or token:
         if token:
+            if len(token) < 16 and not get_current_user():
+                flash("Please log in to confirm parental consent with a 6-digit code.", "error")
+                return redirect(url_for("auth.login", next=request.url))
             try:
                 consent = confirm_guardian_consent(token)
                 flash(

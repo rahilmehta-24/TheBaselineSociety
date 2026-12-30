@@ -273,6 +273,7 @@ def delete_account():
 
     user.role = "deleted"
     user.account_status = "DEACTIVATED"
+    user.token_version = (user.token_version or 1) + 1
     user.set_password(secrets.token_urlsafe(32))
     user.full_name = None
     user.phone_number = None

@@ -23,7 +23,7 @@ from app.domain.schemas import notifications_schema, notification_preferences_sc
 
 @api_bp.route("/auth/login", methods=["POST"])
 def login():
-    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip, reset_rate_limit
+    from app.services.utils.rate_limiter import check_rate_limit, get_client_ip
 
     client_ip = get_client_ip()
     allowed, retry_after = check_rate_limit(
@@ -42,8 +42,22 @@ def login():
         return jsonify({"success": False, "message": "Missing username or password"}), 400
 
     username = str(data["username"]).strip()
+    acct_allowed, acct_retry = check_rate_limit(
+        f"api_login_acct_{username.lower()}", max_requests=10, window_seconds=300
+    )
+    if not acct_allowed:
+        return jsonify(
+            {
+                "success": False,
+                "message": f"Too many login attempts for this account. Please wait {acct_retry} seconds before trying again.",
+            }
+        ), 429
+
     user = User.query.filter(
-        db.or_(User.username.ilike(username), User.email.ilike(username))
+        db.or_(
+            db.func.lower(User.username) == username.lower(),
+            db.func.lower(User.email) == username.lower(),
+        )
     ).first()
 
     if user and (
@@ -55,13 +69,13 @@ def login():
         return jsonify({"success": False, "message": "Invalid credentials"}), 401
 
     if user and user.check_password(data["password"]):
-        reset_rate_limit(f"api_login_{client_ip}")
         from app.services.user_service import ensure_user_profile
 
         ensure_user_profile(user.id)
 
-        access_token = create_access_token(identity=str(user.id))
-        refresh_token = create_refresh_token(identity=str(user.id))
+        tv_claims = {"tv": user.token_version or 1}
+        access_token = create_access_token(identity=str(user.id), additional_claims=tv_claims)
+        refresh_token = create_refresh_token(identity=str(user.id), additional_claims=tv_claims)
         return jsonify(
             {
                 "success": True,
@@ -123,8 +137,9 @@ def register():
 
     reset_rate_limit(f"api_register_{client_ip}")
     user = result.user
-    access_token = create_access_token(identity=str(user.id))
-    refresh_token = create_refresh_token(identity=str(user.id))
+    tv_claims = {"tv": user.token_version or 1}
+    access_token = create_access_token(identity=str(user.id), additional_claims=tv_claims)
+    refresh_token = create_refresh_token(identity=str(user.id), additional_claims=tv_claims)
     return jsonify(
         {
             "success": True,
@@ -204,8 +219,8 @@ def verify_email():
     from app.services.user_service import verify_user_email
 
     res = verify_user_email(token)
-    status_code = 200 if res.get("success") else 400
-    return jsonify(res), status_code
+    status_code = 200 if res.get("success") else res.get("status_code", 400)
+    return jsonify({"success": bool(res.get("success")), "message": res.get("message", "")}), status_code
 
 
 @api_bp.route("/auth/forgot-password", methods=["POST"])
@@ -218,7 +233,7 @@ def forgot_password():
     from app.services.user_service import request_password_reset
 
     res = request_password_reset(email)
-    return jsonify(res), 200
+    return jsonify({"success": True, "message": res.get("message", "")}), 200
 
 
 @api_bp.route("/auth/reset-password", methods=["POST"])
@@ -233,8 +248,8 @@ def reset_password():
     from app.services.user_service import reset_password_with_token
 
     res = reset_password_with_token(token, password, password_confirm)
-    status_code = 200 if res.get("success") else 400
-    return jsonify(res), status_code
+    status_code = 200 if res.get("success") else res.get("status_code", 400)
+    return jsonify({"success": bool(res.get("success")), "message": res.get("message", "")}), status_code
 
 
 @api_bp.route("/auth/refresh", methods=["POST"])
@@ -249,7 +264,9 @@ def refresh_token():
     if not user or user.role == "deleted" or user.account_status == "DEACTIVATED":
         return jsonify({"success": False, "message": "User not found"}), 401
 
-    new_access_token = create_access_token(identity=str(user.id))
+    new_access_token = create_access_token(
+        identity=str(user.id), additional_claims={"tv": user.token_version or 1}
+    )
     return jsonify({"success": True, "access_token": new_access_token}), 200
 
 
@@ -645,8 +662,8 @@ def activate_organizer():
             }
         ), 400
 
-    if user.role not in ("admin", "superadmin"):
-        user.role = "admin"
+    if user.role not in ("organizer", "admin", "superadmin"):
+        user.role = "organizer"
     user.admin_requested = False
 
     from app.domain.models import Player

@@ -206,6 +206,12 @@ def unify_player_into_target(
         if not getattr(target, attr, None) and getattr(source, attr, None):
             setattr(target, attr, getattr(source, attr))
 
+    # Merge cumulative match stats if target is a fresh/empty shell or accumulating history
+    target.matches_played = (target.matches_played or 0) + (source.matches_played or 0)
+    target.matches_won = (target.matches_won or 0) + (source.matches_won or 0)
+    target.matches_lost = (target.matches_lost or 0) + (source.matches_lost or 0)
+    target.total_points = (target.total_points or 0.0) + (source.total_points or 0.0)
+
     audit = AuditLog(
         user_id=actor_user_id,
         action_type="PROFILE_UNIFY_PLAYER",
@@ -320,6 +326,7 @@ def link_secondary_user_account(
         reg.user_id = primary_user.id
 
     secondary.account_status = "DEACTIVATED"
+    secondary.token_version = (secondary.token_version or 1) + 1
     db.session.add(
         AuditLog(
             user_id=primary_user.id,

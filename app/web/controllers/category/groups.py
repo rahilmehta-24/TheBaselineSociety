@@ -36,7 +36,7 @@ from app.web.controllers.category.helpers import (
     "/tournaments/<slug>/categories/<int:category_id>/groups/timings", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def update_group_timings(slug, category_id):
     """Update group session start timings, session labels, and assigned courts."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -150,7 +150,7 @@ def update_group_timings(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/swap-team-groups", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def swap_team_groups(slug, category_id):
     """Swap two teams within the same group or across different groups during setup."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -210,7 +210,7 @@ def swap_team_groups(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/allocate-rr-groups", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def allocate_rr_groups(slug, category_id):
     """Create Round Robin groups and auto-distribute players before fixtures are generated."""
     from app.services.format_engine.group_stage.logic import GroupStageFormat
@@ -279,7 +279,7 @@ def allocate_rr_groups(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/swap-rr-players", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def swap_rr_players(slug, category_id):
     """Swap two players between Round Robin groups or move one player to another group (pre-launch only)."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -353,7 +353,7 @@ def swap_rr_players(slug, category_id):
     methods=["POST"],
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def update_knockout_matchups(slug, category_id):
     """Allow admin to reorder Round 1 knockout matchups before any knockout match starts."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -422,7 +422,7 @@ def update_knockout_matchups(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/configure-structure", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def configure_group_structure(slug, category_id):
     """Apply an organizer-selected Group Stage + Knockout structure option (G groups, Lucky Losers)."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -474,7 +474,7 @@ def configure_group_structure(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/assign-team-group", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def assign_team_group(slug, category_id):
     """Move a drafted team between Group A / B / C... while category is in setup."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -521,7 +521,7 @@ def assign_team_group(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/quick-late-entry", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def quick_late_entry_player(slug, category_id):
     """
     Add a late-entry player directly from Team Draft (either as a new player or
@@ -619,7 +619,7 @@ def quick_late_entry_player(slug, category_id):
     "/tournaments/<slug>/categories/<int:category_id>/add-dummy-players", methods=["POST"]
 )
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def add_dummy_players(slug, category_id):
     """
     Deprecated under Baseline Society Zero Dummy Data policy.
@@ -645,7 +645,7 @@ def add_dummy_players(slug, category_id):
 )
 @category_bp.route("/t/<slug>/categories/<int:category_id>/finalize-format", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def finalize_category_format(slug, category_id):
     """Finalize or update playing format without removing registered participants."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -730,7 +730,7 @@ def finalize_category_format(slug, category_id):
 )
 @category_bp.route("/t/<slug>/categories/<int:category_id>/toggle-registration", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def toggle_category_registration(slug, category_id):
     """Open or close registration for an individual category."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -810,7 +810,7 @@ def category_order_of_play(slug, category_id):
 )
 @category_bp.route("/t/<slug>/categories/<int:category_id>/regenerate-draw", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def regenerate_single_elim_draw(slug, category_id):
     """Regenerate Single Elimination draw with validation, publish-lock protection, and audit logging."""
     from app.services.format_engine.single_elimination.logic import (
@@ -897,7 +897,7 @@ def regenerate_single_elim_draw(slug, category_id):
 )
 @category_bp.route("/t/<slug>/categories/<int:category_id>/doubles-pair", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def doubles_pair_entries(slug, category_id):
     """Admin Pair Builder for Doubles categories when singular entries are allowed."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -996,7 +996,7 @@ def doubles_pair_entries(slug, category_id):
 )
 @category_bp.route("/t/<slug>/categories/<int:category_id>/team-doubles/action", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def team_doubles_championship_action(slug, category_id):
     """Organizer actions for Team Doubles Championship (Buckets, Squads, Dummy Replace, Lineups, Scoring, Suspend/Resume)."""
     from app.services.format_engine.team_doubles_championship.logic import (
@@ -1114,7 +1114,7 @@ def team_doubles_championship_action(slug, category_id):
 @category_bp.route("/tournaments/<slug>/categories/combine", methods=["POST"])
 @category_bp.route("/t/<slug>/categories/combine", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def combine_categories(slug):
     """Combine two or more setup-stage categories into a single category."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()

@@ -742,7 +742,7 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             )
 
         # Verify get_order_of_play includes knockout matches
-        oop_data = get_order_of_play(t.url_slug)
+        oop_data = get_order_of_play(t.url_slug, include_unpublished=True)
         total_oop_matches = sum(len(matches) for matches in oop_data["courts"].values())
         self.assertGreaterEqual(total_oop_matches, 3)
 
@@ -1235,7 +1235,7 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             # Correct SF1: Jaiveer beat Ziva 11-6
             resp1 = client.post(
                 f"/tournaments/{t.url_slug}/categories/{cat.id}/match/{sf1.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "points_p1": "6",
                     "points_p2": "11",
                     "winner_id": str(p_jaiveer.id),
@@ -1253,7 +1253,7 @@ class RoundRobinTournamentDesignTestCase(unittest.TestCase):
             # Re-enter Final: Kabir beats Jaiveer 11-5
             resp2 = client.post(
                 f"/tournaments/{t.url_slug}/categories/{cat.id}/match/{final_m.id}/report",
-                data={
+                data={"lock_version": 1, 
                     "points_p1": "5",
                     "points_p2": "11",
                     "winner_id": str(p_kabir.id),

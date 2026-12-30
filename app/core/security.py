@@ -21,7 +21,18 @@ def get_current_user():
             or getattr(g.current_user, "id", None) != user_id
         ):
             g.current_user = db.session.get(User, user_id)
-        return g.current_user
+        user = g.current_user
+        if not user or user.role == "deleted" or user.account_status != "ACTIVE":
+            session.clear()
+            g.current_user = None
+            return None
+        sess_tv = session.get("token_version")
+        user_tv = user.token_version or 1
+        if (sess_tv is not None and sess_tv != user_tv) or (user_tv > 1 and sess_tv != user_tv):
+            session.clear()
+            g.current_user = None
+            return None
+        return user
     return None
 
 
@@ -120,6 +131,17 @@ def check_tournament_access(tournament, min_role="scorer"):
     if not user and pin_session_key not in session:
         abort(401)
     abort(403)
+
+
+def check_court_pin_match_scope(match, staff) -> bool:
+    """Return True if a Court PIN staff assignment is permitted to score this match."""
+    if not staff:
+        return False
+    assigned = (getattr(staff, "assigned_court", None) or "").strip()
+    if not assigned or assigned.lower() == "all":
+        return True
+    match_court = (getattr(match, "court_name", None) or "").strip()
+    return bool(match_court and match_court.lower() == assigned.lower())
 
 
 def get_court_pin_session(tournament):
@@ -238,9 +260,16 @@ def bootstrap_superadmin():
         username = os.environ.get("SUPERADMIN_USERNAME") or "superadmin"
         password = os.environ.get("SUPERADMIN_PASSWORD")
         if not password:
-            if app_env == "production":
+            from flask import current_app
+
+            is_deployed = app_env in ("production", "staging", "uat")
+            is_testing = (not is_deployed) and (
+                bool(current_app and current_app.config.get("TESTING"))
+                or app_env in ("testing", "test")
+            )
+            if not is_testing:
                 raise RuntimeError(
-                    "Refusing to bootstrap default superadmin in production without SUPERADMIN_PASSWORD."
+                    "Refusing to bootstrap superadmin without SUPERADMIN_PASSWORD."
                 )
             password = "adminpassword"
 

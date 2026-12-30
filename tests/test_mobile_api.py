@@ -324,12 +324,28 @@ class MobileApiTestCase(unittest.TestCase):
         login_data = self._login("player1")
         token = login_data["access_token"]
 
+        with self.app.app_context():
+            tourn = Tournament.query.filter_by(url_slug=self.tournament_slug).first()
+            reg_cat = Category(
+                tournament_id=tourn.id,
+                name="Open Registration Cat",
+                gender="Men",
+                format="single_elimination",
+                entry_fee=500.0,
+                status="registration",
+                registration_status="OPEN",
+                is_registration_open=True,
+            )
+            db.session.add(reg_cat)
+            db.session.commit()
+            reg_cat_id = reg_cat.id
+
         # Cash payment attempt is strictly rejected with 400
         res_cash = self.client.post(
             f"/api/v1/tournaments/{self.tournament_slug}/register",
             headers={"Authorization": f"Bearer {token}"},
             json={
-                "category_id": self.category_id,
+                "category_id": reg_cat_id,
                 "player_id": self.player_profile_id,
                 "payment_method": "cash",
             },
@@ -342,7 +358,7 @@ class MobileApiTestCase(unittest.TestCase):
             f"/api/v1/tournaments/{self.tournament_slug}/register",
             headers={"Authorization": f"Bearer {token}"},
             json={
-                "category_id": self.category_id,
+                "category_id": reg_cat_id,
                 "player_id": self.player_profile_id,
                 "payment_method": "online",
                 "transaction_id": "UPIUTR987654321012",
@@ -385,6 +401,10 @@ class MobileApiTestCase(unittest.TestCase):
     # 6. ORDER OF PLAY API
     # ----------------------------------------------------------------------
     def test_06_order_of_play_endpoint(self):
+        with self.app.app_context():
+            cat = db.session.get(Category, self.category_id)
+            cat.draw_published = True
+            db.session.commit()
         res = self.client.get(f"/api/v1/tournaments/{self.tournament_slug}/order-of-play")
         self.assertEqual(res.status_code, 200)
         data = res.get_json()

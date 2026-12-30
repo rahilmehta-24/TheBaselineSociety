@@ -163,7 +163,7 @@ def admin_create_user(
         # Check if an unassigned player profile previously existed for this email
         # that should be preserved and linked to this newly created user ID
         unassigned_player = Player.query.filter(
-            Player.user_id.is_(None), Player.email.ilike(email)
+            Player.user_id.is_(None), db.func.lower(Player.email) == email.lower()
         ).first()
 
         if unassigned_player:
@@ -305,15 +305,6 @@ def ensure_user_profile(user_id: int) -> Optional[Player]:
     player = Player.query.filter_by(user_id=user.id).first()
     if player:
         return player
-
-    # Check if an unassigned player profile exists with user's email
-    unassigned = Player.query.filter(
-        Player.user_id.is_(None), Player.email.ilike(user.email)
-    ).first()
-    if unassigned:
-        unassigned.user_id = user.id
-        db.session.commit()
-        return unassigned
 
     # Initialize a clean, unpopulated player profile shell
     current_date = date.today()
@@ -473,27 +464,7 @@ def register_user(
 
         actual_user_id = user.id
 
-        # Check for unassigned records with this email or Name + DOB
-        unassigned_filters = [Player.email.ilike(email)]
-        if full_name and dob:
-            clean_fn = " ".join(full_name.strip().split())
-            if clean_fn:
-                unassigned_filters.append(
-                    db.and_(db.func.lower(Player.name) == clean_fn.lower(), Player.dob == dob)
-                )
-        unassigned_player = Player.query.filter(
-            Player.user_id.is_(None), db.or_(*unassigned_filters)
-        ).first()
-
         existing_record_count = check_user_existing_data(actual_user_id)
-        if unassigned_player:
-            unassigned_player.user_id = actual_user_id
-            if full_name:
-                unassigned_player.name = full_name.strip()
-            if contact_number:
-                unassigned_player.contact_number = contact_number.strip()
-            existing_record_count += 1
-
         has_existing_data = existing_record_count > 0
 
         # Notification Preferences
@@ -788,6 +759,32 @@ def verify_user_email(token: str) -> Dict[str, Any]:
     user.is_email_verified = True
     user.email_verified_at = now_utc()
     user.email_verification_token = None
+
+    # Only link unowned guest Player records by verified email after verification succeeds
+    if user.email:
+        verified_email = user.email.strip().lower()
+        unowned_players = (
+            Player.query.filter(
+                Player.user_id.is_(None),
+                db.func.lower(Player.email) == verified_email,
+            )
+            .order_by(Player.id.asc())
+            .all()
+        )
+        if unowned_players:
+            target_player = Player.query.filter_by(user_id=user.id).order_by(Player.id.asc()).first()
+            if not target_player:
+                unowned_players[0].user_id = user.id
+                target_player = unowned_players[0]
+                remaining = unowned_players[1:]
+            else:
+                remaining = unowned_players
+            if remaining:
+                from app.services.profile_unification_service import unify_player_into_target
+
+                for src in remaining:
+                    unify_player_into_target(src.id, target_player.id, user.id)
+
     db.session.commit()
 
     return {"success": True, "message": "Email verified successfully!", "user": user}
@@ -867,6 +864,7 @@ def reset_password_with_token(
     user.set_password(new_password)
     user.password_reset_token = None
     user.password_reset_expires_at = None
+    user.token_version = (user.token_version or 1) + 1
     db.session.commit()
 
     return {

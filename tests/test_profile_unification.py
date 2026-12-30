@@ -231,7 +231,7 @@ class ProfileUnificationTestCase(unittest.TestCase):
         self.assertIsNone(db.session.get(Player, p2.id))
         self.assertEqual(db.session.get(Participant, part.id).player_id, p1.id)
 
-    def test_signup_auto_links_guest_by_name_and_dob(self):
+    def test_signup_does_not_auto_link_guest_by_name_and_dob(self):
         guest = Player(
             user_id=None,
             name="Guest Kid",
@@ -253,7 +253,7 @@ class ProfileUnificationTestCase(unittest.TestCase):
         )
         self.assertTrue(res.success)
         db.session.refresh(guest)
-        self.assertEqual(guest.user_id, res.user.id)
+        self.assertIsNone(guest.user_id)
 
 
 if __name__ == "__main__":

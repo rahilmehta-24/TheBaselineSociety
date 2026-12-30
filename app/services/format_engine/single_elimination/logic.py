@@ -494,12 +494,14 @@ class SingleEliminationFormat(TournamentFormat):
         if next_match:
             if match.match_number % 2 == 1:
                 old_slot_id = next_match.participant1_id
-                next_match.participant1_id = winner_id
             else:
                 old_slot_id = next_match.participant2_id
-                next_match.participant2_id = winner_id
 
             if old_slot_id and old_slot_id != winner_id and next_match.status in ("completed", "in_progress"):
+                if next_match.status == "completed":
+                    from app.services.leaderboard import reverse_live_player_stats
+
+                    reverse_live_player_stats(next_match, commit=False)
                 next_match.status = "pending"
                 next_match.score1 = None
                 next_match.score2 = None
@@ -507,7 +509,38 @@ class SingleEliminationFormat(TournamentFormat):
                 next_match.completed_at = None
                 cls.advance_match(next_match, category=category, winner_id=None)
 
+            if match.match_number % 2 == 1:
+                next_match.participant1_id = winner_id
+            else:
+                next_match.participant2_id = winner_id
+
             db.session.flush()
+
+    @classmethod
+    def has_completed_downstream_matches(cls, match, category, new_winner_id) -> bool:
+        """Return True if changing this match's winner would invalidate completed/in-progress downstream matches."""
+        if not match or match.status != "completed" or match.winner_id == new_winner_id:
+            return False
+        cat_id = category.id if category else match.category_id
+        next_round = (match.round or 1) + 1
+        next_match_number = (match.match_number + 1) // 2
+        target_bracket_type = "main" if match.bracket_type in (None, "main") else match.bracket_type
+        query = Match.query.filter(
+            Match.round == next_round,
+            Match.match_number == next_match_number,
+        )
+        if cat_id:
+            query = query.filter(Match.category_id == cat_id)
+        elif match.tournament_id:
+            query = query.filter(Match.tournament_id == match.tournament_id)
+        next_match = query.filter(
+            db.or_(
+                Match.bracket_type == match.bracket_type,
+                Match.bracket_type == target_bracket_type,
+                Match.bracket_type.is_(None),
+            )
+        ).first()
+        return bool(next_match and next_match.status in ("completed", "in_progress"))
 
     @classmethod
     def calculate_final_rankings(cls, category):

@@ -100,7 +100,7 @@ def has_permission(
                 membership and membership.role in (ACADEMY_ROLE_OWNER, ACADEMY_ROLE_MANAGER)
             )
 
-        if user.role in ("admin", "superadmin"):
+        if user.role in ("organizer", "admin", "superadmin"):
             return True
         # Check if user owns or manages an active academy
         academy = Academy.query.filter_by(owner_id=user.id, status="ACTIVE").first()

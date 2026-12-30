@@ -58,7 +58,7 @@
         </div>
     </div>
 
-    {% set is_authorized = current_user and (current_user.role in ['admin', 'superadmin'] or current_user.id == player.user_id) %}
+    {% set is_authorized = current_user and (current_user.role == 'superadmin' or current_user.id == player.user_id) %}
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 2rem; margin-bottom: 2rem;">
         <!-- Biological & Contact Profile -->
         {% if is_authorized %}

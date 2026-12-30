@@ -386,6 +386,33 @@ def export_order_of_play_pdf(slug):
     return make_pdf_response(pdf_buffer.getvalue(), filename)
 
 
+def _sanitize_csv_cell(value):
+    """Neutralize spreadsheet formula injection (CWE-1236) by prefixing dangerous leading chars."""
+    if value is None:
+        return ""
+    if isinstance(value, (int, float)):
+        return value
+    s = str(value)
+    if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + s
+    return s
+
+
+def _require_csv_export_access(tournament, category):
+    """Enforce tournament privacy and draw publication checks for CSV exports."""
+    current_user = get_current_user()
+    from app.core.security import has_tournament_access
+
+    is_private_or_unpub = getattr(tournament, "is_private", False) or not getattr(
+        tournament, "is_published", True
+    )
+    if is_private_or_unpub or not getattr(category, "draw_published", False):
+        if not current_user:
+            abort(401)
+        if not has_tournament_access(tournament, min_role="scorer"):
+            abort(403)
+
+
 @export_bp.route("/tournaments/<slug>/category/<int:category_id>/export_matches_csv")
 @export_bp.route("/tournaments/<slug>/categories/<int:category_id>/export_matches_csv")
 @export_bp.route("/t/<slug>/categories/<int:category_id>/export_matches_csv")
@@ -396,6 +423,8 @@ def export_matches_csv(slug, category_id):
 
     if category.tournament_id != tournament.id:
         abort(404)
+
+    _require_csv_export_access(tournament, category)
 
     si = io.StringIO()
     writer = csv.writer(si)
@@ -423,7 +452,15 @@ def export_matches_csv(slug, category_id):
                 winner_name = p2_name
 
         writer.writerow(
-            [match.round, match.match_number, match.status, p1_name, p2_name, score, winner_name]
+            [
+                _sanitize_csv_cell(match.round),
+                _sanitize_csv_cell(match.match_number),
+                _sanitize_csv_cell(match.status),
+                _sanitize_csv_cell(p1_name),
+                _sanitize_csv_cell(p2_name),
+                _sanitize_csv_cell(score),
+                _sanitize_csv_cell(winner_name),
+            ]
         )
 
     safe_tournament = slugify(tournament.name, separator="_") or f"tournament_{tournament.id}"
@@ -447,6 +484,8 @@ def export_standings_csv(slug, category_id):
     if category.tournament_id != tournament.id:
         abort(404)
 
+    _require_csv_export_access(tournament, category)
+
     if category.format not in ["round_robin", "group_stage"]:
         abort(400, "Standings export is only available for Round Robin and Group Stage formats.")
 
@@ -462,7 +501,7 @@ def export_standings_csv(slug, category_id):
         groups_data.append({"name": "Standings", "standings": category.get_standings()})
 
     for group in groups_data:
-        writer.writerow([f"--- {group['name']} ---"])
+        writer.writerow([_sanitize_csv_cell(f"--- {group['name']} ---")])
         writer.writerow(
             [
                 "Rank",
@@ -480,7 +519,7 @@ def export_standings_csv(slug, category_id):
             writer.writerow(
                 [
                     idx + 1,
-                    p.name,
+                    _sanitize_csv_cell(p.name),
                     p.matches_played,
                     p.matches_won,
                     p.matches_lost,
@@ -505,7 +544,7 @@ def export_standings_csv(slug, category_id):
 @export_bp.route("/tournaments/<slug>/export_participants_pdf")
 @export_bp.route("/t/<slug>/participants/export_pdf")
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def export_participants_pdf(slug):
     """
     Retrieve and format all tournament participants grouped by category with payment method
@@ -768,7 +807,7 @@ def export_results_pdf(slug):
 @export_bp.route("/tournaments/<slug>/export/financial-report")
 @export_bp.route("/t/<slug>/export/financial-report")
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def export_financial_report_pdf(slug):
     """Export an Executive Financial & Analytics PDF debrief report."""
 
@@ -803,7 +842,7 @@ def export_financial_report_pdf(slug):
 @export_bp.route("/tournaments/<slug>/export/financial-ledger-csv")
 @export_bp.route("/t/<slug>/export/financial-ledger-csv")
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def export_financial_ledger_csv(slug):
     """Export itemized inflows, sponsors, and operating expenses as a CSV ledger."""
     slug = slug.strip()

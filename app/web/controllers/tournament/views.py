@@ -1258,6 +1258,12 @@ def manage_tournament(slug):
                     eff_player2_id = reg.player2_id if cat_accepts_partner else None
                     check_ids = [pid for pid in (reg.player_id, eff_player2_id) if pid]
                     if reg.category_id and check_ids:
+                        try:
+                            locked_cat = (
+                                Category.query.filter_by(id=reg.category_id).with_for_update().first()
+                            )
+                        except Exception:
+                            locked_cat = db.session.get(Category, reg.category_id)
                         existing_part = Participant.query.filter(
                             Participant.tournament_id == tournament.id,
                             Participant.category_id == reg.category_id,
@@ -1271,6 +1277,17 @@ def manage_tournament(slug):
                             p_label = reg.player.name if reg.player else "Player"
                             flash(
                                 f"Cannot approve '{p_label}' for '{cat_label}': player or partner is already in this category.",
+                                "error",
+                            )
+                            continue
+                        if (
+                            locked_cat
+                            and locked_cat.max_participants
+                            and Participant.query.filter_by(category_id=reg.category_id).count()
+                            >= locked_cat.max_participants
+                        ):
+                            flash(
+                                f"Cannot approve entry for '{locked_cat.name}': category has reached maximum capacity.",
                                 "error",
                             )
                             continue
@@ -2652,7 +2669,7 @@ def manage_tournament(slug):
 @tournament_bp.route("/t/<slug>/edit-description", methods=["POST"])
 @tournament_bp.route("/tournaments/<slug>/edit-description", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def edit_tournament_description(slug):
     """Update tournament description with sanitized rich-text HTML."""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -2672,7 +2689,7 @@ def edit_tournament_description(slug):
 
 @tournament_bp.route("/tournaments/<slug>/seeding", methods=["GET", "POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def manage_tournament_seeding(slug):
     """Manage manual seeding for tournament participants"""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
@@ -2704,7 +2721,7 @@ def manage_tournament_seeding(slug):
 
 @tournament_bp.route("/tournaments/<slug>/delete", methods=["POST"])
 @login_required
-@role_required("admin", "superadmin")
+@role_required("organizer", "admin", "superadmin")
 def delete_tournament(slug):
     """Delete tournament"""
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()

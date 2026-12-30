@@ -81,16 +81,23 @@ def extract_participant_players(
     return [{"name": raw_name, "player_id": p_id}]
 
 
-def get_order_of_play(tournament_slug: str, filter_date: date | None = None) -> dict[str, Any]:
+def get_order_of_play(
+    tournament_slug: str, filter_date: date | None = None, include_unpublished: bool = False
+) -> dict[str, Any]:
     """
     Read-only Order of Play hydration (never mutates Match rows on GET).
     Reports unscheduled matches, feasibility status, utilization, and day tabs.
     """
     tournament = Tournament.query.filter_by(url_slug=tournament_slug).first_or_404()
 
-    categories = {c.id: c for c in Category.query.filter_by(tournament_id=tournament.id).all()}
+    all_cats = Category.query.filter_by(tournament_id=tournament.id).all()
+    categories = {
+        c.id: c for c in all_cats if include_unpublished or getattr(c, "draw_published", False)
+    }
     configured_cat_ids = {
-        cid for cid, c in categories.items() if getattr(c, "start_date", None) and getattr(c, "start_time", None)
+        cid
+        for cid, c in categories.items()
+        if getattr(c, "start_date", None) and getattr(c, "start_time", None)
     }
 
     unscheduled_count = (
