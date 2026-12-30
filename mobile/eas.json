@@ -18,7 +18,10 @@
       }
     },
     "production": {
-      "autoIncrement": true
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://the-baseline-society.vercel.app/api/v1"
+      }
     }
   },
   "submit": {

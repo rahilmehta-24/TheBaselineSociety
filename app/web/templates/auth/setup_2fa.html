@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block title %}Setup Two-Factor Authentication - The Baseline Society{% endblock %}
+
+{% block content %}
+<div class="container auth-form-container" style="max-width: 520px; margin: 0 auto; width: 100%;">
+    <div class="form-section" style="background: var(--bg-card); border: 1px solid var(--border-color); border-top: 4px solid var(--accent-secondary); border-radius: var(--radius-lg); box-shadow: var(--shadow-lg); padding: 2rem;">
+        <h2 class="form-section-title" style="font-family: var(--font-display); font-weight: 600; text-align: center; margin-bottom: 0.5rem;">Two-Factor Authentication Setup</h2>
+
+        {% if backup_codes %}
+        <p style="color: var(--text-secondary); margin-bottom: 1rem;">Save these one-time backup codes in a secure place. Each code can only be used once:</p>
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; background: var(--bg-secondary); padding: 1rem; border-radius: 8px; font-family: monospace; margin-bottom: 1.5rem;">
+            {% for code in backup_codes %}
+            <div>{{ code }}</div>
+            {% endfor %}
+        </div>
+        <a href="{{ url_for('auth.profile') }}" class="btn btn-primary btn-block" style="width: 100%; text-align: center; text-decoration: none;">Done — Return to Profile</a>
+        {% else %}
+        <p style="color: var(--text-secondary); margin-bottom: 1rem; font-size: 0.9rem;">Add this secret key to your authenticator app (Google Authenticator, 1Password, Authy):</p>
+        <div style="background: var(--bg-secondary); padding: 0.75rem 1rem; border-radius: 8px; font-family: monospace; word-break: break-all; margin-bottom: 1rem; font-weight: 600;">
+            {{ secret }}
+        </div>
+        <p style="font-size: 0.8rem; color: var(--text-muted); word-break: break-all; margin-bottom: 1.5rem;">URI: {{ otpauth_uri }}</p>
+
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            <div class="form-group">
+                <label for="code" class="form-label">Enter 6-Digit Verification Code</label>
+                <input type="text" id="code" name="code" class="form-input" required autocomplete="one-time-code" placeholder="123456">
+            </div>
+            <button type="submit" class="btn btn-primary btn-block" style="width: 100%; margin-top: 1rem;">Verify &amp; Enable 2FA</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

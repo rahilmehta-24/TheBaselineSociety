@@ -37,6 +37,9 @@
         <div style="text-align: center; margin-top: var(--spacing-md); color: var(--text-secondary);">
             Don't have an account? <a href="{{ url_for('auth.register', next=request.args.get('next')) if request.args.get('next') else url_for('auth.register') }}" style="color: var(--accent-primary); text-decoration: none; font-weight: 600;">Register here</a>
         </div>
+        <div style="text-align: center; margin-top: 0.5rem; font-size: 0.85rem; color: var(--text-muted);">
+            Need a new verification link? <a href="{{ url_for('auth.resend_verification') }}" style="color: var(--accent-secondary); text-decoration: none; font-weight: 600;">Resend verification email</a>
+        </div>
 
         <div style="margin-top: var(--spacing-md); padding-top: var(--spacing-md); border-top: 1px solid var(--border-color); text-align: center;">
             <span style="font-size: 0.85rem; color: var(--text-muted);">Entering live match scores?</span>

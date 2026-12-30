@@ -62,7 +62,7 @@ class RichDescriptionEditorTestCase(unittest.TestCase):
         return u
 
     def _login(self, username):
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         return self.client.post(
             "/login",
             data={"username": username, "password": "Password123!"},

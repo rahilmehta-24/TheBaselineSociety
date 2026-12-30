@@ -208,9 +208,15 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         self.assertEqual(
             data["user"]["role"], "user"
         )  # Privileged role escalation MUST be rejected!
+        self.assertTrue(data.get("requires_email_verification"))
 
-        access_token = data["access_token"]
-        self.assertIsNotNone(access_token)
+        # Verify email before login
+        emma = User.query.filter_by(username="emma_raducanu").first()
+        self.assertIsNotNone(emma.email_verification_token)
+        v_res = self.client.post(
+            "/api/v1/auth/verify-email", json={"token": emma.email_verification_token}
+        )
+        self.assertEqual(v_res.status_code, 200)
 
         # Authenticate via /auth/login
         login_res = self.client.post(
@@ -219,6 +225,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         self.assertEqual(login_res.status_code, 200)
         login_data = login_res.get_json()
         self.assertTrue(login_data["success"])
+        self.assertIsNotNone(login_data["access_token"])
         self.assertEqual(login_data["user"]["username"], "emma_raducanu")
 
         # Wrong password rejected
@@ -229,13 +236,15 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
     def test_06_web_login_correct_profile_redirection(self):
         """Web login correctly redirects to authenticated user's player dashboard."""
-        register_user(
+        res_roger = register_user(
             "roger_f",
             "roger@baseline.test",
             "Federer2026!",
             "Federer2026!",
             full_name="Roger Federer",
         )
+        res_roger.user.is_email_verified = True
+        db.session.commit()
 
         login_res = self.client.post(
             "/login",
@@ -253,7 +262,12 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
     def test_07_api_users_me_profile_resolution_and_recovery(self):
         """Test /api/v1/users/me returns genuine profile and heals missing profile."""
         # Create a user directly without a player profile to simulate broken legacy state
-        orphan_user = User(username="orphan_user", email="orphan@baseline.test", role="user")
+        orphan_user = User(
+            username="orphan_user",
+            email="orphan@baseline.test",
+            role="user",
+            is_email_verified=True,
+        )
         orphan_user.set_password("SecurePass123!")
         db.session.add(orphan_user)
         db.session.commit()
@@ -289,6 +303,7 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
             "user_b", "userb@baseline.test", "PassUserB123!", "PassUserB123!", full_name="User Beta"
         )
         res_b.user.profile_completed = True
+        res_b.user.is_email_verified = True
         db.session.commit()
         Player.query.filter_by(user_id=res_b.user.id).first()
 
@@ -319,6 +334,8 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         reg = register_user(
             "delete_me", "deleteme@baseline.test", "DeletePass123!", "DeletePass123!"
         )
+        reg.user.is_email_verified = True
+        db.session.commit()
         uid = reg.user.id
 
         login_res = self.client.post(
@@ -327,7 +344,9 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
         token = login_res.get_json()["access_token"]
 
         del_res = self.client.post(
-            "/api/v1/users/delete_account", headers={"Authorization": f"Bearer {token}"}
+            "/api/v1/users/delete_account",
+            json={"password": "DeletePass123!"},
+            headers={"Authorization": f"Bearer {token}"},
         )
         self.assertEqual(del_res.status_code, 200)
 
@@ -344,6 +363,8 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
     def test_10_organizer_self_activation_api(self):
         """Test mobile/API self-service organizer activation flow."""
         reg = register_user("aspiring_host", "host@baseline.test", "HostPass123!", "HostPass123!")
+        reg.user.is_email_verified = True
+        db.session.commit()
         uid = reg.user.id
         self.assertEqual(reg.user.role, "user")
 
@@ -456,9 +477,11 @@ class TestAuthAndProfileSecurity(unittest.TestCase):
 
     def test_15_app_verify_authenticated_100_percent(self):
         """On app boot, authenticated session runs full suite and passes 100%."""
-        register_user(
+        reg_app = register_user(
             "secure_app_user", "secureapp@baseline.test", "SecurePass123!", "SecurePass123!"
         )
+        reg_app.user.is_email_verified = True
+        db.session.commit()
         token = self.client.post(
             "/api/v1/auth/login", json={"username": "secure_app_user", "password": "SecurePass123!"}
         ).get_json()["access_token"]

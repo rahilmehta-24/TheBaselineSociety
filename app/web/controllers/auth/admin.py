@@ -203,6 +203,57 @@ def change_user_role(user_id):
     return redirect(url_for("auth.user_management"))
 
 
+@auth_bp.route("/admin/users/<int:user_id>/suspend", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def suspend_user(user_id):
+    current_user = get_current_user()
+    if current_user.id == user_id:
+        flash("You cannot suspend your own superadmin account.", "error")
+        return redirect(url_for("auth.user_management"))
+
+    target_user = User.query.get_or_404(user_id)
+    target_user.account_status = "SUSPENDED"
+    from app.services.user_service import revoke_user_sessions
+
+    revoke_user_sessions(target_user, commit=False)
+    db.session.add(
+        AuditLog(
+            user_id=current_user.id,
+            action_type="USER_SUSPENDED",
+            target_id=target_user.id,
+            target_name=target_user.username,
+            reason="Superadmin suspended user account",
+            explanation=f"Suspended user '{target_user.username}' (#{target_user.id}) and revoked active sessions",
+        )
+    )
+    db.session.commit()
+    flash(f'User "{target_user.username}" has been suspended and signed out.', "warning")
+    return redirect(url_for("auth.user_management"))
+
+
+@auth_bp.route("/admin/users/<int:user_id>/unsuspend", methods=["POST"])
+@login_required
+@role_required("superadmin")
+def unsuspend_user(user_id):
+    current_user = get_current_user()
+    target_user = User.query.get_or_404(user_id)
+    target_user.account_status = "ACTIVE"
+    db.session.add(
+        AuditLog(
+            user_id=current_user.id,
+            action_type="USER_UNSUSPENDED",
+            target_id=target_user.id,
+            target_name=target_user.username,
+            reason="Superadmin reactivated user account",
+            explanation=f"Unsuspended user '{target_user.username}' (#{target_user.id})",
+        )
+    )
+    db.session.commit()
+    flash(f'User "{target_user.username}" has been reactivated.', "success")
+    return redirect(url_for("auth.user_management"))
+
+
 @auth_bp.route("/admin/users/<int:user_id>/reject_admin", methods=["POST"])
 @login_required
 @role_required("superadmin")

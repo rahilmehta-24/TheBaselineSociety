@@ -62,6 +62,15 @@ class Phase1IdentityAndOnboardingTestCase(unittest.TestCase):
         db.drop_all()
 
     def _login(self, username, password="password123"):
+        u = User.query.filter(
+            db.or_(
+                db.func.lower(User.username) == username.lower(),
+                db.func.lower(User.email) == username.lower(),
+            )
+        ).first()
+        if u and not u.is_email_verified:
+            u.is_email_verified = True
+            db.session.commit()
         return self.client.post(
             "/login", data={"username": username, "password": password}, follow_redirects=False
         )

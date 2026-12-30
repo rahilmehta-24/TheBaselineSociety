@@ -53,8 +53,7 @@ class TournamentViewTabsTestCase(unittest.TestCase):
             email="tabshost@example.com",
             role="admin",
             full_name="Tabs Host",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         admin.set_password("SecurePass123!")
         db.session.add(admin)
         db.session.flush()
@@ -199,16 +198,14 @@ class TournamentViewTabsTestCase(unittest.TestCase):
             email="ownerdir@example.com",
             role="admin",
             full_name="Owner Dir",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         owner.set_password("SecurePass123!")
         co_mgr = User(
             username="co_mgr",
             email="comgr@example.com",
             role="admin",
             full_name="Co Manager",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         co_mgr.set_password("SecurePass123!")
         db.session.add_all([owner, co_mgr])
         db.session.flush()
@@ -257,24 +254,21 @@ class TournamentViewTabsTestCase(unittest.TestCase):
             email="samgr@example.com",
             role="superadmin",
             full_name="SA Mgr",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         superadmin.set_password("SecurePass123!")
         owner = User(
             username="own_1",
             email="own1@example.com",
             role="admin",
             full_name="Owner One",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         owner.set_password("SecurePass123!")
         target_user = User(
             username="multi_admin",
             email="multi@example.com",
             role="user",
             full_name="Multi Admin",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         target_user.set_password("SecurePass123!")
         db.session.add_all([superadmin, owner, target_user])
         db.session.flush()
@@ -321,7 +315,7 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         self.assertEqual(staff_tids_after, {t2.id})
 
         # Log in as target_user: can manage Cup Two, blocked from Cup One
-        client.get("/logout")
+        client.post("/logout")
         client.post(
             "/login",
             data={"username": "multi_admin", "password": "SecurePass123!"},
@@ -334,7 +328,7 @@ class TournamentViewTabsTestCase(unittest.TestCase):
         """Verify completed RR with withdrawals shows 6/6 (100%) and GS+KO counts ties, not rubbers."""
         from app.domain.models import Player
 
-        owner = User(username="mc_owner", email="mc_owner@example.com", role="admin")
+        owner = User(username="mc_owner", email="mc_owner@example.com", role="admin", is_email_verified=True)
         owner.set_password("SecurePass123!")
         db.session.add(owner)
         db.session.flush()

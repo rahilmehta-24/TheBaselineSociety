@@ -1,5 +1,16 @@
 import { create } from 'zustand';
-import { clearAllAuthTokens, setAccessToken, setRefreshToken, setCourtToken, getAccessToken, getRefreshToken, getCourtToken } from '../utils/secureStore';
+import {
+  clearAllAuthTokens,
+  setAccessToken,
+  setRefreshToken,
+  setCourtToken,
+  removeCourtToken,
+  setAuthMode,
+  getAuthMode,
+  getAccessToken,
+  getRefreshToken,
+  getCourtToken,
+} from '../utils/secureStore';
 import { apiClient } from '../api/client';
 
 export type UserRole = 'player' | 'admin' | 'umpire' | 'spectator';
@@ -97,6 +108,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setActiveRole: (activeRole) => set({ activeRole }),
 
   loginUser: async (user, accessToken, refreshToken, player) => {
+    await removeCourtToken();
+    await setAuthMode('user');
     await setAccessToken(accessToken);
     await setRefreshToken(refreshToken);
     const role: UserRole = user.role === 'superadmin' || user.role === 'admin' ? 'admin' : 'player';
@@ -111,6 +124,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   loginCourt: async (courtSession, accessToken) => {
+    await setAuthMode('court');
     await setCourtToken(accessToken);
     set({
       user: null,
@@ -126,22 +140,26 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ isLoading: true });
     let attempt = 0;
     let lastError: any = null;
+    let authRejected = false;
+
+    const initialAccessToken = await getAccessToken();
+    const initialCourtToken = await getCourtToken();
+    const authMode = await getAuthMode();
+
+    if (initialCourtToken && (authMode === 'court' || !initialAccessToken)) {
+      set({
+        activeRole: 'umpire',
+        isAuthenticated: true,
+        isLoading: false,
+        securityVerified: true,
+      });
+      return true;
+    }
 
     while (attempt < maxRetries) {
       attempt++;
       try {
         const accessToken = await getAccessToken();
-        const courtToken = await getCourtToken();
-
-        if (courtToken && !accessToken) {
-          set({
-            activeRole: 'umpire',
-            isAuthenticated: true,
-            isLoading: false,
-            securityVerified: true,
-          });
-          return true;
-        }
 
         // Run full on-boot security verification check on the backend
         const headers: Record<string, string> = {};
@@ -186,13 +204,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           return true;
         }
 
+        if (res.data?.checks?.auth_session?.status === 'FAIL') {
+          authRejected = true;
+          break;
+        }
+
         // Did not pass 100%, trigger retry
         lastError = new Error(`Security score ${res.data?.score}%. Verification incomplete.`);
       } catch (err: any) {
         lastError = err;
 
-        // If 401 Unauthorized (e.g. access token expired), attempt token refresh before next retry
-        if (err.response?.status === 401) {
+        // If 401/403 Unauthorized, attempt token refresh before next retry
+        if (err.response?.status === 401 || err.response?.status === 403) {
           const refreshToken = await getRefreshToken();
           if (refreshToken) {
             try {
@@ -201,14 +224,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               });
               if (refreshRes.data?.access_token) {
                 await setAccessToken(refreshRes.data.access_token);
+                if (refreshRes.data?.refresh_token) {
+                  await setRefreshToken(refreshRes.data.refresh_token);
+                }
                 continue; // Immediately retry verification with refreshed token
               }
-            } catch {
-              // Refresh token invalid, clear tokens
-              await clearAllAuthTokens();
+            } catch (refreshErr: any) {
+              const refreshStatus = refreshErr?.response?.status;
+              if (refreshStatus === 401 || refreshStatus === 403) {
+                authRejected = true;
+                break;
+              }
             }
           } else {
-            await clearAllAuthTokens();
+            authRejected = true;
+            break;
           }
         }
       }
@@ -219,13 +249,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     }
 
-    // If 3 retries exhausted:
-    console.warn(`[Security] App security checks failed after ${maxRetries} attempts:`, lastError);
-    await clearAllAuthTokens();
+    if (authRejected) {
+      console.warn('[Security] Authentication rejected; clearing tokens.');
+      await clearAllAuthTokens();
+      set({
+        user: null,
+        player: null,
+        isAuthenticated: false,
+        isLoading: false,
+        securityVerified: false,
+      });
+      return false;
+    }
+
+    // Network/offline error: preserve existing tokens so offline app launch does not log the user out
+    console.warn(`[Security] App security checks unreachable after ${maxRetries} attempts:`, lastError);
     set({
-      user: null,
-      player: null,
-      isAuthenticated: false,
+      isAuthenticated: !!initialAccessToken,
       isLoading: false,
       securityVerified: false,
     });
@@ -233,6 +273,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
+    try {
+      const authMode = await getAuthMode();
+      if (authMode !== 'court') {
+        await apiClient.post('/auth/logout', {}, { timeout: 3000 });
+      }
+    } catch {
+      // Best-effort server revocation; always clear local tokens
+    }
     await clearAllAuthTokens();
     set({
       user: null,

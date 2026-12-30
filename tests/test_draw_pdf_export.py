@@ -53,17 +53,17 @@ class DrawPdfExportTestCase(unittest.TestCase):
             db.session.commit()
 
             # Authorized Organizer
-            self.organizer = User(username="organizer1", email="org1@test.com", role="admin")
+            self.organizer = User(username="organizer1", email="org1@test.com", role="admin", is_email_verified=True)
             self.organizer.set_password("pass123")
             db.session.add(self.organizer)
 
             # Unauthorized Attacker Organizer
-            self.attacker = User(username="attacker", email="attacker@test.com", role="admin")
+            self.attacker = User(username="attacker", email="attacker@test.com", role="admin", is_email_verified=True)
             self.attacker.set_password("pass123")
             db.session.add(self.attacker)
 
             # Regular Player / User
-            self.regular_user = User(username="player_user", email="player@test.com", role="user")
+            self.regular_user = User(username="player_user", email="player@test.com", role="user", is_email_verified=True)
             self.regular_user.set_password("pass123")
             db.session.add(self.regular_user)
 
@@ -87,7 +87,7 @@ class DrawPdfExportTestCase(unittest.TestCase):
         self.client = self.app.test_client()
 
     def _login(self, username, password="pass123"):
-        self.client.get("/logout")
+        self.client.post("/logout")
         return self.client.post(
             "/login", data={"username": username, "password": password}, follow_redirects=True
         )

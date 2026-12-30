@@ -43,6 +43,11 @@ export default function ProfileScreen({ navigation }: any) {
   const [orgClubName, setOrgClubName] = useState('');
   const [orgPhone, setOrgPhone] = useState('');
   const [orgAgreed, setOrgAgreed] = useState(false);
+
+  // Account Deletion Password Confirmation state
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [orgSubmitting, setOrgSubmitting] = useState(false);
 
   const fetchProfileAndPrefs = async () => {
@@ -174,26 +179,29 @@ export default function ProfileScreen({ navigation }: any) {
   };
 
   const handleDeleteAccount = () => {
-    Alert.alert(
-      'Delete Baseline Account',
-      'Are you sure you want to delete your account? All registered push tokens, personal profiles, and preferences will be permanently scrubbed per Google Play and Apple policy.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete Account',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await apiClient.post('/users/delete_account');
-            } catch {
-              // Proceed with client logout even if backend failed or already removed
-            }
-            await logout();
-            Alert.alert('Account Deleted', 'Your account and personal data have been scrubbed successfully.');
-          },
-        },
-      ]
-    );
+    setDeletePassword('');
+    setShowDeleteModal(true);
+  };
+
+  const confirmDeleteAccount = async () => {
+    if (!deletePassword) {
+      Alert.alert('Password Required', 'Please enter your current password to confirm account deletion.');
+      return;
+    }
+    setDeletingAccount(true);
+    try {
+      await apiClient.post('/users/delete_account', { password: deletePassword });
+      setShowDeleteModal(false);
+      await logout();
+      Alert.alert('Account Deleted', 'Your account and personal data have been scrubbed successfully.');
+    } catch (err: any) {
+      Alert.alert(
+        'Deletion Failed',
+        err.response?.data?.message || 'Incorrect password or unable to delete account.'
+      );
+    } finally {
+      setDeletingAccount(false);
+    }
   };
 
   const displayName = player?.name || user?.username || 'Player';
@@ -576,6 +584,81 @@ export default function ProfileScreen({ navigation }: any) {
                 )}
               </TouchableOpacity>
             </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      <Modal
+        visible={showDeleteModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowDeleteModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.55)',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: colors.surfaceCard,
+              borderRadius: 14,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: colors.borderLight,
+            }}
+          >
+            <Text style={{ fontSize: 16, fontWeight: '700', color: colors.textPrimary, marginBottom: 8 }}>
+              Confirm Account Deletion
+            </Text>
+            <Text style={{ fontSize: 13, color: colors.textSecondary, marginBottom: 14 }}>
+              Enter your current password to permanently delete your account and scrub personal data.
+            </Text>
+            <TextInput
+              style={{
+                borderWidth: 1,
+                borderColor: colors.borderLight,
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                color: colors.textPrimary,
+                marginBottom: 16,
+              }}
+              secureTextEntry
+              placeholder="Current password"
+              placeholderTextColor={colors.textMuted}
+              value={deletePassword}
+              onChangeText={setDeletePassword}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10 }}>
+              <TouchableOpacity
+                onPress={() => setShowDeleteModal(false)}
+                disabled={deletingAccount}
+                style={{ paddingHorizontal: 14, paddingVertical: 10 }}
+              >
+                <Text style={{ color: colors.textSecondary, fontWeight: '600' }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={confirmDeleteAccount}
+                disabled={deletingAccount}
+                style={{
+                  backgroundColor: '#DC2626',
+                  paddingHorizontal: 16,
+                  paddingVertical: 10,
+                  borderRadius: 8,
+                }}
+              >
+                {deletingAccount ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Delete Account</Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         </KeyboardAvoidingView>
       </Modal>

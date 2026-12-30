@@ -49,8 +49,7 @@ class ManageBracketVisibilityAndTimingsTestCase(unittest.TestCase):
             email="director1@example.com",
             role="admin",
             full_name="Tournament Director",
-            account_status="ACTIVE",
-        )
+            account_status="ACTIVE", is_email_verified=True)
         self.admin.set_password("SecurePass123!")
         db.session.add(self.admin)
         db.session.flush()

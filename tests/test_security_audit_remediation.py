@@ -31,6 +31,15 @@ class SecurityAuditRemediationTestCase(unittest.TestCase):
         self.ctx.pop()
 
     def _api_login(self, username, password):
+        u = User.query.filter(
+            db.or_(
+                db.func.lower(User.username) == username.lower(),
+                db.func.lower(User.email) == username.lower(),
+            )
+        ).first()
+        if u and not u.is_email_verified:
+            u.is_email_verified = True
+            db.session.commit()
         return self.client.post(
             "/api/v1/auth/login",
             json={"username": username, "password": password},
@@ -205,6 +214,7 @@ class SecurityAuditRemediationTestCase(unittest.TestCase):
 
         u = register_user("sess_user", "sess@test.com", "StrongPass123!", "StrongPass123!").user
         u.profile_completed = True
+        u.is_email_verified = True
         db.session.commit()
         api_login = self._api_login("sess_user", "StrongPass123!").get_json()
         access_tok = api_login["access_token"]

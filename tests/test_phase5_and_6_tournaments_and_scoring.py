@@ -75,7 +75,7 @@ class Phase5And6TestCase(unittest.TestCase):
         return u
 
     def _login(self, username, password="Password123!"):
-        self.client.get("/logout", follow_redirects=True)
+        self.client.post("/logout", follow_redirects=True)
         return self.client.post(
             "/login", data={"username": username, "password": password}, follow_redirects=True
         )
