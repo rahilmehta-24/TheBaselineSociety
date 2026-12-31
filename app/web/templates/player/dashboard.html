@@ -18,21 +18,36 @@
             {% for data in dashboard_data %}
             {% set player = data.player %}
             <div class="card" style="margin-bottom: 2rem;">
-                <div class="card-header player-dashboard-header" style="display: flex; justify-content: space-between; align-items: center; background: linear-gradient(135deg, var(--bg-card), var(--bg-secondary)); flex-wrap: wrap; gap: 1rem;">
+                <div class="card-header player-dashboard-header" style="display: flex; justify-content: space-between; align-items: center; background: var(--gradient-court); color: #FFFFFF; border-bottom: 3px solid var(--accent-secondary); flex-wrap: wrap; gap: 1rem; padding: 1.35rem 1.5rem;">
                     <div class="player-header-identity" style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
-                        <div class="avatar" style="width: 60px; height: 60px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; color: white; flex-shrink: 0;">
-                            {{ player.name[:2]|upper }}
-                        </div>
+                        {% if player.avatar_url %}
+                            <img src="{{ player.avatar_url }}" alt="{{ player.name }}" loading="lazy" decoding="async" style="width: 64px; height: 64px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent-secondary); flex-shrink: 0;">
+                        {% else %}
+                            <div class="avatar" style="width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,0.14); border: 2px solid var(--accent-secondary); display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; color: white; flex-shrink: 0;">
+                                {{ player.name[:2]|upper }}
+                            </div>
+                        {% endif %}
                         <div>
-                            <h2 style="margin: 0; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">{{ player.name }} <span class="badge" style="background-color: var(--accent-success); color: #FFFFFF; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.85rem; font-weight: 600;">Status: {{ player.current_status or 'Active' }}</span></h2>
-                            <p style="margin: 0; color: var(--text-muted); font-size: 0.9rem;">Reg No: <strong style="color: var(--accent-primary);">{{ player.registration_no or 'Pending' }}</strong></p>
+                            <h2 style="margin: 0; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; color: #FFFFFF; font-family: var(--font-display); font-size: 1.75rem;">
+                                {{ player.name }}
+                                <span class="badge" style="background-color: var(--accent-success-bright); color: #FFFFFF; padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 600;">{{ player.current_status or 'Active' }}</span>
+                                {% if data.analytics.rank.overall_rank %}
+                                <span class="badge" style="background-color: var(--accent-secondary); color: #0B2B20; padding: 0.2rem 0.65rem; border-radius: 9999px; font-size: 0.78rem; font-weight: 800;">Rank #{{ data.analytics.rank.overall_rank }}</span>
+                                {% endif %}
+                            </h2>
+                            <p style="margin: 0.25rem 0 0 0; color: rgba(255,255,255,0.85); font-size: 0.86rem; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center;">
+                                <span>Reg No: <strong style="color: var(--accent-secondary); font-family: monospace;">{{ player.registration_no or 'Pending' }}</strong></span>
+                                <span>&bull; {{ player.age_category }}</span>
+                                {% if data.analytics.verified_academy %}<span>&bull; {{ data.analytics.verified_academy }}</span>{% endif %}
+                                {% if player.skill_level %}<span>&bull; {{ player.skill_level }}</span>{% endif %}
+                            </p>
                         </div>
                     </div>
                     <div class="player-header-actions" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
-                        <a href="{{ url_for('player.view_player', player_id=player.id) }}" class="btn btn-secondary btn-small" style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                        <a href="{{ url_for('player.view_player', player_id=player.id) }}" class="btn btn-secondary btn-small" style="display: inline-flex; align-items: center; gap: 0.35rem; background: rgba(255,255,255,0.14); color: #FFFFFF; border-color: rgba(255,255,255,0.3);">
                             <svg class="tp-icon" aria-hidden="true"><use href="#icon-eye"></use></svg> View Public Profile
                         </a>
-                        <button onclick="document.getElementById('editProfileForm-{{ player.id }}').style.display='block'" class="btn btn-primary btn-small" style="display: inline-flex; align-items: center; gap: 0.35rem;">
+                        <button onclick="document.getElementById('editProfileForm-{{ player.id }}').style.display='block'" class="btn btn-primary btn-small" style="display: inline-flex; align-items: center; gap: 0.35rem; background: var(--accent-secondary); color: #0B2B20; border-color: var(--accent-secondary); font-weight: 700;">
                             <svg class="tp-icon" aria-hidden="true"><use href="#icon-edit"></use></svg> Edit Details
                         </button>
                     </div>
@@ -193,25 +208,9 @@
                 
                 <!-- Player Analytics & Matches Section -->
                 <div style="padding: 1.5rem; border-top: 1px solid var(--border-color); background: var(--bg-secondary);">
-                    <!-- Analytics Summary -->
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
-                        <div class="stat-card" style="background: var(--bg-card); padding: 1rem; border-radius: var(--radius-md); text-align: center; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
-                            <div style="font-size: 2rem; font-weight: bold; color: var(--accent-primary-text);">{{ data.stats.matches_played }}</div>
-                            <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;">Matches Played</div>
-                        </div>
-                        <div class="stat-card" style="background: var(--bg-card); padding: 1rem; border-radius: var(--radius-md); text-align: center; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
-                            <div style="font-size: 2rem; font-weight: bold; color: var(--accent-success);">{{ data.stats.wins }}</div>
-                            <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;">Wins</div>
-                        </div>
-                        <div class="stat-card" style="background: var(--bg-card); padding: 1rem; border-radius: var(--radius-md); text-align: center; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
-                            <div style="font-size: 2rem; font-weight: bold; color: var(--error);">{{ data.stats.losses }}</div>
-                            <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;">Losses</div>
-                        </div>
-                        <div class="stat-card" style="background: var(--bg-card); padding: 1rem; border-radius: var(--radius-md); text-align: center; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
-                            <div style="font-size: 2rem; font-weight: bold; color: var(--accent-secondary-text);">{{ data.stats.win_rate }}%</div>
-                            <div style="color: var(--text-muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;">Win Rate</div>
-                        </div>
-                    </div>
+                    <!-- Expanded Analytics Summary -->
+                    {% set analytics = data.analytics %}
+                    {% include 'components/player_analytics_panel.html' %}
 
                     <!-- Assigned Squads (Team League) -->
                     {% if data.assigned_teams %}
@@ -309,7 +308,14 @@
                                                 {{ match.participant1.name if match.participant1 else 'TBD' }}
                                                 {% if match.winner_id == match.participant1_id %}<svg class="tp-icon" aria-hidden="true" style="stroke: var(--accent-secondary); margin-left: 2px;"><use href="#icon-trophy"></use></svg>{% endif %}
                                             </span>
-                                            <span style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.2rem 0.5rem; border-radius: 4px; font-family: monospace;">{{ match.score1 or '-' }} : {{ match.score2 or '-' }}</span>
+                                            {% set s1 = (match.score1 or '')|string|trim %}
+                                            {% set s2 = (match.score2 or '')|string|trim %}
+                                            {% if s1 and s2 and s1.isdigit() and s2.isdigit() %}
+                                                {% set single_score = s1 ~ '-' ~ s2 %}
+                                            {% else %}
+                                                {% set single_score = s1 or s2 or '-' %}
+                                            {% endif %}
+                                            <span style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.2rem 0.55rem; border-radius: 4px; font-family: monospace; white-space: nowrap; flex-shrink: 0;">{{ single_score }}</span>
                                             <span style="{% if match.winner_id == match.participant2_id %}color: var(--accent-success);{% elif match.participant2_id in data.participant_ids %}color: var(--error);{% endif %}">
                                                 {% if match.winner_id == match.participant2_id %}<svg class="tp-icon" aria-hidden="true" style="stroke: var(--accent-secondary); margin-right: 2px;"><use href="#icon-trophy"></use></svg>{% endif %}
                                                 {{ match.participant2.name if match.participant2 else 'TBD' }}

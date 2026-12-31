@@ -1,0 +1,472 @@
+{# Reusable Player Analytics Panel — expects `analytics` and `player` in context #}
+{% set st = analytics.stats %}
+{% set fm = analytics.form %}
+{% set sp = analytics.splits %}
+{% set ef = analytics.efficiency %}
+{% set rk = analytics.rank %}
+
+<div class="pp-analytics-wrap">
+    <!-- 1. Career KPI Strip -->
+    <div class="pp-kpi-grid">
+        <div class="pp-kpi-card">
+            <div class="pp-kpi-label">Total Points</div>
+            <div class="pp-kpi-value pp-kpi-primary">{{ st.total_points }}</div>
+            <div class="pp-kpi-sub">
+                {% if rk.overall_rank %}
+                    Rank #{{ rk.overall_rank }} of {{ rk.overall_total }}
+                {% else %}
+                    {{ st.tournaments_played }} tournament{{ 's' if st.tournaments_played != 1 else '' }}
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="pp-kpi-card">
+            <div class="pp-kpi-label">Win Rate</div>
+            <div class="pp-kpi-value" style="color: {% if st.win_rate >= 60 %}var(--accent-success){% elif st.win_rate >= 40 %}var(--accent-primary-text){% else %}var(--accent-tertiary-text){% endif %};">
+                {{ st.win_rate }}%
+            </div>
+            <div class="pp-kpi-sub">{{ st.wins }}W – {{ st.losses }}L ({{ st.matches_played }} played)</div>
+        </div>
+
+        <div class="pp-kpi-card">
+            <div class="pp-kpi-label">Titles &amp; Podiums</div>
+            <div class="pp-kpi-value" style="color: var(--accent-secondary-text);">{{ st.titles_count }}</div>
+            <div class="pp-kpi-sub">{{ st.finals_count }} Final{{ 's' if st.finals_count != 1 else '' }} &bull; {{ st.podiums_count }} Podium{{ 's' if st.podiums_count != 1 else '' }}</div>
+        </div>
+
+        <div class="pp-kpi-card">
+            <div class="pp-kpi-label">Current Streak</div>
+            <div class="pp-kpi-value" style="color: {% if fm.current_streak.type == 'W' %}var(--accent-success){% elif fm.current_streak.type == 'L' %}var(--accent-danger){% else %}var(--text-muted){% endif %};">
+                {{ fm.current_streak.label }}
+            </div>
+            <div class="pp-kpi-sub">Best Win Streak: {{ fm.best_win_streak }}</div>
+        </div>
+
+        <div class="pp-kpi-card">
+            <div class="pp-kpi-label">Game Diff</div>
+            <div class="pp-kpi-value" style="color: {% if ef.game_diff > 0 %}var(--accent-success){% elif ef.game_diff < 0 %}var(--accent-danger){% else %}var(--text-primary){% endif %};">
+                {% if ef.game_diff > 0 %}+{% endif %}{{ ef.game_diff }}
+            </div>
+            <div class="pp-kpi-sub">{{ ef.games_won }}W – {{ ef.games_lost }}L ({{ ef.game_win_pct }}%)</div>
+        </div>
+    </div>
+
+    <!-- 2. Three-Column Deep Analytics Grid -->
+    <div class="pp-panels-grid">
+        <!-- Card A: Form, Momentum & Points Trend -->
+        <div class="pp-panel-card">
+            <div class="pp-panel-head">
+                <h3 class="pp-panel-title">
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-zap"></use></svg>
+                    Form &amp; Momentum
+                </h3>
+                {% if fm.recent_matches %}
+                <span class="pp-delta-pill {% if fm.form_delta >= 0 %}is-up{% else %}is-down{% endif %}">
+                    Last 5: {{ fm.recent_win_rate }}% ({% if fm.form_delta >= 0 %}+{% endif %}{{ fm.form_delta }}%)
+                </span>
+                {% endif %}
+            </div>
+
+            {% if fm.recent_matches %}
+            <div class="pp-form-strip" aria-label="Recent match form">
+                {% for item in fm.recent_matches %}
+                <span class="pp-form-pill {{ 'is-win' if item.is_win else 'is-loss' }}"
+                      title="{{ item.result }} vs {{ item.opponent_name }} ({{ item.score_display }}) &bull; {{ item.tournament_name }}">
+                    {{ item.result }}
+                </span>
+                {% endfor %}
+            </div>
+            <div class="pp-muted-note">Oldest &rarr; Latest (up to last 10 matches; hover for scoreline)</div>
+            {% else %}
+            <div class="pp-empty-inline">No completed match form recorded yet.</div>
+            {% endif %}
+
+            {% if analytics.points_trend %}
+            <div class="pp-subhead">Points Progression (Recent Tournaments)</div>
+            <div class="pp-trend-bars">
+                {% for pt in analytics.points_trend %}
+                <div class="pp-trend-col" title="{{ pt.tournament_name }} ({{ pt.round_reached }}): +{{ pt.points }} pts">
+                    <div class="pp-trend-val">+{{ pt.points }}</div>
+                    <div class="pp-trend-track">
+                        <div class="pp-trend-fill" style="height: {{ pt.height_pct }}%;"></div>
+                    </div>
+                    <div class="pp-trend-lbl">{{ pt.date_label or pt.round_reached[:6] }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Card B: Format & Stage Splits -->
+        <div class="pp-panel-card">
+            <div class="pp-panel-head">
+                <h3 class="pp-panel-title">
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-bar-chart"></use></svg>
+                    Format &amp; Stage Splits
+                </h3>
+                {% if rk.category_rank %}
+                <span class="pp-rank-chip">{{ player.age_category }} #{{ rk.category_rank }}</span>
+                {% endif %}
+            </div>
+
+            <div class="pp-splits-list">
+                {% for label, s in [('Singles', sp.singles), ('Doubles', sp.doubles), ('Group / Round Robin', sp.group_stage), ('Knockout', sp.knockout)] %}
+                <div class="pp-split-row">
+                    <div class="pp-split-meta">
+                        <span class="pp-split-name">{{ label }}</span>
+                        <span class="pp-split-record">
+                            {% if s.played > 0 %}
+                                <strong>{{ s.win_rate }}%</strong> ({{ s.wins }}W–{{ s.losses }}L)
+                            {% else %}
+                                <span style="color: var(--text-muted);">No matches</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="pp-bar-track">
+                        <div class="pp-bar-fill {% if loop.index > 2 %}is-gold{% endif %}" style="width: {{ s.win_rate if s.played > 0 else 0 }}%;"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- Card C: Court Efficiency & Match Intensity -->
+        <div class="pp-panel-card">
+            <div class="pp-panel-head">
+                <h3 class="pp-panel-title">
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-target"></use></svg>
+                    Court Efficiency
+                </h3>
+                {% if ef.walkovers_ret > 0 %}
+                <span class="pp-muted-badge">{{ ef.walkovers_ret }} W/O or RET</span>
+                {% endif %}
+            </div>
+
+            <div class="pp-eff-grid">
+                <div class="pp-eff-box">
+                    <div class="pp-eff-num">{{ ef.sets_won }}–{{ ef.sets_lost }}</div>
+                    <div class="pp-eff-lbl">Sets ({{ ef.set_win_pct }}%)</div>
+                </div>
+                <div class="pp-eff-box">
+                    <div class="pp-eff-num">{{ ef.tiebreaks_won }}/{{ ef.tiebreaks_played }}</div>
+                    <div class="pp-eff-lbl">Tiebreaks ({{ ef.tiebreak_win_pct }}%)</div>
+                </div>
+                <div class="pp-eff-box">
+                    <div class="pp-eff-num">{{ ef.bagels_won }}</div>
+                    <div class="pp-eff-lbl">6–0 Bagels Won</div>
+                </div>
+                <div class="pp-eff-box">
+                    <div class="pp-eff-num">{{ ef.breadsticks_won }}</div>
+                    <div class="pp-eff-lbl">6–1 Sets Won</div>
+                </div>
+            </div>
+
+            {% set total_int = ef.intensity_counts.dominant + ef.intensity_counts.competitive + ef.intensity_counts.thriller %}
+            <div class="pp-subhead" style="margin-top: 1rem;">Match Intensity Profile</div>
+            {% if total_int > 0 %}
+            <div class="pp-stacked-bar" aria-label="Match intensity distribution">
+                {% if ef.intensity_pcts.dominant > 0 %}
+                <div class="pp-stack-seg is-dom" style="width: {{ ef.intensity_pcts.dominant }}%;" title="Dominant: {{ ef.intensity_counts.dominant }}"></div>
+                {% endif %}
+                {% if ef.intensity_pcts.competitive > 0 %}
+                <div class="pp-stack-seg is-comp" style="width: {{ ef.intensity_pcts.competitive }}%;" title="Competitive: {{ ef.intensity_counts.competitive }}"></div>
+                {% endif %}
+                {% if ef.intensity_pcts.thriller > 0 %}
+                <div class="pp-stack-seg is-thril" style="width: {{ ef.intensity_pcts.thriller }}%;" title="Thrillers / Tiebreaks: {{ ef.intensity_counts.thriller }}"></div>
+                {% endif %}
+            </div>
+            <div class="pp-legend-row">
+                <span><i class="pp-dot is-dom"></i> Dominant ({{ ef.intensity_counts.dominant }})</span>
+                <span><i class="pp-dot is-comp"></i> Competitive ({{ ef.intensity_counts.competitive }})</span>
+                <span><i class="pp-dot is-thril"></i> Thrillers ({{ ef.intensity_counts.thriller }})</span>
+            </div>
+            {% else %}
+            <div class="pp-empty-inline">Scoreline intensity appears after completed matches.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<style>
+.pp-analytics-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    margin-bottom: 1.75rem;
+}
+.pp-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 0.9rem;
+}
+.pp-kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 1rem 1.1rem;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+.pp-kpi-label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+}
+.pp-kpi-value {
+    font-size: 1.9rem;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--text-primary);
+}
+.pp-kpi-primary {
+    color: var(--accent-primary-text);
+}
+.pp-kpi-sub {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+.pp-panels-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.1rem;
+}
+.pp-panel-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 1.15rem 1.25rem;
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+}
+.pp-panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.9rem;
+    flex-wrap: wrap;
+}
+.pp-panel-title {
+    margin: 0;
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: var(--accent-primary-text);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+.pp-delta-pill {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
+}
+.pp-delta-pill.is-up {
+    background: rgba(4, 120, 87, 0.12);
+    color: var(--accent-success);
+}
+.pp-delta-pill.is-down {
+    background: rgba(181, 89, 58, 0.12);
+    color: var(--accent-tertiary-text);
+}
+.pp-rank-chip {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    background: rgba(201, 165, 92, 0.2);
+    color: var(--accent-secondary-text);
+    border: 1px solid rgba(122, 95, 30, 0.3);
+}
+.pp-muted-badge {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    background: var(--bg-secondary);
+    padding: 0.18rem 0.5rem;
+    border-radius: 4px;
+    border: 1px solid var(--border-subtle);
+}
+.pp-form-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-bottom: 0.4rem;
+}
+.pp-form-pill {
+    width: 30px;
+    height: 30px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 800;
+    cursor: default;
+}
+.pp-form-pill.is-win {
+    background: rgba(4, 120, 87, 0.14);
+    color: var(--accent-success);
+    border: 1px solid rgba(4, 120, 87, 0.35);
+}
+.pp-form-pill.is-loss {
+    background: rgba(220, 38, 38, 0.10);
+    color: var(--accent-danger);
+    border: 1px solid rgba(220, 38, 38, 0.28);
+}
+.pp-muted-note {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    margin-bottom: 0.85rem;
+}
+.pp-subhead {
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-secondary);
+    margin-bottom: 0.55rem;
+}
+.pp-trend-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    height: 92px;
+    padding-top: 0.5rem;
+    border-bottom: 1px solid var(--border-subtle);
+}
+.pp-trend-col {
+    flex: 1;
+    min-width: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    height: 100%;
+}
+.pp-trend-val {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--accent-primary-text);
+    margin-bottom: 2px;
+}
+.pp-trend-track {
+    flex: 1;
+    width: 100%;
+    max-width: 26px;
+    display: flex;
+    align-items: flex-end;
+    background: var(--bg-secondary);
+    border-radius: 4px 4px 0 0;
+    overflow: hidden;
+}
+.pp-trend-fill {
+    width: 100%;
+    background: linear-gradient(180deg, var(--accent-secondary), var(--accent-primary));
+    border-radius: 4px 4px 0 0;
+}
+.pp-trend-lbl {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    margin-top: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 44px;
+}
+.pp-splits-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+.pp-split-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.86rem;
+    margin-bottom: 0.3rem;
+}
+.pp-split-name {
+    font-weight: 600;
+    color: var(--text-primary);
+}
+.pp-split-record {
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+}
+.pp-bar-track {
+    height: 8px;
+    background: var(--bg-secondary);
+    border-radius: 9999px;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+}
+.pp-bar-fill {
+    height: 100%;
+    background: var(--gradient-court);
+    border-radius: 9999px;
+    transition: width 0.35s ease;
+}
+.pp-bar-fill.is-gold {
+    background: var(--gradient-gold);
+}
+.pp-eff-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.65rem;
+}
+.pp-eff-box {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 0.6rem 0.75rem;
+}
+.pp-eff-num {
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+.pp-eff-lbl {
+    font-size: 0.74rem;
+    color: var(--text-muted);
+}
+.pp-stacked-bar {
+    display: flex;
+    height: 10px;
+    border-radius: 9999px;
+    overflow: hidden;
+    background: var(--bg-secondary);
+    gap: 2px;
+}
+.pp-stack-seg.is-dom { background: var(--accent-success); }
+.pp-stack-seg.is-comp { background: var(--accent-secondary); }
+.pp-stack-seg.is-thril { background: var(--accent-tertiary); }
+.pp-legend-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+.pp-dot {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 4px;
+}
+.pp-dot.is-dom { background: var(--accent-success); }
+.pp-dot.is-comp { background: var(--accent-secondary); }
+.pp-dot.is-thril { background: var(--accent-tertiary); }
+.pp-empty-inline {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    font-style: italic;
+    padding: 0.75rem;
+    background: var(--bg-secondary);
+    border-radius: var(--radius-sm);
+}
+</style>
