@@ -1,6 +1,7 @@
 from flask import Blueprint, render_template, request, flash, redirect, url_for, session
 from app.web.controllers.auth import login_required, get_current_user, role_required
 from app.domain.models import Player, db
+from app.services.player_analytics_service import build_player_analytics
 from app.services.utils.validation import (
     normalize_gender,
     validate_dob,
@@ -59,7 +60,8 @@ def sync_player_name_to_participants(player_id: int, new_name: str) -> int:
 @player_bp.route("/player/<int:player_id>")
 def view_player(player_id):
     player = Player.query.get_or_404(player_id)
-    return render_template("player/view.html", player=player)
+    analytics = build_player_analytics(player)
+    return render_template("player/view.html", player=player, analytics=analytics)
 
 
 @player_bp.route("/player/dashboard", methods=["GET", "POST"])
@@ -87,88 +89,18 @@ def dashboard():
             .all()
         )
 
-    from app.domain.models import Participant, Match, TeamMember
-    from datetime import datetime
-
     dashboard_data = []
     for p in players:
-        # 1. Direct registrations (individual events or captain participant record)
-        direct_participants = Participant.query.filter(
-            db.or_(Participant.player_id == p.id, Participant.player2_id == p.id)
-        ).all()
-
-        # 2. Squad team memberships (Team League events: Vice-Captains, Tiers B-E, squad members)
-        team_memberships = TeamMember.query.filter_by(player_id=p.id).all()
-        team_participant_ids = [tm.participant_id for tm in team_memberships if tm.participant_id]
-        team_participants = (
-            Participant.query.filter(Participant.id.in_(team_participant_ids)).all()
-            if team_participant_ids
-            else []
-        )
-
-        # Unified participants list
-        participant_map = {part.id: part for part in (direct_participants + team_participants)}
-        participant_ids = list(participant_map.keys())
-
-        # Compile assigned teams for squad visibility
-        assigned_teams = []
-        for tm in team_memberships:
-            team = tm.participant
-            if team:
-                assigned_teams.append(
-                    {
-                        "team": team,
-                        "tournament": team.tournament,
-                        "category": team.category,
-                        "group": team.group,
-                        "tier": tm.tier,
-                        "role": "Captain"
-                        if team.player_id == p.id
-                        else (f"Tier {tm.tier}" if tm.tier else "Player"),
-                        "teammates": team.team_members,
-                    }
-                )
-
-        matches = []
-        if participant_ids:
-            matches = (
-                Match.query.filter(
-                    db.or_(
-                        Match.participant1_id.in_(participant_ids),
-                        Match.participant2_id.in_(participant_ids),
-                    )
-                )
-                .order_by(Match.scheduled_time.asc().nulls_last())
-                .all()
-            )
-
-        upcoming_matches = [
-            m
-            for m in matches
-            if m.status in ["pending", "in_progress"] and m.participant1_id and m.participant2_id
-        ]
-        match_history = [m for m in matches if m.status == "completed"]
-        match_history.sort(
-            key=lambda m: m.completed_at or m.scheduled_time or datetime.min, reverse=True
-        )
-
-        wins = sum(1 for m in match_history if m.winner_id in participant_ids)
-        losses = len(match_history) - wins
-        win_rate = (wins / len(match_history) * 100) if match_history else 0
-
+        analytics = build_player_analytics(p)
         dashboard_data.append(
             {
                 "player": p,
-                "upcoming_matches": upcoming_matches,
-                "match_history": match_history,
-                "participant_ids": participant_ids,
-                "assigned_teams": assigned_teams,
-                "stats": {
-                    "matches_played": len(match_history),
-                    "wins": wins,
-                    "losses": losses,
-                    "win_rate": round(win_rate, 1),
-                },
+                "analytics": analytics,
+                "upcoming_matches": analytics["upcoming_matches"],
+                "match_history": analytics["match_history"],
+                "participant_ids": analytics["participant_ids"],
+                "assigned_teams": analytics["assigned_teams"],
+                "stats": analytics["stats"],
             }
         )
 

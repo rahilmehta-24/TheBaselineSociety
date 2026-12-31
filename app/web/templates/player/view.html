@@ -3,160 +3,213 @@
 {% block title %}{{ player.name }} - Player Portfolio - The Baseline Society{% endblock %}
 
 {% block content %}
-<div class="player-portfolio" style="max-width: 1200px; margin: 0 auto; padding-bottom: 3rem;">
-    <!-- Profile Header -->
-    <div class="card" style="margin-bottom: 2rem; background: linear-gradient(135deg, var(--bg-secondary), var(--bg-card)); border: 1px solid var(--border-color);">
-        <div class="card-body" style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2rem; padding: 2rem;">
-            <div class="player-avatar" style="flex-shrink: 0; position: relative;">
+{% set is_authorized = current_user and (current_user.role == 'superadmin' or current_user.id == player.user_id) %}
+<div class="player-portfolio" style="max-width: 1200px; margin: 0 auto; padding: 1.5rem 1rem 3.5rem;">
+
+    <!-- Heritage Court Hero Header -->
+    <div class="pp-hero">
+        <div class="pp-hero-inner">
+            <div class="pp-avatar-wrap">
                 {% if player.avatar_url %}
-                    <img src="{{ player.avatar_url }}" alt="{{ player.name }}" loading="lazy" decoding="async" style="width: 150px; height: 150px; border-radius: 50%; object-fit: cover; border: 4px solid var(--primary);">
+                    <img src="{{ player.avatar_url }}" alt="{{ player.name }}" loading="lazy" decoding="async" class="pp-avatar-img">
                 {% else %}
-                    <div style="width: 150px; height: 150px; border-radius: 50%; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; border: 4px solid var(--primary);">
-                        <span style="font-size: 4rem; color: var(--accent-primary-text);">{{ player.name[0] | upper }}</span>
+                    <div class="pp-avatar-fallback">
+                        <span>{{ player.name[:2] | upper }}</span>
                     </div>
                 {% endif %}
                 {% if player.current_status %}
-                    <span class="badge" style="position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); background: {% if player.current_status == 'Active' %}var(--accent-success){% elif player.current_status == 'Suspended' %}var(--accent-danger){% else %}var(--text-muted){% endif %}; color: #FFFFFF; font-weight: bold; padding: 4px 12px; font-size: 0.8rem; border-radius: 20px; box-shadow: var(--shadow-sm);">
+                    <span class="pp-status-badge {% if player.current_status == 'Active' %}is-active{% elif player.current_status == 'Suspended' %}is-suspended{% endif %}">
                         {{ player.current_status }}
                     </span>
                 {% endif %}
             </div>
-            
-            <div class="player-details" style="flex-grow: 1; min-width: 300px;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+
+            <div class="pp-hero-main">
+                <div class="pp-hero-top">
                     <div>
-                        <h1 style="margin: 0 0 0.5rem 0; font-size: 2.5rem; background: var(--gradient-primary); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">{{ player.name }}</h1>
-                        <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; color: var(--text-secondary); font-size: 1.1rem;">
-                            <span><i class="fas fa-venus-mars" style="color: var(--primary);"></i> {{ player.gender }}</span>
-                            <span><i class="fas fa-layer-group" style="color: var(--primary);"></i> {{ player.age_category }}</span>
-                            {% if player.nationality %}
-                                <span><i class="fas fa-globe" style="color: var(--primary);"></i> {{ player.nationality }}</span>
+                        <div class="pp-eyebrow">
+                            <span>{{ player.primary_sport or 'Tennis' }}</span>
+                            {% if player.registration_no %}
+                                <span>&bull;</span>
+                                <span style="font-family: monospace;">{{ player.registration_no }}</span>
                             {% endif %}
                         </div>
+                        <h1 class="pp-hero-name">{{ player.name }}</h1>
+                    </div>
+                    <div class="pp-hero-badges">
+                        {% if analytics.rank.overall_rank %}
+                        <span class="pp-gold-badge">
+                            <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trophy"></use></svg>
+                            Rank #{{ analytics.rank.overall_rank }}
+                        </span>
+                        {% endif %}
+                        {% if player.skill_level %}
+                        <span class="pp-glass-badge">{{ player.skill_level }}</span>
+                        {% endif %}
                     </div>
                 </div>
-                
+
+                <div class="pp-meta-row">
+                    <span>
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-user"></use></svg>
+                        {{ player.gender }}
+                    </span>
+                    <span>
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-layers"></use></svg>
+                        {{ player.age_category }}
+                    </span>
+                    {% if analytics.verified_academy %}
+                    <span>
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+                        {{ analytics.verified_academy }}
+                    </span>
+                    {% endif %}
+                    {% if player.nationality %}
+                    <span>
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-flag"></use></svg>
+                        {{ player.nationality }}
+                    </span>
+                    {% endif %}
+                    {% if player.coach %}
+                    <span>
+                        <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-award"></use></svg>
+                        Coach: {{ player.coach }}
+                    </span>
+                    {% endif %}
+                </div>
+
                 {% if player.bio %}
-                    <div style="background: var(--bg-secondary); padding: 1.25rem; border-radius: var(--radius-md); color: var(--text-secondary); line-height: 1.6; font-size: 1.05rem; border-left: 3px solid var(--primary);">
-                        "{{ player.bio }}"
-                    </div>
+                <div class="pp-bio-quote">
+                    "{{ player.bio }}"
+                </div>
                 {% endif %}
-            </div>
-            
-            <div class="player-stats-summary" style="display: flex; flex-direction: column; gap: 1rem; min-width: 150px;">
-                <div style="background: var(--bg-secondary); padding: 1rem; border-radius: var(--radius-md); text-align: center; border: 1px solid var(--border-color);">
-                    <div style="font-size: 2.2rem; font-weight: 800; color: var(--accent-primary-text); line-height: 1;">{{ player.total_points|int }}</div>
-                    <div style="font-size: 0.85rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-top: 0.5rem;">Total Points</div>
-                </div>
-                <div style="background: var(--bg-secondary); padding: 1rem; border-radius: var(--radius-md); text-align: center; border: 1px solid var(--border-color);">
-                    {% set win_rate = (player.matches_won / player.matches_played * 100)|int if player.matches_played > 0 else 0 %}
-                    <div style="font-size: 2.2rem; font-weight: 800; color: {% if win_rate >= 50 %}var(--accent-success){% else %}var(--accent-warning){% endif %}; line-height: 1;">{{ win_rate }}%</div>
-                    <div style="font-size: 0.85rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; margin-top: 0.5rem;">Win Rate</div>
-                    <div style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem; background: var(--bg-card); border: 1px solid var(--border-color); padding: 2px 8px; border-radius: 12px; display: inline-block;">{{ player.matches_won }}W - {{ player.matches_lost }}L</div>
-                </div>
             </div>
         </div>
     </div>
 
-    {% set is_authorized = current_user and (current_user.role == 'superadmin' or current_user.id == player.user_id) %}
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 2rem; margin-bottom: 2rem;">
-        <!-- Biological & Contact Profile -->
+    <!-- Analytics Dashboard Panel -->
+    {% include 'components/player_analytics_panel.html' %}
+
+    <!-- Athletic & Registration + Gated Personal Information -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
         {% if is_authorized %}
         <div class="card">
-            <div class="card-header">
-                <h3 style="margin: 0; color: var(--accent-primary-text);"><i class="fas fa-id-card"></i> Personal Information</h3>
+            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin: 0; color: var(--accent-primary-text); display: inline-flex; align-items: center; gap: 0.45rem;">
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-user"></use></svg>
+                    Personal Information
+                </h3>
+                <span class="pp-muted-badge">Private</span>
             </div>
             <div class="card-body">
                 <table style="width: 100%; border-collapse: collapse;">
                     {% if player.dob %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary); width: 40%;">Date of Birth</td>
-                        <td style="padding: 10px 0; font-weight: 500;">{{ player.dob.strftime('%B %d, %Y') }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary); width: 42%;">Date of Birth</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.dob.strftime('%B %d, %Y') }}{% if player.age is not none %} ({{ player.age }} yrs){% endif %}</td>
                     </tr>
                     {% endif %}
                     {% if player.height %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary);">Height</td>
-                        <td style="padding: 10px 0; font-weight: 500;">{{ player.height }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Height</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.height }}</td>
                     </tr>
                     {% endif %}
                     {% if player.weight %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary);">Weight</td>
-                        <td style="padding: 10px 0; font-weight: 500;">{{ player.weight }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Weight</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.weight }}</td>
                     </tr>
                     {% endif %}
                     {% if player.blood_group %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary);">Blood Group</td>
-                        <td style="padding: 10px 0; font-weight: 500;"><span style="background: rgba(220, 38, 38, 0.12); color: #B91C1C; padding: 2px 8px; border-radius: 4px; font-weight: 700;">{{ player.blood_group }}</span></td>
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Blood Group</td>
+                        <td style="padding: 9px 0; font-weight: 500;"><span style="background: rgba(220, 38, 38, 0.12); color: #B91C1C; padding: 2px 8px; border-radius: 4px; font-weight: 700;">{{ player.blood_group }}</span></td>
                     </tr>
                     {% endif %}
                     {% if player.email %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary);">Email</td>
-                        <td style="padding: 10px 0; font-weight: 500;"><a href="mailto:{{ player.email }}" style="color: var(--accent-primary-text); text-decoration: none;">{{ player.email }}</a></td>
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Email</td>
+                        <td style="padding: 9px 0; font-weight: 500;"><a href="mailto:{{ player.email }}" style="color: var(--accent-primary-text); text-decoration: none;">{{ player.email }}</a></td>
                     </tr>
                     {% endif %}
                     {% if player.contact_number %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary);">Contact No.</td>
-                        <td style="padding: 10px 0; font-weight: 500;">{{ player.contact_number }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Contact No.</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.contact_number }}</td>
                     </tr>
                     {% endif %}
                     {% if player.address %}
                     <tr>
-                        <td style="padding: 10px 0; color: var(--text-secondary); vertical-align: top;">Address</td>
-                        <td style="padding: 10px 0; font-weight: 500;">{{ player.address }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary); vertical-align: top;">Address</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.address }}</td>
                     </tr>
                     {% endif %}
                 </table>
             </div>
         </div>
-
         {% endif %}
-        
-        <!-- Registration & Coaching Profile -->
+
+        <!-- Athletic, Registration & Coaching Profile -->
         <div class="card">
             <div class="card-header">
-                <h3 style="margin: 0; color: var(--accent-primary-text);"><i class="fas fa-file-signature"></i> Registration & Coaching</h3>
+                <h3 style="margin: 0; color: var(--accent-primary-text); display: inline-flex; align-items: center; gap: 0.45rem;">
+                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-shield"></use></svg>
+                    Athletic &amp; Registration Profile
+                </h3>
             </div>
             <div class="card-body">
                 <table style="width: 100%; border-collapse: collapse;">
                     {% if player.registration_no %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary); width: 45%;">Registration No.</td>
-                        <td style="padding: 10px 0; font-weight: 600; font-family: monospace; font-size: 1.1rem; color: var(--accent-primary-text);">{{ player.registration_no }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary); width: 45%;">Registration No.</td>
+                        <td style="padding: 9px 0; font-weight: 700; font-family: monospace; font-size: 1.05rem; color: var(--accent-primary-text);">{{ player.registration_no }}</td>
                     </tr>
                     {% endif %}
-                    {% if player.registration_date %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary);">Registration Date</td>
-                        <td style="padding: 10px 0; font-weight: 500;">{{ player.registration_date.strftime('%b %d, %Y') }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Primary Sport</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.primary_sport or 'Tennis' }}</td>
+                    </tr>
+                    {% if player.skill_level %}
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Skill Level</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.skill_level }}</td>
                     </tr>
                     {% endif %}
-                    {% if player.registration_validity %}
+                    {% if player.preferred_competition_category %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary);">Valid Until</td>
-                        <td style="padding: 10px 0; font-weight: 500;">{{ player.registration_validity.strftime('%b %d, %Y') }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Preferred Category</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.preferred_competition_category }}</td>
+                    </tr>
+                    {% endif %}
+                    {% if analytics.verified_academy %}
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Academy / Club</td>
+                        <td style="padding: 9px 0; font-weight: 600;">{{ analytics.verified_academy }}</td>
                     </tr>
                     {% endif %}
                     {% if player.coach %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary);">Coach</td>
-                        <td style="padding: 10px 0; font-weight: 500;"><i class="fas fa-user-tie" style="color: var(--text-muted); margin-right: 5px;"></i> {{ player.coach }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Coach</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.coach }}</td>
                     </tr>
                     {% endif %}
-                    {% if player.academy %}
+                    {% if player.registration_date %}
                     <tr style="border-bottom: 1px solid var(--border-subtle);">
-                        <td style="padding: 10px 0; color: var(--text-secondary);">Academy/Club</td>
-                        <td style="padding: 10px 0; font-weight: 500;"><i class="fas fa-shield-alt" style="color: var(--text-muted); margin-right: 5px;"></i> {{ player.academy }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Registration Date</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.registration_date.strftime('%b %d, %Y') }}</td>
+                    </tr>
+                    {% endif %}
+                    {% if player.registration_validity %}
+                    <tr style="border-bottom: 1px solid var(--border-subtle);">
+                        <td style="padding: 9px 0; color: var(--text-secondary);">Valid Until</td>
+                        <td style="padding: 9px 0; font-weight: 500;">{{ player.registration_validity.strftime('%b %d, %Y') }}</td>
                     </tr>
                     {% endif %}
                     {% if player.registration_details %}
                     <tr>
-                        <td style="padding: 10px 0; color: var(--text-secondary); vertical-align: top;">Notes</td>
-                        <td style="padding: 10px 0; font-weight: 500; color: var(--text-muted);">{{ player.registration_details }}</td>
+                        <td style="padding: 9px 0; color: var(--text-secondary); vertical-align: top;">Notes</td>
+                        <td style="padding: 9px 0; font-weight: 500; color: var(--text-muted);">{{ player.registration_details }}</td>
                     </tr>
                     {% endif %}
                 </table>
@@ -164,8 +217,92 @@
         </div>
     </div>
 
+    <!-- Interactive Match History Log -->
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1rem;">
+        <h2 style="margin: 0; display: inline-flex; align-items: center; gap: 0.5rem;">
+            <svg class="tp-icon" style="color: var(--primary);" aria-hidden="true"><use href="#icon-tennis"></use></svg>
+            Match History Log
+        </h2>
+        {% if analytics.match_log %}
+        <div class="pp-filter-bar">
+            <div class="pp-filter-pills" role="group" aria-label="Filter matches">
+                <button type="button" class="pp-filter-btn is-active" data-filter="all">All ({{ analytics.match_log|length }})</button>
+                <button type="button" class="pp-filter-btn" data-filter="win">Wins</button>
+                <button type="button" class="pp-filter-btn" data-filter="loss">Losses</button>
+                <button type="button" class="pp-filter-btn" data-filter="singles">Singles</button>
+                <button type="button" class="pp-filter-btn" data-filter="doubles">Doubles</button>
+            </div>
+            <input type="search" id="ppMatchSearch" class="form-input pp-search-input" placeholder="Search opponent or tournament...">
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card" style="margin-bottom: 2.25rem;">
+        <div class="table-responsive">
+            <table class="table" id="ppMatchLogTable" style="width: 100%;">
+                <thead>
+                    <tr>
+                        <th>Result</th>
+                        <th>Opponent</th>
+                        <th>Score</th>
+                        <th>Tournament &amp; Division</th>
+                        <th>Round</th>
+                        <th>Format</th>
+                        <th>Date</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in analytics.match_log %}
+                    <tr class="table-row-hover pp-match-row"
+                        data-result="{{ 'win' if item.is_win else 'loss' }}"
+                        data-format="{{ item.format_label | lower }}"
+                        data-search="{{ (item.opponent_name ~ ' ' ~ item.tournament_name ~ ' ' ~ item.category_name) | lower }}">
+                        <td>
+                            <span class="pp-res-badge {{ 'is-win' if item.is_win else 'is-loss' }}">{{ item.result }}</span>
+                        </td>
+                        <td style="font-weight: 600;">
+                            {% if item.opponent_player_id %}
+                                <a href="{{ url_for('player.view_player', player_id=item.opponent_player_id) }}" style="color: var(--accent-primary-text); text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
+                                    {{ item.opponent_name }}
+                                </a>
+                            {% else %}
+                                {{ item.opponent_name }}
+                            {% endif %}
+                        </td>
+                        <td style="font-family: monospace; font-weight: 700; white-space: nowrap;">{{ item.score_display }}</td>
+                        <td>
+                            {% if item.tournament_slug %}
+                                <a href="{{ url_for('tournament.view_tournament', slug=item.tournament_slug) }}" style="color: var(--text-primary); font-weight: 500; text-decoration: none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">
+                                    {{ item.tournament_name }}
+                                </a>
+                            {% else %}
+                                {{ item.tournament_name }}
+                            {% endif %}
+                            {% if item.category_name %}
+                                <div style="font-size: 0.78rem; color: var(--text-muted);">{{ item.category_name }}</div>
+                            {% endif %}
+                        </td>
+                        <td><span class="pp-muted-badge">{{ item.round_label }}</span></td>
+                        <td><span class="pp-muted-badge">{{ item.format_label }}</span></td>
+                        <td style="color: var(--text-muted); white-space: nowrap;">{{ item.date_display }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2.5rem;">
+                            No completed matches recorded yet.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
     <!-- Tournament History -->
-    <h2 style="margin-bottom: 1rem;"><i class="fas fa-history" style="color: var(--primary);"></i> Tournament History</h2>
+    <h2 style="margin-bottom: 1rem; display: inline-flex; align-items: center; gap: 0.5rem;">
+        <svg class="tp-icon" style="color: var(--primary);" aria-hidden="true"><use href="#icon-award"></use></svg>
+        Tournament History &amp; Points
+    </h2>
     <div class="card">
         <div class="table-responsive">
             <table class="table" style="width: 100%;">
@@ -185,20 +322,23 @@
                         <td><span class="badge" style="background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color);">{{ record.level }}</span></td>
                         <td>
                             {% if record.round_reached == 'Winner' %}
-                                <span style="color: #7A5F1E; font-weight: bold; background: rgba(201, 165, 92, 0.20); border: 1px solid rgba(122, 95, 30, 0.35); padding: 4px 8px; border-radius: 4px;"><i class="fas fa-trophy"></i> Winner</span>
-                            {% elif record.round_reached == 'Runner-up' %}
-                                <span style="color: #2F4A3E; font-weight: bold; background: var(--bg-secondary); border: 1px solid var(--border-strong); padding: 4px 8px; border-radius: 4px;"><i class="fas fa-medal"></i> Runner-up</span>
+                                <span style="color: #7A5F1E; font-weight: bold; background: rgba(201, 165, 92, 0.20); border: 1px solid rgba(122, 95, 30, 0.35); padding: 4px 8px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">
+                                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-trophy"></use></svg> Winner
+                                </span>
+                            {% elif record.round_reached in ('Runner-up', 'Runner-Up') %}
+                                <span style="color: #2F4A3E; font-weight: bold; background: var(--bg-secondary); border: 1px solid var(--border-strong); padding: 4px 8px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px;">
+                                    <svg class="tp-icon tp-icon-sm" aria-hidden="true"><use href="#icon-medal"></use></svg> Runner-Up
+                                </span>
                             {% else %}
                                 {{ record.round_reached }}
                             {% endif %}
                         </td>
-                        <td style="color: var(--accent-primary-text); font-weight: bold; font-size: 1.1rem;">+{{ record.points_earned|int }}</td>
-                        <td style="color: var(--text-muted);">{{ record.date_recorded.strftime('%b %d, %Y') }}</td>
+                        <td style="color: var(--accent-primary-text); font-weight: bold; font-size: 1.05rem;">+{{ record.points_earned|int }}</td>
+                        <td style="color: var(--text-muted);">{{ record.date_recorded.strftime('%b %d, %Y') if record.date_recorded else '—' }}</td>
                     </tr>
                     {% else %}
                     <tr>
-                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 3rem;">
-                            <div style="font-size: 2rem; margin-bottom: 1rem; opacity: 0.5;"><i class="fas fa-folder-open"></i></div>
+                        <td colspan="5" style="text-align: center; color: var(--text-muted); padding: 2.5rem;">
                             No tournament history found.
                         </td>
                     </tr>
@@ -210,8 +350,232 @@
 </div>
 
 <style>
-    .table-row-hover:hover {
-        background-color: var(--bg-hover);
-    }
+.pp-hero {
+    background: var(--gradient-court);
+    color: #FFFFFF;
+    border-radius: var(--radius-lg);
+    padding: 2rem;
+    border-bottom: 3px solid var(--accent-secondary);
+    box-shadow: var(--shadow-md);
+    margin-bottom: 1.75rem;
+}
+.pp-hero-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1.75rem;
+}
+.pp-avatar-wrap {
+    position: relative;
+    flex-shrink: 0;
+}
+.pp-avatar-img {
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid var(--accent-secondary);
+    box-shadow: var(--shadow-md);
+}
+.pp-avatar-fallback {
+    width: 128px;
+    height: 128px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+    border: 3px solid var(--accent-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-display);
+    font-size: 2.75rem;
+    font-weight: 700;
+    color: #FFFFFF;
+}
+.pp-status-badge {
+    position: absolute;
+    bottom: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--text-muted);
+    color: #FFFFFF;
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 9999px;
+    white-space: nowrap;
+    border: 2px solid #0F3D2E;
+}
+.pp-status-badge.is-active { background: var(--accent-success-bright); }
+.pp-status-badge.is-suspended { background: var(--accent-danger); }
+.pp-hero-main {
+    flex: 1;
+    min-width: 260px;
+}
+.pp-hero-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+.pp-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(255, 255, 255, 0.78);
+    margin-bottom: 0.25rem;
+}
+.pp-hero-name {
+    margin: 0 0 0.6rem 0;
+    font-family: var(--font-display);
+    font-size: 2.45rem;
+    line-height: 1.1;
+    color: #FFFFFF;
+}
+.pp-hero-badges {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    align-items: center;
+}
+.pp-gold-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: var(--accent-secondary);
+    color: #0B2B20;
+    font-weight: 800;
+    font-size: 0.82rem;
+    padding: 0.35rem 0.8rem;
+    border-radius: 9999px;
+}
+.pp-glass-badge {
+    background: rgba(255, 255, 255, 0.14);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    font-weight: 600;
+    font-size: 0.8rem;
+    padding: 0.32rem 0.75rem;
+    border-radius: 9999px;
+}
+.pp-meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.85rem 1.25rem;
+    color: rgba(255, 255, 255, 0.9);
+    font-size: 0.92rem;
+    margin-bottom: 0.85rem;
+}
+.pp-meta-row span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+.pp-bio-quote {
+    background: rgba(255, 255, 255, 0.08);
+    border-left: 3px solid var(--accent-secondary);
+    padding: 0.75rem 1rem;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 0.95rem;
+    line-height: 1.5;
+}
+.pp-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+}
+.pp-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+.pp-filter-btn {
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-secondary);
+    padding: 0.35rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+.pp-filter-btn.is-active {
+    background: var(--accent-primary);
+    color: #FFFFFF;
+    border-color: var(--accent-primary);
+}
+.pp-search-input {
+    width: 220px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.85rem;
+}
+.pp-res-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+.pp-res-badge.is-win {
+    background: rgba(4, 120, 87, 0.14);
+    color: var(--accent-success);
+}
+.pp-res-badge.is-loss {
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--accent-danger);
+}
+.table-row-hover:hover {
+    background-color: var(--bg-hover);
+}
 </style>
+
+<script>
+(function () {
+    const table = document.getElementById('ppMatchLogTable');
+    if (!table) return;
+    const rows = Array.from(table.querySelectorAll('.pp-match-row'));
+    const buttons = Array.from(document.querySelectorAll('.pp-filter-btn'));
+    const searchInput = document.getElementById('ppMatchSearch');
+    let activeFilter = 'all';
+
+    function applyMatchFilters() {
+        const q = (searchInput ? searchInput.value : '').trim().toLowerCase();
+        rows.forEach((row) => {
+            const res = row.getAttribute('data-result');
+            const fmt = row.getAttribute('data-format');
+            const hay = row.getAttribute('data-search') || '';
+            const matchesFilter =
+                activeFilter === 'all' ||
+                (activeFilter === 'win' && res === 'win') ||
+                (activeFilter === 'loss' && res === 'loss') ||
+                (activeFilter === 'singles' && fmt === 'singles') ||
+                (activeFilter === 'doubles' && fmt === 'doubles');
+            const matchesQuery = !q || hay.includes(q);
+            row.style.display = matchesFilter && matchesQuery ? '' : 'none';
+        });
+    }
+
+    buttons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            buttons.forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            activeFilter = btn.getAttribute('data-filter') || 'all';
+            applyMatchFilters();
+        });
+    });
+
+    if (searchInput) {
+        searchInput.addEventListener('input', applyMatchFilters);
+    }
+})();
+</script>
 {% endblock %}
