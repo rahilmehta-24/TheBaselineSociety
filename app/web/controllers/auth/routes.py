@@ -626,6 +626,7 @@ def setup_2fa():
         return redirect(url_for("auth.profile"))
 
     from app.services.two_factor_service import (
+        encrypt_totp_secret,
         generate_backup_codes,
         generate_totp_secret,
         get_totp_qr_data_uri,
@@ -640,6 +641,19 @@ def setup_2fa():
             flash("2FA setup session expired. Please try again.", "error")
             return redirect(url_for("auth.setup_2fa"))
 
+        if not session.get("setup_2fa_required"):
+            password = request.form.get("password") or ""
+            if not user.check_password(password):
+                flash("Incorrect password. Current password is required to enable 2FA.", "error")
+                otpauth_uri = get_totp_uri(user, secret)
+                return render_template(
+                    "auth/setup_2fa.html",
+                    secret=secret,
+                    otpauth_uri=otpauth_uri,
+                    qr_data_uri=get_totp_qr_data_uri(otpauth_uri),
+                    backup_codes=None,
+                ), 400
+
         if not verify_totp_code(secret, code):
             flash("Invalid 6-digit code. Please check your authenticator app and try again.", "error")
             otpauth_uri = get_totp_uri(user, secret)
@@ -652,8 +666,9 @@ def setup_2fa():
             ), 400
 
         plain_codes, hashed_json = generate_backup_codes()
-        user.totp_secret = secret
+        user.totp_secret = encrypt_totp_secret(secret)
         user.is_2fa_enabled = True
+        user.last_totp_timestep = None
         user.two_factor_backup_codes = hashed_json
         db.session.commit()
         session.pop("pending_2fa_secret", None)
@@ -848,14 +863,28 @@ def link_account():
     return redirect(url_for("auth.profile"))
 
 
-@auth_bp.route("/profile/confirm-link/<token>")
+@auth_bp.route("/profile/confirm-link/<token>", methods=["GET", "POST"])
 @login_required
 def confirm_link_account(token):
-    from app.services.profile_unification_service import confirm_account_link
+    if request.method == "POST":
+        from app.services.profile_unification_service import confirm_account_link
 
-    ok, msg = confirm_account_link(token)
-    flash(msg, "success" if ok else "error")
-    return redirect(url_for("auth.profile"))
+        ok, msg = confirm_account_link(token)
+        flash(msg, "success" if ok else "error")
+        return redirect(url_for("auth.profile"))
+
+    from app.domain.models import AccountLinkRequest
+
+    req = AccountLinkRequest.query.filter_by(token=(token or "").strip()).first()
+    if not req or req.consumed_at is not None or req.expires_at < now_utc():
+        flash("This account link confirmation link has expired or already been used.", "error")
+        return redirect(url_for("auth.profile"))
+
+    secondary = db.session.get(User, req.secondary_user_id)
+    return render_template(
+        "auth/confirm_link.html",
+        secondary_username=secondary.username if secondary else "secondary account",
+    )
 
 
 @auth_bp.route("/profile/clear_database", methods=["POST"])

@@ -791,10 +791,25 @@ def toggle_category_registration_api(slug, category_id):
 @jwt_required()
 def download_api_csv_template(slug):
     """Download CSV template via API."""
+    from app.core.security import is_tournament_manager
     from app.services.bulk_import_service import generate_csv_template
     from flask import Response
 
+    current_user_id = get_jwt_identity()
+    user = (
+        db.session.get(User, int(current_user_id))
+        if current_user_id and str(current_user_id).isdigit()
+        else None
+    )
     tournament = Tournament.query.filter_by(url_slug=slug).first_or_404()
+    if not user or not is_tournament_manager(tournament, user):
+        return jsonify(
+            {
+                "success": False,
+                "message": "Forbidden: Only tournament managers can download the import template",
+            }
+        ), 403
+
     return Response(
         generate_csv_template(tournament),
         mimetype="text/csv",
