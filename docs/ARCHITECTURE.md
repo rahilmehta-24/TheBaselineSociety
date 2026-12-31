@@ -81,7 +81,7 @@ The application is initialized using the Application Factory Pattern in [`app/__
 | `main_bp` | [`app/web/controllers/main.py`](app/web/controllers/main.py) | Public landing page, search, and global index. |
 | `tournament_bp` | [`app/web/controllers/tournament/`](app/web/controllers/tournament/views.py) | Tournament lifecycle, court configuration, registration, bulk import, staff appointment delegation (`/staff`), Court PIN scoring (`/court-pin`), and Order of Play rendering. |
 | `category_bp` | [`app/web/controllers/category/`](app/web/controllers/category/views.py) | Category lifecycle, draw generation, draw publication state machine (`/toggle-publish`), team drafting (Mode A/B), group management, rubber scoring, and match progression. |
-| `player_bp` | [`app/web/controllers/player.py`](app/web/controllers/player.py) | Global player registry, player profiles, win-rate metrics, and career records. |
+| `player_bp` | [`app/web/controllers/player.py`](app/web/controllers/player.py) | Global player registry, redesigned public player portfolio (`/player/<id>`), player dashboard (`/player/dashboard`), career analytics, and career records. |
 | `leaderboard_bp`| [`app/web/controllers/leaderboard.py`](app/web/controllers/leaderboard.py)| Tournament podiums and overall global player leaderboards. |
 | `academy_bp` | [`app/web/controllers/academy.py`](app/web/controllers/academy.py) | Academy hubs, club rosters, member roles, and internal tournaments. |
 | `auth_bp` | [`app/web/controllers/auth/`](app/web/controllers/auth/routes.py) | Authentication (login/logout/register), profile unification, hierarchical RBAC guards, BOLA decorators (`check_tournament_access`), and superadmin bootstrap. |
@@ -133,7 +133,7 @@ Generates vector PDF documents via `xhtml2pdf` and `reportlab`:
 * **Profile Unification (`app/services/profile_unification_service.py`):** Matches and merges unowned guest `Player` history (via Name + DOB) into verified user accounts with audit logging.
 * **Scoped RBAC (`app/services/rbac_service.py`):** Centralized permission evaluator enforcing strict isolation across Platform, Academy, and Tournament scopes.
 * **Leaderboard Engine (`app/services/leaderboard.py`):** Draw-size-scaled, format-aware ranking points calculation (`0.40` for ≤8, `0.65` for ≤16, `0.85` for ≤32, `1.00` for >32).
-* **Bulk Import & Analytics (`app/services/bulk_import_service.py`, `app/services/analytics_service.py`):** CSV/Excel participant import batches and stage/division-scoped tournament analytics.
+* **Bulk Import & Analytics (`app/services/bulk_import_service.py`, `app/services/analytics_service.py`, `app/services/player_analytics_service.py`):** CSV/Excel participant import batches, stage/division-scoped tournament analytics, and player profile analytics (career KPIs, leaderboard rank, form streaks, Singles/Doubles & Group/Knockout splits, court efficiency, points progression, and match logs).
 
 ## 4. Dual Database & Storage Strategy
 

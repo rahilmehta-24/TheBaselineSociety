@@ -55,7 +55,7 @@ The Baseline Society features an exhaustive, interconnected documentation suite.
 
 ### 3. Smart Guest Registration & Player Ecosystem
 * **Zero-Friction & Third-Party Registration:** Guest athletes (or parents/coaches registering third-party participants) can register without creating user accounts, with required gender, academy, phone, and date-of-birth fields, plus cash or UPI payment options.
-* **Global Player Registry & Profile Unification:** Tracks lifetime statistics (Matches Played, Won, Lost, Win %, Career Podiums, and Draw-Size-Scaled Ranking Points) across all tournaments, with uppercase player name normalization and `ProfileUnificationService` for claiming unowned guest history.
+* **Global Player Registry, Analytics & Profile Unification:** Tracks lifetime statistics (Matches Played, Won, Lost, Win %, Career Podiums, and Draw-Size-Scaled Ranking Points) across all tournaments, with uppercase player name normalization, `ProfileUnificationService` for claiming unowned guest history, and `build_player_analytics()` powering the redesigned Public Player Portfolio (`/player/<id>`) and Player Dashboard (`/player/dashboard`) with form streaks, Singles/Doubles & Group/Knockout splits, court efficiency (games, sets, tiebreaks, bagels/breadsticks, match intensity), points progression, and a filterable match history log.
 
 ### 4. Vector PDF Export Suite
 * Downloadable, publication-ready vector PDF documents rendered via `xhtml2pdf` and `reportlab`:

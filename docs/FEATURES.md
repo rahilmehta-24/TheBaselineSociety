@@ -214,3 +214,12 @@ The scheduling engine (`app/services/scheduling/engine.py`) solves resource cons
 * **Single Elimination Doubles Partner Policy:** `Category.require_partner_on_registration` toggles whether doubles entrants must specify a partner at registration or register individually for admin pairing via `/doubles-pair` prior to draw generation.
 * **Combine Multiple Categories (`POST /tournaments/<slug>/categories/combine`):** Allows tournament admins to merge 2 or more setup-stage categories (with no existing groups/matches) into a single category, transferring unique `Participant`, `Registration`, and `PlayerCategoryTier` records, deduplicating shared players, deleting empty source categories, and recording a `CATEGORIES_COMBINED` audit log.
 * **Category-wise Order of Play:** Provides per-category scheduling views (`/categories/<id>/order-of-play`) alongside tournament-wide Order of Play.
+
+---
+
+### 2.14 Player Portfolio & Analytics Redesign
+* **Unified Analytics Service (`app/services/player_analytics_service.py`):** Powers both the Public Player Portfolio (`/player/<id>`) and the Player Dashboard (`/player/dashboard`) via a shared `player_analytics_panel.html` component.
+* **Career KPIs & Official Rank:** Displays Total Points, Overall & Age-Category Leaderboard Rank, Win Rate (`W–L`), Titles & Podiums, Current & Best Win Streaks, and Net Game Differential.
+* **Form, Splits & Court Efficiency:** Includes a last-10 `W`/`L` form strip with last-5 momentum delta, Tournament Points Progression bars, **Singles vs. Doubles** and **Group / Round Robin vs. Knockout** win-rate splits, and Court Efficiency metrics (Sets, Tiebreaks, `6–0` Bagels, `6–1` Breadsticks, and Dominant/Competitive/Thriller intensity distribution), including Team League rubbers without double-counting parent ties.
+* **Interactive Match History & Single Scorelines:** Client-side filterable Match History Log (`All`, `Wins`, `Losses`, `Singles`, `Doubles` + search) with clickable opponent and tournament links on `/player/<id>`, and clean single-scoreline rendering (e.g., `8-10`, `6-10`) in Recent Match History on `/player/dashboard`.
+* **Privacy Controls:** Private PII (`dob`, `height`, `weight`, `blood_group`, `email`, `contact_number`, `address`) on `/player/<id>` remains strictly gated behind `is_authorized` (owning user or `superadmin`).

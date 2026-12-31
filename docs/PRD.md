@@ -175,12 +175,12 @@ The integrated multi-court scheduling engine solves complex resource allocation 
 * The system automatically creates a global `Player` profile and links the entry to an internal `anonymous_registrations` account.
 * If the user subsequently registers an official `User` account with the same email or mobile number, their lifetime player profile and tournament history are reconciled **only after the email or mobile number has been verified** (verification link or OTP).
 
-### 7.2 Lifetime Player Registry & Statistics
-* Global tracking across all tournaments:
-  * Total Matches Played, Won, and Lost
-  * Win Percentage (%)
-  * Cumulative Ranking Points
+### 7.2 Lifetime Player Registry & Analytics
+* Global tracking across all tournaments (`/player/<id>` Public Portfolio and `/player/dashboard`):
+  * Total Matches Played, Won, Lost, Win Percentage (%), and Net Game Differential
+  * Cumulative Ranking Points, Official Overall & Category Leaderboard Rank, and Points Progression
   * Career Tournament Records (Champion, Runner-up, Semi-finalist)
+  * Form Streaks (Last-10 W/L strip, Current & Best Win Streaks), Singles/Doubles & Group/Knockout Splits, Court Efficiency (Sets, Tiebreaks, Bagels, Breadsticks, Match Intensity), and Filterable Match History Log
 
 ### 7.3 Multi-Channel Payment Tracking
 * Supports manual UPI payments (displaying organizer's UPI ID, collecting user transaction IDs, and manual admin verification workflow).

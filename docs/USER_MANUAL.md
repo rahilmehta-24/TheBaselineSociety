@@ -227,7 +227,7 @@ In team championships, captains nominate which squad players will play in each i
 ### 5.1 For Players & Parents
 - **Online Registration:** Tap **✍️ Register Now** on any open tournament to enroll in singles or doubles divisions.
 - **Find Match Times:** Tap **📋 Order of Play** at the top of the tournament page to view your court number, opponent, and estimated start time.
-- **Player Dashboard:** Visit `/player/profile` to manage personal details and track your tournament history.
+- **Player Dashboard & Public Portfolio:** Visit `/player/dashboard` to manage personal details, view assigned squads and upcoming matches, and inspect your career analytics (form streaks, Singles vs. Doubles & Group vs. Knockout splits, court efficiency, and single-scoreline recent match history). Visit `/player/<id>` for your public Player Portfolio with a filterable Match History Log and tournament points progression.
 
 ### 5.2 For Spectators & Fans
 - **Live Scoreboards:** Follow active matches in real time as chair umpires input points from the court.

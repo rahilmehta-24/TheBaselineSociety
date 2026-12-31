@@ -44,6 +44,7 @@ tests/
 ├── test_partner_validation.py            # Doubles partner validation & duplicate checks
 ├── test_edit_entrant.py                  # Edit participant functionality in category management
 ├── test_tournament_analytics.py          # Stage/division analytics & cash payment tracking
+├── test_player_profile_analytics.py      # Player profile & dashboard analytics, splits, scorelines & PII gating
 ├── test_format_rules_alignment.py        # Role-gated format options & rulebook alignment
 ├── test_format_scoring_isolation.py      # Per-format scoring rule isolation
 ├── test_security_remediation.py          # BOLA / IDOR protection, JWT tokens
