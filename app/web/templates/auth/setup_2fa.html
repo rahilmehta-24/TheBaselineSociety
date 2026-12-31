@@ -29,6 +29,12 @@
 
         <form method="POST">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+            {% if not session.get('setup_2fa_required') %}
+            <div class="form-group">
+                <label for="password" class="form-label">Current Password</label>
+                <input type="password" id="password" name="password" class="form-input" required autocomplete="current-password" placeholder="Enter your password to confirm">
+            </div>
+            {% endif %}
             <div class="form-group">
                 <label for="code" class="form-label">Enter 6-Digit Verification Code</label>
                 <input type="text" id="code" name="code" class="form-input" required autocomplete="one-time-code" placeholder="123456">

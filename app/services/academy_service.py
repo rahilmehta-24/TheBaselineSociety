@@ -714,6 +714,15 @@ def add_academy_member(
     if not user:
         raise ValueError("User not found.")
 
+    # Enforce guardian consent for minors (< 18) before creating ACTIVE academy membership
+    linked_players = Player.query.filter_by(user_id=user_id).all()
+    for lp in linked_players:
+        age = lp.age
+        if age is not None and age < 18 and not has_valid_guardian_consent(lp.id, academy_id):
+            raise PermissionError(
+                "Guardian consent is required before a minor can join an academy."
+            )
+
     coach_user = _validate_coach_assignment(academy_id, assigned_coach_id)
     batch = _validate_batch_assignment(academy_id, batch_id)
 
@@ -1281,6 +1290,15 @@ def transfer_user_academy_membership(
     user = db.session.get(User, user_id)
     if not user:
         raise ValueError("User not found.")
+
+    # Enforce guardian consent for minors (< 18) before transferring to target academy
+    linked_players = Player.query.filter_by(user_id=user_id).all()
+    for lp in linked_players:
+        age = lp.age
+        if age is not None and age < 18 and not has_valid_guardian_consent(lp.id, target_academy_id):
+            raise PermissionError(
+                "Guardian consent is required before a minor can join an academy."
+            )
 
     target_academy = _require_active_academy(target_academy_id)
     current_membership = get_user_active_academy_membership(user_id)

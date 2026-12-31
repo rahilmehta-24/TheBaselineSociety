@@ -103,8 +103,26 @@ def get_client_ip() -> str:
     return request.remote_addr or "127.0.0.1"
 
 
+def _kv_del(key: str) -> None:
+    """Optional Upstash/Vercel KV REST delete."""
+    kv_url = (os.environ.get("KV_REST_API_URL") or "").strip().rstrip("/")
+    kv_token = (os.environ.get("KV_REST_API_TOKEN") or "").strip()
+    if not kv_url or not kv_token:
+        return
+    try:
+        req = urllib.request.Request(
+            f"{kv_url}/del/rl:{key}",
+            method="POST",
+            headers={"Authorization": f"Bearer {kv_token}"},
+        )
+        urllib.request.urlopen(req, timeout=2).close()
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        pass
+
+
 def reset_rate_limit(key: str) -> None:
     """Clears rate limit records for a given key upon successful action."""
+    _kv_del(key)
     with _lock:
         _attempts.pop(key, None)
 
@@ -115,6 +133,12 @@ def record_account_failure(key: str, window_seconds: int = 300) -> float:
     Never returns a hard lockout across all IPs (preventing cross-IP account lockout DoS);
     instead introduces progressive backoff after 3 failures within the window.
     """
+    kv_count = _kv_incr(key, window_seconds)
+    if kv_count is not None:
+        if kv_count <= 3:
+            return 0.0
+        return float(min(8, 2 ** (kv_count - 4)))
+
     now = time.time()
     with _lock:
         _prune_stale_entries(now)

@@ -46,9 +46,13 @@ export default function LoginScreen() {
   const [selectedTournamentId, setSelectedTournamentId] = useState<number | null>(null);
   const [loadingTournaments, setLoadingTournaments] = useState(false);
 
-  // 2FA challenge fields
+  // 2FA challenge & setup fields
   const [twoFactorToken, setTwoFactorToken] = useState<string | null>(null);
   const [twoFactorCode, setTwoFactorCode] = useState('');
+  const [twoFactorSetupAuthToken, setTwoFactorSetupAuthToken] = useState<string | null>(null);
+  const [twoFactorSetupSecret, setTwoFactorSetupSecret] = useState<string | null>(null);
+  const [twoFactorSetupToken, setTwoFactorSetupToken] = useState<string | null>(null);
+  const [twoFactorSetupCode, setTwoFactorSetupCode] = useState('');
 
   const [loading, setLoading] = useState(false);
 
@@ -93,6 +97,23 @@ export default function LoginScreen() {
         return;
       }
 
+      if (res.data?.requires_2fa_setup && res.data?.two_factor_setup_token) {
+        const setupAuthTok = res.data.two_factor_setup_token;
+        const setupRes = await apiClient.post(
+          '/auth/2fa/setup',
+          {},
+          { headers: { Authorization: `Bearer ${setupAuthTok}` } }
+        );
+        if (setupRes.data?.secret && setupRes.data?.setup_token) {
+          setTwoFactorSetupAuthToken(setupAuthTok);
+          setTwoFactorSetupSecret(setupRes.data.secret);
+          setTwoFactorSetupToken(setupRes.data.setup_token);
+          return;
+        }
+        Alert.alert('2FA Setup Error', 'Could not initialize 2FA setup.');
+        return;
+      }
+
       if (res.data?.success && res.data?.requires_email_verification) {
         Alert.alert(
           'Verify Your Email',
@@ -113,6 +134,42 @@ export default function LoginScreen() {
         err.response?.data?.message ||
         (err.request ? 'Unable to connect to server. Please check your network connection.' : 'Invalid credentials.');
       Alert.alert('Sign In Error', errorMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleEnableSetup2FA = async () => {
+    if (!twoFactorSetupAuthToken || !twoFactorSetupToken || !twoFactorSetupCode.trim()) {
+      Alert.alert('Required', 'Please enter the 6-digit code from your authenticator app.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await apiClient.post(
+        '/auth/2fa/enable',
+        {
+          code: twoFactorSetupCode.trim(),
+          setup_token: twoFactorSetupToken,
+        },
+        { headers: { Authorization: `Bearer ${twoFactorSetupAuthToken}` } }
+      );
+      if (res.data?.success && res.data?.access_token) {
+        setTwoFactorSetupAuthToken(null);
+        setTwoFactorSetupSecret(null);
+        setTwoFactorSetupToken(null);
+        setTwoFactorSetupCode('');
+        await loginUser(
+          res.data.user,
+          res.data.access_token,
+          res.data.refresh_token || res.data.access_token
+        );
+        Alert.alert('Authenticated', 'Two-factor authentication is now enabled.');
+      } else {
+        Alert.alert('2FA Setup Failed', res.data?.message || 'Invalid authenticator code.');
+      }
+    } catch (err: any) {
+      Alert.alert('2FA Setup Error', err.response?.data?.message || 'Invalid authenticator code.');
     } finally {
       setLoading(false);
     }
@@ -339,9 +396,63 @@ export default function LoginScreen() {
         {mode === 'login' && (
           <View style={styles.formCard}>
             <Text style={styles.cardHeader}>
-              {twoFactorToken ? 'TWO-FACTOR AUTHENTICATION' : 'SIGN IN TO YOUR ACCOUNT'}
+              {twoFactorSetupToken
+                ? 'TWO-FACTOR SETUP REQUIRED'
+                : twoFactorToken
+                  ? 'TWO-FACTOR AUTHENTICATION'
+                  : 'SIGN IN TO YOUR ACCOUNT'}
             </Text>
-            {twoFactorToken && (
+            {twoFactorSetupToken && (
+              <View>
+                <Text style={styles.courtSub}>
+                  Add this secret key to your authenticator app (Google Authenticator, 1Password, Authy) and enter the 6-digit code below:
+                </Text>
+                <View
+                  style={{
+                    backgroundColor: colors.surfaceSecondary,
+                    padding: 12,
+                    borderRadius: 8,
+                    marginBottom: 12,
+                  }}
+                >
+                  <Text selectable style={{ fontWeight: '700', color: colors.textPrimary, textAlign: 'center' }}>
+                    {twoFactorSetupSecret}
+                  </Text>
+                </View>
+                <TextInput
+                  style={styles.pinInput}
+                  placeholder="123456"
+                  placeholderTextColor={colors.textMuted}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  value={twoFactorSetupCode}
+                  onChangeText={setTwoFactorSetupCode}
+                />
+                <TouchableOpacity
+                  style={styles.btnPrimary}
+                  onPress={handleEnableSetup2FA}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <ActivityIndicator color={colors.brandGold} />
+                  ) : (
+                    <Text style={styles.btnPrimaryText}>ENABLE 2FA &amp; SIGN IN</Text>
+                  )}
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.btnBackToLogin}
+                  onPress={() => {
+                    setTwoFactorSetupAuthToken(null);
+                    setTwoFactorSetupSecret(null);
+                    setTwoFactorSetupToken(null);
+                    setTwoFactorSetupCode('');
+                  }}
+                >
+                  <Text style={styles.linkText}>Cancel &amp; Back to Sign In</Text>
+                </TouchableOpacity>
+              </View>
+            )}
+            {!twoFactorSetupToken && twoFactorToken && (
               <View>
                 <Text style={styles.courtSub}>
                   Enter the 6-digit code from your authenticator app or a backup code.
@@ -376,7 +487,7 @@ export default function LoginScreen() {
                 </TouchableOpacity>
               </View>
             )}
-            {!twoFactorToken && (
+            {!twoFactorSetupToken && !twoFactorToken && (
               <>
 
             <View style={styles.inputGroup}>

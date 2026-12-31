@@ -1,7 +1,7 @@
 """HTTP security headers, CORS policy, session lifetime, and cache-control middleware."""
 
 import os
-from flask import request, session
+from flask import flash, redirect, request, session, url_for
 
 
 def register_middleware(app) -> None:
@@ -10,6 +10,18 @@ def register_middleware(app) -> None:
     @app.before_request
     def ensure_session_permanent():
         session.permanent = True
+
+    @app.before_request
+    def enforce_privileged_2fa_setup():
+        if (
+            session.get("user_id")
+            and session.get("setup_2fa_required")
+            and not request.path.startswith("/static/")
+            and not request.path.startswith("/api/")
+            and request.endpoint not in ("auth.setup_2fa", "auth.logout")
+        ):
+            flash("Please complete Two-Factor Authentication setup to continue.", "warning")
+            return redirect(url_for("auth.setup_2fa"))
 
     @app.after_request
     def add_security_and_cache_headers(response):

@@ -270,11 +270,13 @@ class AuthLifecycleHardeningTestCase(unittest.TestCase):
 
         en_res = self.client.post(
             "/api/v1/auth/2fa/enable",
-            json={"code": code, "setup_token": setup_token},
+            json={"code": code, "setup_token": setup_token, "password": "StrongPass123!"},
             headers={"Authorization": f"Bearer {tok}"},
         )
         self.assertEqual(en_res.status_code, 200)
         backup_code = en_res.get_json()["backup_codes"][0]
+        org_u = User.query.filter_by(username="org2fa").first()
+        self.assertTrue(org_u.totp_secret.startswith("enc:"))
 
         # Calling /2fa/setup while 2FA is enabled must NOT disable or overwrite it
         re_setup = self.client.post(
@@ -379,8 +381,14 @@ class AuthLifecycleHardeningTestCase(unittest.TestCase):
         link_req = AccountLinkRequest.query.filter_by(secondary_user_id=sec.id).first()
         self.assertIsNotNone(link_req)
 
-        # Confirming via token completes merge and deactivates secondary
-        confirm_res = self.client.get(f"/profile/confirm-link/{link_req.token}")
+        # GET on confirm-link shows confirmation page without merging yet
+        confirm_get = self.client.get(f"/profile/confirm-link/{link_req.token}")
+        self.assertEqual(confirm_get.status_code, 200)
+        db.session.refresh(sec)
+        self.assertEqual(sec.account_status, "ACTIVE")
+
+        # POST on confirm-link completes merge and deactivates secondary
+        confirm_res = self.client.post(f"/profile/confirm-link/{link_req.token}")
         self.assertEqual(confirm_res.status_code, 302)
         db.session.refresh(sec)
         self.assertEqual(sec.account_status, "DEACTIVATED")
@@ -466,3 +474,206 @@ class AuthLifecycleHardeningTestCase(unittest.TestCase):
 
         home_html = self.client.get("/", follow_redirects=True).get_data(as_text=True)
         self.assertIn("Authenticated", home_html)
+
+    def test_14_app_verify_rejects_pending_2fa_and_totp_setup_secret_tokens(self):
+        u = self._create_verified_user("appv2fa", "appv2fa@test.com", "StrongPass123!", role="organizer")
+        u.totp_secret = pyotp.random_base32()
+        u.is_2fa_enabled = True
+        db.session.commit()
+
+        login_res = self.client.post(
+            "/api/v1/auth/login", json={"username": "appv2fa", "password": "StrongPass123!"}
+        ).get_json()
+        pending_tok = login_res["two_factor_token"]
+
+        # Must reject pending_2fa token on /security/app-verify
+        av_res = self.client.get(
+            "/api/v1/security/app-verify",
+            headers={"Authorization": f"Bearer {pending_tok}"},
+        )
+        self.assertEqual(av_res.status_code, 401)
+        self.assertIsNone(av_res.get_json().get("user"))
+
+        # Must reject totp_setup_secret token on /users/me and /security/app-verify
+        self._create_verified_user("setuptok", "setuptok@test.com", "StrongPass123!")
+        full_tok = self.client.post(
+            "/api/v1/auth/login", json={"username": "setuptok", "password": "StrongPass123!"}
+        ).get_json()["access_token"]
+        setup_tok = self.client.post(
+            "/api/v1/auth/2fa/setup", headers={"Authorization": f"Bearer {full_tok}"}
+        ).get_json()["setup_token"]
+
+        self.assertEqual(
+            self.client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {setup_tok}"}).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.get(
+                "/api/v1/security/app-verify", headers={"Authorization": f"Bearer {setup_tok}"}
+            ).status_code,
+            401,
+        )
+
+    def test_15_mobile_logout_with_empty_body_revokes_refresh_family(self):
+        self._create_verified_user("mob_out", "mob_out@test.com", "StrongPass123!")
+        login_data = self.client.post(
+            "/api/v1/auth/login", json={"username": "mob_out", "password": "StrongPass123!"}
+        ).get_json()
+        access_tok = login_data["access_token"]
+        refresh_tok = login_data["refresh_token"]
+
+        # Mobile sends {} (no refresh_token in body)
+        out_res = self.client.post(
+            "/api/v1/auth/logout",
+            json={},
+            headers={"Authorization": f"Bearer {access_tok}"},
+        )
+        self.assertEqual(out_res.status_code, 200)
+
+        # Refresh token from that family must now be rejected
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/auth/refresh", headers={"Authorization": f"Bearer {refresh_tok}"}
+            ).status_code,
+            401,
+        )
+
+    def test_16_minor_cannot_join_academy_via_add_academy_member_without_consent(self):
+        from datetime import date
+        from app.domain.models import Academy, Player
+        from app.services.academy_service import add_academy_member
+
+        owner = self._create_verified_user("acad_own", "acad_own@test.com", "StrongPass123!", role="organizer")
+        minor = self._create_verified_user("minor_u", "minor_u@test.com", "StrongPass123!")
+        p = Player.query.filter_by(user_id=minor.id).first()
+        p.dob = date(date.today().year - 10, 1, 1)
+
+        acad = Academy(name="Ace Academy", url_slug="ace-academy", owner_id=owner.id, status="ACTIVE")
+        db.session.add(acad)
+        db.session.commit()
+
+        with self.assertRaises(PermissionError):
+            add_academy_member(acad.id, minor.id, acting_user=owner)
+
+    def test_17_enforced_2fa_blocks_web_routes_via_before_request_and_blocks_refresh(self):
+        from datetime import date
+        from app.domain.models import Tournament
+
+        org = self._create_verified_user("enf_org", "enf_org@test.com", "StrongPass123!", role="organizer")
+        t = Tournament(
+            name="Private Tourney",
+            url_slug="private-tourney-2fa",
+            user_id=org.id,
+            is_private=True,
+            start_date=date(2026, 7, 1),
+            end_date=date(2026, 7, 3),
+        )
+        db.session.add(t)
+        db.session.commit()
+
+        # Refresh token blocked when ENFORCE_PRIVILEGED_2FA=True and 2FA not enabled
+        login_before = self.client.post(
+            "/api/v1/auth/login", json={"username": "enf_org", "password": "StrongPass123!"}
+        ).get_json()
+        refresh_tok = login_before["refresh_token"]
+
+        self.app.config["ENFORCE_PRIVILEGED_2FA"] = True
+        r_ref = self.client.post(
+            "/api/v1/auth/refresh", headers={"Authorization": f"Bearer {refresh_tok}"}
+        )
+        self.assertEqual(r_ref.status_code, 403)
+        self.assertEqual(r_ref.get_json()["error_code"], "TWO_FACTOR_SETUP_REQUIRED")
+
+        # Web login sets setup_2fa_required and before_request blocks non-setup routes
+        self.client.post("/login", data={"username": "enf_org", "password": "StrongPass123!"})
+        r_export = self.client.get("/export/tournaments", follow_redirects=False)
+        self.assertEqual(r_export.status_code, 302)
+        self.assertIn("/2fa/setup", r_export.location)
+
+    def test_18_csv_template_requires_manager_and_change_me_placeholder_rejected(self):
+        from datetime import date
+        from app.domain.models import Tournament
+        from config import _is_placeholder_secret
+
+        self.assertTrue(_is_placeholder_secret("uat-change-me-to-a-secure-random-32-byte-hex-string"))
+
+        owner = self._create_verified_user("csv_own", "csv_own@test.com", "StrongPass123!", role="organizer")
+        self._create_verified_user("csv_oth", "csv_oth@test.com", "StrongPass123!")
+        t = Tournament(
+            name="CSV Open",
+            url_slug="csv-open",
+            user_id=owner.id,
+            start_date=date(2026, 7, 1),
+            end_date=date(2026, 7, 3),
+        )
+        db.session.add(t)
+        db.session.commit()
+
+        other_tok = self.client.post(
+            "/api/v1/auth/login", json={"username": "csv_oth", "password": "StrongPass123!"}
+        ).get_json()["access_token"]
+        self.assertEqual(
+            self.client.get(
+                "/api/v1/tournaments/csv-open/import/template",
+                headers={"Authorization": f"Bearer {other_tok}"},
+            ).status_code,
+            403,
+        )
+
+    def test_19_totp_replay_blocked_and_password_required_to_enable(self):
+        from app.services.two_factor_service import encrypt_totp_secret
+
+        u = self._create_verified_user("rep_u", "rep_u@test.com", "StrongPass123!")
+        tok = self.client.post(
+            "/api/v1/auth/login", json={"username": "rep_u", "password": "StrongPass123!"}
+        ).get_json()["access_token"]
+
+        s_res = self.client.post(
+            "/api/v1/auth/2fa/setup", headers={"Authorization": f"Bearer {tok}"}
+        ).get_json()
+        secret = s_res["secret"]
+        setup_tok = s_res["setup_token"]
+        code = pyotp.TOTP(secret).now()
+
+        # Enable without password must fail
+        no_pw = self.client.post(
+            "/api/v1/auth/2fa/enable",
+            json={"code": code, "setup_token": setup_tok},
+            headers={"Authorization": f"Bearer {tok}"},
+        )
+        self.assertEqual(no_pw.status_code, 400)
+
+        # Enable with password succeeds
+        ok_en = self.client.post(
+            "/api/v1/auth/2fa/enable",
+            json={"code": code, "setup_token": setup_tok, "password": "StrongPass123!"},
+            headers={"Authorization": f"Bearer {tok}"},
+        )
+        self.assertEqual(ok_en.status_code, 200)
+
+        # Set a known encrypted secret and test replay within the same timestep
+        u = User.query.filter_by(username="rep_u").first()
+        u.totp_secret = encrypt_totp_secret(secret)
+        u.last_totp_timestep = None
+        db.session.commit()
+
+        l1 = self.client.post(
+            "/api/v1/auth/login", json={"username": "rep_u", "password": "StrongPass123!"}
+        ).get_json()["two_factor_token"]
+        l2 = self.client.post(
+            "/api/v1/auth/login", json={"username": "rep_u", "password": "StrongPass123!"}
+        ).get_json()["two_factor_token"]
+
+        replay_code = pyotp.TOTP(secret).now()
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/auth/2fa/verify", json={"two_factor_token": l1, "code": replay_code}
+            ).status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/auth/2fa/verify", json={"two_factor_token": l2, "code": replay_code}
+            ).status_code,
+            401,
+        )

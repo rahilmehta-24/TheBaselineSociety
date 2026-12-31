@@ -35,7 +35,7 @@ def create_app(config_class=Config):
 
     @jwt.token_in_blocklist_loader
     def is_token_revoked(_header, payload):
-        if payload.get("pending_2fa"):
+        if payload.get("pending_2fa") or "totp_setup_secret" in payload:
             return True
         if payload.get("setup_2fa_only"):
             if request.endpoint not in ("api.api_setup_2fa", "api.api_enable_2fa"):

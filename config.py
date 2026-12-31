@@ -82,7 +82,12 @@ class Config:
         os.environ.get("MAIL_CONFIRMATION_EMAIL") or "thebaselinesociety.app@gmail.com"
     )
     MAIL_SUPPRESS_SEND = _parse_bool_env("MAIL_SUPPRESS_SEND", False)
-    ENFORCE_PRIVILEGED_2FA = _parse_bool_env("ENFORCE_PRIVILEGED_2FA", False)
+    ENFORCE_PRIVILEGED_2FA = _parse_bool_env(
+        "ENFORCE_PRIVILEGED_2FA",
+        os.environ.get("FLASK_ENV") == "production"
+        or os.environ.get("APP_ENV") in ("production", "staging", "uat")
+        or bool(os.environ.get("VERCEL")),
+    )
     SUPERADMIN_EMAIL = os.environ.get("SUPERADMIN_EMAIL") or "rahilmehta.ict19@gmail.com"
     BASE_URL = (
         os.environ.get("BASE_URL")
@@ -99,6 +104,7 @@ class TestingConfig(Config):
     TESTING = True
     WTF_CSRF_ENABLED = False
     MAIL_SUPPRESS_SEND = True
+    ENFORCE_PRIVILEGED_2FA = False
     SQLALCHEMY_DATABASE_URI = "sqlite:///:memory:"
     SQLALCHEMY_ENGINE_OPTIONS = {}
 
@@ -106,6 +112,7 @@ class TestingConfig(Config):
 class ProductionConfig(Config):
     DEBUG = False
     SESSION_COOKIE_SECURE = True
+    ENFORCE_PRIVILEGED_2FA = _parse_bool_env("ENFORCE_PRIVILEGED_2FA", True)
 
 
 CONFIG_MAP = {
@@ -126,7 +133,14 @@ def _is_placeholder_secret(val: str | None) -> bool:
     lowered = val.lower()
     return any(
         marker in lowered
-        for marker in ("dev-secret", "change-in-production", "placeholder", "uat-secret", "replace-me")
+        for marker in (
+            "dev-secret",
+            "change-in-production",
+            "change-me",
+            "placeholder",
+            "uat-secret",
+            "replace-me",
+        )
     )
 
 

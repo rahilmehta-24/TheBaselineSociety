@@ -10,6 +10,7 @@ from flask_jwt_extended import (
     get_jwt,
     get_jwt_identity,
     jwt_required,
+    verify_jwt_in_request,
 )
 
 from . import api_bp
@@ -62,7 +63,7 @@ def _issue_token_pair(user: User, family_id: str | None = None):
     sid = uuid.uuid4().hex
 
     access_token = create_access_token(
-        identity=str(user.id), additional_claims={"tv": tv, "sid": sid}
+        identity=str(user.id), additional_claims={"tv": tv, "sid": sid, "fam": fam}
     )
     refresh_token = create_refresh_token(
         identity=str(user.id),
@@ -466,6 +467,21 @@ def refresh_token():
     if not user or user.role == "deleted" or user.account_status in ("DEACTIVATED", "SUSPENDED"):
         return jsonify({"success": False, "message": "User not found or inactive"}), 401
 
+    from app.services.two_factor_service import PRIVILEGED_2FA_ROLES
+
+    if (
+        current_app.config.get("ENFORCE_PRIVILEGED_2FA")
+        and user.role in PRIVILEGED_2FA_ROLES
+        and not user.is_2fa_enabled
+    ):
+        return jsonify(
+            {
+                "success": False,
+                "error_code": "TWO_FACTOR_SETUP_REQUIRED",
+                "message": "Two-factor authentication setup is required for your account role.",
+            }
+        ), 403
+
     claims = get_jwt()
     jti = claims.get("jti")
     family_id = claims.get("fam")
@@ -499,11 +515,19 @@ def refresh_token():
 @api_bp.route("/auth/logout", methods=["POST"])
 @jwt_required()
 def api_logout():
-    """Revoke only the current API session (and optional refresh_token) without signing out other devices."""
+    """Revoke only the current API session and its refresh token family without signing out other devices."""
     from app.core.security import revoke_single_session
 
+    current_user_id = get_jwt_identity()
     claims = get_jwt()
     revoke_single_session(claims.get("sid"))
+
+    fam = claims.get("fam")
+    if fam and current_user_id and str(current_user_id).isdigit():
+        RefreshToken.query.filter_by(
+            user_id=int(current_user_id), family_id=fam, is_revoked=False
+        ).update({"is_revoked": True}, synchronize_session=False)
+        db.session.commit()
 
     data = request.get_json(silent=True)
     if isinstance(data, dict) and isinstance(data.get("refresh_token"), str):
@@ -549,6 +573,21 @@ def api_change_password():
     )
     if not user or user.role == "deleted" or user.account_status in ("DEACTIVATED", "SUSPENDED"):
         return jsonify({"success": False, "message": "User not found or inactive"}), 401
+
+    from app.services.two_factor_service import PRIVILEGED_2FA_ROLES
+
+    if (
+        current_app.config.get("ENFORCE_PRIVILEGED_2FA")
+        and user.role in PRIVILEGED_2FA_ROLES
+        and not user.is_2fa_enabled
+    ):
+        return jsonify(
+            {
+                "success": False,
+                "error_code": "TWO_FACTOR_SETUP_REQUIRED",
+                "message": "Two-factor authentication setup is required for your account role.",
+            }
+        ), 403
 
     data = _get_json_dict()
     if data is None:
@@ -709,6 +748,12 @@ def api_enable_2fa():
     if not code:
         return jsonify({"success": False, "message": "Verification code is required"}), 400
 
+    is_setup_only = bool(get_jwt().get("setup_2fa_only"))
+    if not is_setup_only:
+        password = data.get("password") if data else None
+        if not isinstance(password, str) or not user.check_password(password):
+            return jsonify({"success": False, "message": "Valid current password is required"}), 400
+
     secret = None
     setup_token = _require_str(data, "setup_token") if data else None
     if setup_token:
@@ -725,14 +770,19 @@ def api_enable_2fa():
     if not secret:
         return jsonify({"success": False, "message": "Valid setup_token from /2fa/setup is required"}), 400
 
-    from app.services.two_factor_service import generate_backup_codes, verify_totp_code
+    from app.services.two_factor_service import (
+        encrypt_totp_secret,
+        generate_backup_codes,
+        verify_totp_code,
+    )
 
     if not verify_totp_code(secret, code):
         return jsonify({"success": False, "message": "Invalid authenticator code"}), 400
 
     plain_codes, hashed_json = generate_backup_codes()
-    user.totp_secret = secret
+    user.totp_secret = encrypt_totp_secret(secret)
     user.is_2fa_enabled = True
+    user.last_totp_timestep = None
     user.two_factor_backup_codes = hashed_json
     db.session.commit()
 
@@ -1017,11 +1067,9 @@ def app_verify_security():
 
     if auth_header.startswith("Bearer "):
         total_checks += 2
-        raw_token = auth_header.split(" ", 1)[1].strip()
         try:
-            from flask_jwt_extended import decode_token
-
-            decoded = decode_token(raw_token)
+            verify_jwt_in_request()
+            decoded = get_jwt()
             if "court_pin_staff_id" in decoded:
                 checks["auth_session"] = {
                     "status": "FAIL",

@@ -44,8 +44,9 @@ class User(db.Model):
         db.String(20), default="ACTIVE"
     )  # 'ACTIVE', 'SUSPENDED', 'DEACTIVATED'
     token_version = db.Column(db.Integer, default=1, nullable=False)
-    totp_secret = db.Column(db.String(64), nullable=True)
+    totp_secret = db.Column(db.String(255), nullable=True)
     is_2fa_enabled = db.Column(db.Boolean, default=False, nullable=False)
+    last_totp_timestep = db.Column(db.Integer, nullable=True)
     two_factor_backup_codes = db.Column(db.Text, nullable=True)
 
     tournaments = db.relationship("Tournament", backref="owner", lazy=True)
